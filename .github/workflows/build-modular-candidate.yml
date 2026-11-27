@@ -3,7 +3,7 @@ name: Build modular candidate without deployment
 on:
   workflow_dispatch:
   push:
-    branches: [codex/hml-development2-20261126]
+    branches: [codex/hml-development2-20261126, codex/prod-development2-20261127]
 
 permissions:
   contents: read
@@ -113,6 +113,8 @@ jobs:
           set -Eeuo pipefail
           if [ "$GITHUB_REF" = refs/heads/codex/hml-development2-20261126 ]; then
             node scripts/architecture/build-ui-candidate.mjs 1.1.1180 scripts/architecture/public-runtime-hml.json .release-artifacts/ui-candidate
+          elif [ "$GITHUB_REF" = refs/heads/codex/prod-development2-20261127 ]; then
+            node scripts/architecture/build-ui-candidate.mjs 1.1.1180 scripts/architecture/public-runtime-production.json .release-artifacts/ui-candidate
           else
             node scripts/architecture/build-ui-candidate.mjs 1.0.0 scripts/architecture/public-runtime-example.json .release-artifacts/ui-candidate
           fi
