@@ -1,3 +1,4 @@
+import { foldedSearchWhere } from "../common/search-where";
 import {
   upsertGroupContact,
   groupContactNameMutation,
@@ -225,7 +226,12 @@ export class GroupsController {
   @RequirePermissions("groups.read")
   async list(@Query() query: ListGroupsQueryDto, @CurrentUser() current: AuthenticatedUser) {
     const { page, pageSize, skip } = pagination(query);
-    const where = groupListWhere(query, current);
+    const where = await foldedSearchWhere(
+      this.prisma,
+      "Conversation",
+      { tenantId: current.tenantId },
+      groupListWhere(query, current),
+    );
     const [items, total] = await this.prisma.$transaction([
       this.prisma.conversation.findMany({
         where,
@@ -251,7 +257,12 @@ export class GroupsController {
     const startedAt = Date.now();
     const { page, pageSize, skip } = pagination(query);
     const q = query.q?.trim();
-    const where = groupListWhere(query, current);
+    const where = await foldedSearchWhere(
+      this.prisma,
+      "Conversation",
+      { tenantId: current.tenantId },
+      groupListWhere(query, current),
+    );
 
     const [items, total] = await this.prisma.$transaction([
       this.prisma.conversation.findMany({
@@ -797,19 +808,20 @@ export class GroupsController {
   }
 
   private async resolveGroupDepartmentId(connectionId: string, current: AuthenticatedUser) {
+    const scope = (current.chatScopes ?? []).find((item) => item.connectionId === connectionId);
     const allowedDepartmentIds =
-      current.roleKey === "tenant_admin"
+      current.roleKey === "tenant_admin" || scope?.allDepartments
         ? null
-        : ((current.chatScopes ?? []).find((scope) => scope.connectionId === connectionId)
-            ?.departmentIds ??
-          current.chatDepartmentIds ??
+        : (scope?.departmentIds ??
+          (current.chatScopes === undefined && (current.connectionIds ?? []).includes(connectionId)
+            ? current.chatDepartmentIds
+            : []) ??
           []);
     const department = await this.prisma.department.findFirst({
       where: {
         tenantId: current.tenantId,
         active: true,
         ...(allowedDepartmentIds ? { id: { in: allowedDepartmentIds } } : {}),
-        connections: { some: { connectionId } },
       },
       orderBy: { createdAt: "asc" },
       select: { id: true },

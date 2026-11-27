@@ -12,6 +12,8 @@ export type ChatFilterId = keyof typeof CHAT_FILTER_DEFAULTS;
 export type ChatFilters = Record<ChatFilterId, boolean> & {
   contactFields?: string[];
   printLogs?: boolean;
+  printCorporateData?: boolean;
+  cardFields?: { customer: boolean; department: boolean; profile: boolean };
 };
 export type ChatContactFilterField = {
   id: string;

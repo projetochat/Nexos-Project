@@ -181,13 +181,13 @@ beforeEach(() => {
     {
       id: "department-a",
       name: "Comercial",
-      connectionIds: ["a"],
+      allowedConnectionIds: ["a"],
       favoriteConnectionIds: ["a"],
     },
     {
       id: "department-b",
       name: "Suporte",
-      connectionIds: ["b"],
+      allowedConnectionIds: ["b"],
       favoriteConnectionIds: ["b"],
     },
   ]);
@@ -472,7 +472,15 @@ describe("new conversation contact picker", () => {
     });
   });
 
-  it("opens the department picker before creating a new group cycle", async () => {
+  it("opens the department picker before creating a new group cycle without a favorite", async () => {
+    mocks.departments.mockResolvedValue([
+      {
+        id: "department-a",
+        name: "Comercial",
+        allowedConnectionIds: ["a"],
+        favoriteConnectionIds: [],
+      },
+    ]);
     mocks.role = "admin";
     mocks.connections = [
       { id: "a", name: "Instância A", status: "connected", providerType: "evolution" },
@@ -557,7 +565,7 @@ describe("new conversation contact picker", () => {
       {
         id: "department-a",
         name: "Comercial",
-        connectionIds: ["a"],
+        allowedConnectionIds: ["a"],
         favoriteConnectionIds: [],
       },
     ]);
@@ -579,7 +587,7 @@ describe("new conversation contact picker", () => {
     });
   });
 
-  it("requires the tenant administrator to select a department explicitly", async () => {
+  it("uses a valid individual favorite for the tenant administrator", async () => {
     mocks.role = "admin";
     mocks.connections = [
       { id: "a", name: "Instância A", status: "connected", providerType: "evolution" },
@@ -587,12 +595,6 @@ describe("new conversation contact picker", () => {
     await mount();
 
     await act(async () => (document.querySelector("ul li button") as HTMLButtonElement).click());
-    await flush();
-
-    expect(mocks.create).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain("Escolher Instância e Departamento");
-    await act(async () => button("Comercial").click());
-    await act(async () => button("Iniciar Atendimento").click());
     await flush();
 
     expect(mocks.create).toHaveBeenCalledWith({
@@ -748,13 +750,13 @@ describe("new conversation contact picker", () => {
       {
         id: "department-a",
         name: "Comercial",
-        connectionIds: ["a"],
+        allowedConnectionIds: ["a"],
         favoriteConnectionIds: [],
       },
       {
         id: "department-b",
         name: "Suporte",
-        connectionIds: ["b"],
+        allowedConnectionIds: ["b"],
         favoriteConnectionIds: [],
       },
     ]);
@@ -814,13 +816,13 @@ describe("new conversation contact picker", () => {
       {
         id: "department-stale",
         name: "Antigo",
-        connectionIds: ["b"],
+        allowedConnectionIds: ["b"],
         favoriteConnectionIds: ["a"],
       },
       {
         id: "department-a",
         name: "Comercial",
-        connectionIds: ["a"],
+        allowedConnectionIds: ["a"],
         favoriteConnectionIds: [],
       },
     ]);
@@ -849,37 +851,17 @@ describe("new conversation contact picker", () => {
     expect(document.body.textContent).not.toContain("Escolher Departamento");
   });
 
-  it("repairs the missing default department link for the tenant administrator", async () => {
+  it("does not recreate a removed department-instance link when the authorized catalog is empty", async () => {
     mocks.role = "admin";
     mocks.connections = [
       { id: "a", name: "Instância A", status: "connected", providerType: "evolution" },
     ];
-    mocks.departments.mockResolvedValueOnce([]).mockResolvedValue([
-      {
-        id: "tenant-a:atendimento",
-        name: "Atendimento",
-        connectionIds: ["a"],
-        favoriteConnectionIds: ["a"],
-      },
-    ]);
+    mocks.departments.mockResolvedValue([]);
     await mount();
-
     await act(async () => (document.querySelector("ul li button") as HTMLButtonElement).click());
     await flush();
-
-    expect(mocks.ensureDepartmentConnection).toHaveBeenCalledWith("a");
+    expect(mocks.ensureDepartmentConnection).not.toHaveBeenCalled();
     expect(mocks.create).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain("Escolher Instância e Departamento");
-    await act(async () => button("Atendimento").click());
-    await act(async () => button("Iniciar Atendimento").click());
-    await flush();
-
-    expect(mocks.create).toHaveBeenCalledWith({
-      contactId: "0",
-      connectionId: "a",
-      departmentId: "tenant-a:atendimento",
-      assignToSelf: true,
-      reuseExistingOpen: true,
-    });
+    expect(document.body.textContent).not.toContain("Escolher Instância e Departamento");
   });
 });

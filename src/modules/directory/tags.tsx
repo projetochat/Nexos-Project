@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { ReadonlySection, ReadonlyRecordModal } from "@/components/trixus-library";
 import { RecordStatusFilter } from "@/components/record-status-filter";
@@ -90,7 +91,7 @@ export function Page() {
   const filtered = React.useMemo(() => {
     const q = normalizeSearch(query);
     const matchingTags = q
-      ? etiquetas.filter((tag) => normalizeSearch(tag.nome).includes(q))
+      ? etiquetas.filter((tag) => searchTextMatches(normalizeSearch(tag.nome), q))
       : etiquetas;
     return sortByOptionLabel(
       matchingTags

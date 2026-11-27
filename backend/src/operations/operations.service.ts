@@ -1,3 +1,4 @@
+import { foldedSearchWhere } from "../common/search-where";
 import {
   BadRequestException,
   ForbiddenException,
@@ -147,7 +148,9 @@ export class OperationsService {
       allowedConnectionIds:
         current.roleKey === "tenant_admin" ? undefined : (current.connectionIds ?? []),
       allowedDepartmentIds:
-        current.roleKey === "tenant_admin" ? undefined : (current.chatDepartmentIds ?? []),
+        current.roleKey === "tenant_admin" || current.chatDepartmentIds === null
+          ? undefined
+          : (current.chatDepartmentIds ?? []),
     };
     this.logger.log({
       event: "operations.dashboard.query",
@@ -189,7 +192,9 @@ export class OperationsService {
       allowedConnectionIds:
         current.roleKey === "tenant_admin" ? undefined : (current.connectionIds ?? []),
       allowedDepartmentIds:
-        current.roleKey === "tenant_admin" ? undefined : (current.chatDepartmentIds ?? []),
+        current.roleKey === "tenant_admin" || current.chatDepartmentIds === null
+          ? undefined
+          : (current.chatDepartmentIds ?? []),
     });
     const value = query.segment === "__none__" ? null : query.segment;
     let segment: Prisma.ConversationWhereInput;
@@ -279,7 +284,7 @@ export class OperationsService {
       const accessFilters: Prisma.ConversationWhereInput[] = [
         conversationVisibilityWhere(current),
         ...(allowedConnectionIds ? [{ connectionId: { in: allowedConnectionIds } }] : []),
-        ...(current.roleKey !== "tenant_admin"
+        ...(current.roleKey !== "tenant_admin" && current.chatDepartmentIds !== null
           ? [{ departmentId: { in: current.chatDepartmentIds ?? [] } }]
           : []),
       ];
@@ -311,7 +316,12 @@ export class OperationsService {
         ];
       const rows = await this.prisma.conversation.groupBy({
         by: ["contactId"],
-        where,
+        where: await foldedSearchWhere(
+          this.prisma,
+          "Conversation",
+          { tenantId: current.tenantId },
+          where,
+        ),
         _count: { _all: true },
         orderBy: [{ _count: { contactId: "desc" } }, { contactId: "asc" }],
         take: 20,
@@ -578,7 +588,12 @@ export class OperationsService {
     const pageSize = query.pageSize ?? 25;
     const baseWhere: Prisma.ConversationWhereInput = {
       AND: [
-        conversationWhere(current.tenantId, query, range),
+        await foldedSearchWhere(
+          this.prisma,
+          "Conversation",
+          { tenantId: current.tenantId },
+          conversationWhere(current.tenantId, query, range),
+        ),
         conversationVisibilityWhere(current),
         ...(query.contactFilters
           ? [await historyContactFiltersWhere(this.prisma, current, query.contactFilters)]
@@ -776,7 +791,9 @@ export class OperationsService {
       allowedConnectionIds:
         current.roleKey === "tenant_admin" ? undefined : (current.connectionIds ?? []),
       allowedDepartmentIds:
-        current.roleKey === "tenant_admin" ? undefined : (current.chatDepartmentIds ?? []),
+        current.roleKey === "tenant_admin" || current.chatDepartmentIds === null
+          ? undefined
+          : (current.chatDepartmentIds ?? []),
     };
     const range = periodRange(query, "30d");
     const [snapshot, charts, conversations] = await Promise.all([

@@ -71,11 +71,11 @@ export async function applyConversationRouting(
     Prisma.sql`SELECT "preferredMembershipId","allowVacationSubstitution" FROM contact_routing_preferences WHERE "tenantId"=${tenantId} AND "contactId"=${conversation.contactId}`,
   );
   const departments = conversation.departmentId
-    ? await tx.$queryRaw<Array<{ id: string; active: boolean; connected: boolean }>>(
-        Prisma.sql`SELECT d.id,d.active,EXISTS(SELECT 1 FROM department_messaging_connections dc WHERE dc."tenantId"=d."tenantId" AND dc."departmentId"=d.id AND dc."connectionId"=${conversation.connectionId}) AS connected FROM departments d WHERE d."tenantId"=${tenantId} AND d.id=${conversation.departmentId} FOR UPDATE`,
+    ? await tx.$queryRaw<Array<{ id: string; active: boolean }>>(
+        Prisma.sql`SELECT d.id,d.active FROM departments d WHERE d."tenantId"=${tenantId} AND d.id=${conversation.departmentId} FOR UPDATE`,
       )
     : [];
-  const departmentEligible = Boolean(departments[0]?.active && departments[0]?.connected);
+  const departmentEligible = Boolean(departments[0]?.active);
   const policies = conversation.departmentId
     ? await tx.$queryRaw<
         Array<{ mode: RoutingMode; onlineOnly: boolean; cursorMembershipId: string | null }>
@@ -162,7 +162,8 @@ export async function applyConversationRouting(
           roleChatScopes(member.role).some(
             (scope) =>
               scope.connectionId === conversation.connectionId &&
-              scope.departmentIds.includes(conversation.departmentId!),
+              (scope.allDepartments === true ||
+                scope.departmentIds.includes(conversation.departmentId!)),
           )),
       );
     const vacation = vacations.find((plan) => plan.membershipId === member.id);

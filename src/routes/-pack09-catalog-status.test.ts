@@ -6,15 +6,13 @@ function routeSource(name: string) {
 }
 
 describe("PACK 09 catalog status contracts", () => {
-  it("keeps department instances optional and exposes the safe inactive flow", () => {
-    const source = routeSource("departamentos.tsx");
-
-    expect(source).toContain('<Field label="Instâncias">');
-    expect(source).toContain("grid-cols-[minmax(0,1fr)_7.5rem]");
-    expect(source).toContain("<DepartmentInstanceMultiSelect");
-    expect(source).toContain('aria-haspopup="listbox"');
-    expect(source).toContain('aria-label="Limpar seleção"');
-    expect(source).not.toContain("Vincule ao menos uma instância.");
+  it("keeps departments independent of instances and preserves the safe inactive flow", () => {
+    const source = readFileSync(
+      new URL("../modules/directory/departments.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(source).not.toContain('<Field label="Instâncias">');
+    expect(source).not.toContain("<DepartmentInstanceMultiSelect");
     expect(source).toContain("departmentDeactivationPreview");
     expect(source).toContain("DepartmentDeactivationModal");
     expect(source).toContain("<Switch");

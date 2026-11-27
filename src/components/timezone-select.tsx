@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import * as React from "react";
 import { Check, ChevronDown, Search } from "lucide-react";
 import {
@@ -86,11 +87,14 @@ export function TimezoneSelect({
     const normalizedSearch = normalizeSearch(search);
     if (!normalizedSearch) return TIMEZONE_OPTIONS;
     return TIMEZONE_OPTIONS.filter((option) =>
-      normalizeSearch(
-        [option.displayName, option.value, option.abbreviation, option.offset, option.gmt].join(
-          " ",
+      searchTextMatches(
+        normalizeSearch(
+          [option.displayName, option.value, option.abbreviation, option.offset, option.gmt].join(
+            " ",
+          ),
         ),
-      ).includes(normalizedSearch),
+        normalizedSearch,
+      ),
     );
   }, [search]);
 

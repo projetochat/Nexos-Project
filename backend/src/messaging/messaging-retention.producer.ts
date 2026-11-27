@@ -1,4 +1,4 @@
-import { Inject, Injectable, Optional } from "@nestjs/common";
+import { Inject, Injectable, Optional, ServiceUnavailableException } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { OutboxEventStatus, Prisma } from "../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
@@ -25,6 +25,11 @@ export class MessagingRetentionProducer {
   ) {
     if (translated.kind === "connection" || translated.kind === "ignored") return false;
     const retained = await this.prisma.$transaction(async (tx) => {
+      // Share the source-admission barrier with migration deletion. No event may
+      // be acknowledged between the final dependency check and provider removal.
+      await tx.$queryRaw(
+        Prisma.sql`SELECT id FROM public.messaging_connections WHERE "tenantId"=${connection.tenantId} AND id=${connection.id} FOR SHARE`,
+      );
       const current = await tx.messagingConnection.findFirst({
         where: { id: connection.id, tenantId: connection.tenantId },
         select: { serviceEnabled: true },
@@ -63,6 +68,45 @@ export class MessagingRetentionProducer {
     if (retained.status === OutboxEventStatus.PENDING)
       await this.captureRetainedMedia(connection, retained);
     return true;
+  }
+  async preserveMigrationMedia(tenantId: string, sourceId: string) {
+    const rows = await this.prisma.outboxEvent.findMany({
+      where: {
+        tenantId,
+        type: DEFERRED_MESSAGING_EVENT,
+        status: {
+          in: [OutboxEventStatus.PENDING, OutboxEventStatus.FAILED, OutboxEventStatus.PROCESSING],
+        },
+        OR: [
+          { payload: { path: ["migrationMediaSourceId"], equals: sourceId } },
+          { payload: { path: ["event", "connectionId"], equals: sourceId } },
+        ],
+      },
+      orderBy: { id: "asc" },
+      select: { id: true, payload: true, status: true },
+    });
+    for (const row of rows) {
+      const translated = restoreDeferredEvent(row.payload);
+      if (
+        translated.kind !== "inbound" ||
+        !translated.event.media ||
+        translated.event.media.inlineBody
+      )
+        continue;
+      if (row.status === OutboxEventStatus.PROCESSING)
+        throw new ServiceUnavailableException(
+          "A mídia está sendo processada. A migração aguardará sua conclusão.",
+        );
+      await this.captureRetainedMedia({ tenantId, id: translated.event.connectionId }, row);
+      const latest = await this.prisma.outboxEvent.findFirst({
+        where: { id: row.id, tenantId },
+        select: { payload: true, status: true },
+      });
+      if (!latest || latest.status === OutboxEventStatus.PROCESSED) continue;
+      const captured = restoreDeferredEvent(latest.payload);
+      if (captured.kind === "inbound" && captured.event.media && !captured.event.media.inlineBody)
+        throw new Error("A mídia pendente ainda depende da origem. Ela foi preservada.");
+    }
   }
   protected async captureRetainedMedia(
     connection: { id: string; tenantId: string },
@@ -110,7 +154,7 @@ export class MessagingRetentionProducer {
           id: row.id,
           tenantId: connection.tenantId,
           type: DEFERRED_MESSAGING_EVENT,
-          status: OutboxEventStatus.PENDING,
+          status: { in: [OutboxEventStatus.PENDING, OutboxEventStatus.FAILED] },
           // A migration may have rebound this row while media was downloading.
           // Never replace a newer routing reference with the stale captured payload.
           payload: { equals: row.payload as Prisma.InputJsonValue },

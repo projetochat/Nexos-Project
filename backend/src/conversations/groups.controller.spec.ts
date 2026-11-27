@@ -190,7 +190,6 @@ describe("GroupsController", () => {
         tenantId: "tenant-a",
         active: true,
         id: { in: ["department-preferred"] },
-        connections: { some: { connectionId: "connection-a" } },
       },
       orderBy: { createdAt: "asc" },
       select: { id: true },
@@ -227,10 +226,40 @@ describe("GroupsController", () => {
         tenantId: "tenant-a",
         active: true,
         id: { in: [] },
-        connections: { some: { connectionId: "connection-a" } },
       },
       orderBy: { createdAt: "asc" },
       select: { id: true },
+    });
+  });
+
+  it("allows all own-tenant departments only for an authorized instance", async () => {
+    const findFirst = vi.fn().mockResolvedValue({ id: "new-department" });
+    const controller = new GroupsController(
+      { department: { findFirst } } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    const actor = {
+      ...current,
+      roleKey: "agent",
+      chatScopes: [{ connectionId: "connection-a", departmentIds: [], allDepartments: true }],
+      chatDepartmentIds: null,
+    };
+    await expect(
+      controller["resolveGroupDepartmentId"]("connection-a", actor as never),
+    ).resolves.toBe("new-department");
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { tenantId: "tenant-a", active: true },
+      orderBy: { createdAt: "asc" },
+      select: { id: true },
+    });
+    findFirst.mockClear();
+    await controller["resolveGroupDepartmentId"]("foreign-instance", actor as never);
+    expect(findFirst.mock.calls[0][0].where).toEqual({
+      tenantId: "tenant-a",
+      active: true,
+      id: { in: [] },
     });
   });
 

@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { useTenantEntitlements, tenantModules } from "@/hooks/use-tenant-entitlements";
 import { isChatOnlyTenant } from "@/lib/registration-catalog";
@@ -266,8 +267,8 @@ export function ContactFieldsSettings() {
       const groupName = displayFieldGroup(field);
       const matchesQuery =
         !normalizedQuery ||
-        field.label.toLowerCase().includes(normalizedQuery) ||
-        (field.note ?? "").toLowerCase().includes(normalizedQuery);
+        searchTextMatches(field.label.toLowerCase(), normalizedQuery) ||
+        searchTextMatches((field.note ?? "").toLowerCase(), normalizedQuery);
       const matchesType =
         !typeFilter || (customFieldFormat(field) ? "custom" : field.type) === typeFilter;
       const matchesRequired =

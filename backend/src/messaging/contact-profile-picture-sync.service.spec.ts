@@ -328,6 +328,11 @@ describe("ContactProfilePictureSyncService", () => {
 function prismaMock() {
   return {
     messagingConnection: {
+      findMany: vi
+        .fn()
+        .mockResolvedValue([
+          { externalReference: "SMCLICK", status: MessagingConnectionStatus.CONNECTED },
+        ]),
       findFirst: vi.fn().mockResolvedValue({
         externalReference: "SMCLICK",
       }),
@@ -360,3 +365,122 @@ function baseContact() {
     instanceIds: [],
   };
 }
+
+it("uses inbound historical sender name including PN/LID aliases, never an attendant echo", async () => {
+  vi.useFakeTimers();
+  try {
+    const prisma = prismaMock();
+    const evolution = {
+      findContacts: vi.fn().mockResolvedValue([]),
+      findChats: vi.fn().mockResolvedValue([]),
+      findMessages: vi.fn().mockResolvedValue([
+        {
+          key: { fromMe: true, remoteJid: "5562981147652@s.whatsapp.net" },
+          pushName: "Atendente errado",
+        },
+        {
+          key: {
+            fromMe: false,
+            remoteJid: "123456789012345@lid",
+            remoteJidAlt: "5562981147652@s.whatsapp.net",
+          },
+          pushName: "Nome do contato",
+        },
+      ]),
+    };
+    const service = new ContactProfilePictureSyncService(
+      prisma as never,
+      evolution as never,
+      { publishContactUpdated: vi.fn() } as never,
+    );
+    service.enqueuePlaceholderNames({
+      tenantId: "tenant-a",
+      contacts: [
+        contact({
+          name: "556281147652",
+          phone: "+556281147652",
+          normalizedPhone: "+556281147652",
+          remoteJid: "123456789012345@lid",
+        }),
+      ],
+    });
+    await vi.advanceTimersByTimeAsync(250);
+    expect(prisma.contact.updateMany).toHaveBeenCalledWith({
+      where: { tenantId: "tenant-a", id: "contact-a", name: "556281147652" },
+      data: { name: "Nome do contato" },
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it("tries another linked instance after a provider failure", async () => {
+  vi.useFakeTimers();
+  try {
+    const prisma = prismaMock();
+    prisma.messagingConnection.findMany.mockResolvedValue([
+      { externalReference: "ONE", status: MessagingConnectionStatus.CONNECTED },
+      { externalReference: "TWO", status: MessagingConnectionStatus.CONNECTED },
+    ]);
+    const evolution = {
+      findContacts: vi
+        .fn()
+        .mockRejectedValueOnce(Error("temporary"))
+        .mockResolvedValueOnce([
+          { remoteJid: "5562981147652@s.whatsapp.net", pushName: "Nome disponível" },
+        ]),
+    };
+    const service = new ContactProfilePictureSyncService(
+      prisma as never,
+      evolution as never,
+      { publishContactUpdated: vi.fn() } as never,
+    );
+    service.enqueuePlaceholderNames({
+      tenantId: "tenant-a",
+      contacts: [
+        contact({ name: "556281147652", phone: "+556281147652", normalizedPhone: "+556281147652" }),
+      ],
+    });
+    await vi.advanceTimersByTimeAsync(250);
+    expect(evolution.findContacts).toHaveBeenCalledTimes(2);
+    expect(prisma.contact.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { name: "Nome disponível" } }),
+    );
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("recovers placeholders from the linked business certificate without replacing manual names", async () => {
+  vi.useFakeTimers();
+  try {
+    const prisma = prismaMock();
+    const evolution = {
+      findContacts: vi.fn().mockResolvedValue([]),
+      findChats: vi.fn().mockResolvedValue([]),
+      findMessages: vi.fn().mockResolvedValue([]),
+      fetchBusinessName: vi.fn().mockResolvedValue("Empresa verificada"),
+    };
+    const service = new ContactProfilePictureSyncService(
+      prisma as never,
+      evolution as never,
+      { publishContactUpdated: vi.fn() } as never,
+    );
+    service.enqueuePlaceholderNames({
+      tenantId: "tenant-a",
+      contacts: [contact({ name: "556281147652", remoteJid: "556281147652@s.whatsapp.net" })],
+    });
+    await vi.advanceTimersByTimeAsync(250);
+    expect(evolution.fetchBusinessName).toHaveBeenCalledWith({
+      instanceName: "SMCLICK",
+      remoteJid: "556281147652@s.whatsapp.net",
+    });
+    expect(prisma.contact.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenantId: "tenant-a", id: "contact-a", name: "556281147652" },
+        data: { name: "Empresa verificada" },
+      }),
+    );
+  } finally {
+    vi.useRealTimers();
+  }
+});

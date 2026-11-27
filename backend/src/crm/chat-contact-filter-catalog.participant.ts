@@ -6,7 +6,7 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 
 type ReadCatalog = Pick<
   PrismaService,
-  "contactCustomField" | "customerBranch" | "customerDepartment" | "contactProfile" | "tag"
+  "contactCustomField" | "customerDepartment" | "contactProfile" | "tag"
 >;
 export async function readChatContactFilterCatalog(db: ReadCatalog, current: AuthenticatedUser) {
   if (
@@ -20,19 +20,7 @@ export async function readChatContactFilterCatalog(db: ReadCatalog, current: Aut
   const contacts = permissions.includes("contacts.read");
   const tags = permissions.includes("chat.tags.read") || permissions.includes("contacts.update");
   const tenantId = current.tenantId;
-  const [branches, departments, profiles, labels, additional] = await Promise.all([
-    contacts
-      ? db.customerBranch.findMany({
-          where: {
-            tenantId,
-            archivedAt: null,
-            status: "ACTIVE",
-            customer: { tenantId, archivedAt: null },
-          },
-          select: { id: true, name: true, customer: { select: { name: true } } },
-          orderBy: { name: "asc" },
-        })
-      : [],
+  const [departments, profiles, labels, additional] = await Promise.all([
     contacts
       ? db.customerDepartment.findMany({
           where: {
@@ -80,12 +68,6 @@ export async function readChatContactFilterCatalog(db: ReadCatalog, current: Aut
       options: options(departments),
     },
     {
-      id: "customerBranch",
-      label: "Filial do Cliente",
-      available: contacts,
-      options: options(branches),
-    },
-    {
       id: "contactProfile",
       label: "Perfil do Contato",
       available: contacts,
@@ -117,7 +99,10 @@ export function parseContactListFilters(serialized?: string): Array<[string, unk
     Object.keys(values).length > 64
   )
     throw new BadRequestException("Filtros de contato inválidos.");
-  return Object.entries(values);
+  const entries = Object.entries(values);
+  if (entries.some(([id]) => id === "customerBranch"))
+    throw new BadRequestException("O filtro Filial do Contato foi removido. Atualize os filtros.");
+  return entries;
 }
 export async function authorizedContactPredicate(
   db: CatalogDatabase,
@@ -137,7 +122,6 @@ export async function authorizedContactPredicate(
         "Um filtro de contato não está mais disponível. Atualize os filtros.",
       );
     if (id === "contactDepartment") conditions.push({ customerDepartmentId: value });
-    else if (id === "customerBranch") conditions.push({ customerBranchId: value });
     else if (id === "contactProfile") conditions.push({ contactProfileId: value });
     else if (id === "tags")
       conditions.push({

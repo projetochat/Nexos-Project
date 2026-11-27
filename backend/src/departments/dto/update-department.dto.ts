@@ -31,14 +31,8 @@ export class UpdateDepartmentDto {
 
   @IsOptional()
   @IsString()
-  @IsIn(DEPARTMENT_ICONS)
+  @MaxLength(80)
   icon?: string;
-
-  @IsOptional()
-  @IsArray()
-  @ArrayUnique()
-  @IsUUID("4", { each: true })
-  connectionIds?: string[];
 
   @IsOptional()
   @IsBoolean()

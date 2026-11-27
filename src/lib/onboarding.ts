@@ -71,11 +71,7 @@ export function hasActiveDepartmentConnection(
       )
       .map((connection) => connection.id),
   );
-  return departments.some(
-    (department) =>
-      department.active !== false &&
-      department.connectionIds.some((connectionId) => connectedIds.has(connectionId)),
-  );
+  return connectedIds.size > 0 && departments.some((department) => department.active !== false);
 }
 
 export function onboardingRoleColorClass(role: Pick<ApiRole, "key" | "name">) {
@@ -97,20 +93,11 @@ export function onboardingAdministratorRole(roles: ApiRole[]) {
   );
 }
 
-export function onboardingFavoriteDepartmentId(roles: ApiRole[]) {
-  const metadata = onboardingAdministratorRole(roles)?.metadata;
-  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
-  const favorite = (metadata as { onboardingFavoriteDepartmentId?: unknown })
-    .onboardingFavoriteDepartmentId;
-  return typeof favorite === "string" && favorite ? favorite : null;
-}
-
 export function buildOnboardingRoleScopeMetadata(
   connections: Array<{
     id: string;
     departments: Array<{ id: string }>;
   }>,
-  favoriteDepartmentId: string | null,
 ) {
   const chatScopes = connections.flatMap((connection) => {
     const departmentIds = [...new Set(connection.departments.map((department) => department.id))];
@@ -119,15 +106,13 @@ export function buildOnboardingRoleScopeMetadata(
       {
         connectionId: connection.id,
         departmentIds,
-        favoriteDepartmentId:
-          favoriteDepartmentId && departmentIds.includes(favoriteDepartmentId)
-            ? favoriteDepartmentId
-            : null,
+        favoriteDepartmentId: null,
       },
     ];
   });
   return {
-    onboardingDefaultsVersion: 1,
+    onboardingDefaultsVersion: 2,
+    controlDepartmentsByInstance: false,
     connectionIds: chatScopes.map((scope) => scope.connectionId),
     departmentIds: [...new Set(chatScopes.flatMap((scope) => scope.departmentIds))],
     chatScopes,

@@ -1,3 +1,7 @@
+import {
+  ExternalMessageIdentityPendingError,
+  findExternalMessage,
+} from "./external-message-identity";
 import { BotFlowRuntime } from "../bot-flows/bot-flow-runtime.service";
 import { loadCustomerTemplateFields } from "./customer-template-fields";
 import { applyConversationRouting } from "../conversations/conversation-routing-runtime";
@@ -100,7 +104,7 @@ export class MessagingInboundService {
       if (connection.serviceEnabled === false) throw new MessagingServicePausedError();
       // Persisted duplicates need no writes in admission; media acquires its own identity lock.
       if (!options.requireMediaReady && event.media) {
-        const persisted = await tx.message.findFirst({
+        const persisted = await findExternalMessage(tx, event, {
           where: this.duplicateWhere(event, connection),
         });
         if (persisted) return { message: persisted, duplicate: true };
@@ -114,7 +118,7 @@ export class MessagingInboundService {
         : null;
 
       const duplicateWhere = this.duplicateWhere(event, connection);
-      const duplicate = await tx.message.findFirst({
+      const duplicate = await findExternalMessage(tx, event, {
         where: duplicateWhere,
       });
       if (duplicate) {
@@ -249,13 +253,16 @@ export class MessagingInboundService {
       const createdConversation = conversationResult.created;
       const preview = event.content ?? mediaPreview(event.type);
       const quoted = event.quotedProviderMessageId
-        ? await tx.message.findFirst({
+        ? await findExternalMessage(tx, event, {
             where: {
               tenantId: event.tenantId,
               connectionId: event.connectionId,
               providerMessageId: event.quotedProviderMessageId,
             },
             select: { id: true },
+          }).catch((error) => {
+            if (error instanceof ExternalMessageIdentityPendingError) return null;
+            throw error;
           })
         : null;
       if (isGroup && event.participantExternalId) {
@@ -297,6 +304,7 @@ export class MessagingInboundService {
               event: "messaging.media.inbound_download_failed",
               tenantId: event.tenantId,
               connectionId: event.connectionId,
+              externalIdentityOrigin: event.providerOriginConnectionId ?? event.connectionId,
               externalMessageId: event.externalMessageId,
               error: error instanceof Error ? error.message : "download failed",
             });
@@ -376,6 +384,7 @@ export class MessagingInboundService {
                   ...(event.linkPreview ? { linkPreview: event.linkPreview } : {}),
                 }
               : undefined,
+          externalIdentityOrigin: event.providerOriginConnectionId ?? event.connectionId,
           externalMessageId: event.externalMessageId,
           providerMessageId: event.externalMessageId,
           providerChatId: event.externalChatId,
@@ -887,7 +896,7 @@ export class MessagingInboundService {
   }
 
   async processEdit(event: MessageEditEvent, options: { preserveLatestPreview?: boolean } = {}) {
-    const message = await this.prisma.message.findFirst({
+    const message = await findExternalMessage(this.prisma, event, {
       where: {
         tenantId: event.tenantId,
         connectionId: event.connectionId,
@@ -1002,7 +1011,7 @@ export class MessagingInboundService {
   }
 
   async processDeletion(event: MessageDeletionEvent) {
-    const message = await this.prisma.message.findFirst({
+    const message = await findExternalMessage(this.prisma, event, {
       where: {
         tenantId: event.tenantId,
         connectionId: event.connectionId,
@@ -1109,7 +1118,11 @@ export class MessagingInboundService {
           conversationType: ConversationType.GROUP,
           archivedAt: null,
         },
-        orderBy: { updatedAt: "desc" },
+        orderBy: [
+          { lastMessageAt: { sort: "desc", nulls: "last" } },
+          { createdAt: "desc" },
+          { id: "asc" },
+        ],
       });
       if (existing) {
         if (groupDisplayName && existing.groupName === "Grupo WhatsApp") {
@@ -1151,7 +1164,11 @@ export class MessagingInboundService {
         archivedAt: null,
         ...(historical ? {} : { status: { not: ConversationStatus.FECHADA } }),
       },
-      orderBy: { updatedAt: "desc" },
+      orderBy: [
+        { lastMessageAt: { sort: "desc", nulls: "last" } },
+        { createdAt: "desc" },
+        { id: "asc" },
+      ],
     });
     if (existing) return { conversation: existing, created: false };
 
@@ -1208,7 +1225,11 @@ export class MessagingInboundService {
         if (!input.connectionId) return false;
         const scope = roleChatScopes(role).find((item) => item.connectionId === input.connectionId);
         if (!scope) return false;
-        return input.departmentId === null || scope.departmentIds.includes(input.departmentId);
+        return (
+          input.departmentId === null ||
+          scope.allDepartments === true ||
+          scope.departmentIds.includes(input.departmentId)
+        );
       })
       .slice(0, 50);
     const uniqueRecipients = [...new Set(recipients.map((item) => item.id))];

@@ -1,3 +1,4 @@
+import { ConnectionMigrationMedia } from "./connection-migration-media";
 import {
   detachCampaignMessages,
   deleteConnectionCampaignRecipients,
@@ -147,7 +148,7 @@ export class MessagingConnectionsService {
     const connection = await this.findTenantConnection(id, current.tenantId);
     return this.prisma.messagingHistoryImport.findMany({
       where: { tenantId: connection.tenantId, connectionId: connection.id },
-      orderBy: { kind: "asc" },
+      orderBy: [{ isCurrent: "desc" }, { kind: "asc" }, { createdAt: "desc" }],
     });
   }
 
@@ -796,21 +797,8 @@ export class MessagingConnectionsService {
 
   async update(id: string, dto: UpdateMessagingConnectionDto, current: AuthenticatedUser) {
     const connection = await this.findTenantConnection(id, current.tenantId);
-    this.assertNotRemovalPending(connection);
     if (connection.archivedAt || connection.status === MessagingConnectionStatus.REMOVED) {
       throw new BadRequestException("Connection removida não pode ser editada.");
-    }
-    const hasWhatsAppNumber = Boolean(connection.ownerPhoneNormalized);
-    const canEdit =
-      hasWhatsAppNumber &&
-      (connection.status === MessagingConnectionStatus.CONNECTED ||
-        connection.status === MessagingConnectionStatus.DISCONNECTED);
-    if (!canEdit) {
-      throw new BadRequestException(
-        hasWhatsAppNumber
-          ? "Esta instância não está disponível para edição."
-          : "Conecte a instância ao WhatsApp para cadastrar o número antes de editá-la.",
-      );
     }
     const displayName = dto.name?.trim();
     if (dto.name !== undefined) {
@@ -1025,8 +1013,13 @@ export class MessagingConnectionsService {
     return this.evolution.health();
   }
 
-  async remove(id: string, current: AuthenticatedUser) {
+  async remove(id: string, current: AuthenticatedUser, migrationSourceOnly = false) {
     const connection = await this.findTenantConnection(id, current.tenantId);
+    if (migrationSourceOnly && connection.serviceEnabled !== false) {
+      throw new ConflictException(
+        "A origem foi reativada após a migração. Ela foi preservada; revise antes de excluir.",
+      );
+    }
     const references = await this.connectionReferenceCounts(connection.tenantId, connection.id);
     const baseLog = {
       event: "messaging.connection.remove",
@@ -1037,8 +1030,11 @@ export class MessagingConnectionsService {
       references,
     };
     if (
-      connection.providerType !== MessagingProviderType.EVOLUTION ||
-      (!connection.externalReference && connection.status !== MessagingConnectionStatus.REMOVED)
+      (connection.providerType !== MessagingProviderType.EVOLUTION &&
+        !(migrationSourceOnly && connection.providerType === MessagingProviderType.META_CLOUD)) ||
+      (!connection.externalReference &&
+        connection.providerType === MessagingProviderType.EVOLUTION &&
+        connection.status !== MessagingConnectionStatus.REMOVED)
     ) {
       throw new BadRequestException("Connection não é Evolution.");
     }
@@ -1079,42 +1075,47 @@ export class MessagingConnectionsService {
       instanceExisted: false,
       idempotent: true,
     };
-    try {
-      if (!legacyRemoved && connection.externalReference) {
-        providerDelete = await this.deleteEvolutionInstanceForRemoval(
-          connection.externalReference,
-          baseLog,
-        );
-      }
-    } catch (error) {
-      if (!removalAlreadyPending) {
-        await this.prisma.messagingConnection
-          .updateMany({
-            where: {
-              id: connection.id,
-              tenantId: current.tenantId,
-              archivedAt: null,
-              status: MessagingConnectionStatus.ERROR,
-              serviceEnabled: false,
-              externalReference: connection.externalReference,
-            },
-            data: {
-              status: previousStatus,
-              serviceEnabled: previousServiceEnabled,
-            },
-          })
-          .catch((restoreError) => {
-            this.logger.error({
-              ...baseLog,
-              event: "messaging.connection.remove_restore_failed",
-              error: sanitizeEnsureError(restoreError),
+    const deleteProvider = async () => {
+      try {
+        if (
+          !legacyRemoved &&
+          connection.providerType === MessagingProviderType.EVOLUTION &&
+          connection.externalReference
+        ) {
+          providerDelete = await this.deleteEvolutionInstanceForRemoval(
+            connection.externalReference,
+            baseLog,
+          );
+        }
+      } catch (error) {
+        if (!removalAlreadyPending && !migrationSourceOnly) {
+          await this.prisma.messagingConnection
+            .updateMany({
+              where: {
+                id: connection.id,
+                tenantId: current.tenantId,
+                archivedAt: null,
+                status: MessagingConnectionStatus.ERROR,
+                serviceEnabled: false,
+                externalReference: connection.externalReference,
+              },
+              data: {
+                status: previousStatus,
+                serviceEnabled: previousServiceEnabled,
+              },
+            })
+            .catch((restoreError) => {
+              this.logger.error({
+                ...baseLog,
+                event: "messaging.connection.remove_restore_failed",
+                error: sanitizeEnsureError(restoreError),
+              });
             });
-          });
+        }
+        throw error;
       }
-      throw error;
-    }
-
-    const finalized = await this.prisma.$transaction(async (tx) =>
+    };
+    const finalize = (tx: Prisma.TransactionClient) =>
       this.purgeConnectionData(
         tx,
         connection.tenantId,
@@ -1122,8 +1123,76 @@ export class MessagingConnectionsService {
         connection.externalReference,
         current.membershipId,
         legacyRemoved,
-      ),
-    );
+        migrationSourceOnly,
+      );
+    let finalized: Awaited<ReturnType<typeof finalize>>;
+    if (migrationSourceOnly) {
+      finalized = await this.prisma.$transaction(
+        async (tx) => {
+          const locked = await tx.$queryRaw<
+            Array<{ serviceEnabled: boolean; externalReference: string | null }>
+          >(
+            Prisma.sql`SELECT "serviceEnabled","externalReference" FROM public.messaging_connections WHERE "tenantId"=${current.tenantId} AND id=${id} FOR UPDATE`,
+          );
+          if (
+            !locked[0] ||
+            locked[0].serviceEnabled ||
+            locked[0].externalReference !== connection.externalReference
+          )
+            throw new ConflictException(
+              "A origem foi alterada antes da exclusão. Ela foi preservada.",
+            );
+          if (await this.migrationSourceHasRecords(tx, current.tenantId, id))
+            throw new ConflictException(
+              "A origem recebeu novos registros. Eles foram preservados.",
+            );
+          const refs = await this.migrationReferenceState(current, id, tx);
+          if (Object.values(refs.remaining).some((value) => value > 0))
+            throw new ConflictException("A origem recebeu novos vínculos. Eles foram preservados.");
+          // Second verification after logout, under the same barrier used by retention.
+          await new ConnectionMigrationMedia(
+            this.prisma,
+            this.evolution,
+            this.mediaStorage,
+          ).preserve(connection, refs.messageIds);
+          // Disconnect only after all records and bytes are safe at the destination.
+          if (
+            connection.providerType === MessagingProviderType.EVOLUTION &&
+            connection.externalReference &&
+            connection.status !== MessagingConnectionStatus.DISCONNECTED &&
+            connection.status !== MessagingConnectionStatus.REMOVED
+          ) {
+            try {
+              await this.evolution.logout(connection.externalReference);
+              const state = await this.evolution.connectionState(connection.externalReference);
+              if (
+                translateEvolutionState(state.instance?.state ?? state.instance?.status) !==
+                MessagingConnectionStatus.DISCONNECTED
+              )
+                throw new ServiceUnavailableException(
+                  "A desconexão da origem ainda não foi confirmada. A exclusão será tentada novamente.",
+                );
+            } catch (error) {
+              if (!isProviderNotFound(error)) throw error;
+            }
+          }
+          if (connection.providerType === MessagingProviderType.META_CLOUD)
+            await tx.$executeRaw(
+              Prisma.sql`UPDATE trixus_meta_cloud.bindings SET verified_at=NULL,revision=revision+1 WHERE tenant_id=${current.tenantId} AND connection_id=${id}`,
+            );
+          await tx.messagingConnection.updateMany({
+            where: { id: id, tenantId: current.tenantId, serviceEnabled: false },
+            data: { status: MessagingConnectionStatus.DISCONNECTED },
+          });
+          await deleteProvider();
+          return finalize(tx);
+        },
+        { maxWait: 5000, timeout: 120000 },
+      );
+    } else {
+      await deleteProvider();
+      finalized = await this.prisma.$transaction(finalize);
+    }
     const mediaCleanup = await this.cleanupConnectionMedia(
       finalized.mediaCleanupEventId,
       finalized.mediaStorageKeys,
@@ -1332,7 +1401,27 @@ export class MessagingConnectionsService {
     externalReference: string | null,
     actorMembershipId: string,
     legacyRemoved: boolean,
+    migrationSourceOnly = false,
   ) {
+    if (migrationSourceOnly) {
+      await tx.$queryRaw(
+        Prisma.sql`SELECT id FROM public.messaging_connections WHERE "tenantId"=${tenantId} AND id=${connectionId} FOR UPDATE`,
+      );
+      const referenceState = await this.migrationReferenceState(
+        { tenantId, membershipId: actorMembershipId } as AuthenticatedUser,
+        connectionId,
+        tx,
+      );
+      if (Object.values(referenceState.remaining).some((count) => count > 0))
+        throw new ConflictException(
+          "A origem recebeu novos vínculos operacionais. Ela foi preservada.",
+        );
+      if (await this.migrationSourceHasRecords(tx, tenantId, connectionId)) {
+        throw new ConflictException(
+          "A origem recebeu novos registros após a migração. Eles foram preservados; revise antes de excluir.",
+        );
+      }
+    }
     const state = await this.assertConnectionPurgeAvailable(tx, tenantId, connectionId);
     if (state.messageIds.length) {
       await detachCampaignMessages(tx, tenantId, state.messageIds);
@@ -1395,9 +1484,11 @@ export class MessagingConnectionsService {
       where: {
         tenantId,
         id: connectionId,
-        ...(legacyRemoved
-          ? {}
-          : { status: MessagingConnectionStatus.ERROR, serviceEnabled: false }),
+        ...(migrationSourceOnly
+          ? { serviceEnabled: false, externalReference }
+          : legacyRemoved
+            ? {}
+            : { status: MessagingConnectionStatus.ERROR, serviceEnabled: false }),
       },
     });
     if (deletedConnection.count !== 1) {
@@ -1450,12 +1541,29 @@ export class MessagingConnectionsService {
   }
 
   async findByEvolutionInstance(instanceName: string) {
-    return this.prisma.messagingConnection.findFirst({
+    const direct = await this.prisma.messagingConnection.findFirst({
+      where: { providerType: MessagingProviderType.EVOLUTION, externalReference: instanceName },
+    });
+    if (direct?.serviceEnabled !== false && direct?.archivedAt == null && direct) return direct;
+    const origins = await this.prisma.messageExternalOrigin.findMany({
       where: {
         providerType: MessagingProviderType.EVOLUTION,
         externalReference: instanceName,
+        NOT: { originId: { startsWith: "legacy:" } },
+      },
+      take: 2,
+    });
+    if (origins.length !== 1) return direct;
+    const origin = origins[0];
+    const destination = await this.prisma.messagingConnection.findFirst({
+      where: {
+        id: origin.currentConnectionId,
+        tenantId: origin.tenantId,
+        archivedAt: null,
+        serviceEnabled: true,
       },
     });
+    return destination ? { ...destination, providerOriginConnectionId: origin.originId } : direct;
   }
 
   async ensureWebhookConfigured(instanceName: string) {
@@ -1852,7 +1960,43 @@ export class MessagingConnectionsService {
           const rows = await tx.$queryRaw<Array<{ result: unknown }>>(
             Prisma.sql`SELECT public.plan_connection_migration(${current.tenantId},${current.membershipId},${sourceId},${destinationId}) AS result`,
           );
-          return rows[0].result;
+          const preview = rows[0].result as {
+            counts: Record<string, number>;
+            [key: string]: unknown;
+          };
+          const [ongoingConversations, closedConversations, groupRows, botRows] = await Promise.all(
+            [
+              tx.conversation.count({
+                where: {
+                  tenantId: current.tenantId,
+                  connectionId: sourceId,
+                  status: { not: "FECHADA" },
+                },
+              }),
+              tx.conversation.count({
+                where: { tenantId: current.tenantId, connectionId: sourceId, status: "FECHADA" },
+              }),
+              tx.$queryRaw<Array<{ count: number }>>(
+                Prisma.sql`SELECT count(DISTINCT coalesce("externalChatId", id))::int AS count FROM public.conversations WHERE "tenantId"=${current.tenantId} AND "connectionId"=${sourceId} AND "conversationType"='GROUP' AND "archivedAt" IS NULL`,
+              ),
+              tx.$queryRaw<Array<{ count: number }>>(
+                Prisma.sql`SELECT count(DISTINCT r.flow_id)::int AS count FROM trixus_chat_bot.bindings b JOIN trixus_chat_bot.releases r ON r.tenant_id=b.tenant_id AND r.id=b.release_id WHERE b.tenant_id=${current.tenantId} AND b.connection_id=${sourceId}`,
+              ),
+            ],
+          );
+          return {
+            ...preview,
+            counts: {
+              contacts: preview.counts.contacts ?? 0,
+              groups: groupRows[0]?.count ?? 0,
+              botFlows: botRows[0]?.count ?? 0,
+              ongoingConversations,
+              closedConversations,
+              tasks: (preview.counts.tasks ?? 0) + (preview.counts.schedules ?? 0),
+              campaigns: preview.counts.campaigns ?? 0,
+              accessProfiles: preview.counts.accessProfiles ?? 0,
+            },
+          };
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
@@ -1901,66 +2045,106 @@ export class MessagingConnectionsService {
     });
     if (!source) return { ...result, sourceDeleted: true };
 
-    // Never let the follow-up purge remove data that the migration did not move.
-    const [
-      conversations,
-      messages,
-      campaigns,
-      campaignRecipients,
-      schedules,
-      notifications,
-      imports,
-    ] = await Promise.all([
-      this.prisma.conversation.count({
-        where: { tenantId: current.tenantId, connectionId: sourceId },
-      }),
-      this.prisma.message.count({ where: { tenantId: current.tenantId, connectionId: sourceId } }),
-      this.prisma.campaign.count({ where: { tenantId: current.tenantId, connectionId: sourceId } }),
-      this.prisma.campaignRecipient.count({
-        where: { tenantId: current.tenantId, campaign: { connectionId: sourceId } },
-      }),
-      this.prisma.schedule.count({ where: { tenantId: current.tenantId, connectionId: sourceId } }),
-      this.prisma.notification.count({
-        where: { tenantId: current.tenantId, connectionId: sourceId },
-      }),
-      this.prisma.messagingHistoryImport.count({
-        where: { tenantId: current.tenantId, connectionId: sourceId },
-      }),
-    ]);
-    const remaining = {
-      conversations,
-      messages,
-      campaigns,
-      campaignRecipients,
-      schedules,
-      notifications,
-      imports,
-    };
-    if (Object.values(remaining).some((count) => count > 0))
-      return {
-        ...result,
-        sourceDeleted: false,
-        sourceDeletionError:
-          "A migração terminou, mas ainda há registros vinculados à origem. Eles foram preservados; confira a migração antes de excluir.",
-      };
-
-    try {
-      await this.remove(sourceId, current);
-      return { ...result, sourceDeleted: true };
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : "falha não identificada";
-      this.logger.warn({
-        event: "messaging.connection.migration_source_delete_failed",
-        tenantId: current.tenantId,
-        sourceId,
-        reason: sanitizeEnsureError(error),
-      });
-      return {
-        ...result,
-        sourceDeleted: false,
-        sourceDeletionError: `A migração terminou, mas a exclusão da origem falhou: ${reason}`,
-      };
+    // Retry only the idempotent deletion, never the completed migration.
+    for (let attempt = 0; attempt < 6; attempt++) {
+      if (await this.migrationSourceHasRecords(this.prisma, current.tenantId, sourceId)) {
+        return {
+          ...result,
+          sourceDeleted: false,
+          sourceDeletionError:
+            "A origem ainda possui registros vinculados. Eles foram preservados; revise antes de excluir.",
+        };
+      }
+      try {
+        const referenceState = await this.migrationReferenceState(current, sourceId);
+        if (Object.values(referenceState.remaining).some((count) => count > 0))
+          throw new ConflictException(
+            "A origem ainda possui vínculos operacionais. Ela foi preservada para conferência.",
+          );
+        const origin = await this.findTenantConnection(sourceId, current.tenantId);
+        const mediaPreservation = await new ConnectionMigrationMedia(
+          this.prisma,
+          this.evolution,
+          this.mediaStorage,
+        ).preserve(origin, referenceState.messageIds);
+        await this.remove(sourceId, current, true);
+        return {
+          ...result,
+          sourceDeleted: true,
+          unavailableHistoricalMediaCount: mediaPreservation.unavailableMediaIds.length,
+        };
+      } catch (error) {
+        const stillExists = await this.prisma.messagingConnection.findFirst({
+          where: { tenantId: current.tenantId, id: sourceId },
+          select: { id: true },
+        });
+        if (!stillExists) return { ...result, sourceDeleted: true };
+        const reason = error instanceof Error ? error.message : "falha não identificada";
+        const transient =
+          error instanceof ServiceUnavailableException ||
+          (error instanceof MessagingProviderError && error.retryable) ||
+          (error instanceof ConflictException &&
+            /conexão foi alterada durante|conexão foi alterada durante a remoção/i.test(reason)) ||
+          ["P2034", "40001", "40P01"].includes(String((error as { code?: string })?.code));
+        if (transient && attempt < 5) {
+          await new Promise((resolve) => setTimeout(resolve, [100, 250, 500, 1000, 2000][attempt]));
+          continue;
+        }
+        this.logger.warn({
+          event: "messaging.connection.migration_source_delete_failed",
+          tenantId: current.tenantId,
+          sourceId,
+          reason: sanitizeEnsureError(error),
+        });
+        return { ...result, sourceDeleted: false, sourceDeletionError: reason };
+      }
     }
+    return {
+      ...result,
+      sourceDeleted: false,
+      sourceDeletionError: "A exclusão não foi confirmada. A origem foi preservada.",
+    };
+  }
+
+  private async migrationReferenceState(
+    current: AuthenticatedUser,
+    sourceId: string,
+    tx: Prisma.TransactionClient = this.prisma,
+  ) {
+    const rows = await tx.$queryRaw<
+      Array<{
+        result: {
+          destinationId: string | null;
+          messageIds: string[];
+          remaining: Record<string, number>;
+        };
+      }>
+    >(
+      Prisma.sql`SELECT public.connection_migration_remaining(${current.tenantId},${current.membershipId},${sourceId}) AS result`,
+    );
+    const value = rows[0]?.result;
+    if (!value || !Array.isArray(value.messageIds) || !value.remaining)
+      throw new ConflictException(
+        "Não foi possível confirmar todos os vínculos da origem. Nenhum dado foi excluído.",
+      );
+    return value;
+  }
+
+  private async migrationSourceHasRecords(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    connectionId: string,
+  ) {
+    const counts = await Promise.all([
+      tx.conversation.count({ where: { tenantId, connectionId } }),
+      tx.message.count({ where: { tenantId, connectionId } }),
+      tx.campaign.count({ where: { tenantId, connectionId } }),
+      tx.campaignRecipient.count({ where: { tenantId, campaign: { connectionId } } }),
+      tx.schedule.count({ where: { tenantId, connectionId } }),
+      tx.notification.count({ where: { tenantId, connectionId } }),
+      tx.messagingHistoryImport.count({ where: { tenantId, connectionId } }),
+    ]);
+    return counts.some((count) => count > 0);
   }
 
   private rethrowMigrationError(error: unknown): never {
@@ -2332,7 +2516,9 @@ function isProviderNotFound(error: unknown) {
       error.httpStatus === 404 ||
       (!error.retryable &&
         error.code === MessagingErrorCode.PROVIDER_UNAVAILABLE &&
-        error.message.toLowerCase().includes("not found"))
+        (error.httpStatus == null || [400, 404].includes(error.httpStatus)) &&
+        (/\binstance\b.*\b(?:does not exist|not found)\b/i.test(error.message) ||
+          /^instance not found[.!]?$/i.test(error.message.trim())))
     );
   }
   return false;

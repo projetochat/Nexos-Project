@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { canAccessCentralRoute, hasCentralAccess } from "./central-module";
 import { sharedRegistrationSourcePath } from "./registration-route-paths";
 export type RegistrationModule = "chat" | "tickets" | "subscriptions" | "telemetry";
@@ -208,7 +209,10 @@ export function registrationGroups(
               ((!group.module || modules[group.module] === true) &&
                 entry.permissions.every((permission) => granted.has(permission)))) &&
             (!term ||
-              normalize(`${group.title} ${entry.title} ${entry.description}`).includes(term)),
+              searchTextMatches(
+                normalize(`${group.title} ${entry.title} ${entry.description}`),
+                term,
+              )),
         )
         .map((entry) =>
           entry.to === "/cadastros/atendentes" && isChatOnlyTenant(modules, permissions)

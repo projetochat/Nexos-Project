@@ -89,7 +89,6 @@ import {
   isOnboardingConnectionConnected,
   isOnboardingInstanceNotFound,
   onboardingAdministratorRole,
-  onboardingFavoriteDepartmentId,
   onboardingRoleColorClass,
   onboardingScopeNeedsSync,
   onboardingStepAfterRefresh,
@@ -153,7 +152,9 @@ function hasOnboardingDefaults(metadata: unknown) {
     !!metadata &&
     typeof metadata === "object" &&
     !Array.isArray(metadata) &&
-    (metadata as { onboardingDefaultsVersion?: unknown }).onboardingDefaultsVersion === 1
+    [1, 2].includes(
+      (metadata as { onboardingDefaultsVersion?: number }).onboardingDefaultsVersion ?? 0,
+    )
   );
 }
 
@@ -1038,19 +1039,6 @@ function DepartmentsStep({
   const [bootstrapping, setBootstrapping] = React.useState(false);
   const [bootstrapError, setBootstrapError] = React.useState<string | null>(null);
   const bootstrapStarted = React.useRef(false);
-  const favoriteBootstrapStarted = React.useRef(false);
-  const favoriteDepartmentId = onboardingFavoriteDepartmentId(roles.data ?? []);
-  const favoriteMutation = useMutation({
-    mutationFn: ({ roleId, departmentId }: { roleId: string; departmentId: string }) =>
-      organizationApi.setRoleFavoriteDepartment(roleId, departmentId),
-    onSuccess: async (updatedRole) => {
-      queryClient.setQueryData<ApiRole[]>(ROLES_QUERY_KEY, (current) =>
-        (current ?? []).map((role) => (role.id === updatedRole.id ? updatedRole : role)),
-      );
-      await onServerChange();
-    },
-    onError: (error) => toast.error((error as Error).message),
-  });
   React.useEffect(() => {
     if (!connectionId && connections.data?.[0]) setConnectionId(connections.data[0].id);
   }, [connectionId, connections.data]);
@@ -1072,16 +1060,9 @@ function DepartmentsStep({
           const existing = (departments.data ?? []).find(
             (department) => normalized(department.name) === normalized(item.name),
           );
-          if (existing) {
-            if (!existing.connectionIds.includes(connectionId)) {
-              await organizationApi.updateDepartment(existing.id, {
-                connectionIds: [...existing.connectionIds, connectionId],
-              });
-            }
-            continue;
-          }
+          if (existing) continue;
           const { favorite: _favorite, ...department } = item;
-          await organizationApi.createDepartment({ ...department, connectionIds: [connectionId] });
+          await organizationApi.createDepartment(department);
         }
         await departments.refetch();
         await queryClient.invalidateQueries({ queryKey: ["trixus", "role-scope-options"] });
@@ -1090,9 +1071,7 @@ function DepartmentsStep({
         const refreshed = await departments.refetch();
         const ready = DEFAULT_DEPARTMENTS.every((item) =>
           (refreshed.data ?? []).some(
-            (department) =>
-              normalized(department.name) === normalized(item.name) &&
-              department.connectionIds.includes(connectionId),
+            (department) => normalized(department.name) === normalized(item.name),
           ),
         );
         if (!ready) {
@@ -1114,51 +1093,6 @@ function DepartmentsStep({
     onServerChange,
     queryClient,
   ]);
-  React.useEffect(() => {
-    if (
-      favoriteDepartmentId ||
-      bootstrapError ||
-      favoriteBootstrapStarted.current ||
-      departments.isPending ||
-      roles.isPending ||
-      bootstrapping ||
-      favoriteMutation.isPending
-    )
-      return;
-    const available = (departments.data ?? []).filter(
-      (department) => department.active && department.connectionIds.length > 0,
-    );
-    if (
-      bootstrapDefaults &&
-      !DEFAULT_DEPARTMENTS.every((item) =>
-        available.some((department) => normalized(department.name) === normalized(item.name)),
-      )
-    )
-      return;
-    const administrator = onboardingAdministratorRole(roles.data ?? []);
-    const preferred =
-      available.find((department) => normalized(department.name) === "atendimento") ?? available[0];
-    if (!administrator || !preferred) return;
-    favoriteBootstrapStarted.current = true;
-    void favoriteMutation
-      .mutateAsync({ roleId: administrator.id, departmentId: preferred.id })
-      .catch((error) => {
-        favoriteBootstrapStarted.current = false;
-        setBootstrapError(
-          `${apiErrorMessageWithRequestId(error)} Atualize a página para tentar novamente.`,
-        );
-      });
-  }, [
-    bootstrapDefaults,
-    bootstrapError,
-    bootstrapping,
-    departments.data,
-    departments.isPending,
-    favoriteDepartmentId,
-    favoriteMutation,
-    roles.data,
-    roles.isPending,
-  ]);
   const saveOfficial = useMutation({
     mutationFn: ({ id, data }: { id?: string; data: DepartamentoFormData }) =>
       id
@@ -1168,7 +1102,6 @@ function DepartmentsStep({
             description: data.description,
             color: data.color,
             icon: data.icon,
-            connectionIds: data.connectionIds,
             inactivityClosureEnabled: data.inactivityClosureEnabled,
             inactivityTimeoutMinutes: data.inactivityTimeoutMinutes,
             inactivityClosureMessage: data.inactivityClosureMessage,
@@ -1197,8 +1130,6 @@ function DepartmentsStep({
         roles.isError ||
         bootstrapping ||
         saveOfficial.isPending ||
-        favoriteMutation.isPending ||
-        !favoriteDepartmentId ||
         !!bootstrapError ||
         missingRequiredConnection,
     );
@@ -1218,8 +1149,6 @@ function DepartmentsStep({
     roles.isError,
     roles.isPending,
     saveOfficial.isPending,
-    favoriteMutation.isPending,
-    favoriteDepartmentId,
   ]);
   return (
     <CatalogStep
@@ -1229,7 +1158,7 @@ function DepartmentsStep({
       form={
         <div className="flex items-center justify-between gap-4">
           <p className="text-sm text-muted-foreground">
-            Defina nome, cor, ícone e instâncias vinculadas no formulário oficial.
+            Defina nome, cor e ícone no formulário oficial.
           </p>
           <Button onClick={() => setCreating(true)}>
             <Plus className="h-4 w-4" /> Novo departamento
@@ -1249,34 +1178,6 @@ function DepartmentsStep({
               <DepartmentIcon icon={item.icon} />
             </span>
           }
-          action={
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-pressed={favoriteDepartmentId === item.id}
-              aria-label={
-                favoriteDepartmentId === item.id
-                  ? `${item.name} é o departamento favorito`
-                  : `Definir ${item.name} como departamento favorito`
-              }
-              title={
-                favoriteDepartmentId === item.id ? "Departamento favorito" : "Definir como favorito"
-              }
-              disabled={
-                favoriteMutation.isPending || !onboardingAdministratorRole(roles.data ?? [])
-              }
-              onClick={() => {
-                const administrator = onboardingAdministratorRole(roles.data ?? []);
-                if (!administrator || favoriteDepartmentId === item.id) return;
-                favoriteMutation.mutate({ roleId: administrator.id, departmentId: item.id });
-              }}
-            >
-              <Star
-                className={`h-5 w-5 ${favoriteDepartmentId === item.id ? "fill-amber-400 text-amber-400" : "text-slate-300"}`}
-              />
-            </Button>
-          }
           onEdit={() => setEditing(item)}
           onDelete={() => setDeleting(item)}
         />
@@ -1288,7 +1189,6 @@ function DepartmentsStep({
               open={creating}
               onClose={() => setCreating(false)}
               departments={departments.data ?? []}
-              connections={connections.data ?? []}
               onSubmit={(data) => saveOfficial.mutate({ data })}
             />
             <OfficialDepartmentForm
@@ -1296,7 +1196,6 @@ function DepartmentsStep({
               onClose={() => setEditing(null)}
               initial={editing ?? undefined}
               departments={departments.data ?? []}
-              connections={connections.data ?? []}
               onSubmit={(data) => editing && saveOfficial.mutate({ id: editing.id, data })}
             />
           </React.Suspense>
@@ -1318,7 +1217,6 @@ function DepartmentsStep({
               setDeleting(null);
               void (async () => {
                 await departments.refetch();
-                favoriteBootstrapStarted.current = false;
                 await roles.refetch();
                 await queryClient.invalidateQueries({
                   queryKey: ["trixus", "role-scope-options"],
@@ -1370,17 +1268,7 @@ function RolesStep({
     bootstrapStarted.current = true;
     setBootstrapping(true);
     setBootstrapError(null);
-    const favoriteDepartmentId =
-      scopeOptions.data.departments.find(
-        (department) => normalized(department.name) === "atendimento",
-      )?.id ??
-      departmentIds[0] ??
-      null;
-    const persistedFavoriteDepartmentId = onboardingFavoriteDepartmentId(roles.data ?? []);
-    const metadata = buildOnboardingRoleScopeMetadata(
-      scopeOptions.data.connections,
-      persistedFavoriteDepartmentId ?? favoriteDepartmentId,
-    );
+    const metadata = buildOnboardingRoleScopeMetadata(scopeOptions.data.connections);
     void (async () => {
       try {
         const currentRoles = roles.data ?? [];
@@ -1395,35 +1283,6 @@ function RolesStep({
             permissionIds: [...ATTENDANT_DEFAULT_PERMISSIONS],
             metadata,
           });
-        } else if (attendant && bootstrapDefaults && !hasOnboardingDefaults(attendant.metadata)) {
-          await organizationApi.updateRole(attendant.id, {
-            name: "Atendente",
-            description: attendant.description || "Operacionais do chat",
-            permissionIds: [...ATTENDANT_DEFAULT_PERMISSIONS],
-            metadata: {
-              ...(attendant.metadata &&
-              typeof attendant.metadata === "object" &&
-              !Array.isArray(attendant.metadata)
-                ? attendant.metadata
-                : {}),
-              ...metadata,
-            },
-          });
-        } else if (
-          attendant &&
-          hasOnboardingDefaults(attendant.metadata) &&
-          onboardingScopeNeedsSync(attendant.metadata, metadata)
-        ) {
-          await organizationApi.updateRole(attendant.id, {
-            metadata: {
-              ...(attendant.metadata &&
-              typeof attendant.metadata === "object" &&
-              !Array.isArray(attendant.metadata)
-                ? attendant.metadata
-                : {}),
-              ...metadata,
-            },
-          });
         }
         const supervisor = currentRoles.find(
           (role) => role.key === "supervisor" || normalized(role.name) === "supervisor",
@@ -1435,35 +1294,6 @@ function RolesStep({
             description: "Tudo do Módulo Chat",
             permissionIds: [...SUPERVISOR_DEFAULT_PERMISSIONS],
             metadata,
-          });
-        } else if (supervisor && bootstrapDefaults && !hasOnboardingDefaults(supervisor.metadata)) {
-          await organizationApi.updateRole(supervisor.id, {
-            name: "Supervisor",
-            description: supervisor.description || "Tudo do Módulo Chat",
-            permissionIds: [...SUPERVISOR_DEFAULT_PERMISSIONS],
-            metadata: {
-              ...(supervisor.metadata &&
-              typeof supervisor.metadata === "object" &&
-              !Array.isArray(supervisor.metadata)
-                ? supervisor.metadata
-                : {}),
-              ...metadata,
-            },
-          });
-        } else if (
-          supervisor &&
-          hasOnboardingDefaults(supervisor.metadata) &&
-          onboardingScopeNeedsSync(supervisor.metadata, metadata)
-        ) {
-          await organizationApi.updateRole(supervisor.id, {
-            metadata: {
-              ...(supervisor.metadata &&
-              typeof supervisor.metadata === "object" &&
-              !Array.isArray(supervisor.metadata)
-                ? supervisor.metadata
-                : {}),
-              ...metadata,
-            },
           });
         }
         await roles.refetch();
@@ -1511,6 +1341,7 @@ function RolesStep({
         departmentIds: data.departmentIds,
         connectionIds: data.connectionIds,
         chatScopes: data.chatScopes,
+        controlDepartmentsByInstance: data.controlDepartmentsByInstance,
         workSchedule: data.workSchedule,
         color: data.color,
         language: data.language,

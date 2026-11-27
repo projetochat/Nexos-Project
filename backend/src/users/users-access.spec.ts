@@ -18,7 +18,8 @@ describe("profile and company session enforcement", () => {
     "company",
     "updateCompany",
     "financial",
-    "updateAdministratorCredentials",
+    "myChatDepartmentPreferences",
+    "saveMyChatDepartmentPreferences",
   ] as const) {
     it(`revalidates membership on ${method}`, () => {
       const guards = [

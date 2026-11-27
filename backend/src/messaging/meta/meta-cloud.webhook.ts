@@ -30,6 +30,7 @@ function time(value: unknown) {
   return date;
 }
 export type MetaReaction = {
+  providerOriginConnectionId?: string;
   tenantId: string;
   connectionId: string;
   providerMessageId: string;
@@ -78,6 +79,7 @@ export function translateMetaWebhook(
           reactions.push({
             tenantId: binding.tenantId,
             connectionId: binding.connectionId,
+            providerOriginConnectionId: binding.connectionId,
             providerMessageId: text(reaction.message_id),
             providerReactionId: id,
             emoji: sanitizeReaction(
@@ -137,6 +139,7 @@ export function translateMetaWebhook(
           messages.push({
             tenantId: binding.tenantId,
             connectionId: binding.connectionId,
+            providerOriginConnectionId: binding.connectionId,
             externalMessageId: id,
             externalChatId: from,
             conversationType: "DIRECT",
@@ -182,6 +185,7 @@ export function translateMetaWebhook(
         messages.push({
           tenantId: binding.tenantId,
           connectionId: binding.connectionId,
+          providerOriginConnectionId: binding.connectionId,
           externalMessageId: id,
           externalChatId: from,
           conversationType: "DIRECT",
@@ -205,6 +209,7 @@ export function translateMetaWebhook(
         statuses.push({
           tenantId: binding.tenantId,
           connectionId: binding.connectionId,
+          providerOriginConnectionId: binding.connectionId,
           providerMessageId: text(s.id),
           status,
           occurredAt: time(s.timestamp),

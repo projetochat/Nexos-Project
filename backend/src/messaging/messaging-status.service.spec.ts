@@ -50,6 +50,13 @@ describe("message status progression", () => {
         conversation: { update: vi.fn() },
       };
 
+      Object.assign(prisma.message, {
+        findMany: vi.fn(async (query) => {
+          if (query.where.AND[0].externalIdentityOrigin) return [];
+          const row = await prisma.message.findFirst({ where: query.where.AND[1] });
+          return row ? [row] : [];
+        }),
+      });
       await new MessagingStatusService(prisma as never).process({
         tenantId: "tenant-a",
         connectionId: "connection-a",

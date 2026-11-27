@@ -80,7 +80,7 @@ const linkedDepartment = {
   icon: "headset",
   description: "Synthetic department",
   active: true,
-  connectionIds: ["synthetic-connection"],
+  allowedConnectionIds: ["synthetic-connection"],
 };
 let root: Root;
 let host: HTMLDivElement;
@@ -177,18 +177,9 @@ async function click(element: HTMLElement) {
   });
 }
 
-it("repairs an admin instance link, requires explicit department selection and assigns only once", async () => {
-  let finishRepair!: () => void;
+it("requires explicit selection without a favorite and prevents duplicate assignments", async () => {
+  state.departments = [linkedDepartment];
   let finishAssign!: () => void;
-  state.ensure.mockImplementationOnce(
-    () =>
-      new Promise<void>((resolve) => {
-        finishRepair = () => {
-          state.departments = [linkedDepartment];
-          resolve();
-        };
-      }),
-  );
   state.assign.mockImplementationOnce(
     () =>
       new Promise<void>((resolve) => {
@@ -196,21 +187,9 @@ it("repairs an admin instance link, requires explicit department selection and a
       }),
   );
   await render();
-  await React.act(async () => {
-    header().click();
-    header().click();
-    await settle();
-  });
-  expect(state.ensure).toHaveBeenCalledTimes(1);
-  expect(state.ensure).toHaveBeenCalledWith("synthetic-connection");
-  expect(header().disabled).toBe(true);
-  expect(host.textContent).toContain("Preparando atendimento");
+  await click(header());
+  expect(state.ensure).not.toHaveBeenCalled();
   expect(state.assign).not.toHaveBeenCalled();
-  await React.act(async () => {
-    finishRepair();
-    await settle();
-  });
-  expect(modal()?.textContent).toContain("Escolher Departamento");
   expect(modalButton("Iniciar Atendimento").disabled).toBe(true);
   await click(modalButton("AtendimentoSynthetic department"));
   const confirm = modalButton("Iniciar Atendimento");
@@ -222,7 +201,7 @@ it("repairs an admin instance link, requires explicit department selection and a
   expect(state.assign).toHaveBeenCalledTimes(1);
   expect(state.assign).toHaveBeenCalledWith("synthetic-conversation", {
     self: true,
-    departmentId: "synthetic-tenant:atendimento",
+    departmentId: linkedDepartment.id,
   });
   expect(confirm.disabled).toBe(true);
   await React.act(async () => {
@@ -245,7 +224,7 @@ it("explains zero permitted departments to a common user without changing a link
   await render();
   await click(header());
   expect(host.querySelector('[role="alert"]')?.textContent).toContain(
-    "Nenhum departamento permitido",
+    "Nenhum departamento ativo e autorizado para esta instância.",
   );
   expect(state.ensure).not.toHaveBeenCalled();
   expect(state.assign).not.toHaveBeenCalled();
@@ -272,24 +251,32 @@ it("disables the first start action and visibly explains department loading", as
   expect(state.assign).not.toHaveBeenCalled();
 });
 
-it("shows repair failure without opening a department choice or assigning", async () => {
-  state.ensure.mockRejectedValue(new Error("Synthetic instance is not connected"));
+it("starts directly with an authorized individual favorite without changing instance links", async () => {
+  state.departments = [{ ...linkedDepartment, favoriteConnectionIds: ["synthetic-connection"] }];
+  await render();
+  await click(header());
+  expect(state.assign).toHaveBeenCalledWith("synthetic-conversation", {
+    self: true,
+    departmentId: linkedDepartment.id,
+  });
+  expect(state.ensure).not.toHaveBeenCalled();
+  expect(modal()).toBeNull();
+});
+
+it("rejects a favorite outside the authorized instance scope", async () => {
+  state.departments = [
+    {
+      ...linkedDepartment,
+      allowedConnectionIds: ["other-connection"],
+      favoriteConnectionIds: ["synthetic-connection"],
+    },
+  ];
   await render();
   await click(header());
   expect(host.querySelector('[role="alert"]')?.textContent).toContain(
-    "Synthetic instance is not connected",
+    "Nenhum departamento ativo e autorizado para esta instância.",
   );
-  expect(modal()).toBeNull();
-  expect(state.assign).not.toHaveBeenCalled();
-});
-
-it("does not assign when reloading departments after repair fails", async () => {
-  state.departmentsList
-    .mockResolvedValueOnce([])
-    .mockRejectedValue(new Error("Synthetic reload failed"));
-  await render();
-  await click(header());
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain("Synthetic reload failed");
+  expect(state.ensure).not.toHaveBeenCalled();
   expect(modal()).toBeNull();
   expect(state.assign).not.toHaveBeenCalled();
 });
@@ -308,16 +295,13 @@ it("keeps a previously started standby conversation resumable while departments 
   expect(state.ensure).not.toHaveBeenCalled();
 });
 
-it("does not assign unless the refreshed department list proves an eligible link", async () => {
-  state.ensure.mockResolvedValue({
-    departmentId: linkedDepartment.id,
-    connectionId: "synthetic-connection",
-  });
+it("does not create links or assign when no authorized department exists", async () => {
   await render();
   await click(header());
-  expect(state.departmentsList).toHaveBeenCalledTimes(2);
+  expect(state.departmentsList).toHaveBeenCalledTimes(1);
+  expect(state.ensure).not.toHaveBeenCalled();
   expect(host.querySelector('[role="alert"]')?.textContent).toContain(
-    "Nenhum departamento permitido",
+    "Nenhum departamento ativo e autorizado para esta instância.",
   );
   expect(modal()).toBeNull();
   expect(state.assign).not.toHaveBeenCalled();

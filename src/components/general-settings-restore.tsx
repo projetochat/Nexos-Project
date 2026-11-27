@@ -108,6 +108,12 @@ export function GeneralSettingsRestore({
         toast.success(settingsRestoredMessage(scope ? scopeNames[scope] : "Configurações Gerais"));
         if (onRestored) await onRestored();
         else await client.invalidateQueries();
+        if (current === request.current && (!scope || scope === "chat"))
+          window.dispatchEvent(
+            new CustomEvent("trixus:chat-settings-restored", {
+              detail: { tenantId: user.empresaId, userId: user.id },
+            }),
+          );
       } else setResult(next);
     } catch (cause) {
       if (current !== request.current) return;

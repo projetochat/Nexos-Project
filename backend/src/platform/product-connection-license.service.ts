@@ -37,6 +37,32 @@ async function contract(db: Db, tenantId: string) {
   if (!subscription) throw new ForbiddenException({ code: "PLAN_FEATURE_NOT_AVAILABLE" });
   return readProductLicenses(subscription.compositionSnapshot);
 }
+/** Explicit tenant limit overrides do not rewrite the frozen commercial snapshot. */
+async function connectionAllocationLimit(
+  db: Db,
+  tenantId: string,
+  product: { moduleKey: string | null; connections: number },
+) {
+  if (product.moduleKey !== "chat") return product.connections;
+  const tenant = await db.tenant.findUnique({
+    where: { id: tenantId },
+    select: { limitOverrides: true, maxConnections: true },
+  });
+  if (!tenant) throw new ForbiddenException({ code: "TENANT_NOT_OPERATIONAL" });
+  const value =
+    tenant.limitOverrides &&
+    typeof tenant.limitOverrides === "object" &&
+    !Array.isArray(tenant.limitOverrides)
+      ? (tenant.limitOverrides as Record<string, unknown>).maxConnections
+      : undefined;
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+    ? value
+    : typeof tenant.maxConnections === "number" &&
+        Number.isSafeInteger(tenant.maxConnections) &&
+        tenant.maxConnections >= 0
+      ? tenant.maxConnections
+      : product.connections;
+}
 /** Enforce frozen contractual allocation without consulting today's mutable catalog. */
 export async function assertProductConnectionUse(
   db: Db,
@@ -51,7 +77,11 @@ export async function assertProductConnectionUse(
   const products = licenses.products.filter(
     (p) => p.moduleKey === requiredModule && p.connections > 0,
   );
-  if (!products.length) throw new ForbiddenException({ code: "PRODUCT_CONNECTION_NOT_LICENSED" });
+  if (!products.length)
+    throw new ForbiddenException({
+      code: "PRODUCT_CONNECTION_NOT_LICENSED",
+      message: "A assinatura atual não possui licença de Chat para esta instância.",
+    });
   const access = await db.productConnectionAccess.findFirst({
     where: {
       tenantId,
@@ -62,7 +92,12 @@ export async function assertProductConnectionUse(
     },
     select: { productId: true },
   });
-  if (!access) throw new ForbiddenException({ code: "PRODUCT_CONNECTION_ACCESS_REQUIRED" });
+  if (!access)
+    throw new ForbiddenException({
+      code: "PRODUCT_CONNECTION_ACCESS_REQUIRED",
+      message:
+        "Esta instância não está vinculada ao produto Chat da assinatura. Verifique a licença e os vínculos da instância.",
+    });
   const product = products.find((p) => p.productId === access.productId)!;
   const used = await db.productConnectionAccess.count({
     where: {
@@ -72,8 +107,12 @@ export async function assertProductConnectionUse(
       connection: { archivedAt: null, status: { not: "REMOVED" } },
     },
   });
-  if (used > product.connections)
-    throw new ForbiddenException({ code: "PRODUCT_CONNECTION_LIMIT_REACHED" });
+  if (used > (await connectionAllocationLimit(db, tenantId, product)))
+    throw new ForbiddenException({
+      code: "PRODUCT_CONNECTION_LIMIT_REACHED",
+      message:
+        "O limite de instâncias do produto Chat foi atingido. Revise a licença da assinatura.",
+    });
 }
 @Injectable()
 export class ProductConnectionLicenseService {
@@ -126,7 +165,10 @@ export class ProductConnectionLicenseService {
           product.connections <= 0 ||
           !entitlements.features[product.moduleKey as "chat" | "campaigns"]
         )
-          throw new ForbiddenException({ code: "PRODUCT_CONNECTION_NOT_LICENSED" });
+          throw new ForbiddenException({
+            code: "PRODUCT_CONNECTION_NOT_LICENSED",
+            message: "A assinatura atual não possui licença de Chat para esta instância.",
+          });
         const used = await tx.productConnectionAccess.count({
           where: {
             tenantId: current.tenantId,
@@ -136,8 +178,12 @@ export class ProductConnectionLicenseService {
             connection: { archivedAt: null, status: { not: "REMOVED" } },
           },
         });
-        if (used >= product.connections)
-          throw new ConflictException({ code: "PRODUCT_CONNECTION_LIMIT_REACHED" });
+        if (used >= (await connectionAllocationLimit(tx, current.tenantId, product)))
+          throw new ConflictException({
+            code: "PRODUCT_CONNECTION_LIMIT_REACHED",
+            message:
+              "O limite de instâncias do produto Chat foi atingido. Revise a licença da assinatura.",
+          });
       }
       await tx.productConnectionAccess.updateMany({
         where: {

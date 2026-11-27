@@ -82,7 +82,7 @@ export function MessageForwardDialog({
       const connectionId = instances[0].id;
       const favorite = chatDepartments.find(
         (department) =>
-          department.connectionIds.includes(connectionId) &&
+          department.allowedConnectionIds.includes(connectionId) &&
           department.favoriteConnectionIds?.includes(connectionId),
       );
       setSelected({ contact, connectionId, departmentId: favorite?.id ?? "" });
@@ -224,7 +224,9 @@ export function MessageForwardDialog({
             <div className="mt-3 max-h-36 shrink-0 space-y-2 overflow-y-auto border-t border-border pt-3">
               <p className="text-xs font-semibold uppercase text-muted-foreground">Departamento</p>
               {chatDepartments
-                .filter((department) => department.connectionIds.includes(selected.connectionId))
+                .filter((department) =>
+                  department.allowedConnectionIds.includes(selected.connectionId),
+                )
                 .map((department) => (
                   <button
                     type="button"
@@ -274,7 +276,7 @@ export function MessageForwardDialog({
                   departmentId:
                     chatDepartments.find(
                       (department) =>
-                        department.connectionIds.includes(instance.id) &&
+                        department.allowedConnectionIds.includes(instance.id) &&
                         department.favoriteConnectionIds?.includes(instance.id),
                     )?.id ?? "",
                 });

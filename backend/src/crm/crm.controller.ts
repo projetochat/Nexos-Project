@@ -1,3 +1,4 @@
+import { foldedSearchWhere } from "../common/search-where";
 import {
   normalizeContactCustomFieldValue,
   isCityContactCustomField,
@@ -517,73 +518,78 @@ export class CrmController {
     const filterWithoutLegacyDepartment = query.department === EMPTY_CONTACT_FILTER_VALUE;
     const filterWithoutTags = query.tagId === EMPTY_CONTACT_FILTER_VALUE;
 
-    return {
-      tenantId,
-      archivedAt: null,
-      NOT: { normalizedPhone: { startsWith: "group:" } },
-      ...(query.linked === "linked" ? { customerId: { not: null } } : {}),
-      ...(query.linked === "unlinked" ? { customerId: null } : {}),
-      ...(filterWithoutCustomer
-        ? { customerId: null }
-        : query.customerId
-          ? { customerId: query.customerId }
+    return await foldedSearchWhere(
+      this.prisma,
+      "Contact",
+      { tenantId },
+      {
+        tenantId,
+        archivedAt: null,
+        NOT: { normalizedPhone: { startsWith: "group:" } },
+        ...(query.linked === "linked" ? { customerId: { not: null } } : {}),
+        ...(query.linked === "unlinked" ? { customerId: null } : {}),
+        ...(filterWithoutCustomer
+          ? { customerId: null }
+          : query.customerId
+            ? { customerId: query.customerId }
+            : {}),
+        ...(query.instance
+          ? {
+              AND: [
+                {
+                  OR: [
+                    { instance: { in: instanceKeys } },
+                    { instanceIds: { hasSome: instanceKeys } },
+                  ],
+                },
+              ],
+            }
           : {}),
-      ...(query.instance
-        ? {
-            AND: [
-              {
-                OR: [
-                  { instance: { in: instanceKeys } },
-                  { instanceIds: { hasSome: instanceKeys } },
-                ],
-              },
-            ],
-          }
-        : {}),
-      ...(filterWithoutCanonicalDepartment
-        ? { customerDepartmentId: null }
-        : canonicalDepartmentFilter
-          ? { customerDepartmentId: canonicalDepartmentFilter }
-          : filterWithoutLegacyDepartment
-            ? { contactDepartmentId: null }
-            : query.department
-              ? { contactDepartmentId: query.department }
-              : {}),
-      ...(filterWithoutTags
-        ? {
-            tags: {
-              none: {
-                tenantId,
-                tag: { archivedAt: null },
-              },
-            },
-          }
-        : query.tagId
+        ...(filterWithoutCanonicalDepartment
+          ? { customerDepartmentId: null }
+          : canonicalDepartmentFilter
+            ? { customerDepartmentId: canonicalDepartmentFilter }
+            : filterWithoutLegacyDepartment
+              ? { contactDepartmentId: null }
+              : query.department
+                ? { contactDepartmentId: query.department }
+                : {}),
+        ...(filterWithoutTags
           ? {
               tags: {
-                some: {
+                none: {
                   tenantId,
-                  tagId: query.tagId,
                   tag: { archivedAt: null },
                 },
               },
             }
+          : query.tagId
+            ? {
+                tags: {
+                  some: {
+                    tenantId,
+                    tagId: query.tagId,
+                    tag: { archivedAt: null },
+                  },
+                },
+              }
+            : {}),
+        ...(q
+          ? {
+              OR: [
+                { id: { in: accentInsensitiveContactIds } },
+                { name: { contains: q, mode: "insensitive" } },
+                { phone: { contains: q, mode: "insensitive" } },
+                ...(qDigits
+                  ? [{ normalizedPhone: { contains: qDigits, mode: "insensitive" } } as const]
+                  : []),
+                { email: { contains: q, mode: "insensitive" } },
+                { customer: { name: { contains: q, mode: "insensitive" } } },
+              ],
+            }
           : {}),
-      ...(q
-        ? {
-            OR: [
-              { id: { in: accentInsensitiveContactIds } },
-              { name: { contains: q, mode: "insensitive" } },
-              { phone: { contains: q, mode: "insensitive" } },
-              ...(qDigits
-                ? [{ normalizedPhone: { contains: qDigits, mode: "insensitive" } } as const]
-                : []),
-              { email: { contains: q, mode: "insensitive" } },
-              { customer: { name: { contains: q, mode: "insensitive" } } },
-            ],
-          }
-        : {}),
-    };
+      },
+    );
   }
 
   private async findContactsByAccentInsensitiveText(tenantId: string, query: string) {

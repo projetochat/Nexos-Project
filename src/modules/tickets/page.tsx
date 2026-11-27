@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { loadSortedTablePage } from "@/components/trixus-library/sorted-table-page";
 import { ColumnSortButton } from "@/components/trixus-library/column-sort";
@@ -1902,16 +1903,16 @@ function TicketEditorContent({
                 invalid={Boolean(requiredErrors.customerId)}
                 options={options.customers
                   .filter((item) =>
-                    item.nome
-                      .normalize("NFD")
-                      .replace(/\p{Diacritic}/gu, "")
-                      .toLocaleLowerCase("pt-BR")
-                      .includes(
-                        customerSearch
-                          .normalize("NFD")
-                          .replace(/\p{Diacritic}/gu, "")
-                          .toLocaleLowerCase("pt-BR"),
-                      ),
+                    searchTextMatches(
+                      item.nome
+                        .normalize("NFD")
+                        .replace(/\p{Diacritic}/gu, "")
+                        .toLocaleLowerCase("pt-BR"),
+                      customerSearch
+                        .normalize("NFD")
+                        .replace(/\p{Diacritic}/gu, "")
+                        .toLocaleLowerCase("pt-BR"),
+                    ),
                   )
                   .map((item) => ({ id: item.id, name: item.nome }))}
                 onChange={(id) => {

@@ -129,3 +129,40 @@ it("uses the Chat connection allocation for Campaigns without requiring a legacy
     }),
   );
 });
+
+it("honors an explicit tenant connection override without rewriting the contract or granting a missing link", async () => {
+  const db = fixture([product(1)]);
+  db.tenant.findUnique.mockResolvedValue({
+    status: "ACTIVE",
+    limitOverrides: { maxConnections: 3 },
+  } as never);
+  db.productConnectionAccess.count.mockResolvedValue(3);
+  await expect(
+    assertProductConnectionUse(db as never, "tenant", "connection", "chat"),
+  ).resolves.toBeUndefined();
+  db.productConnectionAccess.count.mockResolvedValue(4);
+  await expect(
+    assertProductConnectionUse(db as never, "tenant", "connection", "chat"),
+  ).rejects.toMatchObject({ response: { code: "PRODUCT_CONNECTION_LIMIT_REACHED" } });
+  db.productConnectionAccess.findFirst.mockResolvedValue(null as never);
+  await expect(
+    assertProductConnectionUse(db as never, "tenant", "connection", "chat"),
+  ).rejects.toMatchObject({ response: { code: "PRODUCT_CONNECTION_ACCESS_REQUIRED" } });
+  expect(db.productConnectionAccess.upsert).not.toHaveBeenCalled();
+});
+it("applies the tenant override when explicitly allocating a licensed connection", async () => {
+  const db = fixture([product(1)]);
+  db.tenant.findUnique.mockResolvedValue({
+    status: "ACTIVE",
+    limitOverrides: { maxConnections: 3 },
+  } as never);
+  db.productConnectionAccess.count.mockResolvedValue(2);
+  await expect(
+    new ProductConnectionLicenseService(db as never).replace(
+      "connection",
+      { productIds: ["product"] },
+      current,
+    ),
+  ).resolves.toEqual({ connectionId: "connection", productIds: ["product"] });
+  expect(db.productConnectionAccess.upsert).toHaveBeenCalledOnce();
+});

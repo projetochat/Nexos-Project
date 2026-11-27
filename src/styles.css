@@ -1623,3 +1623,20 @@ button[data-presentation-toggle][data-presentation-toggle], [data-listing-toolba
   input:not([type="checkbox"]):not([type="radio"]),
   select, textarea { font-size: max(16px, 1rem) !important; }
 }
+
+/* Department identity: preserve mobile rows; desktop/tablet use 63.4/15/21.6 so the color value remains readable. */
+.department-identity-grid { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.department-name-field { min-width: 0; grid-column: 1 / -1; }
+@media (min-width: 640px) {
+  .department-identity-grid { grid-template-columns: minmax(0, 6.34fr) minmax(0, 1.5fr) minmax(0, 2.16fr); }
+  .department-name-field { grid-column: auto; }
+}
+
+/* Menu preferences are a pair, independent of the notification queue grid. */
+.profile-sidebar-options-grid { display: grid; width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+@media (min-width: 640px) {
+  .profile-sidebar-options-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.chat-kanban-back-button:hover:not(:disabled),
+.chat-kanban-back-button:focus-visible:not(:disabled) { color: #2e80ea; border-color: #2e80ea66; background-color: #2e80ea1a; background-image: none; }

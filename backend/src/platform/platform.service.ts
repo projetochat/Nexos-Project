@@ -1,3 +1,4 @@
+import { foldedSearchWhere } from "../common/search-where";
 import { deleteTenantWithExclusiveLogins } from "../auth/provisioning/tenant-exclusive-login-cleanup.participant";
 import {
   subscriptionCreateOptions,
@@ -968,24 +969,29 @@ export class PlatformService {
       : undefined;
     const city = query.city?.trim();
     const state = query.state?.trim().toUpperCase();
-    const where: Prisma.CustomerCommercialProfileWhereInput = {
-      customerTenantId: rootId,
-      ...(status ? { status } : {}),
-      ...(city ? { customer: { city: { equals: city, mode: "insensitive" } } } : {}),
-      ...(state
-        ? { customer: { city: city ? { equals: city, mode: "insensitive" } : undefined, state } }
-        : {}),
-      ...(q
-        ? {
-            OR: [
-              { customer: { name: { contains: q, mode: "insensitive" } } },
-              { customer: { document: { contains: q.replace(/\D/g, "") } } },
-              { responsibleName: { contains: q, mode: "insensitive" } },
-              { responsibleEmail: { contains: q, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-    };
+    const where: Prisma.CustomerCommercialProfileWhereInput = await foldedSearchWhere(
+      this.prisma,
+      "CustomerCommercialProfile",
+      { tenantId: rootId, tenantField: "customerTenantId" },
+      {
+        customerTenantId: rootId,
+        ...(status ? { status } : {}),
+        ...(city ? { customer: { city: { equals: city, mode: "insensitive" } } } : {}),
+        ...(state
+          ? { customer: { city: city ? { equals: city, mode: "insensitive" } : undefined, state } }
+          : {}),
+        ...(q
+          ? {
+              OR: [
+                { customer: { name: { contains: q, mode: "insensitive" } } },
+                { customer: { document: { contains: q.replace(/\D/g, "") } } },
+                { responsibleName: { contains: q, mode: "insensitive" } },
+                { responsibleEmail: { contains: q, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+    );
     const [items, total] = await this.prisma.$transaction([
       this.prisma.customerCommercialProfile.findMany({
         where,
@@ -1178,47 +1184,52 @@ export class PlatformService {
           legacyCreatedAt.getDate() + 1,
         )
       : undefined;
-    const where: Prisma.TenantWhereInput = {
-      ...(status ? { status } : {}),
-      ...(planId ? { subscriptions: { some: { planId } } } : {}),
-      ...(createdAt
-        ? { createdAt }
-        : legacyCreatedAt
-          ? { createdAt: { gte: legacyCreatedAt, lt: legacyCreatedBefore } }
-          : {}),
-      ...(q
-        ? {
-            OR: [
-              { name: { contains: q, mode: "insensitive" } },
-              { slug: { contains: q, mode: "insensitive" } },
-              { responsibleName: { contains: q, mode: "insensitive" } },
-              { responsibleEmail: { contains: q, mode: "insensitive" } },
-              {
-                subscriptions: {
-                  some: { client: { customer: { name: { contains: q, mode: "insensitive" } } } },
-                },
-              },
-              {
-                subscriptions: {
-                  some: {
-                    client: { responsibleName: { contains: q, mode: "insensitive" } },
+    const where: Prisma.TenantWhereInput = await foldedSearchWhere(
+      this.prisma,
+      "Tenant",
+      { globalCatalog: true },
+      {
+        ...(status ? { status } : {}),
+        ...(planId ? { subscriptions: { some: { planId } } } : {}),
+        ...(createdAt
+          ? { createdAt }
+          : legacyCreatedAt
+            ? { createdAt: { gte: legacyCreatedAt, lt: legacyCreatedBefore } }
+            : {}),
+        ...(q
+          ? {
+              OR: [
+                { name: { contains: q, mode: "insensitive" } },
+                { slug: { contains: q, mode: "insensitive" } },
+                { responsibleName: { contains: q, mode: "insensitive" } },
+                { responsibleEmail: { contains: q, mode: "insensitive" } },
+                {
+                  subscriptions: {
+                    some: { client: { customer: { name: { contains: q, mode: "insensitive" } } } },
                   },
                 },
-              },
-              {
-                customerCommercialProfile: {
-                  customer: { name: { contains: q, mode: "insensitive" } },
+                {
+                  subscriptions: {
+                    some: {
+                      client: { responsibleName: { contains: q, mode: "insensitive" } },
+                    },
+                  },
                 },
-              },
-              {
-                customerCommercialProfile: {
-                  responsibleName: { contains: q, mode: "insensitive" },
+                {
+                  customerCommercialProfile: {
+                    customer: { name: { contains: q, mode: "insensitive" } },
+                  },
                 },
-              },
-            ],
-          }
-        : {}),
-    };
+                {
+                  customerCommercialProfile: {
+                    responsibleName: { contains: q, mode: "insensitive" },
+                  },
+                },
+              ],
+            }
+          : {}),
+      },
+    );
     const [items, total] = await this.prisma.$transaction([
       this.prisma.tenant.findMany({
         where,
@@ -1652,21 +1663,26 @@ export class PlatformService {
     return { tenantId: id, usage, entitlements };
   }
 
-  listPlans(query: PlatformListQueryDto) {
+  async listPlans(query: PlatformListQueryDto) {
     const { page, pageSize, skip } = platformPagination(query);
     const q = trimmedSearch(query);
     const status = optionalPlanStatus(query.status);
-    const where: Prisma.PlanWhereInput = {
-      ...(status ? { status } : {}),
-      ...(q
-        ? {
-            OR: [
-              { name: { contains: q, mode: "insensitive" } },
-              { code: { contains: q, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-    };
+    const where: Prisma.PlanWhereInput = await foldedSearchWhere(
+      this.prisma,
+      "Plan",
+      { globalCatalog: true },
+      {
+        ...(status ? { status } : {}),
+        ...(q
+          ? {
+              OR: [
+                { name: { contains: q, mode: "insensitive" } },
+                { code: { contains: q, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+    );
     return this.prisma.plan
       .findMany({
         where,
@@ -2207,7 +2223,7 @@ export class PlatformService {
     return this.subscriptionDetail(result.id);
   }
 
-  listSubscriptions(query: PlatformListQueryDto) {
+  async listSubscriptions(query: PlatformListQueryDto) {
     const { page, pageSize, skip } = platformPagination(query);
     const status = optionalSubscriptionStatus(query.status);
     const planId = optionalIdentifier(query.planId, "planId");
@@ -2216,31 +2232,36 @@ export class PlatformService {
     const city = query.city?.trim();
     const state = query.state?.trim().toUpperCase();
     const createdAt = dateRange(query.dateFrom, query.dateTo);
-    const where: Prisma.TenantSubscriptionWhereInput = {
-      ...(status ? { status } : {}),
-      ...(planId ? { planId } : {}),
-      ...(tenantId ? { tenantId } : {}),
-      ...(createdAt ? { createdAt } : {}),
-      ...(city || state
-        ? {
-            client: {
-              customer: {
-                ...(city ? { city: { equals: city, mode: "insensitive" as const } } : {}),
-                ...(state ? { state } : {}),
+    const where: Prisma.TenantSubscriptionWhereInput = await foldedSearchWhere(
+      this.prisma,
+      "TenantSubscription",
+      { globalCatalog: true },
+      {
+        ...(status ? { status } : {}),
+        ...(planId ? { planId } : {}),
+        ...(tenantId ? { tenantId } : {}),
+        ...(createdAt ? { createdAt } : {}),
+        ...(city || state
+          ? {
+              client: {
+                customer: {
+                  ...(city ? { city: { equals: city, mode: "insensitive" as const } } : {}),
+                  ...(state ? { state } : {}),
+                },
               },
-            },
-          }
-        : {}),
-      ...(q
-        ? {
-            OR: [
-              { client: { customer: { name: { contains: q, mode: "insensitive" } } } },
-              { client: { responsibleName: { contains: q, mode: "insensitive" } } },
-              { plan: { name: { contains: q, mode: "insensitive" } } },
-            ],
-          }
-        : {}),
-    };
+            }
+          : {}),
+        ...(q
+          ? {
+              OR: [
+                { client: { customer: { name: { contains: q, mode: "insensitive" } } } },
+                { client: { responsibleName: { contains: q, mode: "insensitive" } } },
+                { plan: { name: { contains: q, mode: "insensitive" } } },
+              ],
+            }
+          : {}),
+      },
+    );
     return this.prisma.tenantSubscription
       .findMany({
         where,
@@ -2910,25 +2931,30 @@ export class PlatformService {
     const q = trimmedSearch(query);
     const planId = optionalIdentifier(query.planId, "planId");
     const dueAt = dateRange(query.dateFrom, query.dateTo);
-    const where: Prisma.InvoiceWhereInput = {
-      ...(tenantId ? { tenantId } : {}),
-      ...(status ? { status } : {}),
-      ...(planId ? { subscription: { planId } } : {}),
-      ...(dueAt ? { dueAt } : {}),
-      ...(q
-        ? {
-            OR: [
-              { number: { contains: q, mode: "insensitive" } },
-              { reference: { contains: q, mode: "insensitive" } },
-              {
-                subscription: {
-                  client: { customer: { name: { contains: q, mode: "insensitive" } } },
+    const where: Prisma.InvoiceWhereInput = await foldedSearchWhere(
+      this.prisma,
+      "Invoice",
+      { globalCatalog: true },
+      {
+        ...(tenantId ? { tenantId } : {}),
+        ...(status ? { status } : {}),
+        ...(planId ? { subscription: { planId } } : {}),
+        ...(dueAt ? { dueAt } : {}),
+        ...(q
+          ? {
+              OR: [
+                { number: { contains: q, mode: "insensitive" } },
+                { reference: { contains: q, mode: "insensitive" } },
+                {
+                  subscription: {
+                    client: { customer: { name: { contains: q, mode: "insensitive" } } },
+                  },
                 },
-              },
-            ],
-          }
-        : {}),
-    };
+              ],
+            }
+          : {}),
+      },
+    );
     const items = await this.prisma.invoice.findMany({
       where,
       skip,
@@ -3234,21 +3260,26 @@ export class PlatformService {
     });
   }
 
-  listAudit(query: PlatformListQueryDto) {
+  async listAudit(query: PlatformListQueryDto) {
     const { page, pageSize, skip } = platformPagination(query);
     const q = trimmedSearch(query);
     const tenantId = optionalUuidLike(query.tenantId, "tenantId");
-    const where: Prisma.PlatformAuditLogWhereInput = {
-      ...(tenantId ? { tenantId } : {}),
-      ...(q
-        ? {
-            OR: [
-              { action: { contains: q, mode: "insensitive" } },
-              { targetType: { contains: q, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-    };
+    const where: Prisma.PlatformAuditLogWhereInput = await foldedSearchWhere(
+      this.prisma,
+      "PlatformAuditLog",
+      { globalCatalog: true },
+      {
+        ...(tenantId ? { tenantId } : {}),
+        ...(q
+          ? {
+              OR: [
+                { action: { contains: q, mode: "insensitive" } },
+                { targetType: { contains: q, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+    );
     return this.prisma.platformAuditLog
       .findMany({
         where,

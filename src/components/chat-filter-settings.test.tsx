@@ -40,6 +40,7 @@ vi.mock("@/hooks/use-tenant-entitlements", () => ({
   tenantModules: () => ({ chat: state.chat }),
 }));
 vi.mock("@/lib/trixus-api", () => ({ apiRequest: state.api }));
+vi.mock("@/routes/configuracoes.geral", () => ({ GeralPage: () => null }));
 import { ChatFilterSettingsPage } from "./chat-filter-settings";
 import { CHAT_FILTER_DEFAULTS } from "@/lib/chat-filter-configuration";
 let root: ReturnType<typeof createRoot>;
@@ -127,7 +128,7 @@ it("only reads on open, then saves a changed filter with its revision", async ()
   const request = state.api.mock.calls.find(([, options]) => options?.method === "PATCH")!;
   expect(JSON.parse(request[1].body)).toEqual({
     expectedRevision: 3,
-    configuration: { ...CHAT_FILTER_DEFAULTS, instances: true, customers: true },
+    configuration: { ...CHAT_FILTER_DEFAULTS, instances: true, customers: true, contactFields: [] },
   });
   expect(state.configuration.customers).toBe(true);
 });
@@ -139,7 +140,10 @@ it("restores and persists defaults immediately without a second save", async () 
   expect(button("Salvar alterações").disabled).toBe(true);
   expect(
     JSON.parse(state.api.mock.calls.find(([, options]) => options?.method === "PATCH")![1].body),
-  ).toEqual({ configuration: null, expectedRevision: 3 });
+  ).toEqual({
+    configuration: { ...CHAT_FILTER_DEFAULTS, instances: true, contactFields: [] },
+    expectedRevision: 3,
+  });
   expect(state.configuration.search).toBe(true);
 });
 it("keeps the draft and reports a conflicting revision without overwriting shared settings", async () => {

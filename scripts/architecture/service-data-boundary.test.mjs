@@ -17,8 +17,8 @@ test("every deployed service has an explicit, unchanged reviewed SQL profile", (
   );
   for (const service of Object.keys(manifest.services))
     assert.equal(assertServiceDataBoundary(service).service, service);
-  assert.equal(serviceDataOwnership.tables.length, 121);
-  assert.equal(new Set(serviceDataOwnership.tables.map((x) => x.table)).size, 121);
+  assert.equal(serviceDataOwnership.tables.length, 122);
+  assert.equal(new Set(serviceDataOwnership.tables.map((x) => x.table)).size, 122);
   for (const table of [
     "department_routing_policies",
     "department_routing_participants",

@@ -1075,3 +1075,121 @@ describe("WhatsApp choice templates", () => {
     ).toMatchObject({ kind: "inbound", event: { content: "Escolha\n\nOpções:\n• Sim" } });
   });
 });
+
+it("preserves a hydrated template image with both visible quick-reply choices", () => {
+  const result = new EvolutionWebhookTranslator().translate(
+    {
+      event: "messages.upsert",
+      instance: "synthetic-instance",
+      data: {
+        key: { id: "template-image-1", fromMe: false, remoteJid: "5562984997198@s.whatsapp.net" },
+        message: {
+          templateMessage: {
+            hydratedTemplate: {
+              hydratedContentText: "Sobre sua solicitação. Escolha uma opção.",
+              imageMessage: {
+                url: "https://example.invalid/template.enc",
+                mimetype: "image/jpeg",
+                mediaKey: "synthetic",
+              },
+              hydratedButtons: [
+                { index: 0, quickReplyButton: { id: "choice-one", displayText: "Quero simular" } },
+                { index: 1, quickReplyButton: { id: "choice-two", displayText: "Agora não" } },
+              ],
+            },
+          },
+        },
+      },
+    },
+    { id: "connection-a", tenantId: "tenant-a" },
+  );
+  expect(result).toMatchObject({
+    kind: "inbound",
+    event: {
+      type: "IMAGE",
+      content: expect.stringContaining("Sobre sua solicitação"),
+      interactive: {
+        kind: "quick-reply",
+        options: [{ text: "Quero simular" }, { text: "Agora não" }],
+      },
+      media: { mimetype: "image/jpeg" },
+    },
+  });
+});
+
+it.each(["https://example.com/termo?ref=abc", "http://example.com/termo"])(
+  "preserves native CTA link %s",
+  (url) => {
+    const result = new EvolutionWebhookTranslator().translate(
+      {
+        event: "messages.upsert",
+        instance: "synthetic",
+        data: {
+          key: { id: "cta-1", fromMe: false, remoteJid: "5562984997198@s.whatsapp.net" },
+          message: {
+            interactiveMessage: {
+              body: { text: "Leia o termo" },
+              nativeFlowMessage: {
+                buttons: [
+                  {
+                    name: "cta_url",
+                    buttonParamsJson: JSON.stringify({ display_text: "Ler Termo", url }),
+                  },
+                  {
+                    name: "quick_reply",
+                    buttonParamsJson: JSON.stringify({ display_text: "Continuar", id: "next" }),
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+      { id: "connection-a", tenantId: "tenant-a" },
+    );
+    expect(result).toMatchObject({
+      kind: "inbound",
+      event: {
+        interactive: {
+          kind: "quick-reply",
+          options: [{ text: "Ler Termo", url }, { text: "Continuar" }],
+        },
+      },
+    });
+  },
+);
+it.each([
+  "javascript:alert(1)",
+  "data:text/html,test",
+  "//example.com",
+  "https://user:pass@example.com",
+  "https://example.com/\nterm",
+])("rejects unsafe CTA URL %s without suppressing body", (url) => {
+  const result = new EvolutionWebhookTranslator().translate(
+    {
+      event: "messages.upsert",
+      instance: "synthetic",
+      data: {
+        key: { id: "cta-bad", fromMe: false, remoteJid: "5562984997198@s.whatsapp.net" },
+        message: {
+          interactiveMessage: {
+            body: { text: "Leia o termo" },
+            nativeFlowMessage: {
+              buttons: [
+                {
+                  name: "cta_url",
+                  buttonParamsJson: JSON.stringify({ display_text: "Ler Termo", url }),
+                },
+              ],
+            },
+          },
+        },
+      },
+    },
+    { id: "connection-a", tenantId: "tenant-a" },
+  );
+  expect(result).toMatchObject({
+    kind: "inbound",
+    event: { interactive: null, content: expect.stringContaining("Leia o termo") },
+  });
+});

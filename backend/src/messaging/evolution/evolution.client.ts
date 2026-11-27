@@ -125,6 +125,21 @@ export class EvolutionClient {
     });
   }
 
+  sendListReply(input: {
+    instanceName: string;
+    payload: {
+      number: string;
+      text: string;
+      selectedRowId?: string | null;
+      quoted: { key: EvolutionQuotedKey };
+    };
+  }) {
+    return this.request<EvolutionSendTextResponse>(`/message/sendListReply/${input.instanceName}`, {
+      method: "POST",
+      body: input.payload,
+    });
+  }
+
   sendText(input: {
     instanceName: string;
     payload: {
@@ -387,6 +402,29 @@ export class EvolutionClient {
       },
     });
     return extractStoredRecords(response, ["messages", "records"]);
+  }
+
+  async fetchBusinessName(input: {
+    instanceName: string;
+    remoteJid: string;
+  }): Promise<string | null> {
+    if (!/^\d+@(s\.whatsapp\.net|lid)$/.test(input.remoteJid)) return null;
+    const value = await this.request<unknown>(`/chat/fetchBusinessProfile/${input.instanceName}`, {
+      method: "POST",
+      body: { number: input.remoteJid },
+      maxResponseBytes: 64 * 1024,
+    });
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const record = value as Record<string, unknown>;
+    if (record.isBusiness !== true || (record.wid && record.wid !== input.remoteJid)) return null;
+    const name = typeof record.verifiedName === "string" ? record.verifiedName.trim() : "";
+    return name &&
+      name.length <= 256 &&
+      ![...name].some(
+        (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
+      )
+      ? name
+      : null;
   }
 
   async fetchProfilePictureUrl(input: {

@@ -1,6 +1,6 @@
 import * as React from "react";
 
-export const COLLAPSED_MESSAGE_LINES = 12;
+export const COLLAPSED_MESSAGE_LINES = 20;
 
 /** Fold only the presentation; the original message and its formatted nodes remain intact. */
 export function CollapsibleMessageText({

@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import * as React from "react";
 import {
   Package,
@@ -190,8 +191,8 @@ export function CatalogIconPicker({
     () =>
       [{ id: "", name: "Todas as categorias" }, ...lucideCatalogCategories].filter(
         (item) =>
-          normalizeIconSearch(item.name).includes(normalizeIconSearch(categorySearch)) ||
-          normalizeIconSearch(item.id).includes(normalizeIconSearch(categorySearch)),
+          searchTextMatches(normalizeIconSearch(item.name), normalizeIconSearch(categorySearch)) ||
+          searchTextMatches(normalizeIconSearch(item.id), normalizeIconSearch(categorySearch)),
       ),
     [categorySearch],
   );

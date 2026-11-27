@@ -114,7 +114,6 @@ export async function advanceBotInbound(
         tenantId,
         id: effect.departmentId,
         active: true,
-        connections: { some: { tenantId, connectionId } },
       },
       select: { id: true },
     });

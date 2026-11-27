@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { loadPlatformPages } from "@/lib/load-platform-pages";
 import { ColumnSortButton } from "@/components/trixus-library/column-sort";
@@ -287,7 +288,7 @@ export function ClientesPage({
           !normalized ||
           [customer.nome, customer.document, customer.contato_responsavel, customer.email]
             .filter(Boolean)
-            .some((value) => String(value).toLocaleLowerCase("pt-BR").includes(normalized));
+            .some((value) => searchTextMatches(String(value), normalized));
         return (
           matchesQuery &&
           (!personType || customerPersonType(customer) === personType) &&

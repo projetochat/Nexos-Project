@@ -102,6 +102,15 @@ export class EvolutionWebhookController {
       });
       return { ok: true, ignored: "TRANSLATION_FAILED" };
     }
+    // An old provider reference may resolve messages to the migrated destination.
+    // Its logout/QR lifecycle still belongs exclusively to the old transport.
+    if (
+      translated.kind === "connection" &&
+      "providerOriginConnectionId" in connection &&
+      connection.providerOriginConnectionId &&
+      connection.providerOriginConnectionId !== connection.id
+    )
+      return { ok: true, ignored: "MIGRATED_SOURCE_CONNECTION_EVENT" };
     this.logger.log({
       event: "evolution.webhook.translated",
       requestId,

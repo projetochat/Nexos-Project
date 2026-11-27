@@ -1,3 +1,4 @@
+import { contactPhoneForStorage } from "../common/phone-display";
 import type { Prisma, Contact } from "../generated/prisma";
 
 /** Directory owns the discovered-contact projection; joins the inbound message transaction. */
@@ -21,7 +22,7 @@ export async function upsertDiscoveredContact(
     ? await tx.contact.update({
         where: { tenantId_id: { tenantId: input.tenantId, id: input.existingContact.id } },
         data: {
-          phone: input.isGroup ? input.externalChatId : input.senderPhone,
+          phone: input.isGroup ? input.externalChatId : contactPhoneForStorage(input.senderPhone),
           name: input.isGroup
             ? input.groupDisplayName && input.existingContact.name === "Grupo WhatsApp"
               ? input.groupDisplayName
@@ -44,7 +45,7 @@ export async function upsertDiscoveredContact(
         },
         update: {
           name: input.isGroup ? (input.groupDisplayName ?? "Grupo WhatsApp") : undefined,
-          phone: input.isGroup ? input.externalChatId : input.senderPhone,
+          phone: input.isGroup ? input.externalChatId : contactPhoneForStorage(input.senderPhone),
           instance: input.externalReference,
           instanceIds: [input.connectionId],
           archivedAt: null,
@@ -54,7 +55,7 @@ export async function upsertDiscoveredContact(
           name: input.isGroup
             ? (input.groupDisplayName ?? "Grupo WhatsApp")
             : (input.directDisplayName ?? input.senderPhone),
-          phone: input.isGroup ? input.externalChatId : input.senderPhone,
+          phone: input.isGroup ? input.externalChatId : contactPhoneForStorage(input.senderPhone),
           normalizedPhone: input.canonicalPhone,
           instance: input.externalReference,
           instanceIds: [input.connectionId],

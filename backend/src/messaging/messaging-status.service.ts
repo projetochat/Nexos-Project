@@ -1,3 +1,4 @@
+import { findExternalMessage } from "./external-message-identity";
 import { createHash } from "node:crypto";
 import { ConflictException, Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { MessageStatus } from "../generated/prisma";
@@ -28,7 +29,7 @@ export class MessagingStatusService {
 
   async process(event: MessageStatusEvent) {
     for (let attempt = 0; attempt < 5; attempt++) {
-      const message = await this.prisma.message.findFirst({
+      const message = await findExternalMessage(this.prisma, event, {
         where: {
           tenantId: event.tenantId,
           connectionId: event.connectionId,
@@ -41,6 +42,7 @@ export class MessagingStatusService {
             JSON.stringify([
               event.tenantId,
               event.connectionId,
+              event.providerOriginConnectionId ?? event.connectionId,
               event.providerMessageId,
               event.status,
               event.occurredAt,
@@ -200,7 +202,7 @@ export class MessagingStatusService {
         });
         const target =
           connection &&
-          (await this.prisma.message.findFirst({
+          (await findExternalMessage(this.prisma, event, {
             where: {
               tenantId: job.tenantId,
               connectionId: event.connectionId,

@@ -49,9 +49,11 @@ const choices = [
 export function DepartmentRoutingEditor({
   departmentId,
   readOnly = false,
+  onSaveReady,
 }: {
   departmentId: string;
   readOnly?: boolean;
+  onSaveReady?: (save: (() => Promise<void>) | null) => void;
 }) {
   const tenantId = usePresentedSession((state) => state.user?.empresaId);
   const queryClient = useQueryClient();
@@ -81,10 +83,22 @@ export function DepartmentRoutingEditor({
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: key });
-      toast.success("Distribuição salva.");
+      if (!onSaveReady) toast.success("Distribuição salva.");
     },
     onError: (error: Error) => setError(error.message),
   });
+  const saveRouting = save.mutateAsync;
+  React.useEffect(() => {
+    onSaveReady?.(async () => {
+      if (!form || !query.data) throw new Error("Aguarde o carregamento da distribuição.");
+      const changed =
+        form.mode !== query.data.mode ||
+        form.onlineOnly !== query.data.onlineOnly ||
+        JSON.stringify(form.participantIds) !== JSON.stringify(query.data.participantIds);
+      if (changed) await saveRouting();
+    });
+    return () => onSaveReady?.(null);
+  }, [form, query.data, onSaveReady, saveRouting]);
   if (query.isPending)
     return (
       <p role="status" className="text-sm text-text-muted">
@@ -116,7 +130,7 @@ export function DepartmentRoutingEditor({
           {error}
         </p>
       )}
-      {!readOnly && (
+      {!readOnly && !onSaveReady && (
         <div className="flex justify-end">
           <Button
             variant="primary"

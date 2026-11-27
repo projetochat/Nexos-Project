@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { FinancialDetailView } from "@/modules/financial-ledger/detail-view";
 import { FinancialWorkspace } from "@/modules/financial-ledger/workspace";
@@ -177,9 +178,10 @@ function LegacyFinanceiroAdmin() {
 
     return (
       (!normalizedQuery ||
-        `${row.number} ${invoiceClientName(row)} ${row.reference ?? ""}`
-          .toLowerCase()
-          .includes(normalizedQuery)) &&
+        searchTextMatches(
+          `${row.number} ${invoiceClientName(row)} ${row.reference ?? ""}`.toLowerCase(),
+          normalizedQuery,
+        )) &&
       (!invoiceNumber || row.number.toLowerCase().includes(invoiceNumber.trim().toLowerCase())) &&
       (!status || row.status === status) &&
       matchesPeriod
@@ -1291,5 +1293,5 @@ function matchesInvoiceOption(name: string, query: string) {
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLocaleLowerCase("pt-BR");
-  return normalize(name).includes(normalize(query.trim()));
+  return searchTextMatches(normalize(name), normalize(query.trim()));
 }

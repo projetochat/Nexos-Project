@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "service": "control-provisioning",
   "scope": "ControlTenantsService.create and local provisioning participants only; not a runnable ControlModule profile",
-  "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+  "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
   "activationApproved": false,
   "requiresProvisioningAuthorityAcknowledgement": true,
   "tables": [
@@ -53,9 +53,7 @@
           "updatedAt",
           "createdAt"
         ],
-        "UPDATE": [
-          "updatedAt"
-        ]
+        "UPDATE": ["updatedAt"]
       },
       "reason": "create tenant plus FOR UPDATE policy lock; UPDATE(updatedAt) is a real residual timestamp write, not lock-only"
     },
@@ -89,10 +87,7 @@
           "icon",
           "inactivityClosureEnabled"
         ],
-        "UPDATE": [
-          "active",
-          "updatedAt"
-        ]
+        "UPDATE": ["active", "updatedAt"]
       },
       "reason": "same-transaction provisioning participant; not independent authority per tenant"
     },
@@ -100,16 +95,8 @@
       "model": "Permission",
       "table": "permissions",
       "grants": {
-        "SELECT": [
-          "id",
-          "description",
-          "createdAt"
-        ],
-        "INSERT": [
-          "id",
-          "description",
-          "createdAt"
-        ]
+        "SELECT": ["id", "description", "createdAt"],
+        "INSERT": ["id", "description", "createdAt"]
       },
       "reason": "same-transaction provisioning participant; not independent authority per tenant"
     },
@@ -140,11 +127,7 @@
           "createdAt",
           "active"
         ],
-        "UPDATE": [
-          "name",
-          "system",
-          "updatedAt"
-        ]
+        "UPDATE": ["name", "system", "updatedAt"]
       },
       "reason": "same-transaction provisioning participant; not independent authority per tenant"
     },
@@ -152,27 +135,17 @@
       "model": "RolePermission",
       "table": "role_permissions",
       "grants": {
-        "SELECT": [
-          "roleId",
-          "permissionId"
-        ],
-        "INSERT": [
-          "roleId",
-          "permissionId"
-        ]
+        "SELECT": ["roleId", "permissionId"],
+        "INSERT": ["roleId", "permissionId"]
       },
       "reason": "replace bootstrap profile permissions; DELETE is a global table capability, not scoped by SQL to newly created profiles",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "TenantOnboarding",
       "table": "tenant_onboarding_states",
       "grants": {
-        "SELECT": [
-          "tenantId"
-        ],
+        "SELECT": ["tenantId"],
         "INSERT": [
           "tenantId",
           "status",
@@ -190,18 +163,8 @@
       "model": "User",
       "table": "users",
       "grants": {
-        "SELECT": [
-          "id",
-          "email"
-        ],
-        "INSERT": [
-          "id",
-          "email",
-          "passwordHash",
-          "status",
-          "updatedAt",
-          "createdAt"
-        ]
+        "SELECT": ["id", "email"],
+        "INSERT": ["id", "email", "passwordHash", "status", "updatedAt", "createdAt"]
       },
       "reason": "create a new global identity and reject existing email; INSERT passwordHash, never SELECT hash or UPDATE existing identity"
     },
@@ -220,15 +183,7 @@
           "updatedAt",
           "last_access_at"
         ],
-        "INSERT": [
-          "id",
-          "tenantId",
-          "userId",
-          "roleId",
-          "updatedAt",
-          "createdAt",
-          "status"
-        ]
+        "INSERT": ["id", "tenantId", "userId", "roleId", "updatedAt", "createdAt", "status"]
       },
       "reason": "same-transaction provisioning participant; not independent authority per tenant"
     },
@@ -236,25 +191,9 @@
       "model": "PlatformSetting",
       "table": "platform_settings",
       "grants": {
-        "SELECT": [
-          "key",
-          "value",
-          "updatedByUserId",
-          "createdAt",
-          "updatedAt"
-        ],
-        "INSERT": [
-          "key",
-          "value",
-          "updatedByUserId",
-          "updatedAt",
-          "createdAt"
-        ],
-        "UPDATE": [
-          "value",
-          "updatedByUserId",
-          "updatedAt"
-        ]
+        "SELECT": ["key", "value", "updatedByUserId", "createdAt", "updatedAt"],
+        "INSERT": ["key", "value", "updatedByUserId", "updatedAt", "createdAt"],
+        "UPDATE": ["value", "updatedByUserId", "updatedAt"]
       },
       "reason": "same-transaction provisioning participant; not independent authority per tenant"
     },

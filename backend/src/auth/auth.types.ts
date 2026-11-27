@@ -43,6 +43,7 @@ export type AuthenticatedUser = {
 };
 
 export type ChatScope = {
+  allDepartments?: boolean;
   connectionId: string;
   departmentIds: string[];
   favoriteDepartmentId: string | null;

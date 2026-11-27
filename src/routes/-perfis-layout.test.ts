@@ -26,27 +26,24 @@ describe("organização do editor de Perfil de Acesso", () => {
     expect(source).toContain("timezone: data.timezone");
   });
 
-  it("apresenta a hierarquia de instâncias e departamentos com favorito", () => {
+  it("apresenta instâncias e departamentos sem favoritos compartilhados", () => {
     const scopes = source.slice(
       source.indexOf("function ScopeSettings"),
       source.indexOf("function PermissionSettings"),
     );
     expect(scopes).toContain("Acesso à instância");
-    expect(scopes).toContain("Todos os departamentos");
-    expect(scopes).toContain("favoriteDepartmentId");
-    expect(scopes).toContain("aria-pressed={favorite}");
+    expect(scopes).toContain("form.controlDepartmentsByInstance && (");
+    expect(scopes).toContain("Favoritos são individuais em Meu Perfil");
+    expect(scopes).not.toContain("aria-pressed={favorite}");
   });
 
-  it("exige ao menos um departamento por instância habilitada", () => {
+  it("exige departamento somente quando o controle está ligado", () => {
     const scopes = source.slice(
       source.indexOf("function ScopeSettings"),
       source.indexOf("function PermissionSettings"),
     );
-
-    expect(scopes).toContain("connection.departments.length > 0");
-    expect(scopes).toContain("departmentIds: [firstDepartment.id]");
-    expect(scopes).toContain("Mantenha pelo menos um departamento habilitado");
-    expect(source).toContain("chatScopes.some((scope) => scope.departmentIds.length === 0)");
+    expect(scopes).toContain("Selecione pelo menos um departamento para esta instância.");
+    expect(source).toMatch(/form.controlDepartmentsByInstance &&\s+chatScopes.some/);
   });
 
   it("faz o último acesso de agrupadores ímpares ocupar as duas colunas", () => {
@@ -57,38 +54,33 @@ describe("organização do editor de Perfil de Acesso", () => {
     expect(permissions).toContain('"sm:col-span-2"');
   });
 
-  it("usa densidade compacta na visualização do atendimento", () => {
+  it("mantém a grade compacta dos departamentos autorizados", () => {
     const scopes = source.slice(
       source.indexOf("function ScopeSettings"),
       source.indexOf("function PermissionSettings"),
     );
-
-    expect(scopes).toContain("min-h-10");
-    expect(scopes).toContain("min-h-11");
-    expect(scopes).toContain("grid gap-1.5");
-    expect(scopes).toContain("sm:grid-cols-2");
+    expect(scopes).toContain("grid gap-2 p-3 sm:grid-cols-2");
+    expect(scopes).toContain("rounded-lg border p-2");
   });
 
-  it("move o departamento favorito para o início da lista", () => {
+  it("não oferece seleção de favorito no perfil compartilhado", () => {
     const scopes = source.slice(
       source.indexOf("function ScopeSettings"),
       source.indexOf("function PermissionSettings"),
     );
-
-    expect(scopes).toContain("favoriteDepartmentId");
-    expect(scopes).toContain("Number(right.id === favoriteDepartmentId)");
+    expect(scopes).not.toContain("Number(right.id === favoriteDepartmentId)");
+    expect(scopes).not.toContain("aria-pressed={favorite}");
+    expect(scopes).toContain("Favoritos são individuais em Meu Perfil");
   });
 
-  it("alinha os três níveis de toggle em uma coluna no mobile", () => {
+  it("alinha os controles de instância e departamento no mobile", () => {
     const scopes = source.slice(
       source.indexOf("function ScopeSettings"),
       source.indexOf("function PermissionSettings"),
     );
-
-    expect(scopes).toContain("grid-cols-[minmax(0,1fr)_auto_auto]");
-    expect(scopes).toContain("contents sm:flex");
-    expect(scopes).toContain("grid-cols-[minmax(0,1fr)_2.25rem_2.25rem]");
-    expect(scopes).toContain("pl-3 pr-[21px]");
+    expect(scopes).toContain("flex items-center justify-between gap-3");
+    expect(scopes).toContain("flex items-center justify-between gap-2");
+    expect(scopes).toContain("disabled={!scope}");
   });
 
   it("restaura os resumos e mantém as ações abaixo da divisória dos cards", () => {
@@ -101,15 +93,13 @@ describe("organização do editor de Perfil de Acesso", () => {
     expect(source).toContain("!isAdministrator &&");
   });
 
-  it("explica como instâncias e departamentos se relacionam com o Chat", () => {
+  it("explica o escopo de instâncias departamentos e conversas", () => {
     const scopes = source.slice(
       source.indexOf("function ScopeSettings"),
       source.indexOf("function PermissionSettings"),
     );
-
-    expect(scopes).toContain("Instâncias e departamentos");
-    expect(scopes).toContain("quais instâncias, departamentos e conversas");
-    expect(scopes).toContain("independentes dos acessos aos módulos");
+    expect(scopes).toContain("as instâncias, departamentos e conversas disponíveis ao perfil");
+    expect(scopes).toContain("Controlar departamentos por instância");
   });
 
   it("mantém a ordem final das quatro abas", () => {

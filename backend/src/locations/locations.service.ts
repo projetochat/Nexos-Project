@@ -1,3 +1,4 @@
+import { foldedSearchWhere } from "../common/search-where";
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 
@@ -54,12 +55,17 @@ export class LocationsService {
     if (countryCode && !/^[A-Z]{2}$/.test(countryCode)) {
       throw new BadRequestException("País inválido.");
     }
-    const where = {
-      active: true,
-      ...(q ? { normalizedName: { contains: q } } : {}),
-      ...(countryCode ? { country: { code: countryCode, active: true } } : {}),
-      ...(query.divisionId ? { divisionId: query.divisionId } : {}),
-    };
+    const where = await foldedSearchWhere(
+      this.prisma,
+      "City",
+      { globalCatalog: true },
+      {
+        active: true,
+        ...(q ? { normalizedName: { contains: q } } : {}),
+        ...(countryCode ? { country: { code: countryCode, active: true } } : {}),
+        ...(query.divisionId ? { divisionId: query.divisionId } : {}),
+      },
+    );
     const [items, total] = await this.prisma.$transaction([
       this.prisma.city.findMany({
         where,

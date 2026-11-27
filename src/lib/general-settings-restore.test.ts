@@ -55,6 +55,9 @@ function setup(modules = all) {
       permissions: [...permissions],
     })),
     entitlements: vi.fn(async () => ({ tenantId: user.empresaId, features: { ...modules } })),
+    masterCapabilities: vi.fn(async () => ({
+      capabilities: { canAssignAdministratorProfile: true },
+    })),
     companyTimezone: vi.fn(async () => ({ timezone: "America/Manaus" })),
     updateCompanyTimezone: write<"updateCompanyTimezone">("timezone"),
     taskCapabilities: vi.fn(async () => ({
@@ -521,4 +524,16 @@ it("does not use General access as authorization for another module restore", as
     "chat.configure",
   );
   expect(writes()).toBe(0);
+});
+
+it("omits company editing for a non-master while restoring General parameters", async () => {
+  const { deps, writeOrder } = setup(off);
+  vi.mocked(deps.masterCapabilities).mockResolvedValue({
+    capabilities: { canAssignAdministratorProfile: false },
+  });
+  const plan = await preflightGeneralSettingsRestore(user, off, deps, "general");
+  expect(plan.steps.some((step) => step.id === "company:timezone")).toBe(false);
+  await applyGeneralSettingsRestore(plan, { confirmed: true, acknowledged: true });
+  expect(deps.updateCompanyTimezone).not.toHaveBeenCalled();
+  expect(deps.updateMenu).toHaveBeenCalled();
 });

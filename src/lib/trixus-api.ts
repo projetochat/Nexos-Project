@@ -216,7 +216,7 @@ export type ApiDepartment = {
   description: string | null;
   color: string;
   icon: DepartmentIcon;
-  connectionIds: string[];
+  allowedConnectionIds: string[];
   favoriteConnectionIds?: string[];
   active?: boolean;
   inactivityClosureEnabled: boolean;
@@ -228,16 +228,7 @@ export type ApiDepartment = {
   openConversationCount?: number;
 };
 
-export type DepartmentIcon =
-  | "department"
-  | "shopping-cart"
-  | "dollar-sign"
-  | "credit-card"
-  | "truck"
-  | "package"
-  | "receipt"
-  | "headset"
-  | "monitor";
+export type DepartmentIcon = string;
 
 export type ApiRole = {
   id: string;
@@ -734,7 +725,7 @@ export type ApiMessage = {
       }
     | {
         kind: "quick-reply";
-        options: Array<{ text: string }>;
+        options: Array<{ text: string; url?: string }>;
       }
     | null;
   forwarded?: boolean;
@@ -1966,7 +1957,33 @@ export type ApiTenantMenu = {
   configuration: MenuLayout | null;
   canConfigure: boolean;
 };
+export type ApiCompanyPlan = {
+  subscription: {
+    id: string;
+    planName: string;
+    planCode: string;
+    status: string;
+    startsAt: string;
+    currentPeriodEnd: string | null;
+    indefinite: boolean;
+  } | null;
+  licensing: {
+    legacy: boolean;
+    products: Array<{
+      name: string;
+      module: string | null;
+      licenses: number;
+      users: number;
+      connections: number;
+    }>;
+  };
+  contractedLimits: Record<string, number>;
+  effectiveLimits: Record<string, number> | null;
+  rootAvailability: boolean;
+  usage: { users: number; connections: number; departments: number; contacts: number };
+};
 export const organizationApi = {
+  plan: () => apiRequest<ApiCompanyPlan>("/company/plan"),
   userCapabilities: () =>
     apiRequest<{
       capabilities: {
@@ -2046,7 +2063,6 @@ export const organizationApi = {
     description?: string | null;
     color?: string;
     icon?: DepartmentIcon;
-    connectionIds: string[];
     inactivityClosureEnabled?: boolean;
     inactivityTimeoutMinutes?: number | null;
     inactivityClosureMessage?: string | null;
@@ -2058,7 +2074,6 @@ export const organizationApi = {
       description?: string | null;
       color?: string;
       icon?: DepartmentIcon;
-      connectionIds?: string[];
       active?: boolean;
       inactivityClosureEnabled?: boolean;
       inactivityTimeoutMinutes?: number | null;
@@ -2178,6 +2193,29 @@ export const organizationApi = {
       method: "DELETE",
       body: JSON.stringify({ snapshotToken }),
       signal,
+    }),
+  myChatDepartmentPreferences: () =>
+    apiRequest<
+      Array<{
+        id: string;
+        name: string;
+        favoriteDepartmentId: string | null;
+        departments: Array<{ id: string; name: string }>;
+      }>
+    >("/me/chat-department-preferences"),
+  saveMyChatDepartmentPreferences: (
+    preferences: Array<{ connectionId: string; departmentId: string }>,
+  ) =>
+    apiRequest<
+      Array<{
+        id: string;
+        name: string;
+        favoriteDepartmentId: string | null;
+        departments: Array<{ id: string; name: string }>;
+      }>
+    >("/me/chat-department-preferences", {
+      method: "PATCH",
+      body: JSON.stringify({ preferences }),
     }),
   updateMyProfile: (data: {
     name?: string;
@@ -2967,6 +3005,7 @@ export type ConnectionMigrationResult = {
   counts: Record<string, number>;
   sourceDeleted?: boolean;
   sourceDeletionError?: string;
+  unavailableHistoricalMediaCount?: number;
 };
 export const connectionsApi = {
   previewMigration: (id: string, destinationId: string) =>
@@ -4633,6 +4672,12 @@ async function authErrorFromResponse(
 }
 
 function trixusMessageFromCode(code?: string) {
+  if (code === "PRODUCT_CONNECTION_ACCESS_REQUIRED")
+    return "Esta instância não está vinculada ao produto Chat da assinatura. Verifique a licença e os vínculos da instância.";
+  if (code === "PRODUCT_CONNECTION_NOT_LICENSED")
+    return "A assinatura atual não possui licença de Chat para esta instância.";
+  if (code === "PRODUCT_CONNECTION_LIMIT_REACHED")
+    return "O limite de instâncias do produto Chat foi atingido. Revise a licença da assinatura.";
   if (code === "CONTACT_CUSTOM_FIELD_ALREADY_EXISTS") {
     return "Já existe um campo com este nome. Informe um nome diferente.";
   }

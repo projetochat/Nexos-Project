@@ -1,3 +1,4 @@
+import { foldedSearchWhere } from "../common/search-where";
 import { detachCampaignMessageReferences } from "../conversations/campaign-reference.participant";
 import { queueCampaignMessage } from "../messaging/campaign-message.participant";
 import { assertProductConnectionUse } from "../platform/product-connection-license.service";
@@ -150,19 +151,24 @@ export class CampaignsService {
   async list(query: ListCampaignsQueryDto, current: AuthenticatedUser) {
     const page = Math.max(Number(query.page ?? 1), 1);
     const pageSize = Math.min(Math.max(Number(query.pageSize ?? 20), 1), 100);
-    const where: Prisma.CampaignWhereInput = {
-      tenantId: current.tenantId,
-      ...(query.status ? { status: query.status } : {}),
-      ...(query.connectionId ? { connectionId: query.connectionId } : {}),
-      ...(query.search
-        ? {
-            OR: [
-              { name: { contains: query.search, mode: "insensitive" } },
-              { description: { contains: query.search, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-    };
+    const where: Prisma.CampaignWhereInput = await foldedSearchWhere(
+      this.prisma,
+      "Campaign",
+      { tenantId: current.tenantId },
+      {
+        tenantId: current.tenantId,
+        ...(query.status ? { status: query.status } : {}),
+        ...(query.connectionId ? { connectionId: query.connectionId } : {}),
+        ...(query.search
+          ? {
+              OR: [
+                { name: { contains: query.search, mode: "insensitive" } },
+                { description: { contains: query.search, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+    );
     const [items, total] = await this.prisma.$transaction([
       this.prisma.campaign.findMany({
         where,
@@ -634,19 +640,24 @@ export class CampaignsService {
     await this.findCampaign(id, current.tenantId);
     const page = Math.max(Number(query.page ?? 1), 1);
     const pageSize = Math.min(Math.max(Number(query.pageSize ?? 20), 1), 100);
-    const where: Prisma.CampaignRecipientWhereInput = {
-      tenantId: current.tenantId,
-      campaignId: id,
-      ...(query.status ? { status: query.status as CampaignRecipientStatus } : {}),
-      ...(query.search
-        ? {
-            OR: [
-              { displayName: { contains: query.search, mode: "insensitive" } },
-              { lastErrorCode: { contains: query.search, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-    };
+    const where: Prisma.CampaignRecipientWhereInput = await foldedSearchWhere(
+      this.prisma,
+      "CampaignRecipient",
+      { tenantId: current.tenantId },
+      {
+        tenantId: current.tenantId,
+        campaignId: id,
+        ...(query.status ? { status: query.status as CampaignRecipientStatus } : {}),
+        ...(query.search
+          ? {
+              OR: [
+                { displayName: { contains: query.search, mode: "insensitive" } },
+                { lastErrorCode: { contains: query.search, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+    );
     const [items, total] = await this.prisma.$transaction([
       this.prisma.campaignRecipient.findMany({
         where,

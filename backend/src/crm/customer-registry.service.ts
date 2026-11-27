@@ -1,3 +1,4 @@
+import { foldedSearchWhere } from "../common/search-where";
 import { nextCustomerRegistrationNumber } from "../common/registration-sequence";
 import {
   canReadContactAdditionalFields,
@@ -60,23 +61,28 @@ export class CustomerRegistryService {
   async listCustomers(query: ListCustomersQueryDto, current: AuthenticatedUser) {
     const { page, pageSize, skip } = pagination(query);
     const q = query.q?.trim();
-    const where: Prisma.CustomerWhereInput = {
-      tenantId: current.tenantId,
-      archivedAt: null,
-      ...(query.personType ? { personType: query.personType } : {}),
-      ...(query.status ? { status: query.status } : {}),
-      ...(q
-        ? {
-            OR: [
-              { name: { contains: q, mode: "insensitive" } },
-              { email: { contains: q, mode: "insensitive" } },
-              { phone: { contains: q, mode: "insensitive" } },
-              { responsibleContactName: { contains: q, mode: "insensitive" } },
-              { document: { contains: q, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-    };
+    const where: Prisma.CustomerWhereInput = await foldedSearchWhere(
+      this.prisma,
+      "Customer",
+      { tenantId: current.tenantId },
+      {
+        tenantId: current.tenantId,
+        archivedAt: null,
+        ...(query.personType ? { personType: query.personType } : {}),
+        ...(query.status ? { status: query.status } : {}),
+        ...(q
+          ? {
+              OR: [
+                { name: { contains: q, mode: "insensitive" } },
+                { email: { contains: q, mode: "insensitive" } },
+                { phone: { contains: q, mode: "insensitive" } },
+                { responsibleContactName: { contains: q, mode: "insensitive" } },
+                { document: { contains: q, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+    );
 
     const [items, total] = await this.prisma.$transaction([
       this.prisma.customer.findMany({

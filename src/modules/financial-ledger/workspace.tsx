@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import {
   LISTING_PERIOD_OPTIONS,
@@ -277,7 +278,8 @@ function FinancialWorkspaceContent({ filterKey }: { filterKey: string | null }) 
   const filtered = rows.filter(
     (r) =>
       r.currency === currency &&
-      (!q || `${r.name} ${r.number}`.toLocaleLowerCase().includes(q.toLocaleLowerCase())) &&
+      (!q ||
+        searchTextMatches(`${r.name} ${r.number}`.toLocaleLowerCase(), q.toLocaleLowerCase())) &&
       (!nature || r.nature === nature) &&
       (!status || r.status === status) &&
       (!category || r.category === category) &&
@@ -606,16 +608,16 @@ function FinancialWorkspaceContent({ filterKey }: { filterKey: string | null }) 
                       {financialColumns
                         .map((label, index) => ({ label, index }))
                         .filter(({ label }) =>
-                          label
-                            .normalize("NFD")
-                            .replace(/[\u0300-\u036f]/g, "")
-                            .toLocaleLowerCase()
-                            .includes(
-                              columnQuery
-                                .normalize("NFD")
-                                .replace(/[\u0300-\u036f]/g, "")
-                                .toLocaleLowerCase(),
-                            ),
+                          searchTextMatches(
+                            label
+                              .normalize("NFD")
+                              .replace(/[\u0300-\u036f]/g, "")
+                              .toLocaleLowerCase(),
+                            columnQuery
+                              .normalize("NFD")
+                              .replace(/[\u0300-\u036f]/g, "")
+                              .toLocaleLowerCase(),
+                          ),
                         )
                         .map(({ label, index }) => (
                           <label
@@ -1151,7 +1153,9 @@ function EntryForm({
         catalogList,
         catalogs.filter((c) => c.kind === catalogList),
         nature,
-      ).filter((c) => c.name.toLocaleLowerCase().includes(catalogQuery.toLocaleLowerCase()))
+      ).filter((c) =>
+        searchTextMatches(c.name.toLocaleLowerCase(), catalogQuery.toLocaleLowerCase()),
+      )
     : [];
   const total =
     parsePlatformMoneyToCents(values.subtotalCents) -
@@ -1941,7 +1945,7 @@ function LocalSearch({
       value={value}
       onChange={onChange}
       options={options.filter((o) =>
-        o.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
+        searchTextMatches(o.name.toLocaleLowerCase(), query.toLocaleLowerCase()),
       )}
       selectedName={options.find((o) => o.id === value)?.name}
       query={query}

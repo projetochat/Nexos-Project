@@ -1,3 +1,4 @@
+import { connectionIdAccess, departmentForConnectionAccess } from "../auth/connection-access";
 import {
   assignDepartmentMembership,
   unassignDepartmentMembership,
@@ -23,6 +24,7 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import {
   departmentIdAccess,
   roleChatDepartmentIds,
+  roleControlsDepartmentsByInstance,
   roleChatScopes,
   roleConnectionIds,
 } from "../auth/connection-access";
@@ -58,24 +60,9 @@ export class DirectoryDepartmentsService {
       where: {
         tenantId: current.tenantId,
         ...(query.status === "all" ? {} : { active: query.status === "inactive" ? false : true }),
-        ...(query.connectionId
-          ? {
-              connections: {
-                some: {
-                  tenantId: current.tenantId,
-                  connectionId: query.connectionId,
-                  connection: { providerType: "EVOLUTION", archivedAt: null },
-                },
-              },
-            }
-          : {}),
       },
       orderBy: { name: "asc" },
       include: {
-        connections: {
-          where: { connection: { providerType: "EVOLUTION", archivedAt: null } },
-          select: { connectionId: true },
-        },
         members: true,
         conversations: {
           where: { status: { not: ConversationStatus.FECHADA }, archivedAt: null },
@@ -91,40 +78,46 @@ export class DirectoryDepartmentsService {
   }
 
   async listChatScope(current: AuthenticatedUser) {
-    const departments = await this.prisma.department.findMany({
-      where: {
-        tenantId: current.tenantId,
-        active: true,
-        ...departmentIdAccess(current),
-      },
-      orderBy: { name: "asc" },
-      include: {
-        connections: {
-          where: { connection: { providerType: "EVOLUTION", archivedAt: null } },
-          select: { connectionId: true },
-        },
-      },
-    });
-    const favoriteByConnection = new Map(
-      (current.chatScopes ?? []).map((scope) => [scope.connectionId, scope.favoriteDepartmentId]),
-    );
+    const [departments, connections, preferences] = await Promise.all([
+      this.prisma.department.findMany({
+        where: { tenantId: current.tenantId, active: true, ...departmentIdAccess(current) },
+        orderBy: { name: "asc" },
+      }),
+      this.prisma.messagingConnection.findMany({
+        where: { tenantId: current.tenantId, archivedAt: null, ...connectionIdAccess(current) },
+        select: { id: true },
+      }),
+      this.prisma.membershipChatDepartmentPreference.findMany({
+        where: { tenantId: current.tenantId, membershipId: current.membershipId },
+        select: { connectionId: true, departmentId: true },
+      }),
+    ]);
     return departments.map((department) => {
-      const connectionIds = department.connections
-        .map((connection) => connection.connectionId)
+      const allowedConnectionIds = connections
         .filter(
-          (connectionId) =>
+          (connection) =>
             current.roleKey === "tenant_admin" ||
-            (current.chatScopes ?? []).some(
-              (scope) =>
-                scope.connectionId === connectionId && scope.departmentIds.includes(department.id),
-            ),
-        );
+            (current.chatScopes === undefined
+              ? (current.connectionIds ?? []).includes(connection.id) &&
+                (current.chatDepartmentIds === null ||
+                  (current.chatDepartmentIds ?? []).includes(department.id))
+              : (current.chatScopes ?? []).some(
+                  (scope) =>
+                    scope.connectionId === connection.id &&
+                    (scope.allDepartments === true || scope.departmentIds.includes(department.id)),
+                )),
+        )
+        .map((connection) => connection.id);
       return {
         ...this.serialize(department),
-        connectionIds,
-        favoriteConnectionIds: connectionIds.filter(
-          (connectionId) => favoriteByConnection.get(connectionId) === department.id,
-        ),
+        allowedConnectionIds,
+        favoriteConnectionIds: preferences
+          .filter(
+            (preference) =>
+              preference.departmentId === department.id &&
+              allowedConnectionIds.includes(preference.connectionId),
+          )
+          .map((preference) => preference.connectionId),
       };
     });
   }
@@ -234,7 +227,7 @@ export class DirectoryDepartmentsService {
             AND: [
               departmentIdAccess(current),
               ...(conversation.connectionId
-                ? [{ connections: { some: { connectionId: conversation.connectionId } } }]
+                ? [departmentForConnectionAccess(current, conversation.connectionId)]
                 : []),
             ],
           },
@@ -276,7 +269,6 @@ export class DirectoryDepartmentsService {
       await tx.$queryRaw(
         Prisma.sql`SELECT id FROM "tenants" WHERE id = ${current.tenantId} FOR UPDATE`,
       );
-      await this.assertConnections(tx, current.tenantId, dto.connectionIds ?? []);
       const withRouting = async (created: Awaited<ReturnType<typeof tx.department.create>>) => {
         if (dto.routing) {
           // Creation can reactivate an existing name; preserve its history and use its locked revision.
@@ -300,9 +292,6 @@ export class DirectoryDepartmentsService {
       }
       const inactiveMatch = nameMatches[0];
       if (inactiveMatch) {
-        await tx.departmentConnection.deleteMany({
-          where: { tenantId: current.tenantId, departmentId: inactiveMatch.id },
-        });
         return withRouting(
           await tx.department.update({
             where: { id: inactiveMatch.id },
@@ -313,13 +302,8 @@ export class DirectoryDepartmentsService {
               icon: dto.icon ?? "department",
               active: dto.active ?? true,
               ...inactivity,
-              connections: {
-                create: dto.connectionIds.map((connectionId) => ({
-                  connectionId,
-                })),
-              },
             },
-            include: { connections: { select: { connectionId: true } } },
+            include: {},
           }),
         );
       }
@@ -333,13 +317,8 @@ export class DirectoryDepartmentsService {
             icon: dto.icon ?? "department",
             active: dto.active ?? true,
             ...inactivity,
-            connections: {
-              create: (dto.connectionIds ?? []).map((connectionId) => ({
-                connectionId,
-              })),
-            },
           },
-          include: { connections: { select: { connectionId: true } } },
+          include: {},
         }),
       );
     });
@@ -367,12 +346,7 @@ export class DirectoryDepartmentsService {
       if (name !== undefined) {
         await this.ensureNameAvailable(tx, current.tenantId, name, existing.id);
       }
-      if (dto.connectionIds !== undefined) {
-        await this.assertConnections(tx, current.tenantId, dto.connectionIds);
-        await tx.departmentConnection.deleteMany({
-          where: { tenantId: current.tenantId, departmentId: existing.id },
-        });
-      }
+
       return tx.department.update({
         where: { id },
         data: {
@@ -382,16 +356,8 @@ export class DirectoryDepartmentsService {
           icon: dto.icon,
           active: dto.active,
           ...inactivity,
-          connections:
-            dto.connectionIds === undefined
-              ? undefined
-              : {
-                  create: (dto.connectionIds ?? []).map((connectionId) => ({
-                    connectionId,
-                  })),
-                },
         },
-        include: { connections: { select: { connectionId: true } } },
+        include: {},
       });
     });
     return this.serialize(department);
@@ -413,9 +379,7 @@ export class DirectoryDepartmentsService {
       if (impact.snapshotToken !== dto.snapshotToken) return changedDeletion(impact);
 
       await deleteDepartmentMemberships(tx, current.tenantId, id);
-      await tx.departmentConnection.deleteMany({
-        where: { tenantId: current.tenantId, departmentId: id },
-      });
+
       await Promise.all([
         tx.contact.updateMany({
           where: { tenantId: current.tenantId, departmentId: id },
@@ -466,7 +430,7 @@ export class DirectoryDepartmentsService {
     if (!department) throw new NotFoundException("Departamento não encontrado.");
     const [
       memberships,
-      connections,
+      preferences,
       contacts,
       conversations,
       tickets,
@@ -491,10 +455,10 @@ export class DirectoryDepartmentsService {
           },
         },
       }),
-      db.departmentConnection.findMany({
+      db.membershipChatDepartmentPreference.findMany({
         where: { tenantId, departmentId: id },
-        orderBy: { createdAt: "asc" },
-        select: { connectionId: true, connection: { select: { name: true } } },
+        orderBy: [{ membershipId: "asc" }, { connectionId: "asc" }],
+        select: { membershipId: true, connectionId: true, updatedAt: true },
       }),
       db.contact.findMany({
         where: { tenantId, departmentId: id },
@@ -554,7 +518,7 @@ export class DirectoryDepartmentsService {
     return {
       department,
       memberships,
-      connections,
+      preferences,
       contacts,
       conversations,
       tickets,
@@ -591,6 +555,15 @@ export class DirectoryDepartmentsService {
         "As conversas ficarão sem departamento e serão preservadas.",
       ),
       deletionDependency(
+        "preferences",
+        "Favoritos individuais",
+        state.preferences.map((item) => ({
+          id: item.membershipId + ":" + item.connectionId,
+          label: "Preferência individual de atendimento",
+        })),
+        "Os favoritos deste departamento serão removidos, sem alterar os atendentes.",
+      ),
+      deletionDependency(
         "roles",
         "Perfis vinculados",
         state.roles.map((item) => ({ id: item.id, label: item.name })),
@@ -601,7 +574,8 @@ export class DirectoryDepartmentsService {
       snapshotToken: deletionSnapshot({
         department: [state.department.id, state.department.updatedAt],
         memberships: state.memberships.map((item) => item.id),
-        connections: state.connections.map((item) => item.connectionId),
+
+        preferences: state.preferences,
         contacts: state.contacts.map((item) => [item.id, item.updatedAt]),
         conversations: state.conversations.map((item) => [item.id, item.updatedAt]),
         tickets: state.tickets.map((item) => [item.id, item.updatedAt]),
@@ -635,12 +609,7 @@ export class DirectoryDepartmentsService {
   private async findDepartmentOrThrow(id: string, tenantId: string) {
     const department = await this.prisma.department.findFirst({
       where: { id, tenantId },
-      include: {
-        connections: {
-          where: { connection: { providerType: "EVOLUTION", archivedAt: null } },
-          select: { connectionId: true },
-        },
-      },
+      include: {},
     });
     if (!department) throw new NotFoundException("Departamento não encontrado.");
     return department;
@@ -684,7 +653,6 @@ export class DirectoryDepartmentsService {
     tenantId: string;
     createdAt: Date;
     updatedAt: Date;
-    connections?: Array<{ connectionId: string }>;
   }) {
     return {
       id: department.id,
@@ -693,7 +661,6 @@ export class DirectoryDepartmentsService {
       description: department.description,
       color: department.color,
       icon: department.icon,
-      connectionIds: department.connections?.map((connection) => connection.connectionId) ?? [],
       active: department.active,
       inactivityClosureEnabled: department.inactivityClosureEnabled,
       inactivityTimeoutMinutes: department.inactivityTimeoutMinutes,
@@ -734,19 +701,6 @@ export class DirectoryDepartmentsService {
       inactivityClosureMessage: message,
     };
   }
-  private async assertConnections(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    connectionIds: string[],
-  ) {
-    const uniqueIds = [...new Set(connectionIds)];
-    const count = await tx.messagingConnection.count({
-      where: { tenantId, id: { in: uniqueIds }, providerType: "EVOLUTION", archivedAt: null },
-    });
-    if (count !== uniqueIds.length) {
-      throw new BadRequestException("Instância inexistente para esta organização.");
-    }
-  }
   private async deactivateDepartment(
     id: string,
     targets: Array<{ connectionId?: string | null; departmentId: string }>,
@@ -773,12 +727,7 @@ export class DirectoryDepartmentsService {
       );
       const source = await tx.department.findFirst({
         where: { id, tenantId: current.tenantId },
-        include: {
-          connections: {
-            where: { connection: { providerType: "EVOLUTION", archivedAt: null } },
-            select: { connectionId: true },
-          },
-        },
+        include: {},
       });
       if (!source) throw new NotFoundException("Departamento não encontrado.");
       if (!source.active) return { department: source, migrated: [] };
@@ -820,7 +769,7 @@ export class DirectoryDepartmentsService {
             active: true,
             AND: [
               departmentIdAccess(current),
-              ...(key ? [{ connections: { some: { connectionId: key } } }] : []),
+              ...(key ? [departmentForConnectionAccess(current, key)] : []),
             ],
           },
           select: { id: true, name: true },
@@ -875,9 +824,10 @@ export class DirectoryDepartmentsService {
               ? roleChatScopes(membership.role).some(
                   (scope) =>
                     scope.connectionId === conversation.connectionId &&
-                    scope.departmentIds.includes(destination.id),
+                    (scope.allDepartments === true || scope.departmentIds.includes(destination.id)),
                 )
-              : (roleChatDepartmentIds(membership.role) ?? []).includes(destination.id);
+              : roleChatDepartmentIds(membership.role) === null ||
+                (roleChatDepartmentIds(membership.role) ?? []).includes(destination.id);
             if (!connectionAllowed || !departmentAllowed) {
               throw new BadRequestException(
                 "O perfil de um atendente atribuído não permite o departamento de destino.",
@@ -902,12 +852,7 @@ export class DirectoryDepartmentsService {
       const department = await tx.department.update({
         where: { id: source.id },
         data: { active: false },
-        include: {
-          connections: {
-            where: { connection: { providerType: "EVOLUTION", archivedAt: null } },
-            select: { connectionId: true },
-          },
-        },
+        include: {},
       });
       return { department, migrated };
     });
@@ -942,8 +887,8 @@ export class ListDepartmentsQueryDto {
 type DepartmentDeletionClient = Pick<
   Prisma.TransactionClient,
   | "department"
+  | "membershipChatDepartmentPreference"
   | "departmentMembership"
-  | "departmentConnection"
   | "contact"
   | "conversation"
   | "ticket"
@@ -982,13 +927,14 @@ function removeDepartmentFromRoleMetadata(metadata: unknown, departmentId: strin
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
   const before = JSON.stringify(metadata);
   const next = JSON.parse(before) as Record<string, unknown>;
+  const controlled = roleControlsDepartmentsByInstance({ metadata });
   if (Array.isArray(next.chatScopes)) {
     const scopes = next.chatScopes.flatMap((scope) => {
       if (!scope || typeof scope !== "object" || Array.isArray(scope)) return [scope];
       const current = { ...(scope as Record<string, unknown>) };
       if (!Array.isArray(current.departmentIds)) return [current];
       const departmentIds = current.departmentIds.filter((item) => item !== departmentId);
-      if (departmentIds.length === 0) return [];
+      if (controlled && departmentIds.length === 0) return [];
       current.departmentIds = departmentIds;
       if (current.favoriteDepartmentId === departmentId) current.favoriteDepartmentId = null;
       return [current];
@@ -998,18 +944,22 @@ function removeDepartmentFromRoleMetadata(metadata: unknown, departmentId: strin
       (scope): scope is Record<string, unknown> =>
         !!scope && typeof scope === "object" && !Array.isArray(scope),
     );
-    next.connectionIds = validScopes.flatMap((scope) =>
-      typeof scope.connectionId === "string" ? [scope.connectionId] : [],
-    );
-    next.departmentIds = [
-      ...new Set(
-        validScopes.flatMap((scope) =>
-          Array.isArray(scope.departmentIds)
-            ? scope.departmentIds.filter((item): item is string => typeof item === "string")
-            : [],
+    if (controlled) {
+      next.connectionIds = validScopes.flatMap((scope) =>
+        typeof scope.connectionId === "string" ? [scope.connectionId] : [],
+      );
+      next.departmentIds = [
+        ...new Set(
+          validScopes.flatMap((scope) =>
+            Array.isArray(scope.departmentIds)
+              ? scope.departmentIds.filter((item): item is string => typeof item === "string")
+              : [],
+          ),
         ),
-      ),
-    ];
+      ];
+    } else if (Array.isArray(next.departmentIds)) {
+      next.departmentIds = next.departmentIds.filter((item) => item !== departmentId);
+    }
   } else if (Array.isArray(next.departmentIds)) {
     next.departmentIds = next.departmentIds.filter((item) => item !== departmentId);
   }

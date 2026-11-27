@@ -1,3 +1,4 @@
+import { departmentForConnectionAccess } from "../auth/connection-access";
 import { randomUUID } from "node:crypto";
 import {
   BadRequestException,
@@ -150,7 +151,7 @@ export class BotFlowService {
             id: node.departmentId,
             tenantId: current.tenantId,
             active: true,
-            connections: { some: { tenantId: current.tenantId, connectionId } },
+            ...departmentForConnectionAccess(current, connectionId),
           },
           select: { id: true },
         });

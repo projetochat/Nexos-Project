@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { REGISTRATION_GROUPS, type registrationGroups } from "./registration-catalog";
 import type { MenuGroup, MenuItem, MenuLayout } from "./menu-layout";
 import { menuItemId } from "./menu-item-id";
@@ -58,7 +59,8 @@ export function registrationGroupsWithMenuFallback(
       ...group,
       entries: group.entries.filter(
         (entry) =>
-          !term || normalize(`${group.title} ${entry.title} ${entry.description}`).includes(term),
+          !term ||
+          searchTextMatches(normalize(`${group.title} ${entry.title} ${entry.description}`), term),
       ),
     }))
     .filter((group) => group.entries.length)

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "service": "tickets-processor-experimental",
-  "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+  "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
   "activationApproved": false,
   "scope": "Dedicated opt-in Ticket processors: frozen delivery, durable event dispatch, cleanup and historical inspection; explicit outbox/scan metadata writes and technical history INSERT; no account/domain ticket writes or gateway",
   "residualAuthorityAcknowledgementRequired": true,
@@ -10,13 +10,7 @@
       "model": "Contact",
       "table": "contacts",
       "grants": {
-        "SELECT": [
-          "id",
-          "tenantId",
-          "email",
-          "active",
-          "archivedAt"
-        ]
+        "SELECT": ["id", "tenantId", "email", "active", "archivedAt"]
       },
       "reason": "Processor eligibility/delivery dependency; no SQL row isolation and no API/account/customer domain writes"
     },
@@ -24,13 +18,7 @@
       "model": "CustomerBranch",
       "table": "customer_branches",
       "grants": {
-        "SELECT": [
-          "id",
-          "tenantId",
-          "customerId",
-          "status",
-          "archivedAt"
-        ]
+        "SELECT": ["id", "tenantId", "customerId", "status", "archivedAt"]
       },
       "reason": "Composite Portal branch/department eligibility relation requires tenantId, customerId and id, plus current active/archive fields; no writes"
     },
@@ -38,13 +26,7 @@
       "model": "CustomerDepartment",
       "table": "customer_departments",
       "grants": {
-        "SELECT": [
-          "id",
-          "tenantId",
-          "customerId",
-          "active",
-          "archivedAt"
-        ]
+        "SELECT": ["id", "tenantId", "customerId", "active", "archivedAt"]
       },
       "reason": "Composite Portal branch/department eligibility relation requires tenantId, customerId and id, plus current active/archive fields; no writes"
     },
@@ -70,12 +52,7 @@
       "model": "Customer",
       "table": "customers",
       "grants": {
-        "SELECT": [
-          "id",
-          "tenantId",
-          "status",
-          "archivedAt"
-        ]
+        "SELECT": ["id", "tenantId", "status", "archivedAt"]
       },
       "reason": "Processor eligibility/delivery dependency; no SQL row isolation and no API/account/customer domain writes"
     },
@@ -152,10 +129,7 @@
       "model": "PlatformSetting",
       "table": "platform_settings",
       "grants": {
-        "SELECT": [
-          "key",
-          "value"
-        ]
+        "SELECT": ["key", "value"]
       },
       "reason": "Processor eligibility/delivery dependency; no SQL row isolation and no API/account/customer domain writes"
     },
@@ -230,12 +204,7 @@
           "createdAt",
           "deletedAt"
         ],
-        "UPDATE": [
-          "status",
-          "scanStatus",
-          "checksum",
-          "deletedAt"
-        ]
+        "UPDATE": ["status", "scanStatus", "checksum", "deletedAt"]
       },
       "reason": "Explicit opt-in inspection of held historical bytes; only scan verdict/checksum may change, no file deletion or attachment content mutation; compatible PENDING upload fencing also sets REJECTED/deletedAt"
     },
@@ -243,9 +212,7 @@
       "model": "TicketHistory",
       "table": "ticket_history",
       "grants": {
-        "SELECT": [
-          "id"
-        ],
+        "SELECT": ["id"],
         "INSERT": [
           "id",
           "tenantId",
@@ -264,10 +231,7 @@
       "model": "Ticket",
       "table": "tickets",
       "grants": {
-        "SELECT": [
-          "id",
-          "tenantId"
-        ]
+        "SELECT": ["id", "tenantId"]
       },
       "reason": "A confirmed domain creation prevents staging cleanup; no domain ticket mutation"
     },
@@ -275,15 +239,7 @@
       "model": "UserInvitation",
       "table": "user_invitations",
       "grants": {
-        "SELECT": [
-          "id",
-          "tenantId",
-          "portalAccessId",
-          "email",
-          "tokenHash",
-          "status",
-          "expiresAt"
-        ]
+        "SELECT": ["id", "tenantId", "portalAccessId", "email", "tokenHash", "status", "expiresAt"]
       },
       "reason": "Processor eligibility/delivery dependency; no SQL row isolation and no API/account/customer domain writes"
     }

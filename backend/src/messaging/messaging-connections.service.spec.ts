@@ -1,4 +1,8 @@
-import { BadRequestException, ServiceUnavailableException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  ServiceUnavailableException,
+} from "@nestjs/common";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -186,28 +190,37 @@ describe("MessagingConnectionsService", () => {
   });
 
   it.each([
-    [null, "Conecte a instância ao WhatsApp para cadastrar o número antes de editá-la."],
-    ["5511999999999", "Esta instância não está disponível para edição."],
-  ])(
-    "rejects editing a connecting instance with phone %s without saving changes",
-    async (ownerPhoneNormalized, message) => {
-      const prisma = prismaMock();
-      prisma.messagingConnection.findFirst.mockResolvedValue({
-        ...connection(),
-        status: MessagingConnectionStatus.CONNECTING,
-        ownerPhoneNormalized,
-      });
-
-      await expect(
-        new MessagingConnectionsService(prisma as never, {} as never).update(
-          "connection-a",
-          { name: "Novo nome" },
-          current as never,
-        ),
-      ).rejects.toThrow(message);
-      expect(prisma.messagingConnection.update).not.toHaveBeenCalled();
-    },
-  );
+    MessagingConnectionStatus.CONNECTING,
+    MessagingConnectionStatus.CONNECTED,
+    MessagingConnectionStatus.DISCONNECTED,
+    MessagingConnectionStatus.ERROR,
+  ])("allows editing status %s even before the number is known", async (status) => {
+    const prisma = prismaMock();
+    const original = { ...connection(), status, ownerPhoneNormalized: null, serviceEnabled: false };
+    prisma.messagingConnection.findFirst
+      .mockResolvedValueOnce(original)
+      .mockResolvedValueOnce(null);
+    prisma.messagingConnection.update.mockResolvedValue({ ...original, name: "Novo nome" });
+    await expect(
+      new MessagingConnectionsService(prisma as never, {} as never).update(
+        "connection-a",
+        { name: "Novo nome" },
+        current as never,
+      ),
+    ).resolves.toMatchObject({ id: "connection-a", name: "Novo nome" });
+    expect(prisma.messagingConnection.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenantId_id: { tenantId: "tenant-a", id: "connection-a" } },
+        data: expect.objectContaining({ name: "Novo nome" }),
+      }),
+    );
+    expect(prisma.messagingConnection.update.mock.calls[0][0].data).not.toHaveProperty(
+      "externalReference",
+    );
+    expect(prisma.messagingConnection.update.mock.calls[0][0].data).not.toHaveProperty(
+      "ownerPhoneNormalized",
+    );
+  });
 
   it("validates and saves media configured for welcome messages", async () => {
     const prisma = prismaMock();
@@ -1156,36 +1169,42 @@ describe("MessagingConnectionsService", () => {
     expect(prisma.messagingConnection.updateMany).not.toHaveBeenCalled();
   });
 
-  it("treats Evolution 404 as an idempotent provider success and purges locally", async () => {
-    const prisma = prismaMock();
-    prisma.messagingConnection.findFirst
-      .mockResolvedValueOnce(connection())
-      .mockResolvedValueOnce(null);
-    const evolution = {
-      deleteInstance: vi
-        .fn()
-        .mockRejectedValue(
-          new MessagingProviderError(
-            MessagingErrorCode.PROVIDER_UNAVAILABLE,
-            "Instance not found",
-            false,
-            404,
+  it.each([
+    [404, "Instance not found"],
+    [400, 'The "source-instance" instance does not exist'],
+  ])(
+    "treats Evolution missing instance (%s) as idempotent and purges locally",
+    async (status, message) => {
+      const prisma = prismaMock();
+      prisma.messagingConnection.findFirst
+        .mockResolvedValueOnce(connection())
+        .mockResolvedValueOnce(null);
+      const evolution = {
+        deleteInstance: vi
+          .fn()
+          .mockRejectedValue(
+            new MessagingProviderError(
+              MessagingErrorCode.PROVIDER_UNAVAILABLE,
+              message,
+              false,
+              status,
+            ),
           ),
-        ),
-    };
+      };
 
-    await expect(
-      new MessagingConnectionsService(prisma as never, evolution as never).remove(
-        "connection-a",
-        current as never,
-      ),
-    ).resolves.toMatchObject({
-      deleted: true,
-      providerInstanceExisted: false,
-      idempotent: true,
-    });
-    expect(prisma.messagingConnection.deleteMany).toHaveBeenCalled();
-  });
+      await expect(
+        new MessagingConnectionsService(prisma as never, evolution as never).remove(
+          "connection-a",
+          current as never,
+        ),
+      ).resolves.toMatchObject({
+        deleted: true,
+        providerInstanceExisted: false,
+        idempotent: true,
+      });
+      expect(prisma.messagingConnection.deleteMany).toHaveBeenCalled();
+    },
+  );
 
   it("does not finish local removal when Evolution is temporarily unavailable", async () => {
     const prisma = prismaMock();
@@ -1637,7 +1656,11 @@ describe("MessagingConnectionsService", () => {
     prisma.$queryRaw.mockResolvedValueOnce([
       { result: { migrated: true, counts: {}, sourceName: "Origem", destinationName: "Destino" } },
     ]);
-    prisma.messagingConnection.findFirst.mockResolvedValueOnce({ id: "connection-a" });
+    prisma.messagingConnection.findFirst.mockResolvedValue({
+      ...connection(),
+      serviceEnabled: false,
+      status: MessagingConnectionStatus.DISCONNECTED,
+    });
     const service = new MessagingConnectionsService(prisma as never, {} as never);
     const remove = vi.spyOn(service, "remove").mockResolvedValue({ deleted: true } as never);
 
@@ -1648,11 +1671,12 @@ describe("MessagingConnectionsService", () => {
       true,
     );
 
-    expect(prisma.$queryRaw).toHaveBeenCalledOnce();
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
     expect(remove).toHaveBeenCalledOnce();
     expect(remove).toHaveBeenCalledWith(
       "connection-a",
       expect.objectContaining({ tenantId: "tenant-a" }),
+      true,
     );
     expect(result).toMatchObject({ migrated: true, sourceDeleted: true });
   });
@@ -1681,7 +1705,7 @@ describe("MessagingConnectionsService", () => {
     retryPrisma.$queryRaw.mockResolvedValueOnce([
       { result: { migrated: true, counts: {}, sourceName: "Origem", destinationName: "Destino" } },
     ]);
-    retryPrisma.messagingConnection.findFirst.mockResolvedValueOnce({ id: "connection-a" });
+    retryPrisma.messagingConnection.findFirst.mockResolvedValue({ id: "connection-a" });
     const retryService = new MessagingConnectionsService(retryPrisma as never, {} as never);
     const retryRemove = vi
       .spyOn(retryService, "remove")
@@ -1783,13 +1807,351 @@ function prismaMock() {
     },
     messagingHistoryImport: { count: vi.fn().mockResolvedValue(0) },
     outboxEvent: {
+      findMany: vi.fn().mockResolvedValue([]),
       count: vi.fn().mockResolvedValue(0),
       create: vi.fn().mockResolvedValue({ id: "cleanup-a" }),
       deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
       update: vi.fn().mockResolvedValue({}),
     },
-    $queryRaw: vi.fn().mockResolvedValue([{ tenantId: "tenant-a" }]),
+    $queryRaw: vi
+      .fn()
+      .mockResolvedValue([
+        { result: { destinationId: "destination", messageIds: [], remaining: {} } },
+      ]),
     $transaction: vi.fn(async (callback) => callback(prisma)),
   };
   return prisma;
 }
+
+it("groups migration summary by ongoing/closed conversations and combines both scheduling generations", async () => {
+  const prisma = prismaMock();
+  prisma.messagingConnection.count.mockResolvedValue(2);
+  prisma.$queryRaw.mockResolvedValue([
+    {
+      result: {
+        token: "token",
+        blockedReasons: [],
+        counts: {
+          contacts: 7,
+          conversations: 12,
+          messages: 60,
+          departments: 0,
+          tasks: 3,
+          schedules: 2,
+          campaigns: 1,
+          accessProfiles: 2,
+        },
+      },
+    },
+  ] as never);
+  prisma.$queryRaw
+    .mockResolvedValueOnce([
+      {
+        result: {
+          token: "token",
+          blockedReasons: [],
+          counts: { contacts: 7, tasks: 3, schedules: 2, campaigns: 1, accessProfiles: 2 },
+        },
+      },
+    ] as never)
+    .mockResolvedValueOnce([{ count: 4 }] as never)
+    .mockResolvedValueOnce([{ count: 1 }] as never);
+  prisma.conversation.count.mockResolvedValueOnce(5).mockResolvedValueOnce(7);
+  const service = new MessagingConnectionsService(prisma as never, {} as never);
+  const result = await service.previewMigration("source", "destination", current);
+  expect(result).toMatchObject({
+    token: "token",
+    counts: {
+      contacts: 7,
+      groups: 4,
+      botFlows: 1,
+      ongoingConversations: 5,
+      closedConversations: 7,
+      tasks: 5,
+      campaigns: 1,
+      accessProfiles: 2,
+    },
+  });
+  expect(Object.keys(result!.counts)).toEqual([
+    "contacts",
+    "groups",
+    "botFlows",
+    "ongoingConversations",
+    "closedConversations",
+    "tasks",
+    "campaigns",
+    "accessProfiles",
+  ]);
+  expect(prisma.conversation.count).toHaveBeenNthCalledWith(1, {
+    where: { tenantId: "tenant-a", connectionId: "source", status: { not: "FECHADA" } },
+  });
+  expect(prisma.conversation.count).toHaveBeenNthCalledWith(2, {
+    where: { tenantId: "tenant-a", connectionId: "source", status: "FECHADA" },
+  });
+});
+
+it("retries a transient deletion conflict without repeating migration", async () => {
+  const prisma = prismaMock();
+  prisma.messagingConnection.findFirst.mockResolvedValue({ id: "source" });
+  prisma.$queryRaw.mockResolvedValueOnce([{ result: { migrated: true, counts: {} } }] as never);
+  const service = new MessagingConnectionsService(prisma as never, {} as never);
+  const remove = vi
+    .spyOn(service, "remove")
+    .mockRejectedValueOnce(
+      new ConflictException(
+        "A conexão foi alterada durante a exclusão. Atualize a tela e tente novamente.",
+      ),
+    )
+    .mockResolvedValueOnce({ deleted: true } as never);
+  const result = await service.applyMigration(
+    "source",
+    "token",
+    { ...current, permissions: ["connections.delete"] },
+    true,
+  );
+  expect(result).toMatchObject({ sourceDeleted: true });
+  expect(remove).toHaveBeenCalledTimes(2);
+  expect(prisma.$queryRaw).toHaveBeenCalledTimes(3);
+});
+it("keeps new records if they arrive before the deletion retry", async () => {
+  const prisma = prismaMock();
+  prisma.messagingConnection.findFirst.mockResolvedValue({ id: "source" });
+  prisma.conversation.count.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
+  prisma.$queryRaw.mockResolvedValueOnce([{ result: { migrated: true, counts: {} } }] as never);
+  const service = new MessagingConnectionsService(prisma as never, {} as never);
+  const remove = vi
+    .spyOn(service, "remove")
+    .mockRejectedValueOnce(new ConflictException("A conexão foi alterada durante a exclusão."));
+  const result = await service.applyMigration(
+    "source",
+    "token",
+    { ...current, permissions: ["connections.delete"] },
+    true,
+  );
+  expect(result).toMatchObject({ sourceDeleted: false });
+  expect(remove).toHaveBeenCalledOnce();
+});
+
+it("does not delete a reactivated migration source", async () => {
+  const prisma = prismaMock();
+  prisma.messagingConnection.findFirst.mockResolvedValue({ ...connection(), serviceEnabled: true });
+  const service = new MessagingConnectionsService(prisma as never, {} as never);
+  await expect(service.remove("connection-a", current, true)).rejects.toThrow("reativada");
+  expect(prisma.messagingConnection.updateMany).not.toHaveBeenCalled();
+});
+it("checks for new source records under a row lock before migration-source purging", async () => {
+  const prisma = prismaMock();
+  prisma.conversation.count.mockResolvedValue(1);
+  const service = new MessagingConnectionsService(prisma as never, {} as never);
+  await expect(
+    (
+      service as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>
+    ).purgeConnectionData(
+      prisma,
+      "tenant-a",
+      "connection-a",
+      "instance",
+      current.membershipId,
+      false,
+      true,
+    ),
+  ).rejects.toThrow("novos registros");
+  expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+  expect(prisma.conversation.deleteMany).not.toHaveBeenCalled();
+  expect(prisma.messagingConnection.deleteMany).not.toHaveBeenCalled();
+});
+
+it("disconnects and confirms the origin only after migration and verification, then deletes it", async () => {
+  const prisma = prismaMock();
+  const calls: string[] = [];
+  prisma.$queryRaw.mockImplementation(async (q: { strings?: string[] }) => {
+    const sql = q.strings?.join("") ?? "";
+    if (sql.includes("apply_connection_migration")) {
+      calls.push("migrate");
+      return [{ result: { migrated: true, counts: {} } }];
+    }
+    if (sql.includes("FOR UPDATE"))
+      return [{ serviceEnabled: false, externalReference: "tenant-a-suporte" }];
+    calls.push("verify");
+    return [{ result: { remaining: {}, messageIds: [] } }];
+  });
+  prisma.messagingConnection.findFirst.mockResolvedValue({
+    ...connection(),
+    status: MessagingConnectionStatus.CONNECTED,
+    serviceEnabled: false,
+  });
+  const evolution = {
+    logout: vi.fn(async () => {
+      calls.push("disconnect");
+    }),
+    connectionState: vi.fn(async () => ({ instance: { state: "close" } })),
+  };
+  const service = new MessagingConnectionsService(prisma as never, evolution as never);
+  vi.spyOn(
+    service as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>,
+    "connectionReferenceCounts",
+  ).mockResolvedValue({});
+  vi.spyOn(
+    service as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>,
+    "assertConnectionPurgeAvailable",
+  ).mockResolvedValue({});
+  vi.spyOn(
+    service as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>,
+    "deleteEvolutionInstanceForRemoval",
+  ).mockImplementation(async () => {
+    calls.push("delete-provider");
+    return {
+      result: "removed",
+      endpoint: null,
+      httpStatus: 200,
+      instanceExisted: true,
+      idempotent: true,
+    };
+  });
+  vi.spyOn(
+    service as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>,
+    "purgeConnectionData",
+  ).mockImplementation(async () => {
+    calls.push("delete-local");
+    return { mediaCleanupEventId: null, mediaStorageKeys: [], counts: {} };
+  });
+  const result = await service.applyMigration(
+    "connection-a",
+    "token",
+    { ...current, permissions: ["connections.delete"] },
+    true,
+  );
+  expect(result).toMatchObject({ sourceDeleted: true });
+  expect(calls[0]).toBe("migrate");
+  expect(calls.indexOf("verify")).toBeLessThan(calls.indexOf("disconnect"));
+  expect(calls.indexOf("disconnect")).toBeLessThan(calls.indexOf("delete-provider"));
+  expect(calls.indexOf("delete-provider")).toBeLessThan(calls.indexOf("delete-local"));
+});
+it("completes migrated-source removal when logout reports a missing provider instance with HTTP 400", async () => {
+  const prisma = prismaMock();
+  const calls: string[] = [];
+  prisma.$queryRaw.mockImplementation(async (q: { strings?: string[] }) => {
+    const sql = q.strings?.join("") ?? "";
+    if (sql.includes("apply_connection_migration")) {
+      calls.push("migrate");
+      return [{ result: { migrated: true, counts: {} } }];
+    }
+    if (sql.includes("FOR UPDATE"))
+      return [{ serviceEnabled: false, externalReference: "tenant-a-suporte" }];
+    calls.push("verify");
+    return [{ result: { remaining: {}, messageIds: [] } }];
+  });
+  prisma.messagingConnection.findFirst.mockResolvedValue({
+    ...connection(),
+    status: MessagingConnectionStatus.CONNECTED,
+    serviceEnabled: false,
+  });
+  const evolution = {
+    logout: vi.fn(async () => {
+      calls.push("disconnect");
+      throw new MessagingProviderError(
+        MessagingErrorCode.PROVIDER_UNAVAILABLE,
+        "The source instance does not exist",
+        false,
+        400,
+      );
+    }),
+    connectionState: vi.fn(async () => ({ instance: { state: "close" } })),
+  };
+  const service = new MessagingConnectionsService(prisma as never, evolution as never);
+  vi.spyOn(
+    service as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>,
+    "connectionReferenceCounts",
+  ).mockResolvedValue({});
+  vi.spyOn(
+    service as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>,
+    "assertConnectionPurgeAvailable",
+  ).mockResolvedValue({});
+  vi.spyOn(
+    service as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>,
+    "deleteEvolutionInstanceForRemoval",
+  ).mockImplementation(async () => {
+    calls.push("delete-provider");
+    return {
+      result: "removed",
+      endpoint: null,
+      httpStatus: 200,
+      instanceExisted: true,
+      idempotent: true,
+    };
+  });
+  vi.spyOn(
+    service as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>,
+    "purgeConnectionData",
+  ).mockImplementation(async () => {
+    calls.push("delete-local");
+    return { mediaCleanupEventId: null, mediaStorageKeys: [], counts: {} };
+  });
+  const result = await service.applyMigration(
+    "connection-a",
+    "token",
+    { ...current, permissions: ["connections.delete"] },
+    true,
+  );
+  expect(result).toMatchObject({ sourceDeleted: true });
+  expect(calls[0]).toBe("migrate");
+  expect(calls.indexOf("verify")).toBeLessThan(calls.indexOf("disconnect"));
+  expect(calls.indexOf("disconnect")).toBeLessThan(calls.indexOf("delete-provider"));
+  expect(calls.indexOf("delete-provider")).toBeLessThan(calls.indexOf("delete-local"));
+});
+it("does not delete an origin whose disconnection was not confirmed", async () => {
+  const prisma = prismaMock();
+  prisma.messagingConnection.findFirst.mockResolvedValue({
+    ...connection(),
+    status: MessagingConnectionStatus.CONNECTED,
+    serviceEnabled: false,
+  });
+  prisma.$queryRaw.mockImplementation(async (q: { strings?: string[] }) =>
+    q.strings?.join("").includes("FOR UPDATE")
+      ? [{ serviceEnabled: false, externalReference: "tenant-a-suporte" }]
+      : [{ result: { remaining: {}, messageIds: [] } }],
+  );
+  const evolution = {
+    logout: vi.fn().mockResolvedValue({}),
+    connectionState: vi.fn().mockResolvedValue({ instance: { state: "open" } }),
+  };
+  const service = new MessagingConnectionsService(prisma as never, evolution as never);
+  vi.spyOn(
+    service as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>,
+    "connectionReferenceCounts",
+  ).mockResolvedValue({});
+  vi.spyOn(
+    service as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>,
+    "assertConnectionPurgeAvailable",
+  ).mockResolvedValue({});
+  const physical = vi.spyOn(
+    service as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>,
+    "deleteEvolutionInstanceForRemoval",
+  );
+  await expect(service.remove("connection-a", current, true)).rejects.toThrow("desconexão");
+  expect(physical).not.toHaveBeenCalled();
+});
+it("checks the retention barrier before physically deleting a migrated provider", async () => {
+  const prisma = prismaMock();
+  prisma.messagingConnection.findFirst.mockResolvedValue({
+    ...connection(),
+    serviceEnabled: false,
+    status: MessagingConnectionStatus.DISCONNECTED,
+  });
+  prisma.$queryRaw.mockImplementation(async (q: { strings?: string[] }) =>
+    q.strings?.join("").includes("FOR UPDATE")
+      ? [{ serviceEnabled: false, externalReference: "tenant-a-suporte" }]
+      : [{ result: { messageIds: [], remaining: { deferred: 1 } } }],
+  );
+  const service = new MessagingConnectionsService(prisma as never, {} as never);
+  vi.spyOn(
+    service as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>,
+    "assertConnectionPurgeAvailable",
+  ).mockResolvedValue({});
+  const provider = vi.spyOn(
+    service as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>,
+    "deleteEvolutionInstanceForRemoval",
+  );
+  await expect(service.remove("connection-a", current, true)).rejects.toThrow("novos vínculos");
+  expect(provider).not.toHaveBeenCalled();
+});

@@ -22,7 +22,6 @@ import {
   isOnboardingInstanceNotFound,
   isOnboardingConnectionConnected,
   onboardingAdministratorRole,
-  onboardingFavoriteDepartmentId,
   onboardingStepAfterRefresh,
   onboardingRoleColorClass,
   onboardingScopeNeedsSync,
@@ -60,11 +59,10 @@ function status(
 }
 
 describe("onboarding step requirements", () => {
-  it("only accepts an active department linked to a connected Evolution instance", () => {
+  it("accepts an active department independently from a connected Evolution instance", () => {
     const department = {
       id: "department-a",
       active: true,
-      connectionIds: ["connection-a"],
     } as ApiDepartment;
     const connection = {
       id: "connection-a",
@@ -73,9 +71,7 @@ describe("onboarding step requirements", () => {
     } as ApiMessagingConnection;
 
     expect(hasActiveDepartmentConnection([department], [connection])).toBe(true);
-    expect(
-      hasActiveDepartmentConnection([{ ...department, connectionIds: [] }], [connection]),
-    ).toBe(false);
+    expect(hasActiveDepartmentConnection([], [connection])).toBe(false);
     expect(
       hasActiveDepartmentConnection([department], [{ ...connection, status: "disconnected" }]),
     ).toBe(false);
@@ -162,7 +158,7 @@ describe("onboarding step requirements", () => {
     ]);
   });
 
-  it("restores the exclusive department favorite from the persisted Administrator scope", () => {
+  it("identifies the administrator without initializing a shared favorite", () => {
     const roles = [
       {
         id: "role-admin",
@@ -179,27 +175,23 @@ describe("onboarding step requirements", () => {
     ] as ApiRole[];
 
     expect(onboardingAdministratorRole(roles)?.id).toBe("role-admin");
-    expect(onboardingFavoriteDepartmentId(roles)).toBe("department-new");
   });
 
-  it("builds official profile scopes with one favorite, including a newly created department", () => {
-    const metadata = buildOnboardingRoleScopeMetadata(
-      [
-        {
-          id: "connection-a",
-          departments: [{ id: "department-old" }, { id: "department-new" }],
-        },
-        { id: "connection-b", departments: [{ id: "department-old" }] },
-      ],
-      "department-new",
-    );
+  it("builds free profile scopes without administrative favorites", () => {
+    const metadata = buildOnboardingRoleScopeMetadata([
+      {
+        id: "connection-a",
+        departments: [{ id: "department-old" }, { id: "department-new" }],
+      },
+      { id: "connection-b", departments: [{ id: "department-old" }] },
+    ]);
 
     expect(metadata.departmentIds).toEqual(["department-old", "department-new"]);
     expect(metadata.chatScopes).toEqual([
       {
         connectionId: "connection-a",
         departmentIds: ["department-old", "department-new"],
-        favoriteDepartmentId: "department-new",
+        favoriteDepartmentId: null,
       },
       {
         connectionId: "connection-b",

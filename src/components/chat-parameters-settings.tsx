@@ -35,16 +35,37 @@ function ChatPrintSettingsEditor() {
   const client = useQueryClient();
   const [baseline, setBaseline] = React.useState<ChatFilterSettings | null>(null);
   const [printLogs, setPrintLogs] = React.useState(false);
+  const [printCorporateData, setPrintCorporateData] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
 
+  const dirty =
+    !!baseline &&
+    (printLogs !== (baseline.configuration.printLogs === true) ||
+      printCorporateData !== (baseline.configuration.printCorporateData === true));
   React.useEffect(() => {
-    if (!query.data || baseline || busy) return;
+    if (!query.data || dirty || busy) return;
     setBaseline(query.data);
     setPrintLogs(query.data.configuration.printLogs === true);
-  }, [query.data, baseline, busy]);
+    setPrintCorporateData(query.data.configuration.printCorporateData === true);
+  }, [query.data, dirty, busy]);
 
-  const dirty = !!baseline && printLogs !== (baseline.configuration.printLogs === true);
+  React.useEffect(() => {
+    const restored = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      const user = usePresentedSession.getState().user;
+      if (detail?.tenantId !== user?.empresaId || detail?.userId !== user?.id) return;
+      const saved = client.getQueryData<ChatFilterSettings>(chatFilterConfigurationKey());
+      if (saved) {
+        setBaseline(saved);
+        setPrintLogs(saved.configuration.printLogs === true);
+        setPrintCorporateData(saved.configuration.printCorporateData === true);
+        setError("");
+      }
+    };
+    window.addEventListener("trixus:chat-settings-restored", restored);
+    return () => window.removeEventListener("trixus:chat-settings-restored", restored);
+  }, [client]);
   const save = async () => {
     if (!baseline || !dirty || busy) return;
     const assertCurrent = captureUnifiedSessionRequestGuard();
@@ -52,12 +73,13 @@ function ChatPrintSettingsEditor() {
     setError("");
     try {
       const saved = await saveChatFilterSettings(
-        { ...baseline.configuration, printLogs },
+        { ...baseline.configuration, printLogs, printCorporateData },
         baseline.revision,
       );
       assertCurrent();
       setBaseline(saved);
       setPrintLogs(saved.configuration.printLogs === true);
+      setPrintCorporateData(saved.configuration.printCorporateData === true);
       client.setQueryData(chatFilterConfigurationKey(), saved);
       await client.invalidateQueries({ queryKey: chatFilterConfigurationKey(), exact: true });
       assertCurrent();
@@ -88,47 +110,75 @@ function ChatPrintSettingsEditor() {
   }
 
   return (
-    <Card>
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h2 className="text-base font-semibold">Impressão de Conversas</h2>
-          <p className="text-sm text-muted-foreground">
-            Defina se os registros de sistema aparecem no PDF gerado em “Imprimir Conversa”.
-          </p>
+    <section className="space-y-3">
+      <h2 className="text-base font-semibold">Impressão de Conversas</h2>
+      <Card>
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-1">
+            <h3 className="text-base font-semibold">Impressão de Logs</h3>
+            <p className="text-sm text-muted-foreground">
+              Defina se os registros de sistema aparecem no PDF gerado em “Imprimir Conversa”.
+            </p>
+          </div>
+          <Switch
+            aria-label="Imprimir logs na impressão de conversa"
+            checked={printLogs}
+            disabled={!baseline || busy}
+            onCheckedChange={(checked) => {
+              setPrintLogs(checked);
+              setError("");
+            }}
+          />
         </div>
-        <Switch
-          aria-label="Imprimir logs na impressão de conversa"
-          checked={printLogs}
-          disabled={!baseline || busy}
-          onCheckedChange={(checked) => {
-            setPrintLogs(checked);
-            setError("");
-          }}
-        />
-      </div>
-      <div
-        role="note"
-        className="mt-4 flex items-start gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700 dark:bg-blue-950/30 dark:text-blue-300"
-      >
-        <Info className="mt-0.5 h-4 w-4 shrink-0" />
-        <span>
-          {printLogs
-            ? "Os logs do sistema serão incluídos junto às mensagens."
-            : "Desligado por padrão: os logs do sistema ficam ocultos na impressão."}
-        </span>
-      </div>
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <div className="mt-4 flex items-center justify-end gap-3 border-t border-border pt-4">
-        {dirty && <span className="text-xs text-muted-foreground">Alterações não salvas</span>}
-        <Button disabled={!dirty || busy} onClick={() => void save()}>
-          <Save className="h-4 w-4" />
-          {busy ? "Salvando..." : "Salvar alterações"}
-        </Button>
-      </div>
-    </Card>
+        <div
+          role="note"
+          className="mt-4 flex items-start gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700 dark:bg-blue-950/30 dark:text-blue-300"
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            {printLogs
+              ? "Os logs do sistema serão incluídos junto às mensagens."
+              : "Desligado por padrão: os logs do sistema ficam ocultos na impressão."}
+          </span>
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-4 border-t border-border pt-4">
+          <label htmlFor="print-corporate-data" className="text-base font-semibold">
+            Imprimir dados corporativo
+          </label>
+          <Switch
+            id="print-corporate-data"
+            aria-label="Imprimir dados corporativo"
+            checked={printCorporateData}
+            disabled={!baseline || busy}
+            onCheckedChange={(checked) => {
+              setPrintCorporateData(checked);
+              setError("");
+            }}
+          />
+        </div>
+        <div
+          role="note"
+          className="mt-4 flex items-start gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700 dark:bg-blue-950/30 dark:text-blue-300"
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            Quando ativado, os dados corporativos preenchidos no contato serão incluídos no
+            cabeçalho da impressão. Desligado por padrão.
+          </span>
+        </div>
+        {error && (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <div className="mt-4 flex items-center justify-end gap-3 border-t border-border pt-4">
+          {dirty && <span className="text-xs text-muted-foreground">Alterações não salvas</span>}
+          <Button disabled={!dirty || busy} onClick={() => void save()}>
+            <Save className="h-4 w-4" />
+            {busy ? "Salvando..." : "Salvar alterações"}
+          </Button>
+        </div>
+      </Card>
+    </section>
   );
 }

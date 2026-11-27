@@ -64,8 +64,20 @@ describe("tenant-shared visual Chat filters", () => {
     const x = setup();
     expect(await readChatFilterConfiguration(x.db as never, actor)).toEqual({
       revision: 0,
-      configuration: { ...CHAT_FILTER_DEFAULTS, contactFields: [], printLogs: false },
-      defaults: { ...CHAT_FILTER_DEFAULTS, contactFields: [], printLogs: false },
+      configuration: {
+        ...CHAT_FILTER_DEFAULTS,
+        contactFields: [],
+        printLogs: false,
+        printCorporateData: false,
+        cardFields: { customer: false, department: false, profile: false },
+      },
+      defaults: {
+        ...CHAT_FILTER_DEFAULTS,
+        contactFields: [],
+        printLogs: false,
+        printCorporateData: false,
+        cardFields: { customer: false, department: false, profile: false },
+      },
       instanceFilterPolicy: { required: false, locked: false },
     });
     expect(x.db.$transaction).not.toHaveBeenCalled();
@@ -95,11 +107,17 @@ describe("tenant-shared visual Chat filters", () => {
     expect(audit.sql).not.toContain("RETURNING");
     expect(audit.values).toContain("tenant-a");
   });
-  it("restore null saves a new revision and returns effective defaults", async () => {
+  it("restores enabled logs and all corporate card fields to unchecked defaults", async () => {
     const x = setup();
     await saveChatFilterConfiguration(x.db as never, actor, {
       expectedRevision: 0,
-      configuration: { ...CHAT_FILTER_DEFAULTS, groups: false },
+      configuration: {
+        ...CHAT_FILTER_DEFAULTS,
+        groups: false,
+        printLogs: true,
+        printCorporateData: true,
+        cardFields: { customer: true, department: true, profile: true },
+      },
     });
     expect(
       await saveChatFilterConfiguration(x.db as never, actor, {
@@ -108,8 +126,20 @@ describe("tenant-shared visual Chat filters", () => {
       }),
     ).toEqual({
       revision: 2,
-      configuration: { ...CHAT_FILTER_DEFAULTS, contactFields: [], printLogs: false },
-      defaults: { ...CHAT_FILTER_DEFAULTS, contactFields: [], printLogs: false },
+      configuration: {
+        ...CHAT_FILTER_DEFAULTS,
+        contactFields: [],
+        printLogs: false,
+        printCorporateData: false,
+        cardFields: { customer: false, department: false, profile: false },
+      },
+      defaults: {
+        ...CHAT_FILTER_DEFAULTS,
+        contactFields: [],
+        printLogs: false,
+        printCorporateData: false,
+        cardFields: { customer: false, department: false, profile: false },
+      },
       instanceFilterPolicy: { required: false, locked: false },
     });
     expect(x.row()?.configuration).toBe(null);
@@ -304,4 +334,61 @@ it("preserves an explicitly cleared contact filter selection", async () => {
   expect((await readChatFilterConfiguration(x.db as never, actor)).defaults.contactFields).toEqual(
     [],
   );
+});
+
+describe("corporate print preference", () => {
+  it("defaults off for old configuration and accepts only explicit booleans", () => {
+    expect(validateChatFilterConfiguration({ ...CHAT_FILTER_DEFAULTS })?.printCorporateData).toBe(
+      false,
+    );
+    expect(
+      validateChatFilterConfiguration({ ...CHAT_FILTER_DEFAULTS, printCorporateData: true })
+        ?.printCorporateData,
+    ).toBe(true);
+    expect(() =>
+      validateChatFilterConfiguration({ ...CHAT_FILTER_DEFAULTS, printCorporateData: "true" }),
+    ).toThrow();
+  });
+  it("persists the preference with the tenant revision and restores it off", async () => {
+    const { db } = setup();
+    const saved = await saveChatFilterConfiguration(db as never, actor, {
+      expectedRevision: 0,
+      configuration: { ...CHAT_FILTER_DEFAULTS, printCorporateData: true },
+    });
+    expect(saved.configuration.printCorporateData).toBe(true);
+    const reset = await saveChatFilterConfiguration(db as never, actor, {
+      expectedRevision: 1,
+      configuration: null,
+    });
+    expect(reset.configuration.printCorporateData).toBe(false);
+  });
+});
+
+describe("Chat presentation preferences", () => {
+  it("keeps all corporate card fields visible for legacy configurations", () => {
+    expect(validateChatFilterConfiguration({ ...CHAT_FILTER_DEFAULTS })?.cardFields).toEqual({
+      customer: true,
+      department: true,
+      profile: true,
+    });
+  });
+  it("removes only the retired branch filter and preserves corporate print settings", () => {
+    const result = validateChatFilterConfiguration({
+      ...CHAT_FILTER_DEFAULTS,
+      printCorporateData: true,
+      contactFields: ["customerBranch", "tags"],
+      cardFields: { customer: false, department: true, profile: false },
+    });
+    expect(result?.contactFields).toEqual(["tags"]);
+    expect(result?.printCorporateData).toBe(true);
+    expect(result?.cardFields).toEqual({ customer: false, department: true, profile: false });
+  });
+  it("rejects malformed card preferences", () => {
+    expect(() =>
+      validateChatFilterConfiguration({
+        ...CHAT_FILTER_DEFAULTS,
+        cardFields: { customer: "false", department: true, profile: true },
+      }),
+    ).toThrow();
+  });
 });

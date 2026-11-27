@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import * as React from "react";
 import { SearchableSelect } from "./searchable-select";
 /** Local customer catalogs share one searchable control; callers retain tenant-scoped options. */
@@ -31,7 +32,7 @@ export function CustomerSearchSelect({
       if (value || disabled || !required) input.removeAttribute("data-native-required-invalid");
     }
   }, [value, required, disabled, query]);
-  const entries = options.filter((row) => normalize(row.name).includes(normalize(query)));
+  const entries = options.filter((row) => searchTextMatches(normalize(row.name), normalize(query)));
   return (
     <div ref={root}>
       <SearchableSelect

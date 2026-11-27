@@ -2,18 +2,11 @@ import { workPeriodError } from "./work-schedule";
 import type { ApiMessagingConnection } from "./trixus-api";
 
 export function canEditInstance(connection: ApiMessagingConnection) {
-  const hasWhatsAppNumber = Boolean(connection.ownerPhone || connection.ownerPhoneMasked);
-  return (
-    hasWhatsAppNumber && (connection.status === "connected" || connection.status === "disconnected")
-  );
+  return connection.status !== "removed";
 }
 
-export function instanceEditUnavailableReason(connection: ApiMessagingConnection) {
-  if (!connection.ownerPhone && !connection.ownerPhoneMasked) {
-    return "Conecte a instância ao WhatsApp para cadastrar o número antes de editá-la.";
-  }
-  if (connection.status === "connecting") return "Aguarde a conexão da instância para editá-la.";
-  return "Esta instância não está disponível para edição.";
+export function instanceEditUnavailableReason(_connection: ApiMessagingConnection) {
+  return "Esta instância foi removida e não pode ser editada.";
 }
 
 export function normalizeInstanceName(name: string) {

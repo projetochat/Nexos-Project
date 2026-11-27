@@ -3,7 +3,7 @@ import { it, expect, vi } from "vitest";
 import { ConversationsController } from "./conversations.controller";
 it.each([
   { roleKey: "tenant_admin", favorite: "dep", expected: true },
-  { roleKey: "agent", favorite: "dep", expected: false },
+  { roleKey: "agent", favorite: "dep", expected: true },
   { roleKey: "agent", favorite: null, expected: true },
   { roleKey: "agent", favorite: "missing", expected: true },
 ])(

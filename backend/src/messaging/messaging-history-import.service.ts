@@ -12,6 +12,7 @@ import {
   MessagingHistoryImportKind,
   MessagingHistoryImportStatus,
   OutboxEventStatus,
+  Prisma,
 } from "../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimePublisher } from "../realtime/realtime.publisher";
@@ -68,6 +69,7 @@ export class MessagingHistoryImportService
     }
     const interrupted = await this.prisma.messagingHistoryImport.findMany({
       where: {
+        isCurrent: true,
         status: {
           in: [MessagingHistoryImportStatus.PENDING, MessagingHistoryImportStatus.RUNNING],
         },
@@ -77,7 +79,12 @@ export class MessagingHistoryImportService
     for (const job of interrupted) {
       if (job.status === MessagingHistoryImportStatus.RUNNING) {
         await this.prisma.messagingHistoryImport.update({
-          where: { id: job.id },
+          where: {
+            id: job.id,
+            tenantId: job.tenantId,
+            connectionId: job.connectionId,
+            isCurrent: true,
+          },
           data: {
             status: MessagingHistoryImportStatus.PENDING,
             error: "Importação retomada após reinício.",
@@ -147,6 +154,7 @@ export class MessagingHistoryImportService
   private async resumePendingImports() {
     const jobs = await this.prisma.messagingHistoryImport.findMany({
       where: {
+        isCurrent: true,
         status: MessagingHistoryImportStatus.PENDING,
         connection: {
           archivedAt: null,
@@ -172,16 +180,9 @@ export class MessagingHistoryImportService
             importId: jobId,
             message: "Importação aguarda consulta/armazenamento disponível.",
           });
-          await this.prisma.messagingHistoryImport
-            .update({
-              where: { id: jobId },
-              data: {
-                status: MessagingHistoryImportStatus.PENDING,
-                error: "Importação aguarda consulta/armazenamento disponível.",
-                finishedAt: null,
-              },
-            })
-            .catch(() => undefined);
+          // run() owns durable state transitions with the captured tenant,
+          // connection and current-request guards. An outer scheduling failure
+          // must not reset a request that migration has already replaced.
         })
         .finally(() => {
           this.queued.delete(jobId);
@@ -193,7 +194,22 @@ export class MessagingHistoryImportService
     this.scheduled.set(jobId, timeout);
   }
 
-  private async assertReadyForHistory(connection: { id: string; tenantId: string }) {
+  private async assertReadyForHistory(
+    connection: { id: string; tenantId: string },
+    jobId?: string,
+  ) {
+    if (jobId) {
+      const job = await this.prisma.messagingHistoryImport.findUnique({
+        where: { id: jobId },
+        select: { isCurrent: true, connectionId: true, connection: { select: { id: true } } },
+      });
+      if (
+        !job ||
+        job.isCurrent === false ||
+        (job.connectionId ?? job.connection?.id) !== connection.id
+      )
+        throw new HistoryImportSupersededError();
+    }
     const current = await this.prisma.messagingConnection.findFirst({
       where: {
         id: connection.id,
@@ -226,7 +242,8 @@ export class MessagingHistoryImportService
       where: { id: jobId },
       include: { connection: true },
     });
-    if (!job || job.status === MessagingHistoryImportStatus.COMPLETED) return;
+    if (!job || job.isCurrent === false || job.status === MessagingHistoryImportStatus.COMPLETED)
+      return;
     const connection = job.connection;
     if (
       connection.archivedAt ||
@@ -237,13 +254,22 @@ export class MessagingHistoryImportService
       return;
 
     try {
-      await this.assertReadyForHistory(connection);
+      await this.assertReadyForHistory(connection, job.id);
     } catch (error) {
-      if (error instanceof HistoryImportDeferredError) return;
+      if (
+        error instanceof HistoryImportDeferredError ||
+        error instanceof HistoryImportSupersededError
+      )
+        return;
       throw error;
     }
     await this.prisma.messagingHistoryImport.update({
-      where: { id: job.id },
+      where: {
+        id: job.id,
+        tenantId: job.tenantId,
+        connectionId: job.connectionId ?? ("connection" in job ? job.connection?.id : undefined),
+        isCurrent: true,
+      },
       data: {
         status: MessagingHistoryImportStatus.RUNNING,
         error: null,
@@ -296,7 +322,7 @@ export class MessagingHistoryImportService
               messagesSkipped += 1;
               continue;
             }
-            await this.assertReadyForHistory(connection);
+            await this.assertReadyForHistory(connection, job.id);
             const stored = await this.inbound.process(translation.event, { historical: true });
             const conversationId = stored.message.conversationId ?? stored.conversationId;
             if (!conversationId) {
@@ -317,7 +343,7 @@ export class MessagingHistoryImportService
             messagesImported += 1;
           }
           chatsProcessed += 1;
-          await this.persistProgress(job.id, chatsProcessed, messagesImported, messagesSkipped);
+          await this.persistProgress(job, chatsProcessed, messagesImported, messagesSkipped);
         } catch (error) {
           if (
             error instanceof HistoryImportDeferredError ||
@@ -334,14 +360,19 @@ export class MessagingHistoryImportService
             chatId: sanitizeChatId(chatId),
             error: error instanceof Error ? error.message : "Falha ao importar conversa.",
           });
-          await this.persistProgress(job.id, chatsProcessed, messagesImported, messagesSkipped);
+          await this.persistProgress(job, chatsProcessed, messagesImported, messagesSkipped);
         }
       }
 
-      await this.assertReadyForHistory(connection);
+      await this.assertReadyForHistory(connection, job.id);
       await this.finalizeConversations(job, conversations);
       await this.prisma.messagingHistoryImport.update({
-        where: { id: job.id },
+        where: {
+          id: job.id,
+          tenantId: job.tenantId,
+          connectionId: job.connectionId ?? ("connection" in job ? job.connection?.id : undefined),
+          isCurrent: true,
+        },
         data: {
           status:
             failedChats > 0
@@ -377,10 +408,16 @@ export class MessagingHistoryImportService
         failedChats,
       });
     } catch (error) {
+      if (error instanceof HistoryImportSupersededError) return;
       const deferred =
         error instanceof HistoryImportDeferredError || error instanceof MessagingServicePausedError;
       await this.prisma.messagingHistoryImport.update({
-        where: { id: job.id },
+        where: {
+          id: job.id,
+          tenantId: job.tenantId,
+          connectionId: job.connectionId ?? ("connection" in job ? job.connection?.id : undefined),
+          isCurrent: true,
+        },
         data: {
           status: deferred
             ? MessagingHistoryImportStatus.PENDING
@@ -420,21 +457,44 @@ export class MessagingHistoryImportService
   }
 
   private async finalizeConversations(
-    job: { tenantId: string; kind: MessagingHistoryImportKind },
+    job: {
+      id: string;
+      tenantId: string;
+      kind: MessagingHistoryImportKind;
+      connectionId?: string;
+      connection?: { id: string };
+    },
     conversations: Map<string, ImportedConversation>,
   ) {
+    const connectionId = job.connectionId ?? job.connection?.id;
+    if (!connectionId) throw new HistoryImportSupersededError();
     for (const imported of conversations.values()) {
-      // A history retry can return messages that already belong to a live or
-      // previously closed conversation. Never change that conversation's
-      // lifecycle. Only conversations created by this import belong in history.
       if (!imported.createdByImport) continue;
-      const conversation = await this.prisma.conversation.findFirst({
-        where: { tenantId: job.tenantId, id: imported.conversationId },
-        select: { id: true },
-      });
-      if (!conversation) continue;
-      await this.prisma.$transaction([
-        this.prisma.conversation.update({
+      await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw(Prisma.sql`SELECT id FROM tenants WHERE id=${job.tenantId} FOR SHARE`);
+        await tx.$queryRaw(
+          Prisma.sql`SELECT id FROM messaging_connections WHERE id=${connectionId} AND "tenantId"=${job.tenantId} FOR SHARE`,
+        );
+        const current = await tx.messagingHistoryImport.findUnique({ where: { id: job.id } });
+        if (!current || current.isCurrent === false || current.connectionId !== connectionId)
+          throw new HistoryImportSupersededError();
+        // Lock and recheck lifecycle after admission; never close a conversation
+        // an attendant has assumed while history was being fetched.
+        await tx.$queryRaw(
+          Prisma.sql`SELECT id FROM conversations WHERE id=${imported.conversationId} AND "tenantId"=${job.tenantId} FOR UPDATE`,
+        );
+        const conversation = await tx.conversation.findFirst({
+          where: {
+            tenantId: job.tenantId,
+            id: imported.conversationId,
+            connectionId,
+            assignedMembershipId: null,
+            protocol: null,
+          },
+          select: { id: true },
+        });
+        if (!conversation) return;
+        await tx.conversation.update({
           where: { tenantId_id: { tenantId: job.tenantId, id: conversation.id } },
           data: {
             status: ConversationStatus.FECHADA,
@@ -444,22 +504,27 @@ export class MessagingHistoryImportService
             unreadCount: 0,
             inboxArchivedAt: null,
           },
-        }),
-        this.prisma.lead.deleteMany({
+        });
+        await tx.lead.deleteMany({
           where: { tenantId: job.tenantId, conversationId: conversation.id },
-        }),
-      ]);
+        });
+      });
     }
   }
 
   private async persistProgress(
-    id: string,
+    job: { id: string; tenantId: string; connectionId?: string; connection?: { id: string } },
     chatsProcessed: number,
     messagesImported: number,
     messagesSkipped: number,
   ) {
     await this.prisma.messagingHistoryImport.update({
-      where: { id },
+      where: {
+        id: job.id,
+        tenantId: job.tenantId,
+        connectionId: job.connectionId ?? job.connection?.id,
+        isCurrent: true,
+      },
       data: { chatsProcessed, messagesImported, messagesSkipped },
     });
   }
@@ -555,4 +620,10 @@ function stringAt(value: unknown, path: string[]) {
 }
 function sanitizeChatId(value: string) {
   return value.length <= 20 ? value : value.slice(0, 8) + "…" + value.slice(-8);
+}
+
+class HistoryImportSupersededError extends Error {
+  constructor() {
+    super("Importação substituída ou transferida; o executor anterior foi interrompido.");
+  }
 }

@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { FilterGrid } from "@/components/trixus-library";
 import * as React from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
@@ -28,9 +29,10 @@ export function AuditoriaSettingsContent() {
   }, []);
 
   const filtered = rows.filter((row) =>
-    `${row.action} ${row.actor?.email ?? ""} ${row.tenant?.slug ?? ""}`
-      .toLowerCase()
-      .includes(q.toLowerCase()),
+    searchTextMatches(
+      `${row.action} ${row.actor?.email ?? ""} ${row.tenant?.slug ?? ""}`.toLowerCase(),
+      q.toLowerCase(),
+    ),
   );
 
   return (

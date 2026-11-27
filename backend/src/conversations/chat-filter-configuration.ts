@@ -22,18 +22,15 @@ export const CHAT_FILTER_DEFAULTS = Object.freeze({
   groups: true,
   unread: true,
 });
-export const CHAT_PRINT_DEFAULTS = Object.freeze({ printLogs: false });
+export const CHAT_PRINT_DEFAULTS = Object.freeze({ printLogs: false, printCorporateData: false });
 export const CHAT_FILTER_DEFAULT_CONTACT_FIELDS: readonly string[] = [];
 export type ChatFilterConfiguration = { [K in keyof typeof CHAT_FILTER_DEFAULTS]: boolean } & {
   printLogs: boolean;
+  printCorporateData: boolean;
   contactFields?: string[];
+  cardFields?: { customer: boolean; department: boolean; profile: boolean };
 };
-const nativeContactFields = new Set([
-  "contactDepartment",
-  "customerBranch",
-  "contactProfile",
-  "tags",
-]);
+const nativeContactFields = new Set(["contactDepartment", "contactProfile", "tags"]);
 export class UpdateChatFilterConfigurationDto {
   @IsInt() @Min(0) @Max(2147483646) expectedRevision!: number;
   @Allow() configuration!: unknown;
@@ -46,15 +43,40 @@ export function validateChatFilterConfiguration(value: unknown): ChatFilterConfi
     keys = Object.keys(CHAT_FILTER_DEFAULTS);
   if (
     Object.keys(row).some(
-      (key) => !keys.includes(key) && key !== "contactFields" && key !== "printLogs",
+      (key) =>
+        !keys.includes(key) &&
+        key !== "contactFields" &&
+        key !== "printLogs" &&
+        key !== "printCorporateData" &&
+        key !== "cardFields",
     ) ||
     !keys.every(
       (key) => Object.prototype.hasOwnProperty.call(row, key) && typeof row[key] === "boolean",
     ) ||
-    (row.printLogs !== undefined && typeof row.printLogs !== "boolean")
+    (row.printLogs !== undefined && typeof row.printLogs !== "boolean") ||
+    (row.printCorporateData !== undefined && typeof row.printCorporateData !== "boolean")
   )
     throw new BadRequestException("Informe os filtros visuais do Chat com valores booleanos.");
-  const fields = row.contactFields;
+  const cardFields = row.cardFields;
+  if (
+    cardFields !== undefined &&
+    (!cardFields ||
+      typeof cardFields !== "object" ||
+      Array.isArray(cardFields) ||
+      Object.keys(cardFields).length !== 3 ||
+      !["customer", "department", "profile"].every(
+        (key) => typeof (cardFields as Record<string, unknown>)[key] === "boolean",
+      ))
+  )
+    throw new BadRequestException("Campos do card da conversa inválidos.");
+  if (
+    Array.isArray(row.contactFields) &&
+    (row.contactFields.length > 64 || new Set(row.contactFields).size !== row.contactFields.length)
+  )
+    throw new BadRequestException("Campos de filtro inválidos.");
+  const fields = Array.isArray(row.contactFields)
+    ? row.contactFields.filter((id) => id !== "customerBranch")
+    : row.contactFields;
   if (
     fields !== undefined &&
     (!Array.isArray(fields) ||
@@ -72,6 +94,8 @@ export function validateChatFilterConfiguration(value: unknown): ChatFilterConfi
     ...Object.fromEntries(keys.map((key) => [key, row[key]])),
     ...CHAT_PRINT_DEFAULTS,
     printLogs: row.printLogs ?? CHAT_PRINT_DEFAULTS.printLogs,
+    printCorporateData: row.printCorporateData ?? CHAT_PRINT_DEFAULTS.printCorporateData,
+    cardFields: cardFields ?? { customer: true, department: true, profile: true },
     search: true,
     private: true,
     groups: true,
@@ -105,6 +129,7 @@ function response(row: { revision: number; configuration: unknown } | null, inst
     ...(configuration ?? {
       ...CHAT_FILTER_DEFAULTS,
       ...CHAT_PRINT_DEFAULTS,
+      cardFields: { customer: false, department: false, profile: false },
       contactFields: [...CHAT_FILTER_DEFAULT_CONTACT_FIELDS],
     }),
     instances: instanceCount > 0 && (configuration?.instances ?? false),
@@ -115,6 +140,7 @@ function response(row: { revision: number; configuration: unknown } | null, inst
     defaults: {
       ...CHAT_FILTER_DEFAULTS,
       ...CHAT_PRINT_DEFAULTS,
+      cardFields: { customer: false, department: false, profile: false },
       contactFields: [...CHAT_FILTER_DEFAULT_CONTACT_FIELDS],
       instances: required,
     },
@@ -212,6 +238,7 @@ export async function saveChatFilterConfiguration(
         ...CHAT_FILTER_DEFAULTS,
         ...CHAT_PRINT_DEFAULTS,
         instances: false,
+        cardFields: { customer: false, department: false, profile: false },
         contactFields: [],
       },
     };

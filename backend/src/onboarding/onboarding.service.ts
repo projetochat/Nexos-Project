@@ -1,4 +1,3 @@
-import { ensureOnboardingDepartmentConnection } from "../directory/onboarding-connection.participant";
 import {
   BadRequestException,
   ConflictException,
@@ -38,12 +37,7 @@ type Checklist = {
 
 type OnboardingDatabase = Pick<
   PrismaService,
-  | "$queryRaw"
-  | "messagingConnection"
-  | "department"
-  | "departmentConnection"
-  | "role"
-  | "tenantMembership"
+  "$queryRaw" | "messagingConnection" | "department" | "role" | "tenantMembership"
 >;
 
 @Injectable()
@@ -288,18 +282,6 @@ export class OnboardingService {
           where: {
             tenantId,
             active: true,
-            connections: {
-              some: {
-                tenantId,
-                connection: {
-                  tenantId,
-                  providerType: MessagingProviderType.EVOLUTION,
-                  status: MessagingConnectionStatus.CONNECTED,
-                  archivedAt: null,
-                  serviceEnabled: true,
-                },
-              },
-            },
           },
         }),
         db.role.count({ where: { tenantId, key: "tenant_admin" } }),
@@ -327,70 +309,32 @@ export class OnboardingService {
     tenantId: string,
     requestedConnectionId?: string,
   ) {
-    const connectionWhere = {
-      tenantId,
-      providerType: MessagingProviderType.EVOLUTION,
-      status: MessagingConnectionStatus.CONNECTED,
-      archivedAt: null,
-      serviceEnabled: true,
-      ...(requestedConnectionId ? { id: requestedConnectionId } : {}),
-    };
-    const linkedDepartment = await tx.department.findFirst({
-      where: {
-        tenantId,
-        active: true,
-        connections: { some: { tenantId, connection: connectionWhere } },
-      },
-      select: {
-        id: true,
-        connections: { where: { connection: connectionWhere }, select: { connectionId: true } },
-      },
-    });
-    const linkedConnectionId = linkedDepartment?.connections[0]?.connectionId;
-    if (linkedDepartment && linkedConnectionId) {
-      return {
-        departmentId: linkedDepartment.id,
-        connectionId: linkedConnectionId,
-        repaired: false,
-      };
-    }
-
-    const connections = await tx.messagingConnection.findMany({
-      where: connectionWhere,
-      select: { id: true },
-      take: requestedConnectionId ? 1 : 2,
-    });
-    if (connections.length === 0) {
-      throw new BadRequestException({
-        code: "ONBOARDING_CONNECTED_INSTANCE_REQUIRED",
-        message: "Conecte uma instância do WhatsApp antes de configurar o departamento.",
-      });
-    }
-    if (!requestedConnectionId && connections.length !== 1) {
-      throw new BadRequestException({
-        code: "ONBOARDING_INSTANCE_SELECTION_REQUIRED",
-        message: "Selecione a instância que deve ser vinculada ao departamento padrão.",
-      });
-    }
-
+    if (
+      requestedConnectionId &&
+      !(await tx.messagingConnection.findFirst({
+        where: { id: requestedConnectionId, tenantId, archivedAt: null },
+        select: { id: true },
+      }))
+    )
+      throw new BadRequestException("Instância indisponível.");
     const departments = await tx.department.findMany({
       where: { tenantId, active: true },
       orderBy: { id: "asc" },
       select: { id: true, name: true },
     });
-    const department = departments.find(
-      (item) => normalizeDepartmentName(item.name) === "atendimento",
-    );
-    if (!department) {
+    const department =
+      departments.find((item) => normalizeDepartmentName(item.name) === "atendimento") ??
+      departments[0];
+    if (!department)
       throw new BadRequestException({
         code: "ONBOARDING_DEFAULT_DEPARTMENT_REQUIRED",
-        message: "Cadastre ou reative o departamento Atendimento antes de continuar.",
+        message: "Cadastre ou reative um departamento antes de continuar.",
       });
-    }
-
-    const connectionId = connections[0].id;
-    await ensureOnboardingDepartmentConnection(tx, tenantId, department.id, connectionId);
-    return { departmentId: department.id, connectionId, repaired: true };
+    return {
+      departmentId: department.id,
+      connectionId: requestedConnectionId ?? null,
+      repaired: false,
+    };
   }
 
   private serialize(current: AuthenticatedUser, row: OnboardingRow | null, checklist: Checklist) {

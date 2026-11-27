@@ -44,7 +44,7 @@ export function conversationVisibilityWhere(
     return {
       AND: [
         { connectionId: { in: current.connectionIds ?? [] } },
-        ...(current.chatDepartmentIds === undefined
+        ...(current.chatDepartmentIds == null
           ? []
           : [{ departmentId: { in: current.chatDepartmentIds ?? [] } }]),
         {

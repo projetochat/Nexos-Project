@@ -11,7 +11,7 @@ export const uiPeerContracts = Object.freeze(
       specifier: "@/routes/departamentos",
       domain: "directory",
       source: "departments.tsx",
-      exports: ["DepartamentoForm", "DepartmentInstanceMultiSelect"],
+      exports: ["DepartamentoForm"],
     },
     {
       specifier: "@/routes/etiquetas",

@@ -14,7 +14,7 @@ it("keeps every legacy tab on its section pathname with a readable breadcrumb", 
   }
   expect(settingsDestination("chat", "queues")).toEqual({
     to: "/configuracoes/chat",
-    search: { tab: "queues" },
+    search: { tab: "chat-filters" },
   });
 });
 it("requires the shared configuration grant without granting general configuration or another module", () => {

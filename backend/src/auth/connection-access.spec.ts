@@ -66,7 +66,7 @@ describe("instance access", () => {
       {
         connectionId: "connection-a",
         departmentIds: ["department-a"],
-        favoriteDepartmentId: "department-a",
+        favoriteDepartmentId: null,
       },
     ]);
     expect(connectionAccess({ roleKey: "tenant_admin" })).toEqual({});
@@ -120,7 +120,7 @@ describe("instance access", () => {
       {
         connectionId: "connection-a",
         departmentIds: ["department-a"],
-        favoriteDepartmentId: "department-a",
+        favoriteDepartmentId: null,
       },
       {
         connectionId: "connection-b",

@@ -54,7 +54,6 @@ export function directoryCompleteProfileStatements({
           "departments",
           "department_memberships",
           "department_routing_participants",
-          "department_messaging_connections",
           "conversations",
           "campaign_recipients",
           "outbox_events",

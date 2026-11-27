@@ -27,9 +27,6 @@ const contents: Record<string, React.LazyExoticComponent<React.ComponentType>> =
   "chat-parameters": React.lazy(() =>
     import("./chat-parameters-settings").then((m) => ({ default: m.ChatParametersSettingsPage })),
   ),
-  queues: React.lazy(() =>
-    import("@/routes/configuracoes.geral").then((m) => ({ default: m.GeralPage })),
-  ),
   "chat-numbering": React.lazy(() =>
     import("@/routes/configuracoes.controle-numeracao").then((m) => ({
       default: () => <m.ControleNumeracaoPage module="CHAT" />,
@@ -88,7 +85,14 @@ export function ModuleSettingsTabs({
   const location = useRouterState({ select: (s) => s.location });
   const selected =
     location.pathname === SETTINGS_SECTIONS[module].path && selectedSettingsTab(location);
-  const content = <ModuleSettingsContent module={module} active={selected || active} />;
+  const content = (
+    <ModuleSettingsContent
+      module={module}
+      active={
+        module === "chat" && (selected || active) === "queues" ? "chat-filters" : selected || active
+      }
+    />
+  );
   return standalone ? (
     <AppShell>
       <PageContainer>

@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { DepartmentIconSelect } from "@/components/department-icon";
 
-it("keeps the department icon selector compact and opens the icon grid in a popover", async () => {
+it("uses the same full Lucide catalog and confirms a new icon explicitly", async () => {
   (
     globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -19,22 +19,27 @@ it("keeps the department icon selector compact and opens the icon grid in a popo
   );
 
   const trigger = document.querySelector<HTMLButtonElement>(
-    'button[aria-label="Selecionar ícone. Atual: Comercial"]',
+    'button[aria-label="Clique para alterar o ícone"]',
   )!;
   expect(trigger).not.toBeNull();
-  expect(document.querySelector('[role="menu"]')).toBeNull();
-
+  await act(async () => trigger.click());
+  const input = document.querySelector<HTMLInputElement>('input[aria-label="Buscar ícones"]')!;
   await act(async () => {
-    trigger.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+      input,
+      "MessageCircle",
     );
+    input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  expect(document.querySelector('[role="menu"]')).not.toBeNull();
-  const finance = document.querySelector<HTMLElement>(
-    '[role="menuitem"][aria-label="Financeiro"]',
+  const option = document.querySelector<HTMLButtonElement>('button[aria-label="Chat"]')!;
+  expect(option).not.toBeNull();
+  await act(async () => option.click());
+  expect(changed).not.toHaveBeenCalled();
+  const confirm = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (button) => button.textContent === "Selecionar",
   )!;
-  await act(async () => finance.click());
-  expect(changed).toHaveBeenCalledWith("dollar-sign");
+  await act(async () => confirm.click());
+  expect(changed).toHaveBeenCalledWith("MessageCircle");
 
   await act(async () => root.unmount());
   host.remove();
@@ -50,13 +55,8 @@ it("does not offer the icon list when the selector is read only", async () => {
     root.render(<DepartmentIconSelect value="shopping-cart" onChange={changed} disabled />),
   );
 
-  const trigger = document.querySelector<HTMLButtonElement>(
-    'button[aria-label="Ícone atual: Comercial"]',
-  )!;
-  expect(trigger.disabled).toBe(true);
-
-  await act(async () => trigger.click());
-  expect(document.querySelector('[role="menu"]')).toBeNull();
+  expect(host.querySelector("button")).toBeNull();
+  expect(host.querySelector('[aria-label="Ícone do departamento"]')).not.toBeNull();
   expect(changed).not.toHaveBeenCalled();
 
   await act(async () => root.unmount());

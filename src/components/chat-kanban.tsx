@@ -2,7 +2,7 @@ import { conversationAuthorizationScope } from "@/lib/conversation-query-authori
 import * as React from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Columns3, Plus, Settings, Trash2, ArrowUp, ArrowDown } from "lucide-react";
+import { Columns3, Plus, Settings, Trash2, ArrowUp, ArrowDown, ArrowLeft } from "lucide-react";
 import { apiRequest } from "@/lib/trixus-api";
 import {
   captureUnifiedSessionRequestGuard,
@@ -110,7 +110,13 @@ export function ChatKanban({ onBack }: { onBack: () => void }) {
           <Columns3 className="h-4 w-4" />
           Kanban de Conversas
         </h2>
-        <Button variant="outline" onClick={onBack}>
+        <Button
+          variant="outline"
+          onClick={onBack}
+          title="Voltar para o modo Chat"
+          className="chat-kanban-back-button"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Conversas
         </Button>
         {user?.permissions?.includes("chat.configure") && (
@@ -187,12 +193,13 @@ export function ChatKanban({ onBack }: { onBack: () => void }) {
                     >
                       <button
                         className="text-sm text-blue-600 hover:underline"
-                        onClick={() =>
+                        onClick={() => {
+                          onBack();
                           void navigate({
                             to: "/chat/$conversationId",
                             params: { conversationId: card.id },
-                          })
-                        }
+                          });
+                        }}
                       >
                         {card.protocol ? `#${card.protocol}` : "Sem protocolo"}
                       </button>

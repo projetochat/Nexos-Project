@@ -1,3 +1,5 @@
+import { foldedSearchWhere } from "../common/search-where";
+import { departmentForConnectionAccess } from "../auth/connection-access";
 import { BotFlowRuntime } from "../bot-flows/bot-flow-runtime.service";
 import { Optional } from "@nestjs/common";
 import {
@@ -199,14 +201,16 @@ export class ConversationsController {
     );
 
     await this.populateCustomerAdditionalFields(items, current);
-    this.profilePictures.enqueueMissing({
+    const enrichment = {
       tenantId: current.tenantId,
       contacts: items.flatMap((conversation) =>
         conversation.contact
           ? [{ ...conversation.contact, remoteJid: conversation.externalChatId }]
           : [],
       ),
-    });
+    };
+    this.profilePictures.enqueueMissing(enrichment);
+    this.profilePictures.enqueuePlaceholderNames(enrichment);
 
     return {
       ...paginated(
@@ -290,12 +294,14 @@ export class ConversationsController {
   @RequirePermissions("conversations.read")
   async detail(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
     const conversation = await this.findVisibleConversation(id, current);
-    this.profilePictures.enqueueMissing({
+    const enrichment = {
       tenantId: current.tenantId,
       contacts: conversation.contact
         ? [{ ...conversation.contact, remoteJid: conversation.externalChatId }]
         : [],
-    });
+    };
+    this.profilePictures.enqueueMissing(enrichment);
+    this.profilePictures.enqueuePlaceholderNames(enrichment);
     await this.populateCustomerAdditionalFields([conversation], current);
     return this.serialize(conversation, current);
   }
@@ -768,7 +774,7 @@ export class ConversationsController {
           tenantId: current.tenantId,
           active: true,
           AND: [departmentIdAccess(current)],
-          connections: { some: { connectionId: conversation.connectionId } },
+          ...departmentForConnectionAccess(current, conversation.connectionId),
         },
         select: { id: true },
       }),
@@ -1091,13 +1097,18 @@ export class ConversationsController {
         where: {
           tenantId: current.tenantId,
           active: true,
-          AND: [departmentIdAccess(current)],
-          connections: { some: { connectionId: { in: connectionIds } } },
+          ...{
+            AND: [
+              departmentIdAccess(current),
+              ...connectionIds.map((connectionId) =>
+                departmentForConnectionAccess(current, connectionId),
+              ),
+            ],
+          },
         },
         select: {
           id: true,
           name: true,
-          connections: { select: { connectionId: true } },
         },
         orderBy: { name: "asc" },
       }),
@@ -1114,32 +1125,11 @@ export class ConversationsController {
         },
       }),
     ]);
-    const departmentRequired =
-      current.roleKey === "tenant_admin" ||
-      connectionIds.some((connectionId) => {
-        const favorite = current.chatScopes?.find(
-          (scope) => scope.connectionId === connectionId,
-        )?.favoriteDepartmentId;
-        return (
-          !favorite ||
-          !departments.some(
-            (department) =>
-              department.id === favorite &&
-              department.connections.some((connection) => connection.connectionId === connectionId),
-          )
-        );
-      });
+    const departmentRequired = true;
     return {
       counts,
       departmentRequired,
-      departments: departments
-        .filter((department) => {
-          const available = new Set(
-            department.connections.map((connection) => connection.connectionId),
-          );
-          return connectionIds.every((connectionId) => available.has(connectionId));
-        })
-        .map(({ id, name }) => ({ id, name })),
+      departments: departments.map(({ id, name }) => ({ id, name })),
       agents: memberships
         .filter(
           (membership) =>
@@ -1392,7 +1382,12 @@ export class ConversationsController {
       },
       await this.visibilityWhere(current),
       pendingLeadVisibilityWhere(current),
-      this.searchWhere(query),
+      await foldedSearchWhere(
+        this.prisma,
+        "Conversation",
+        { tenantId: current.tenantId },
+        this.searchWhere(query),
+      ),
       ...(query.contactFilters
         ? [await chatContactFiltersWhere(this.prisma, current, query.contactFilters)]
         : []),
@@ -1498,15 +1493,6 @@ export class ConversationsController {
       await this.assertDepartmentForConnection(departmentId, connectionId, current, db);
       return departmentId;
     }
-    const favorite =
-      current.roleKey === "tenant_admin"
-        ? null
-        : current.chatScopes?.find((scope) => scope.connectionId === connectionId)
-            ?.favoriteDepartmentId;
-    if (favorite) {
-      await this.assertDepartmentForConnection(favorite, connectionId, current, db);
-      return favorite;
-    }
     throw new BadRequestException("Selecione um departamento para iniciar o atendimento.");
   }
 
@@ -1521,17 +1507,6 @@ export class ConversationsController {
         await this.assertDepartmentForConnection(requestedDepartmentId, connectionId, current);
       }
       return requestedDepartmentId;
-    }
-    if (connectionId) {
-      const favorite =
-        current.roleKey === "tenant_admin"
-          ? null
-          : current.chatScopes?.find((scope) => scope.connectionId === connectionId)
-              ?.favoriteDepartmentId;
-      if (favorite) {
-        await this.assertDepartmentForConnection(favorite, connectionId, current);
-        return favorite;
-      }
     }
     if (existingDepartmentId) {
       if (!connectionId) return existingDepartmentId;
@@ -1669,18 +1644,20 @@ export class ConversationsController {
         tenantId: current.tenantId,
         active: true,
         AND: [{ id: departmentId }, departmentIdAccess(current)],
-        connections: { some: { connectionId } },
+        ...departmentForConnectionAccess(current, connectionId),
       },
     });
     const scoped =
       current.roleKey === "tenant_admin" ||
       (current.chatScopes ?? []).some(
         (scope) =>
-          scope.connectionId === connectionId && scope.departmentIds.includes(departmentId),
+          scope.connectionId === connectionId &&
+          (scope.allDepartments === true || scope.departmentIds.includes(departmentId)),
       ) ||
       (!current.chatScopes &&
         (current.connectionIds ?? []).includes(connectionId) &&
-        (current.chatDepartmentIds ?? []).includes(departmentId));
+        (current.chatDepartmentIds === null ||
+          (current.chatDepartmentIds ?? []).includes(departmentId)));
     if (!department || !scoped) {
       throw new BadRequestException("Departamento não liberado para esta instância.");
     }
@@ -1712,9 +1689,11 @@ export class ConversationsController {
       const departmentAllowed = connectionId
         ? roleChatScopes(membership.role).some(
             (scope) =>
-              scope.connectionId === connectionId && scope.departmentIds.includes(departmentId),
+              scope.connectionId === connectionId &&
+              (scope.allDepartments === true || scope.departmentIds.includes(departmentId)),
           )
-        : (roleChatDepartmentIds(membership.role) ?? []).includes(departmentId);
+        : roleChatDepartmentIds(membership.role) === null ||
+          (roleChatDepartmentIds(membership.role) ?? []).includes(departmentId);
       if (!departmentAllowed) {
         throw new BadRequestException(
           "O perfil do atendente não permite este departamento no Chat.",

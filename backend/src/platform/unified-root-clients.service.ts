@@ -1,3 +1,4 @@
+import { foldedSearchWhere } from "../common/search-where";
 import { commercialCustomerSelection, commercialCustomerView } from "./commercial-customer";
 import { isUUID, isEmail } from "class-validator";
 import { effectivePermissions } from "../auth/effective-permissions";
@@ -78,19 +79,24 @@ export class UnifiedRootClientsService {
     const page = Math.max(1, Math.trunc(Number(query.page) || 1));
     const pageSize = Math.min(100, Math.max(1, Math.trunc(Number(query.pageSize) || 25)));
     const q = query.q?.trim();
-    const where: Prisma.CustomerWhereInput = {
-      tenantId,
-      archivedAt: null,
-      status: { not: "CANCELLED" },
-      ...(q
-        ? {
-            OR: [
-              { name: { contains: q, mode: "insensitive" } },
-              { document: { contains: q, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-    };
+    const where: Prisma.CustomerWhereInput = await foldedSearchWhere(
+      this.prisma,
+      "Customer",
+      { tenantId },
+      {
+        tenantId,
+        archivedAt: null,
+        status: { not: "CANCELLED" },
+        ...(q
+          ? {
+              OR: [
+                { name: { contains: q, mode: "insensitive" } },
+                { document: { contains: q, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+    );
     const [items, total] = await this.prisma.$transaction([
       this.prisma.customer.findMany({
         where,

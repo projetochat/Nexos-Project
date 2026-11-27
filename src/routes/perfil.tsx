@@ -1,3 +1,9 @@
+import { CompanyPlan } from "@/components/company-plan";
+import { useQuery } from "@tanstack/react-query";
+import {
+  ChatDepartmentPreferences,
+  type ChatDepartmentPreferencesHandle,
+} from "@/components/chat-department-preferences";
 import { settingsRestoredMessage } from "@/lib/settings-restored-message";
 import { useSidebarHoverPreference } from "@/lib/sidebar-hover-preference";
 import { ChoiceIndicator } from "@/components/trixus-library/choice-indicator";
@@ -44,6 +50,7 @@ import { organizationApi } from "@/lib/trixus-api";
 import { ROLE_META } from "@/lib/session";
 import {
   capturePresentedSessionUpdater,
+  captureUnifiedSessionRequestGuard,
   usePresentedSession as useSession,
 } from "@/lib/unified-session-runtime";
 import {
@@ -77,8 +84,13 @@ import { EmpresaSettings } from "@/routes/configuracoes.empresa";
 import { FinanceiroSettings } from "@/components/company-financial-settings";
 
 export const Route = createFileRoute("/perfil")({
-  validateSearch: (search: Record<string, unknown>): { aba?: "empresa" | "financeiro" } => ({
-    aba: search.aba === "empresa" || search.aba === "financeiro" ? search.aba : undefined,
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { aba?: "empresa" | "financeiro" | "plano" } => ({
+    aba:
+      search.aba === "empresa" || search.aba === "financeiro" || search.aba === "plano"
+        ? search.aba
+        : undefined,
   }),
   component: PerfilPage,
 });
@@ -87,15 +99,25 @@ function PerfilPage() {
   const user = useSession((state) => state.user);
   const [sidebarHoverEnabled, setSidebarHoverEnabled] = useSidebarHoverPreference(user?.id);
   const { aba } = Route.useSearch();
-  const canViewCompany = user?.roleKey === "tenant_admin";
-  const [tab, setTab] = React.useState<"appearance" | "preferences" | "empresa" | "financeiro">(
-    canViewCompany && aba ? aba : "preferences",
-  );
+  const impersonating = useSession((state) => state.impersonating);
+  const master = useQuery({
+    queryKey: ["trixus", "administrator-assignment", user?.empresaId, user?.id],
+    queryFn: organizationApi.userCapabilities,
+    enabled: !!user?.empresaId && user?.roleKey === "tenant_admin" && !impersonating,
+    staleTime: 0,
+  });
+  const canViewCompany =
+    !impersonating && master.data?.capabilities.canAssignAdministratorProfile === true;
+  const [tab, setTab] = React.useState<
+    "appearance" | "preferences" | "empresa" | "financeiro" | "plano"
+  >(canViewCompany && aba ? aba : "preferences");
   React.useEffect(() => {
     if (aba && canViewCompany) setTab(aba);
     else if (!canViewCompany)
       setTab((current) =>
-        current === "empresa" || current === "financeiro" ? "preferences" : current,
+        current === "empresa" || current === "financeiro" || current === "plano"
+          ? "preferences"
+          : current,
       );
   }, [aba, canViewCompany]);
   const [soundEnabled, setSoundEnabled] = React.useState(() =>
@@ -105,7 +127,21 @@ function PerfilPage() {
     inboxTagNotificationSoundEnabled(useSession.getState().user?.id),
   );
   const [savingAvatar, setSavingAvatar] = React.useState(false);
-  const [savingSidebarPreference, setSavingSidebarPreference] = React.useState(false);
+  const [savingPreferences, setSavingPreferences] = React.useState(false);
+  const [sidebarCollapsedDraft, setSidebarCollapsedDraft] = React.useState(
+    user?.keepSidebarCollapsed ?? false,
+  );
+  const [sidebarHoverDraft, setSidebarHoverDraft] = React.useState(sidebarHoverEnabled);
+  const favoritePreferencesRef = React.useRef<ChatDepartmentPreferencesHandle>(null);
+  const [favoriteState, setFavoriteState] = React.useState({ dirty: false, ready: false });
+  const favoritesShown =
+    !impersonating && user?.permissions?.some((permission) => permission.startsWith("chat."));
+  React.useEffect(() => {
+    setSidebarCollapsedDraft(user?.keepSidebarCollapsed ?? false);
+  }, [user?.id, user?.keepSidebarCollapsed]);
+  React.useEffect(() => {
+    setSidebarHoverDraft(sidebarHoverEnabled);
+  }, [user?.id, sidebarHoverEnabled]);
   const [notificationQueues, setNotificationQueues] = React.useState(() =>
     inboxNotificationQueues(useSession.getState().user?.id),
   );
@@ -170,7 +206,7 @@ function PerfilPage() {
   const photoButtonRef = React.useRef<HTMLButtonElement>(null);
   const roleMeta = user ? ROLE_META[user.role] : null;
   const displayName = user?.nome ?? "Usuário";
-  const impersonating = useSession((state) => state.impersonating);
+
   const canEditOwnName = user?.roleKey === "tenant_admin" && !impersonating;
   const [profileName, setProfileName] = React.useState(displayName);
   const [savingName, setSavingName] = React.useState(false);
@@ -296,46 +332,64 @@ function PerfilPage() {
     setTagSoundEnabled(enabled);
   };
 
-  const cancelNotifications = () => {
+  const preferencesDirty =
+    notificationsDirty ||
+    favoriteState.dirty ||
+    sidebarCollapsedDraft !== (user?.keepSidebarCollapsed ?? false) ||
+    sidebarHoverDraft !== sidebarHoverEnabled;
+  const cancelPreferences = () => {
     setSoundEnabled(savedNotifications.sound);
     setTagSoundEnabled(savedNotifications.tags);
     setNotificationQueues([...savedNotifications.queues]);
+    setSidebarCollapsedDraft(user?.keepSidebarCollapsed ?? false);
+    setSidebarHoverDraft(sidebarHoverEnabled);
+    favoritePreferencesRef.current?.cancel();
   };
-  const saveNotifications = () => {
-    if (!user || !notificationsDirty) return;
-    try {
-      setInboxNotificationQueues(user.id, notificationQueues);
-      setInboxNotificationSoundEnabled(user.id, soundEnabled);
-      setInboxTagNotificationSoundEnabled(user.id, tagSoundEnabled);
-      setSavedNotifications({
-        sound: soundEnabled,
-        tags: tagSoundEnabled,
-        queues: [...notificationQueues],
-      });
-      toast.success("Preferências de notificações salvas.");
-    } catch {
-      toast.error("Não foi possível salvar as preferências de notificações.");
-    }
-  };
-
-  const changeSidebarPreference = async (checked: boolean) => {
+  const savePreferences = async () => {
+    if (!user || !preferencesDirty || savingPreferences) return;
     const updateSession = capturePresentedSessionUpdater();
-    if (!user || savingSidebarPreference) return;
-    setSavingSidebarPreference(true);
+    const assertCurrent = captureUnifiedSessionRequestGuard();
+    setSavingPreferences(true);
     try {
-      const updated = await organizationApi.updateMyProfile({ keepSidebarCollapsed: checked });
-      updateSession((state) => ({
-        user: state.user
-          ? {
-              ...state.user,
-              keepSidebarCollapsed: updated.user.keepSidebarCollapsed ?? checked,
-            }
-          : state.user,
-      }));
+      if (favoritesShown) {
+        if (!favoritePreferencesRef.current)
+          throw new Error("Aguarde o carregamento dos departamentos favoritos.");
+        await favoritePreferencesRef.current.save();
+      }
+      assertCurrent();
+      if (sidebarCollapsedDraft !== (user.keepSidebarCollapsed ?? false)) {
+        const updated = await organizationApi.updateMyProfile({
+          keepSidebarCollapsed: sidebarCollapsedDraft,
+        });
+        assertCurrent();
+        updateSession((state) => ({
+          user: state.user
+            ? {
+                ...state.user,
+                keepSidebarCollapsed: updated.user.keepSidebarCollapsed ?? sidebarCollapsedDraft,
+              }
+            : state.user,
+        }));
+      }
+      if (sidebarHoverDraft !== sidebarHoverEnabled) setSidebarHoverEnabled(sidebarHoverDraft);
+      if (notificationsDirty) {
+        setInboxNotificationQueues(user.id, notificationQueues);
+        setInboxNotificationSoundEnabled(user.id, soundEnabled);
+        setInboxTagNotificationSoundEnabled(user.id, tagSoundEnabled);
+        setSavedNotifications({
+          sound: soundEnabled,
+          tags: tagSoundEnabled,
+          queues: [...notificationQueues],
+        });
+      }
+      toast.success("Preferências salvas.");
     } catch (error) {
-      toast.error((error as Error).message || "Não foi possível atualizar a preferência do menu.");
+      toast.error(
+        (error as Error).message ||
+          "Não foi possível concluir o salvamento das preferências. As alterações pendentes foram mantidas.",
+      );
     } finally {
-      setSavingSidebarPreference(false);
+      setSavingPreferences(false);
     }
   };
 
@@ -606,6 +660,9 @@ function PerfilPage() {
                   >
                     <CreditCard className="h-4 w-4" /> Faturas
                   </ProfileTabButton>
+                  <ProfileTabButton active={tab === "plano"} onClick={() => setTab("plano")}>
+                    <CreditCard className="h-4 w-4" /> Meu Plano
+                  </ProfileTabButton>
                   <ProfileTabButton active={tab === "empresa"} onClick={() => setTab("empresa")}>
                     <Building2 className="h-4 w-4" /> Empresa
                   </ProfileTabButton>
@@ -614,136 +671,152 @@ function PerfilPage() {
             </div>
             {tab === "preferences" ? (
               <section aria-label="Preferências" className="w-full min-w-0">
-                <h3 className="text-sm font-semibold">Menu Recolhido</h3>
-                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-1 p-3">
-                    <div>
-                      <label
-                        htmlFor="profile-keep-sidebar-collapsed"
-                        className="text-sm font-medium"
-                      >
-                        Manter menu recolhido
-                      </label>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Mantém o menu lateral recolhido por padrão. Pressione F7 para
-                        ativar/desativar.
-                      </p>
-                    </div>
-                    <Switch
-                      id="profile-keep-sidebar-collapsed"
-                      checked={user?.keepSidebarCollapsed ?? false}
-                      disabled={savingSidebarPreference}
-                      onCheckedChange={(checked) => void changeSidebarPreference(checked)}
-                      aria-label="Manter menu recolhido"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-1 p-3">
-                    <label htmlFor="profile-sidebar-hover" className="text-sm font-medium">
-                      Abrir menu ao passar o mouse
-                    </label>
-                    <Switch
-                      id="profile-sidebar-hover"
-                      aria-label="Abrir menu ao passar o mouse"
-                      checked={sidebarHoverEnabled}
-                      disabled={!user?.keepSidebarCollapsed}
-                      onCheckedChange={setSidebarHoverEnabled}
-                    />
-                  </div>
-                </div>
-                <h3 className="mt-3 border-t border-border pt-3 text-sm font-semibold">
-                  Notificações
-                </h3>
-                <div className="mt-3 w-full min-w-0 rounded-xl border border-border p-3">
-                  <div className="flex items-center justify-between gap-3 pr-3">
-                    <div className="flex min-w-0 items-start gap-3">
-                      <span className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary">
-                        {soundEnabled ? (
-                          <Volume2 className="h-4 w-4" />
-                        ) : (
-                          <VolumeX className="h-4 w-4" />
-                        )}
-                      </span>
-                      <div className="min-w-0 break-words">
-                        <h3 className="text-sm font-medium">Aviso sonoro de novas mensagens</h3>
-                        <p className="mt-1 hidden text-xs text-muted-foreground sm:block">
-                          Reproduz um som quando uma nova mensagem é recebida no atendimento.
-                        </p>
-                      </div>
-                    </div>
-                    <label
-                      htmlFor="profile-notification-sound"
-                      className="flex shrink-0 items-center gap-2 text-sm"
-                    >
-                      Todos
-                      <Switch
-                        id="profile-notification-sound"
-                        checked={
-                          soundEnabled &&
-                          tagSoundEnabled &&
-                          NOTIFICATION_QUEUES.every(({ id }) => notificationQueues.includes(id))
-                        }
-                        onCheckedChange={changeSoundPreference}
-                        aria-label="Todos - Aviso sonoro de novas mensagens"
+                <fieldset disabled={savingPreferences} className="min-w-0">
+                  {!impersonating &&
+                    user?.permissions?.some((permission) => permission.startsWith("chat.")) && (
+                      <ChatDepartmentPreferences
+                        ref={favoritePreferencesRef}
+                        onStateChange={setFavoriteState}
                       />
-                    </label>
-                  </div>
-                  <fieldset className="mt-3 border-t border-border pt-4">
-                    <legend className="text-sm font-medium">Receber avisos nas abas</legend>
-                    <NotificationQueueToggles
-                      enabled
-                      selected={notificationQueues}
-                      onChange={changeNotificationQueues}
-                    />
-                  </fieldset>
-                  <div className="mt-3 flex w-full min-w-0 items-center justify-between gap-3 border-t border-border pt-3 pr-3">
-                    <div className="flex min-w-0 items-start gap-3">
-                      <span className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary">
-                        {tagSoundEnabled ? (
-                          <Volume2 className="h-4 w-4" />
-                        ) : (
-                          <VolumeX className="h-4 w-4" />
-                        )}
-                      </span>
-                      <div className="min-w-0 break-words">
+                    )}
+                  <h3 className="text-sm font-semibold">Menu Recolhido</h3>
+                  <div className="profile-sidebar-options-grid">
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-1 p-3">
+                      <div>
                         <label
-                          htmlFor="profile-tag-notification-sound"
+                          htmlFor="profile-keep-sidebar-collapsed"
                           className="text-sm font-medium"
                         >
-                          Aviso sonoro de etiquetas
+                          Manter menu recolhido
                         </label>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          Avisa sobre uma nova conversa passiva com etiqueta sonora ativa.
+                          Mantém o menu lateral recolhido por padrão. Pressione F7 para
+                          ativar/desativar.
                         </p>
                       </div>
+                      <Switch
+                        id="profile-keep-sidebar-collapsed"
+                        checked={sidebarCollapsedDraft}
+                        disabled={savingPreferences}
+                        onCheckedChange={setSidebarCollapsedDraft}
+                        aria-label="Manter menu recolhido"
+                      />
                     </div>
-                    <Switch
-                      id="profile-tag-notification-sound"
-                      checked={tagSoundEnabled}
-                      onCheckedChange={changeTagSoundPreference}
-                      aria-label="Aviso sonoro de etiquetas"
-                    />
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-1 p-3">
+                      <label htmlFor="profile-sidebar-hover" className="text-sm font-medium">
+                        Abrir menu ao passar o mouse
+                      </label>
+                      <Switch
+                        id="profile-sidebar-hover"
+                        aria-label="Abrir menu ao passar o mouse"
+                        checked={sidebarHoverDraft}
+                        disabled={!sidebarCollapsedDraft}
+                        onCheckedChange={setSidebarHoverDraft}
+                      />
+                    </div>
                   </div>
-                </div>
-                <div className="mt-3 flex justify-end gap-2 border-t border-border pt-3">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={cancelNotifications}
-                    disabled={!notificationsDirty}
-                  >
-                    Cancelar
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={saveNotifications}
-                    disabled={!user || !notificationsDirty}
-                  >
-                    Salvar alterações
-                  </Button>
-                </div>
+                  <h3 className="mt-3 border-t border-border pt-3 text-sm font-semibold">
+                    Notificações
+                  </h3>
+                  <div className="mt-3 w-full min-w-0 rounded-xl border border-border p-3">
+                    <div className="flex items-center justify-between gap-3 pr-3">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary">
+                          {soundEnabled ? (
+                            <Volume2 className="h-4 w-4" />
+                          ) : (
+                            <VolumeX className="h-4 w-4" />
+                          )}
+                        </span>
+                        <div className="min-w-0 break-words">
+                          <h3 className="text-sm font-medium">Aviso sonoro de novas mensagens</h3>
+                          <p className="mt-1 hidden text-xs text-muted-foreground sm:block">
+                            Reproduz um som quando uma nova mensagem é recebida no atendimento.
+                          </p>
+                        </div>
+                      </div>
+                      <label
+                        htmlFor="profile-notification-sound"
+                        className="flex shrink-0 items-center gap-2 text-sm"
+                      >
+                        Todos
+                        <Switch
+                          id="profile-notification-sound"
+                          checked={
+                            soundEnabled &&
+                            tagSoundEnabled &&
+                            NOTIFICATION_QUEUES.every(({ id }) => notificationQueues.includes(id))
+                          }
+                          onCheckedChange={changeSoundPreference}
+                          aria-label="Todos - Aviso sonoro de novas mensagens"
+                        />
+                      </label>
+                    </div>
+                    <fieldset className="mt-3 border-t border-border pt-4">
+                      <legend className="text-sm font-medium">Receber avisos nas abas</legend>
+                      <NotificationQueueToggles
+                        enabled
+                        selected={notificationQueues}
+                        onChange={changeNotificationQueues}
+                      />
+                    </fieldset>
+                    <div className="mt-3 flex w-full min-w-0 items-center justify-between gap-3 border-t border-border pt-3 pr-3">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary">
+                          {tagSoundEnabled ? (
+                            <Volume2 className="h-4 w-4" />
+                          ) : (
+                            <VolumeX className="h-4 w-4" />
+                          )}
+                        </span>
+                        <div className="min-w-0 break-words">
+                          <label
+                            htmlFor="profile-tag-notification-sound"
+                            className="text-sm font-medium"
+                          >
+                            Aviso sonoro de etiquetas
+                          </label>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Avisa sobre uma nova conversa passiva com etiqueta sonora ativa.
+                          </p>
+                        </div>
+                      </div>
+                      <Switch
+                        id="profile-tag-notification-sound"
+                        checked={tagSoundEnabled}
+                        onCheckedChange={changeTagSoundPreference}
+                        aria-label="Aviso sonoro de etiquetas"
+                      />
+                    </div>
+                  </div>
+                  <div className="mt-3 flex justify-end gap-2 border-t border-border pt-3">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={cancelPreferences}
+                      disabled={!preferencesDirty || savingPreferences}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => void savePreferences()}
+                      disabled={
+                        !user ||
+                        !preferencesDirty ||
+                        savingPreferences ||
+                        (favoritesShown && !favoriteState.ready)
+                      }
+                    >
+                      {savingPreferences ? "Salvando..." : "Salvar alterações"}
+                    </Button>
+                  </div>
+                </fieldset>
               </section>
             ) : tab === "empresa" ? (
               canViewCompany && <EmpresaSettings />
+            ) : tab === "plano" ? (
+              canViewCompany && <CompanyPlan />
             ) : tab === "financeiro" ? (
               canViewCompany && <FinanceiroSettings />
             ) : (

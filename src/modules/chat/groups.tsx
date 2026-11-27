@@ -173,8 +173,13 @@ export function GroupsPage() {
   const create = useDisclosure();
   const [groups, setGroups] = React.useState<ApiWhatsappGroupSummary[]>([]);
   const [instances, setInstances] = React.useState<ApiContactInstanceOption[]>([]);
+  const [instancesLoaded, setInstancesLoaded] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [instanceFilter, setInstanceFilter] = React.useState("");
+  React.useEffect(() => {
+    if (instanceFilter && instancesLoaded && !instances.some((item) => item.id === instanceFilter))
+      setInstanceFilter("");
+  }, [instances, instanceFilter, instancesLoaded]);
   const [adminFilter, setAdminFilter] = React.useState<GroupAdminFilter>("all");
   const visibleGroups = React.useMemo(
     () => groups.filter((group) => matchesGroupAdmin(group.canManageParticipants, adminFilter)),
@@ -194,7 +199,8 @@ export function GroupsPage() {
   React.useEffect(() => {
     void groupsApi
       .instanceOptions()
-      .then((options) =>
+      .then((options) => {
+        setInstancesLoaded(true);
         setInstances(
           sortByOptionLabel(
             // Grupos já sincronizados continuam consultáveis mesmo depois que a instância é desligada.
@@ -202,8 +208,8 @@ export function GroupsPage() {
             options,
             (instance) => instance.name,
           ),
-        ),
-      )
+        );
+      })
       .catch((error) =>
         toast.error("Falha ao carregar instâncias", { description: (error as Error).message }),
       );

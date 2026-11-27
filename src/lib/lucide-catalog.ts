@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { lucideCatalogData, LUCIDE_CATALOG_VERSION } from "./lucide-catalog-data";
 import { lucideCatalogAliases } from "./lucide-catalog-aliases";
 export { LUCIDE_CATALOG_VERSION };
@@ -472,12 +473,12 @@ export function filterLucideCatalog(search: string, category = ""): readonly Cat
     (icon) =>
       (!category || icon.categories.includes(category)) &&
       tokens.every((token) => {
-        if (icon.searchText.includes(token)) return true;
+        if (searchTextMatches(icon.searchText, token)) return true;
         const alternatives = vocabulary[token];
         return alternatives
           ? alternatives
               .split(" ")
-              .some((term) => icon.searchText.includes(normalizeIconSearch(term)))
+              .some((term) => searchTextMatches(icon.searchText, normalizeIconSearch(term)))
           : false;
       }),
   );

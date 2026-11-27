@@ -1,3 +1,5 @@
+import { searchSqlText } from "../common/search-where";
+import { normalizeSearchText } from "../common/search-text";
 import { taskTestEmailHtml } from "./task-test-email";
 import { appendPlatformAudit } from "../control/audit-append.participant";
 import {
@@ -242,9 +244,10 @@ export class TasksService {
       const scope = row.payload.creatorScope;
       if (
         !scope.connections ||
-        !scope.departments ||
+        (current.chatDepartmentIds !== null && !scope.departments) ||
         scope.connections.some((id) => !current.connectionIds?.includes(id)) ||
-        scope.departments.some((id) => !current.chatDepartmentIds?.includes(id))
+        (current.chatDepartmentIds !== null &&
+          scope.departments?.some((id) => !current.chatDepartmentIds?.includes(id)))
       )
         throw new NotFoundException("Tarefa não encontrada.");
     }
@@ -326,7 +329,7 @@ export class TasksService {
     const clauses = [Prisma.sql`"tenantId"=${current.tenantId}`, Prisma.sql`"archivedAt" IS NULL`];
     if (query.search)
       clauses.push(
-        Prisma.sql`("title" ILIKE ${`%${query.search.slice(0, 200)}%`} OR "description" ILIKE ${`%${query.search.slice(0, 200)}%`})`,
+        Prisma.sql`(strpos(${searchSqlText(Prisma.sql`"title"`)},${normalizeSearchText(query.search.slice(0, 200))}) > 0 OR strpos(${searchSqlText(Prisma.sql`"description"`)},${normalizeSearchText(query.search.slice(0, 200))}) > 0)`,
       );
     for (const [key, value] of [
       ["assignedMembershipId", query.assignedMembershipId],
@@ -496,7 +499,11 @@ export class TasksService {
         input.audience.mode === "filters" &&
         (current.roleKey === "tenant_admin" ||
           current.connectionIds?.some((id) => !assignedActor.connectionIds?.includes(id)) ||
-          current.chatDepartmentIds?.some((id) => !assignedActor.chatDepartmentIds?.includes(id)))
+          (assignedActor.chatDepartmentIds !== null &&
+            (current.chatDepartmentIds === null ||
+              current.chatDepartmentIds?.some(
+                (id) => !assignedActor.chatDepartmentIds?.includes(id),
+              ))))
       )
         throw new BadRequestException("Seleção dinâmica exige responsável com escopo equivalente.");
       if (recipients.length)
@@ -805,9 +812,9 @@ export class TasksService {
       );
     }
     if (query.search) {
-      const search = `%${query.search.slice(0, 200)}%`;
+      const search = normalizeSearchText(query.search.slice(0, 200));
       clauses.push(
-        Prisma.sql`(o."snapshot"#>>'{input,title}' ILIKE ${search} OR o."snapshot"#>>'{input,description}' ILIKE ${search} OR EXISTS(SELECT 1 FROM "task_deliveries" d WHERE d."occurrenceId"=o."id" AND d."payload"#>>'{recipient,name}' ILIKE ${search}))`,
+        Prisma.sql`(strpos(${searchSqlText(Prisma.sql`o."snapshot"#>>'{input,title}'`)},${search}) > 0 OR strpos(${searchSqlText(Prisma.sql`o."snapshot"#>>'{input,description}'`)},${search}) > 0 OR EXISTS(SELECT 1 FROM "task_deliveries" d WHERE d."occurrenceId"=o."id" AND strpos(${searchSqlText(Prisma.sql`d."payload"#>>'{recipient,name}'`)},${search}) > 0))`,
       );
     }
     if (query.start) clauses.push(Prisma.sql`o."dueAt">=${date(query.start)}`);

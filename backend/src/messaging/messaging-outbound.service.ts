@@ -1,3 +1,5 @@
+import { assertExternalMessageTransport } from "./external-message-identity";
+import { isExactListSelection, listSelectionId, readListResponse } from "./list-selection-content";
 import { preparedTemplateFingerprint } from "./meta/meta-template";
 import type { PreparedMetaTemplate } from "./meta/meta-template";
 import { MetaMessagingProvider } from "./meta/meta-messaging.provider";
@@ -212,9 +214,6 @@ export class MessagingOutboundService {
       );
       await this.botFlows?.stop(tx, current.tenantId, conversationId);
       const connection = await this.resolveConnection(tx, current.tenantId, conversation);
-      const content = metaTemplate
-        ? metaTemplate.rendered
-        : await this.prepareOutboundText(tx, originalContent, conversation, current, effectiveAt);
       const quoted = dto.quotedMessageId
         ? await this.resolveQuotedMessage(tx, {
             tenantId: current.tenantId,
@@ -222,6 +221,10 @@ export class MessagingOutboundService {
             quotedMessageId: dto.quotedMessageId,
           })
         : null;
+      // Display content retains the signature; selection metadata carries the exact protocol value.
+      const content = metaTemplate
+        ? metaTemplate.rendered
+        : await this.prepareOutboundText(tx, originalContent, conversation, current, effectiveAt);
       const now = new Date();
       const message = await tx.message.create({
         data: {
@@ -234,6 +237,13 @@ export class MessagingOutboundService {
           authorMembershipId: current.membershipId,
           content,
           providerChatId: conversation.externalChatId,
+          interactiveData: isExactListSelection(quoted, originalContent)
+            ? {
+                kind: "list-response",
+                title: originalContent,
+                rowId: listSelectionId(quoted, originalContent),
+              }
+            : undefined,
           quotedMessageId: quoted?.id ?? null,
           quotedProviderMessageId: quoted?.providerMessageId ?? null,
           quotedContentPreview: quoted ? previewFromMessage(quoted) : null,
@@ -1335,6 +1345,7 @@ export class MessagingOutboundService {
                     fileName: message.mediaFileName,
                     caption: message.mediaCaption,
                   },
+            listReply: readListResponse(message.interactiveData),
             clientMessageId: message.clientMessageId,
             quotedProviderMessageId: message.quotedProviderMessageId,
             quotedProviderChatId: message.quotedMessage?.providerChatId ?? null,
@@ -1598,6 +1609,7 @@ export class MessagingOutboundService {
       });
     }
     const connection = message.conversation.connection;
+    if (connection) await assertExternalMessageTransport(this.prisma, message, connection);
     assertMessagingServiceEnabled(connection);
     if (
       !connection?.externalReference ||
@@ -2078,6 +2090,10 @@ export class MessagingOutboundService {
         id: true,
         conversationId: true,
         providerMessageId: true,
+        tenantId: true,
+        externalIdentityOrigin: true,
+        direction: true,
+        interactiveData: true,
         content: true,
         type: true,
         mediaCaption: true,
@@ -2098,6 +2114,11 @@ export class MessagingOutboundService {
         message: "Mensagem citada ainda não possui ID do provedor.",
       });
     }
+    const context = await tx.conversation.findFirst({
+      where: { id: input.conversationId, tenantId: input.tenantId },
+      include: { connection: true },
+    });
+    if (context?.connection) await assertExternalMessageTransport(tx, quoted, context.connection);
     return quoted;
   }
 

@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { ReadonlySection, ReadonlyRecordModal } from "@/components/trixus-library";
 import {
@@ -27,6 +28,7 @@ import {
   X,
   Trash2,
   Clock3,
+  Shuffle,
   Eye,
   Info,
 } from "lucide-react";
@@ -77,7 +79,6 @@ export type DepartamentoFormData = {
   description?: string | null;
   color?: string;
   icon?: DepartmentIconName;
-  connectionIds: string[];
   active?: boolean;
   inactivityClosureEnabled?: boolean;
   inactivityTimeoutMinutes?: number | null;
@@ -137,14 +138,10 @@ export function Page() {
   const [migrationTargets, setMigrationTargets] = React.useState<Record<string, string>>({});
   const [query, setQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<RecordStatusFilterValue>("all");
-  const [instanceFilter, setInstanceFilter] = React.useState("");
   const [inactivityFilter, setInactivityFilter] = React.useState("");
-  const hasFilters = Boolean(
-    query.trim() || instanceFilter || inactivityFilter || statusFilter !== "all",
-  );
+  const hasFilters = Boolean(query.trim() || inactivityFilter || statusFilter !== "all");
   const clearFilters = () => {
     setQuery("");
-    setInstanceFilter("");
     setInactivityFilter("");
     setStatusFilter("all");
   };
@@ -157,10 +154,9 @@ export function Page() {
     isFetching,
     refetch: refetchDepartments,
   } = useQuery({
-    queryKey: ["trixus", "departments", instanceFilter],
+    queryKey: ["trixus", "departments"],
     queryFn: () =>
       organizationApi.listDepartmentsByConnection({
-        connectionId: instanceFilter || undefined,
         status: "all",
       }),
     refetchOnMount: "always",
@@ -169,8 +165,8 @@ export function Page() {
   const { data: connectionOptions = [] } = useQuery({
     queryKey: ["trixus", "department-connection-options"],
     queryFn: organizationApi.departmentConnectionOptions,
+    enabled: !!pendingDeactivation,
   });
-
   const save = useMutation({
     mutationFn: (payload: { id?: string; data: DepartamentoFormData }) =>
       payload.id
@@ -181,7 +177,6 @@ export function Page() {
             description: payload.data.description,
             color: payload.data.color,
             icon: payload.data.icon,
-            connectionIds: payload.data.connectionIds,
             inactivityClosureEnabled: payload.data.inactivityClosureEnabled,
             inactivityTimeoutMinutes: payload.data.inactivityTimeoutMinutes,
             inactivityClosureMessage: payload.data.inactivityClosureMessage,
@@ -256,7 +251,7 @@ export function Page() {
       return false;
     if (
       query &&
-      !(d.name + " " + (d.description ?? "")).toLowerCase().includes(query.toLowerCase())
+      !searchTextMatches((d.name + " " + (d.description ?? "")).toLowerCase(), query.toLowerCase())
     )
       return false;
     return true;
@@ -293,18 +288,6 @@ export function Page() {
                 />
               </Field>
             </div>
-            <Field label="Instância">
-              <InstanceFilterSelect
-                value={instanceFilter}
-                onChange={setInstanceFilter}
-                allLabel="Todas"
-                options={connectionOptions.map((connection) => ({
-                  value: connection.id,
-                  label: connection.name,
-                  color: connection.color,
-                }))}
-              />
-            </Field>
             <Field label="Encerra por inatividade">
               <Select
                 value={inactivityFilter}
@@ -426,7 +409,6 @@ export function Page() {
           <DepartamentoForm
             open={novo.open}
             departments={departamentos}
-            connections={connectionOptions}
             onClose={novo.hide}
             onSubmit={(data) => save.mutate({ data })}
           />
@@ -437,7 +419,6 @@ export function Page() {
             initial={duplicating ?? undefined}
             clone
             departments={departamentos}
-            connections={connectionOptions}
             onClose={() => setDuplicating(null)}
             onSubmit={(data) => save.mutate({ data })}
           />
@@ -447,7 +428,6 @@ export function Page() {
             open={!!editing}
             initial={editing ?? undefined}
             departments={departamentos}
-            connections={connectionOptions}
             onClose={() => setEditing(null)}
             onSubmit={(data) => void submitDepartment(data)}
           />
@@ -458,7 +438,6 @@ export function Page() {
             initial={viewing ?? undefined}
             readOnly
             departments={departamentos}
-            connections={connectionOptions}
             onClose={() => setViewing(null)}
           />
         )}
@@ -522,7 +501,6 @@ export function DepartamentoForm({
   clone = false,
   readOnly = false,
   departments,
-  connections,
 }: {
   open: boolean;
   onClose: () => void;
@@ -531,13 +509,16 @@ export function DepartamentoForm({
   clone?: boolean;
   readOnly?: boolean;
   departments: ApiDepartment[];
-  connections: Array<Pick<ApiMessagingConnection, "id" | "name" | "status" | "color" | "logoUrl">>;
 }) {
-  const [form, setForm] = React.useState<DepartamentoFormData>({ connectionIds: [] });
+  const [form, setForm] = React.useState<DepartamentoFormData>({});
   const [activeTab, setActiveTab] = React.useState("general");
   const entitlements = useTenantEntitlements(open);
   const hasRouting = entitlements.data?.features.chat === true;
   const existingRouting = Boolean(initial && !clone);
+  const saveRoutingRef = React.useRef<(() => Promise<void>) | null>(null);
+  const registerRoutingSave = React.useCallback((save: (() => Promise<void>) | null) => {
+    saveRoutingRef.current = save;
+  }, []);
   const [routingDraft, setRoutingDraft] = React.useState<DepartmentRoutingConfiguration | null>(
     null,
   );
@@ -588,7 +569,6 @@ export function DepartamentoForm({
             description: initial.description,
             color: initial.color,
             icon: initial.icon,
-            connectionIds: initial.connectionIds,
             active: clone ? true : initial.active,
             inactivityClosureEnabled: initial.inactivityClosureEnabled,
             inactivityTimeoutMinutes: initial.inactivityTimeoutMinutes,
@@ -597,7 +577,6 @@ export function DepartamentoForm({
         : {
             color: "#3B82F6",
             icon: "department",
-            connectionIds: [],
             active: true,
             inactivityClosureEnabled: false,
           },
@@ -606,7 +585,7 @@ export function DepartamentoForm({
     setInactivityErrors({ timeout: false, message: false });
   }, [clone, departments, initial, open]);
 
-  const submit = () => {
+  const submit = async () => {
     if (readOnly || !onSubmit) return;
     const requiredFields: string[] = [];
     if (!form.name || form.name.trim().length < 2) {
@@ -630,6 +609,12 @@ export function DepartamentoForm({
     }
     if (duplicateError) return;
     setInactivityErrors({ timeout: false, message: false });
+    try {
+      if (existingRouting && hasRouting) await saveRoutingRef.current?.();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Não foi possível salvar a distribuição.");
+      return;
+    }
     onSubmit({
       ...form,
       color: completeHexColor(form.color),
@@ -662,13 +647,6 @@ export function DepartamentoForm({
             ["Nome", form.name || "-"],
             ["Cor", form.color || "-"],
             ["Ícone", form.icon || "-"],
-            [
-              "Instâncias",
-              connections
-                .filter((connection) => form.connectionIds?.includes(connection.id))
-                .map((connection) => connection.name)
-                .join(", ") || "-",
-            ],
             ["Nota", form.description || "-"],
           ]}
         />
@@ -706,6 +684,7 @@ export function DepartamentoForm({
               : "Novo Departamento"
       }
       size={hasRouting ? "lg" : "md"}
+      className={hasRouting ? "sm:!max-w-[50.4rem]" : "sm:!max-w-[33.6rem]"}
       footer={
         <div className="flex w-full items-center justify-between gap-3">
           <EntityFormLog
@@ -717,7 +696,7 @@ export function DepartamentoForm({
             <Button variant="ghost" size="sm" onClick={onClose}>
               {readOnly ? "Fechar" : "Cancelar"}
             </Button>
-            {!readOnly && (activeTab !== "routing" || !existingRouting) && (
+            {!readOnly && (
               <Button variant="primary" size="sm" className="save-action-button" onClick={submit}>
                 {registrationSaveLabel(Boolean(initial) && !clone)}
               </Button>
@@ -734,8 +713,7 @@ export function DepartamentoForm({
         >
           {[
             { id: "general", label: "Geral" },
-            { id: "routing", label: "Distribuição" },
-            { id: "closure", label: "Encerramento" },
+            { id: "configuration", label: "Configuração" },
           ].map((tab) => (
             <button
               type="button"
@@ -750,25 +728,35 @@ export function DepartamentoForm({
           ))}
         </div>
       )}
-      {hasRouting &&
-        activeTab === "routing" &&
-        (existingRouting && initial ? (
-          <DepartmentRoutingEditor departmentId={initial.id} readOnly={readOnly} />
-        ) : (
-          routingDraft && (
-            <DepartmentRoutingFields
-              form={routingDraft}
-              setForm={updateRoutingDraft}
+      {hasRouting && (
+        <section
+          hidden={activeTab !== "configuration"}
+          aria-label="Distribuição"
+          className="mb-4 space-y-3 rounded-xl border border-border p-3"
+        >
+          <div className="flex items-center gap-2 font-semibold text-text-primary">
+            <Shuffle className="h-5 w-5 text-blue-700 dark:text-blue-300" aria-hidden="true" />
+            <span>Distribuição</span>
+          </div>
+          {existingRouting && initial ? (
+            <DepartmentRoutingEditor
+              departmentId={initial.id}
               readOnly={readOnly}
+              onSaveReady={registerRoutingSave}
             />
-          )
-        ))}
-      <fieldset
-        hidden={hasRouting && activeTab === "routing"}
-        disabled={readOnly}
-        className="min-w-0 space-y-3 disabled:opacity-80"
-      >
-        <div hidden={hasRouting && activeTab === "closure"} className="space-y-3">
+          ) : (
+            routingDraft && (
+              <DepartmentRoutingFields
+                form={routingDraft}
+                setForm={updateRoutingDraft}
+                readOnly={readOnly}
+              />
+            )
+          )}
+        </section>
+      )}
+      <fieldset disabled={readOnly} className="min-w-0 space-y-3 disabled:opacity-80">
+        <div hidden={hasRouting && activeTab === "configuration"} className="space-y-3">
           {!clone && (
             <div className="flex items-center gap-2">
               <Switch
@@ -781,50 +769,48 @@ export function DepartamentoForm({
               </label>
             </div>
           )}
-          <div className="grid grid-cols-[minmax(7rem,1fr)_8.5rem] gap-3 sm:gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
-            <Field label="Nome *" error={error && error !== "Informe o nome." ? error : undefined}>
-              <Input
-                value={form.name ?? ""}
-                onChange={(e) => {
-                  setForm({ ...form, name: e.target.value });
-                  if (e.target.value.trim().length >= 2)
-                    setError(duplicateNameError(e.target.value));
-                }}
-                aria-invalid={Boolean(error)}
-                className={requiredFieldClassName(Boolean(error))}
-              />
-            </Field>
-            <Field label="Cor">
-              <div className="flex min-h-10 items-center gap-1 rounded-lg border border-border bg-surface-1 px-1.5">
-                <input
-                  type="color"
-                  value={completeHexColor(form.color)}
-                  onChange={(e) => setForm({ ...form, color: normalizeHexColor(e.target.value) })}
-                  className="h-6 w-9 shrink-0 cursor-pointer rounded border border-border bg-transparent"
-                />
+          <div className="department-identity-grid">
+            <div className="department-name-field">
+              <Field
+                label="Nome *"
+                error={error && error !== "Informe o nome." ? error : undefined}
+              >
                 <Input
-                  value={form.color ?? "#3B82F6"}
-                  onChange={(e) => setForm({ ...form, color: normalizeHexColor(e.target.value) })}
-                  className="min-w-0 flex-1 border-0 bg-transparent uppercase focus:border-0 max-sm:!min-h-0 max-sm:!p-0"
+                  value={form.name ?? ""}
+                  onChange={(e) => {
+                    setForm({ ...form, name: e.target.value });
+                    if (e.target.value.trim().length >= 2)
+                      setError(duplicateNameError(e.target.value));
+                  }}
+                  aria-invalid={Boolean(error)}
+                  className={requiredFieldClassName(Boolean(error))}
                 />
-              </div>
-            </Field>
-          </div>
-          <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-3 sm:gap-3">
-            <Field label="Instâncias">
-              <DepartmentInstanceMultiSelect
-                connections={connections}
-                selectedIds={form.connectionIds}
-                onChange={(connectionIds) => setForm((current) => ({ ...current, connectionIds }))}
-              />
-            </Field>
-            <Field label="Ícone">
-              <DepartmentIconSelect
-                value={form.icon}
-                onChange={(icon) => setForm((current) => ({ ...current, icon }))}
-                disabled={readOnly}
-              />
-            </Field>
+              </Field>
+            </div>
+            <div className="contents">
+              <Field label="Ícone">
+                <DepartmentIconSelect
+                  value={form.icon}
+                  onChange={(icon) => setForm((current) => ({ ...current, icon }))}
+                  disabled={readOnly}
+                />
+              </Field>
+              <Field label="Cor">
+                <div className="flex min-h-10 items-center gap-1 rounded-lg border border-border bg-surface-1 px-1.5">
+                  <input
+                    type="color"
+                    value={completeHexColor(form.color)}
+                    onChange={(e) => setForm({ ...form, color: normalizeHexColor(e.target.value) })}
+                    className="h-6 w-9 shrink-0 cursor-pointer rounded border border-border bg-transparent"
+                  />
+                  <Input
+                    value={form.color ?? "#3B82F6"}
+                    onChange={(e) => setForm({ ...form, color: normalizeHexColor(e.target.value) })}
+                    className="min-w-0 flex-1 border-0 bg-transparent uppercase focus:border-0 max-sm:!min-h-0 max-sm:!p-0"
+                  />
+                </div>
+              </Field>
+            </div>
           </div>
           <Field label="Nota">
             <Textarea
@@ -835,7 +821,7 @@ export function DepartamentoForm({
           </Field>
         </div>
         <div
-          hidden={hasRouting && activeTab !== "closure"}
+          hidden={hasRouting && activeTab !== "configuration"}
           className="rounded-xl border border-border p-3"
         >
           <div className="flex items-center justify-between gap-3">
@@ -927,138 +913,6 @@ export function DepartamentoForm({
         </div>
       </fieldset>
     </Modal>
-  );
-}
-
-export function DepartmentInstanceMultiSelect({
-  connections,
-  selectedIds,
-  onChange,
-}: {
-  connections: Array<Pick<ApiMessagingConnection, "id" | "name" | "color">>;
-  selectedIds: string[];
-  onChange: (ids: string[]) => void;
-}) {
-  const [open, setOpen] = React.useState(false);
-  const rootRef = React.useRef<HTMLDivElement>(null);
-  const selectedConnections = connections.filter((connection) =>
-    selectedIds.includes(connection.id),
-  );
-
-  React.useEffect(() => {
-    if (!open) return;
-    const closeOnOutside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", closeOnOutside);
-    return () => document.removeEventListener("pointerdown", closeOnOutside);
-  }, [open]);
-
-  const toggle = (id: string) => {
-    onChange(
-      selectedIds.includes(id)
-        ? selectedIds.filter((selectedId) => selectedId !== id)
-        : [...selectedIds, id],
-    );
-  };
-
-  return (
-    <div ref={rootRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((current) => !current)}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border border-border bg-surface-1 px-3 py-2 text-left text-sm outline-none transition hover:border-primary/50 focus:border-primary ${
-          selectedConnections.length > 0 ? "text-foreground" : "text-muted-foreground"
-        }`}
-      >
-        <span className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-          {selectedConnections.length === 0 ? (
-            <span className="text-muted-foreground">- Selecione -</span>
-          ) : (
-            selectedConnections.map((connection) => (
-              <span
-                key={connection.id}
-                className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2 py-0.5 text-[11px] font-medium"
-              >
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: connection.color ?? "#22c55e" }}
-                />
-                <span className="truncate">{connection.name}</span>
-              </span>
-            ))
-          )}
-        </span>
-        <span className="flex shrink-0 items-center gap-1">
-          {selectedConnections.length > 0 && (
-            <span
-              role="button"
-              tabIndex={0}
-              onClick={(event) => {
-                event.stopPropagation();
-                onChange([]);
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" && event.key !== " ") return;
-                event.preventDefault();
-                event.stopPropagation();
-                onChange([]);
-              }}
-              className="rounded p-0.5 text-muted-foreground hover:bg-surface-2 hover:text-foreground"
-              aria-label="Limpar seleção"
-            >
-              <X className="h-3.5 w-3.5" />
-            </span>
-          )}
-          <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
-        </span>
-      </button>
-
-      {open && (
-        <div
-          role="listbox"
-          className="absolute bottom-full z-[90] mb-2 max-h-[min(22rem,calc(100vh-10rem))] w-full overflow-auto rounded-lg border border-border bg-card p-1 shadow-card"
-        >
-          {connections.map((connection) => {
-            const selected = selectedIds.includes(connection.id);
-            return (
-              <button
-                key={connection.id}
-                type="button"
-                onClick={() => toggle(connection.id)}
-                role="option"
-                aria-selected={selected}
-                className={`flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition hover:bg-surface-1 ${
-                  selected ? "text-foreground" : "text-muted-foreground"
-                }`}
-              >
-                <span
-                  className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border ${
-                    selected
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-surface-1"
-                  }`}
-                >
-                  {selected && <Check className="h-2.5 w-2.5" />}
-                </span>
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: connection.color ?? "#22c55e" }}
-                />
-                <span className="truncate">{connection.name}</span>
-              </button>
-            );
-          })}
-          {connections.length === 0 && (
-            <div className="px-2 py-3 text-center text-xs text-muted-foreground">
-              Nenhuma instância cadastrada.
-            </div>
-          )}
-        </div>
-      )}
-    </div>
   );
 }
 

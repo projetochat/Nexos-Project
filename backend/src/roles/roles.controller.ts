@@ -23,7 +23,7 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { RequirePermissions } from "../auth/permissions.decorator";
 import { PermissionsGuard } from "../auth/permissions.guard";
 import { Prisma } from "../generated/prisma";
-import { roleChatScopes } from "../auth/connection-access";
+import { roleChatScopes, roleControlsDepartmentsByInstance } from "../auth/connection-access";
 import { PrismaService } from "../prisma/prisma.service";
 import { normalizeRegistrationText } from "../common/registration-case";
 import {
@@ -73,19 +73,21 @@ export class RolesController {
   async scopeOptions(@CurrentUser() current: AuthenticatedUser) {
     const connectionIds = current.roleKey === "tenant_admin" ? null : (current.connectionIds ?? []);
     const departmentIds =
-      current.roleKey === "tenant_admin" ? null : (current.chatDepartmentIds ?? []);
+      current.roleKey === "tenant_admin" || current.chatDepartmentIds === null
+        ? null
+        : (current.chatDepartmentIds ?? []);
     const editorScopes =
       current.chatScopes ??
       (current.connectionIds ?? []).map((connectionId) => ({
         connectionId,
         departmentIds: current.chatDepartmentIds ?? [],
+        allDepartments: current.chatDepartmentIds === null,
         favoriteDepartmentId: null,
       }));
     const [connections, departments] = await Promise.all([
       this.prisma.messagingConnection.findMany({
         where: {
           tenantId: current.tenantId,
-          providerType: "EVOLUTION",
           archivedAt: null,
           ...(connectionIds === null ? {} : { id: { in: connectionIds } }),
         },
@@ -94,14 +96,6 @@ export class RolesController {
           id: true,
           name: true,
           status: true,
-          departments: {
-            where: { department: { active: true } },
-            select: {
-              department: {
-                select: { id: true, name: true, description: true, color: true, icon: true },
-              },
-            },
-          },
         },
       }),
       this.prisma.department.findMany({
@@ -111,26 +105,25 @@ export class RolesController {
           ...(departmentIds === null ? {} : { id: { in: departmentIds } }),
         },
         orderBy: { name: "asc" },
-        select: { id: true, name: true },
+        select: { id: true, name: true, description: true, color: true, icon: true },
       }),
     ]);
     const scopedConnections = connections.map((connection) => ({
       id: connection.id,
       name: connection.name,
       status: connection.status.toLowerCase(),
-      departments: (connection.departments ?? [])
-        .map(({ department }) => department)
-        .filter(
-          (department) =>
-            current.roleKey === "tenant_admin" ||
-            editorScopes.some(
-              (scope) =>
-                scope.connectionId === connection.id && scope.departmentIds.includes(department.id),
-            ),
-        ),
+      departments: departments.filter(
+        (department) =>
+          current.roleKey === "tenant_admin" ||
+          editorScopes.some(
+            (scope) =>
+              scope.connectionId === connection.id &&
+              (scope.allDepartments === true || scope.departmentIds.includes(department.id)),
+          ),
+      ),
     }));
     return {
-      connections: scopedConnections.filter((connection) => connection.departments.length > 0),
+      connections: scopedConnections,
       departments,
     };
   }
@@ -156,6 +149,7 @@ export class RolesController {
     await this.assertCentralPermissionScope(permissionIds, current);
     this.assertPermissionDependencies(permissionIds);
     this.assertCanGrantPermissions(permissionIds, current);
+    dto.metadata = this.normalizeChatMetadata(dto.metadata, undefined, true);
     await this.assertMetadataScope(dto.metadata, current);
     const name = await normalizeRegistrationText(
       this.prisma,
@@ -236,6 +230,8 @@ export class RolesController {
         normalizePermissionIds(existing.permissions.map((permission) => permission.permissionId)),
       );
     }
+    if (dto.metadata !== undefined)
+      dto.metadata = this.normalizeChatMetadata(dto.metadata, existing.metadata, false);
     await this.assertMetadataScope(dto.metadata, current, existing.metadata);
     if (dto.active !== undefined && dto.active !== existing.active) {
       this.assertCanGrantPermissions(
@@ -329,72 +325,9 @@ export class RolesController {
     @Body() dto: SetFavoriteDepartmentDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    const existing = await this.findRoleOrThrow(id, current.tenantId);
-    if (existing.id !== current.roleId || existing.key !== "tenant_admin") {
-      throw new ForbiddenException(
-        "O departamento favorito do onboarding só pode ser definido no próprio perfil Administrador.",
-      );
-    }
-    const department = await this.prisma.department.findFirst({
-      where: { id: dto.departmentId, tenantId: current.tenantId, active: true },
-      select: { id: true },
-    });
-    if (!department) throw new NotFoundException("Departamento não encontrado.");
-
-    const connections = await this.prisma.messagingConnection.findMany({
-      where: {
-        tenantId: current.tenantId,
-        providerType: "EVOLUTION",
-        archivedAt: null,
-      },
-      orderBy: { name: "asc" },
-      select: {
-        id: true,
-        departments: {
-          where: { department: { active: true } },
-          select: { departmentId: true },
-        },
-      },
-    });
-    const chatScopes = connections.flatMap((connection) => {
-      const departmentIds = [...new Set(connection.departments.map((item) => item.departmentId))];
-      if (departmentIds.length === 0) return [];
-      return [
-        {
-          connectionId: connection.id,
-          departmentIds,
-          favoriteDepartmentId: departmentIds.includes(department.id) ? department.id : null,
-        },
-      ];
-    });
-    if (!chatScopes.some((scope) => scope.favoriteDepartmentId === department.id)) {
-      throw new BadRequestException(
-        "O departamento favorito precisa estar vinculado a uma instância do Chat.",
-      );
-    }
-    const departmentIds = [...new Set(chatScopes.flatMap((scope) => scope.departmentIds))];
-    const metadata =
-      existing.metadata &&
-      typeof existing.metadata === "object" &&
-      !Array.isArray(existing.metadata)
-        ? existing.metadata
-        : {};
-    const role = await this.prisma.role.update({
-      where: { id: existing.id },
-      data: {
-        metadata: JSON.parse(
-          JSON.stringify({
-            ...metadata,
-            connectionIds: chatScopes.map((scope) => scope.connectionId),
-            departmentIds,
-            chatScopes,
-            onboardingFavoriteDepartmentId: department.id,
-          }),
-        ),
-      },
-      include: { permissions: true },
-    });
-    return this.serialize(role);
+    throw new BadRequestException(
+      "O departamento favorito é individual. Configure-o em Meu Perfil.",
+    );
   }
 
   @Delete("roles/:id")
@@ -574,6 +507,38 @@ export class RolesController {
     }
   }
 
+  private normalizeChatMetadata(value: unknown, previous: unknown, creating: boolean) {
+    if (value !== undefined && (!value || typeof value !== "object" || Array.isArray(value)))
+      throw new BadRequestException("Configuração do perfil inválida.");
+    const metadata = {
+      ...(!creating && previous && typeof previous === "object" && !Array.isArray(previous)
+        ? (previous as Record<string, unknown>)
+        : {}),
+      ...((value as Record<string, unknown>) ?? {}),
+    };
+    if (
+      metadata.controlDepartmentsByInstance !== undefined &&
+      typeof metadata.controlDepartmentsByInstance !== "boolean"
+    )
+      throw new BadRequestException("Controle de departamentos por instância inválido.");
+    metadata.controlDepartmentsByInstance ??= creating
+      ? false
+      : roleControlsDepartmentsByInstance({ metadata: previous });
+    delete metadata.onboardingFavoriteDepartmentId;
+    delete metadata.favoriteDepartmentId;
+    if (Array.isArray(metadata.chatScopes))
+      metadata.chatScopes = metadata.chatScopes.map((scope) =>
+        scope && typeof scope === "object" && !Array.isArray(scope)
+          ? Object.fromEntries(
+              Object.entries(scope).filter(
+                ([key]) => key !== "favoriteDepartmentId" && key !== "allDepartments",
+              ),
+            )
+          : scope,
+      );
+    return metadata;
+  }
+
   private async assertMetadataScope(
     metadata: unknown,
     current: AuthenticatedUser,
@@ -619,7 +584,11 @@ export class RolesController {
       },
       current,
     );
-    await this.assertChatScopes(requestedMetadata.chatScopes, existing.chatScopes, current);
+    await this.assertChatScopes(
+      requestedMetadata as Record<string, unknown>,
+      existing as Record<string, unknown>,
+      current,
+    );
     if (
       requestedMetadata.chatScopes === undefined &&
       requestedMetadata.connectionIds !== undefined
@@ -629,10 +598,12 @@ export class RolesController {
   }
 
   private async assertChatScopes(
-    requestedValue: unknown,
-    existingValue: unknown,
+    requestedMetadata: Record<string, unknown>,
+    existingMetadata: Record<string, unknown>,
     current: AuthenticatedUser,
   ) {
+    const requestedValue = requestedMetadata.chatScopes;
+    const existingValue = existingMetadata.chatScopes;
     if (requestedValue === undefined) return;
     if (!Array.isArray(requestedValue)) {
       throw new BadRequestException("Visualização do atendimento inválida.");
@@ -661,13 +632,16 @@ export class RolesController {
         throw new BadRequestException("O departamento favorito precisa estar liberado.");
       }
     }
-    const parse = (value: unknown) =>
-      roleChatScopes({ key: "custom", metadata: { chatScopes: value } });
-    const requested = parse(requestedValue);
+    const parse = (value: unknown, metadata: Record<string, unknown>) =>
+      roleChatScopes({ key: "custom", metadata: { ...metadata, chatScopes: value } });
+    const requested = parse(requestedValue, requestedMetadata);
     if (requested.length !== requestedValue.length) {
       throw new BadRequestException("Visualização do atendimento inválida.");
     }
-    if (requested.some((scope) => scope.departmentIds.length === 0)) {
+    if (
+      roleControlsDepartmentsByInstance({ metadata: requestedMetadata }) &&
+      requested.some((scope) => scope.departmentIds.length === 0)
+    ) {
       throw new BadRequestException(
         "Cada instância habilitada deve possuir pelo menos um departamento liberado.",
       );
@@ -677,36 +651,46 @@ export class RolesController {
       throw new BadRequestException("Cada instância pode aparecer apenas uma vez no perfil.");
     }
     for (const scope of requested) {
-      const linked = await this.prisma.departmentConnection.count({
-        where: {
-          tenantId: current.tenantId,
-          connectionId: scope.connectionId,
-          departmentId: { in: scope.departmentIds },
-          department: { active: true },
-          connection: { archivedAt: null },
-        },
-      });
-      if (linked !== new Set(scope.departmentIds).size) {
+      const [linked, connection] = await Promise.all([
+        this.prisma.department.count({
+          where: { tenantId: current.tenantId, id: { in: scope.departmentIds }, active: true },
+        }),
+        this.prisma.messagingConnection.count({
+          where: { tenantId: current.tenantId, id: scope.connectionId, archivedAt: null },
+        }),
+      ]);
+      if (connection !== 1 || linked !== new Set(scope.departmentIds).size)
         throw new BadRequestException(
-          "Há um departamento que não está vinculado à instância selecionada.",
+          "Há uma instância ou departamento indisponível neste perfil.",
         );
-      }
     }
+
     if (current.roleKey === "tenant_admin") return;
     const currentScopes =
       current.chatScopes ??
       (current.connectionIds ?? []).map((connectionId) => ({
         connectionId,
         departmentIds: current.chatDepartmentIds ?? [],
+        allDepartments: current.chatDepartmentIds === null,
         favoriteDepartmentId: null,
       }));
+    if (
+      requested.some(
+        (scope) =>
+          scope.allDepartments &&
+          !currentScopes.some(
+            (actor) => actor.connectionId === scope.connectionId && actor.allDepartments,
+          ),
+      )
+    )
+      throw new ForbiddenException("Você não pode conceder acesso irrestrito aos departamentos.");
     const allowedPairs = new Set(
       currentScopes.flatMap((scope) =>
         scope.departmentIds.map((departmentId) => `${scope.connectionId}:${departmentId}`),
       ),
     );
     const existingPairs = new Set(
-      parse(existingValue).flatMap((scope) =>
+      parse(existingValue, existingMetadata).flatMap((scope) =>
         scope.departmentIds.map((departmentId) => `${scope.connectionId}:${departmentId}`),
       ),
     );
@@ -719,7 +703,15 @@ export class RolesController {
       ...[...requestedPairs].filter((pair) => !existingPairs.has(pair)),
       ...[...existingPairs].filter((pair) => !requestedPairs.has(pair)),
     ];
-    if (changed.some((pair) => !allowedPairs.has(pair))) {
+    if (
+      changed.some(
+        (pair) =>
+          !allowedPairs.has(pair) &&
+          !currentScopes.some(
+            (scope) => scope.allDepartments && pair.startsWith(`${scope.connectionId}:`),
+          ),
+      )
+    ) {
       throw new ForbiddenException(
         "Você não pode alterar uma visualização fora do seu próprio escopo.",
       );
@@ -732,46 +724,27 @@ export class RolesController {
     current: AuthenticatedUser,
   ) {
     if (!Array.isArray(metadata.connectionIds)) return;
-    const connectionIds = [
-      ...new Set(metadata.connectionIds.filter((id): id is string => typeof id === "string")),
-    ];
-    if (connectionIds.length === 0) return;
-    const departmentIds = Array.isArray(metadata.departmentIds)
-      ? [...new Set(metadata.departmentIds.filter((id): id is string => typeof id === "string"))]
-      : [];
-    const existingConnectionIds = Array.isArray(existingMetadata.connectionIds)
-      ? new Set(existingMetadata.connectionIds.filter((id): id is string => typeof id === "string"))
-      : new Set<string>();
-    const existingDepartmentIds = Array.isArray(existingMetadata.departmentIds)
-      ? new Set(existingMetadata.departmentIds.filter((id): id is string => typeof id === "string"))
-      : new Set<string>();
-    const preservesLegacyScope =
-      existingConnectionIds.size === connectionIds.length &&
-      connectionIds.every((id) => existingConnectionIds.has(id)) &&
-      existingDepartmentIds.size === departmentIds.length &&
-      departmentIds.every((id) => existingDepartmentIds.has(id));
-    if (preservesLegacyScope) return;
-    if (departmentIds.length === 0) {
-      throw new BadRequestException(
-        "Cada instância habilitada deve possuir pelo menos um departamento liberado.",
-      );
-    }
-    for (const connectionId of connectionIds) {
-      const linked = await this.prisma.departmentConnection.count({
-        where: {
-          tenantId: current.tenantId,
-          connectionId,
-          departmentId: { in: departmentIds },
-          department: { active: true },
-          connection: { archivedAt: null },
-        },
-      });
-      if (linked === 0) {
-        throw new BadRequestException(
-          "Cada instância habilitada deve possuir pelo menos um departamento vinculado e liberado.",
-        );
-      }
-    }
+    const normalized = {
+      ...metadata,
+      controlDepartmentsByInstance: false,
+      chatScopes: metadata.connectionIds.map((connectionId) => ({
+        connectionId,
+        departmentIds: Array.isArray(metadata.departmentIds) ? metadata.departmentIds : [],
+      })),
+    };
+    const existing = {
+      ...existingMetadata,
+      controlDepartmentsByInstance: false,
+      chatScopes: Array.isArray(existingMetadata.connectionIds)
+        ? existingMetadata.connectionIds.map((connectionId) => ({
+            connectionId,
+            departmentIds: Array.isArray(existingMetadata.departmentIds)
+              ? existingMetadata.departmentIds
+              : [],
+          }))
+        : [],
+    };
+    await this.assertChatScopes(normalized, existing, current);
   }
 
   private async assertScopeIds(

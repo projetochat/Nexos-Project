@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "service": "directory-contact-read",
-  "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+  "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
   "scope": "Experimental read-only contact detail/options plus current AuthCore dependencies. Explicit personal data access; no SQL tenant isolation or activation approved.",
   "tables": [
     {
@@ -293,11 +293,7 @@
       "model": "User",
       "table": "users",
       "grants": {
-        "SELECT": [
-          "id",
-          "status",
-          "platformRole"
-        ]
+        "SELECT": ["id", "status", "platformRole"]
       },
       "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
     },
@@ -305,10 +301,7 @@
       "model": "RolePermission",
       "table": "role_permissions",
       "grants": {
-        "SELECT": [
-          "roleId",
-          "permissionId"
-        ]
+        "SELECT": ["roleId", "permissionId"]
       },
       "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
     },
@@ -334,10 +327,7 @@
       "model": "PlatformSetting",
       "table": "platform_settings",
       "grants": {
-        "SELECT": [
-          "key",
-          "value"
-        ]
+        "SELECT": ["key", "value"]
       },
       "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
     },
@@ -345,12 +335,7 @@
       "model": "ProductMembershipAccess",
       "table": "product_membership_access",
       "grants": {
-        "SELECT": [
-          "tenantId",
-          "membershipId",
-          "productId",
-          "active"
-        ]
+        "SELECT": ["tenantId", "membershipId", "productId", "active"]
       },
       "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
     },
@@ -420,15 +405,7 @@
       "model": "ContactCustomFieldValue",
       "table": "contact_custom_field_values",
       "grants": {
-        "SELECT": [
-          "id",
-          "tenantId",
-          "contactId",
-          "fieldId",
-          "value",
-          "createdAt",
-          "updatedAt"
-        ]
+        "SELECT": ["id", "tenantId", "contactId", "fieldId", "value", "createdAt", "updatedAt"]
       },
       "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
     },
@@ -456,12 +433,7 @@
       "model": "ContactTag",
       "table": "contact_tags",
       "grants": {
-        "SELECT": [
-          "tenantId",
-          "contactId",
-          "tagId",
-          "createdAt"
-        ]
+        "SELECT": ["tenantId", "contactId", "tagId", "createdAt"]
       },
       "reason": "Contact tag relation projection; no tag writes."
     },
@@ -477,7 +449,8 @@
           "externalReference",
           "ownerPhoneNormalized",
           "status",
-          "archivedAt"
+          "archivedAt",
+          "referenceFormatVersion"
         ]
       },
       "reason": "Read-only tenant option set; provider secrets/settings are excluded."
@@ -486,10 +459,7 @@
       "model": "TenantOnboarding",
       "table": "tenant_onboarding_states",
       "grants": {
-        "SELECT": [
-          "tenantId",
-          "status"
-        ]
+        "SELECT": ["tenantId", "status"]
       },
       "reason": "JwtAuthGuard current setup-state check: WHERE tenantId, SELECT status; no onboarding writes."
     }

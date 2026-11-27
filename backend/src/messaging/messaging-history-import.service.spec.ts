@@ -17,12 +17,15 @@ describe("MessagingHistoryImportService", () => {
     const leadDeleteMany = vi.fn().mockResolvedValue({ count: 0 });
     const importUpdate = vi.fn().mockResolvedValue({});
     const prisma = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       messagingConnection: { findFirst: vi.fn().mockResolvedValue({ id: "connection-1" }) },
       outboxEvent: { findFirst: vi.fn().mockResolvedValue(null) },
       messagingHistoryImport: {
         findUnique: vi.fn().mockResolvedValue({
           id: "import-1",
           tenantId: "tenant-1",
+          connectionId: "connection-1",
+          isCurrent: true,
           kind: MessagingHistoryImportKind.DIRECT,
           startDate: new Date("2026-09-01T03:00:00.000Z"),
           status: MessagingHistoryImportStatus.PENDING,
@@ -116,12 +119,15 @@ describe("MessagingHistoryImportService", () => {
     const leadUpsert = vi.fn().mockResolvedValue({ id: "lead-1" });
     const conversationUpdate = vi.fn().mockResolvedValue({});
     const prisma = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       messagingConnection: { findFirst: vi.fn().mockResolvedValue({ id: "connection-1" }) },
       outboxEvent: { findFirst: vi.fn().mockResolvedValue(null) },
       messagingHistoryImport: {
         findUnique: vi.fn().mockResolvedValue({
           id: "import-2",
           tenantId: "tenant-1",
+          connectionId: "connection-1",
+          isCurrent: true,
           kind: MessagingHistoryImportKind.DIRECT,
           startDate: new Date("2026-09-01T03:00:00.000Z"),
           status: MessagingHistoryImportStatus.PENDING,
@@ -202,12 +208,15 @@ describe("MessagingHistoryImportService", () => {
     const conversationUpdate = vi.fn().mockResolvedValue({});
     const leadDeleteMany = vi.fn().mockResolvedValue({ count: 0 });
     const prisma = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       messagingConnection: { findFirst: vi.fn().mockResolvedValue({ id: "connection-1" }) },
       outboxEvent: { findFirst: vi.fn().mockResolvedValue(null) },
       messagingHistoryImport: {
         findUnique: vi.fn().mockResolvedValue({
           id: "import-3",
           tenantId: "tenant-1",
+          connectionId: "connection-1",
+          isCurrent: true,
           kind: MessagingHistoryImportKind.GROUP,
           startDate: new Date("2026-09-01T03:00:00.000Z"),
           status: MessagingHistoryImportStatus.PENDING,
@@ -292,12 +301,15 @@ describe("MessagingHistoryImportService", () => {
     const conversationUpdate = vi.fn().mockResolvedValue({});
     const leadUpsert = vi.fn();
     const prisma = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       messagingConnection: { findFirst: vi.fn().mockResolvedValue({ id: "connection-1" }) },
       outboxEvent: { findFirst: vi.fn().mockResolvedValue(null) },
       messagingHistoryImport: {
         findUnique: vi.fn().mockResolvedValue({
           id: "import-retry",
           tenantId: "tenant-1",
+          connectionId: "connection-1",
+          isCurrent: true,
           kind: MessagingHistoryImportKind.DIRECT,
           startDate: new Date("2026-09-01T03:00:00.000Z"),
           status: MessagingHistoryImportStatus.PENDING,
@@ -441,11 +453,7 @@ describe("history lifecycle after service pause", () => {
     );
     runner.enqueue("import-1");
     await vi.advanceTimersByTimeAsync(250);
-    expect(prisma.messagingHistoryImport.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ status: MessagingHistoryImportStatus.PENDING }),
-      }),
-    );
+    expect(prisma.messagingHistoryImport.update).not.toHaveBeenCalled();
     await service.onModuleDestroy();
   });
   it("resumes pending imports without reconnect only after service and retained backlog are ready", async () => {
@@ -530,9 +538,15 @@ it("persists first-time history configuration while paused for later scheduler r
   vi.useFakeTimers();
   const { connection, job, prisma, evolution, service } = lifecycleFixture();
   connection.serviceEnabled = false;
-  const upsert = vi.fn().mockResolvedValue(job);
-  Object.assign(prisma.messagingHistoryImport, { upsert });
-  prisma.messagingHistoryImport.findUnique.mockResolvedValueOnce(null as never);
+  const create = vi.fn().mockResolvedValue(job);
+  Object.assign(prisma.messagingHistoryImport, {
+    create,
+    findFirst: vi.fn().mockResolvedValue(null),
+  });
+  Object.assign(prisma, {
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    $transaction: vi.fn(async (work) => work(prisma)),
+  });
   await service.enqueueForConnection({
     ...connection,
     importHistoryEnabled: true,
@@ -540,13 +554,33 @@ it("persists first-time history configuration while paused for later scheduler r
     importGroupsEnabled: false,
     importGroupsStartDate: null,
   });
-  expect(upsert).toHaveBeenCalledWith(
+  expect(create).toHaveBeenCalledWith(
     expect.objectContaining({
-      create: expect.objectContaining({ status: MessagingHistoryImportStatus.PENDING }),
+      data: expect.objectContaining({ status: MessagingHistoryImportStatus.PENDING }),
     }),
   );
   await vi.advanceTimersByTimeAsync(250);
   expect(evolution.findChats).not.toHaveBeenCalled();
   await service.onModuleDestroy();
   vi.useRealTimers();
+});
+
+it("does not finalize imported conversations after migration retires the request", async () => {
+  const { prisma, service, job } = lifecycleFixture();
+  Object.assign(prisma, {
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    $transaction: vi.fn(async (work) => work(prisma)),
+  });
+  prisma.messagingHistoryImport.findUnique.mockResolvedValue({ ...job, isCurrent: false } as never);
+  const finalize = service as unknown as {
+    finalizeConversations(job: unknown, rows: Map<string, unknown>): Promise<void>;
+  };
+  await expect(
+    finalize.finalizeConversations(
+      { ...job, connectionId: "connection-1" },
+      new Map([["c", { createdByImport: true, conversationId: "c", lastAt: new Date() }]]),
+    ),
+  ).rejects.toBeInstanceOf(Error);
+  expect(prisma.messagingHistoryImport.update).not.toHaveBeenCalled();
+  await service.onModuleDestroy();
 });

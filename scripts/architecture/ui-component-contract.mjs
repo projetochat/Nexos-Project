@@ -19,7 +19,7 @@ export const uiComponentContract = Object.freeze({
     contacts: ["ContatosPage", "ContactFormModal", "CountryCodeSelect"],
     customers: ["ClientesPage"],
     tags: ["Page", "TagSoundStatus", "EtiquetaForm"],
-    departments: ["Page", "DepartamentoForm", "DepartmentInstanceMultiSelect"],
+    departments: ["Page", "DepartamentoForm"],
   },
   campaigns: { page: ["Page"] },
   control: { page: ["ControlPage", "PolicyForm"] },

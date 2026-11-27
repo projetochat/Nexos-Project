@@ -64,6 +64,7 @@ export type CanonicalMessageContent =
     };
 
 export type SendMessageCommand = {
+  listReply?: { title: string; rowId?: string | null };
   tenantId: string;
   conversationId: string;
   messageId: string;
@@ -90,6 +91,8 @@ export type SendMessageResult = {
 };
 
 export type InboundMessageEvent = {
+  /** Provider origin is immutable even when operational connectionId is migrated. */
+  providerOriginConnectionId?: string;
   tenantId: string;
   connectionId: string;
   externalMessageId: string;
@@ -109,12 +112,12 @@ export type InboundMessageEvent = {
         buttonText: string;
         sections: Array<{
           title?: string | null;
-          options: Array<{ title: string; description?: string | null }>;
+          options: Array<{ title: string; description?: string | null; rowId?: string | null }>;
         }>;
       }
     | {
         kind: "quick-reply";
-        options: Array<{ text: string }>;
+        options: Array<{ text: string; url?: string }>;
       }
     | null;
   forwarded?: boolean;
@@ -152,6 +155,8 @@ export type InboundMessageEvent = {
 };
 
 export type MessageStatusEvent = {
+  /** Provider origin is immutable even when operational connectionId is migrated. */
+  providerOriginConnectionId?: string;
   tenantId: string;
   connectionId: string;
   providerMessageId: string;
@@ -162,6 +167,8 @@ export type MessageStatusEvent = {
 };
 
 export type MessageEditEvent = {
+  /** Provider origin is immutable even when operational connectionId is migrated. */
+  providerOriginConnectionId?: string;
   tenantId: string;
   connectionId: string;
   providerMessageId: string;
@@ -171,6 +178,8 @@ export type MessageEditEvent = {
   remoteJid?: string | null;
 };
 export type MessageDeletionEvent = {
+  /** Provider origin is immutable even when operational connectionId is migrated. */
+  providerOriginConnectionId?: string;
   tenantId: string;
   connectionId: string;
   providerMessageId: string;
@@ -178,6 +187,8 @@ export type MessageDeletionEvent = {
 };
 
 export type MessageReactionEvent = {
+  /** Provider origin is immutable even when operational connectionId is migrated. */
+  providerOriginConnectionId?: string;
   tenantId: string;
   connectionId: string;
   providerMessageId: string;

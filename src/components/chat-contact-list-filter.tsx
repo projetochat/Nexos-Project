@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import * as React from "react";
 import { SearchableSelect } from "./searchable-select";
 import type { ChatContactFilterField } from "@/lib/chat-filter-configuration";
@@ -28,7 +29,7 @@ export function ContactListFilter({
     { id: "", name: "Todos" },
     ...field.options.map((option) => ({ id: option.value, name: option.label })),
   ].filter((option) =>
-    option.name.toLocaleLowerCase("pt-BR").includes(query.toLocaleLowerCase("pt-BR")),
+    searchTextMatches(option.name.toLocaleLowerCase("pt-BR"), query.toLocaleLowerCase("pt-BR")),
   );
   return (
     <div className="min-w-0 space-y-1">

@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { loadPlatformPages } from "@/lib/load-platform-pages";
 import {
@@ -138,8 +139,8 @@ export function PlanosAdmin() {
       plans.filter((plan) => {
         const matchesQuery =
           !normalizedQuery ||
-          plan.name.toLocaleLowerCase("pt-BR").includes(normalizedQuery) ||
-          plan.code.toLocaleLowerCase("pt-BR").includes(normalizedQuery);
+          searchTextMatches(plan.name.toLocaleLowerCase("pt-BR"), normalizedQuery) ||
+          searchTextMatches(plan.code.toLocaleLowerCase("pt-BR"), normalizedQuery);
         return matchesQuery && (!statusFilter || plan.status === statusFilter);
       }),
       (plan) => plan.name,

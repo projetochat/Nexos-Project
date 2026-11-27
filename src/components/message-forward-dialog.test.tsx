@@ -35,13 +35,13 @@ vi.mock("@/lib/trixus-api", () => ({
       {
         id: "department-a",
         name: "Comercial",
-        connectionIds: ["a"],
+        allowedConnectionIds: ["a"],
         favoriteConnectionIds: ["a"],
       },
       {
         id: "department-b",
         name: "Suporte",
-        connectionIds: ["b"],
+        allowedConnectionIds: ["b"],
         favoriteConnectionIds: ["b"],
       },
     ],

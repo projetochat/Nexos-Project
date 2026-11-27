@@ -67,24 +67,15 @@ describe("instancias removal UX", () => {
 });
 
 describe("instâncias editáveis", () => {
-  it("allows only connected or disconnected instances with a WhatsApp number", () => {
-    expect(canEditInstance(connection({ ownerPhone: "5511999999999", status: "connected" }))).toBe(
-      true,
-    );
-    expect(
-      canEditInstance(connection({ ownerPhoneMasked: "(11) 99999-9999", status: "disconnected" })),
-    ).toBe(true);
-    expect(canEditInstance(connection({ status: "connecting" }))).toBe(false);
-    expect(canEditInstance(connection({ status: "error", ownerPhone: "5511999999999" }))).toBe(
-      false,
-    );
-    expect(canEditInstance(connection({ status: "connected" }))).toBe(false);
-  });
-
-  it("explains when the WhatsApp number is missing", () => {
-    expect(instanceEditUnavailableReason(connection({ status: "connected" }))).toContain(
-      "cadastrar o número",
-    );
+  it.each(["connected", "disconnected", "connecting", "error"])(
+    "allows editing an instance in %s status, including without a number",
+    (status) => {
+      expect(canEditInstance(connection({ status } as Partial<ApiMessagingConnection>))).toBe(true);
+    },
+  );
+  it("refuses an instance that has been removed", () => {
+    expect(canEditInstance(connection({ status: "removed" }))).toBe(false);
+    expect(instanceEditUnavailableReason(connection({ status: "removed" }))).toContain("removida");
   });
 });
 

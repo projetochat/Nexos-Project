@@ -55,7 +55,7 @@ beforeEach(() =>
 describe("department initial routing", () => {
   it("saves the department and routing using the same transaction", async () => {
     const f = fixture();
-    await f.service.create({ name: "Comercial", connectionIds: [], routing }, current as never);
+    await f.service.create({ name: "Comercial", routing }, current as never);
     expect(f.prisma.$transaction).toHaveBeenCalledOnce();
     expect(f.entitlements.assertFeature).toHaveBeenCalledWith("tenant-a", "chat");
     expect(saveDepartmentRoutingConfiguration).toHaveBeenCalledWith(
@@ -73,7 +73,7 @@ describe("department initial routing", () => {
     const f = fixture();
     vi.mocked(saveDepartmentRoutingConfiguration).mockRejectedValueOnce(new Error("AUDIT_FAILED"));
     await expect(
-      f.service.create({ name: "Comercial", connectionIds: [], routing }, current as never),
+      f.service.create({ name: "Comercial", routing }, current as never),
     ).rejects.toThrow("AUDIT_FAILED");
     expect(f.prisma.$transaction).toHaveBeenCalledOnce();
     expect(saveDepartmentRoutingConfiguration).toHaveBeenCalledWith(
@@ -91,7 +91,7 @@ describe("department initial routing", () => {
   });
   it("uses the existing locked revision when creation reactivates an inactive name", async () => {
     const f = fixture(true);
-    await f.service.create({ name: "Comercial", connectionIds: [], routing }, current as never);
+    await f.service.create({ name: "Comercial", routing }, current as never);
     expect(f.tx.department.create).not.toHaveBeenCalled();
     expect(saveDepartmentRoutingConfiguration).toHaveBeenCalledWith(
       f.tx,
@@ -105,7 +105,7 @@ describe("department initial routing", () => {
     const f = fixture();
     f.entitlements.assertFeature.mockRejectedValueOnce(new Error("CHAT_DISABLED"));
     await expect(
-      f.service.create({ name: "Comercial", connectionIds: [], routing }, current as never),
+      f.service.create({ name: "Comercial", routing }, current as never),
     ).rejects.toThrow("CHAT_DISABLED");
     expect(f.prisma.$transaction).not.toHaveBeenCalled();
   });
@@ -116,20 +116,14 @@ describe("department initial routing", () => {
       forbidNonWhitelisted: true,
     });
     const metadata = { type: "body" as const, metatype: CreateDepartmentDto };
+    await expect(pipe.transform({ name: "Comercial", routing }, metadata)).resolves.toMatchObject({
+      routing,
+    });
     await expect(
-      pipe.transform({ name: "Comercial", connectionIds: [], routing }, metadata),
-    ).resolves.toMatchObject({ routing });
-    await expect(
-      pipe.transform(
-        { name: "Comercial", connectionIds: [], routing: { ...routing, mode: "unknown" } },
-        metadata,
-      ),
+      pipe.transform({ name: "Comercial", routing: { ...routing, mode: "unknown" } }, metadata),
     ).rejects.toThrow();
     await expect(
-      pipe.transform(
-        { name: "Comercial", connectionIds: [], routing: { ...routing, onlineOnly: "yes" } },
-        metadata,
-      ),
+      pipe.transform({ name: "Comercial", routing: { ...routing, onlineOnly: "yes" } }, metadata),
     ).rejects.toThrow();
   });
 });

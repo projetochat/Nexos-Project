@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { RecordStatusFilter } from "@/components/record-status-filter";
 import { matchesRecordStatus, type RecordStatusFilterValue } from "@/lib/record-status-filter";
@@ -703,15 +704,7 @@ function administratorChatScopes(
     )
     .map((connection) => {
       const departmentIds = connection.departments.map((department) => department.id);
-      const storedFavorite = storedScopes.find(
-        (scope) => scope.connectionId === connection.id,
-      )?.favoriteDepartmentId;
-      return {
-        connectionId: connection.id,
-        departmentIds,
-        favoriteDepartmentId:
-          storedFavorite && departmentIds.includes(storedFavorite) ? storedFavorite : null,
-      };
+      return { connectionId: connection.id, departmentIds, favoriteDepartmentId: null };
     });
 }
 
@@ -760,6 +753,7 @@ export type PerfilFormData = {
   departmentIds: string[];
   connectionIds: string[];
   chatScopes: ChatScopeForm[];
+  controlDepartmentsByInstance: boolean;
   workSchedule: WorkSchedule;
 };
 
@@ -767,6 +761,7 @@ type RoleMetadata = {
   departmentIds?: string[];
   connectionIds?: string[];
   chatScopes?: ChatScopeForm[];
+  controlDepartmentsByInstance?: boolean;
   workSchedule?: WorkSchedule;
   color?: string;
   language?: string;
@@ -893,7 +888,7 @@ export function Page() {
     if (!matchesRecordStatus(p.active, statusFilter)) return false;
     if (
       query &&
-      !(p.name + " " + (p.description ?? "")).toLowerCase().includes(query.toLowerCase())
+      !searchTextMatches((p.name + " " + (p.description ?? "")).toLowerCase(), query.toLowerCase())
     )
       return false;
     return true;
@@ -911,6 +906,7 @@ export function Page() {
         departmentIds: data.departmentIds,
         connectionIds: data.connectionIds,
         chatScopes: data.chatScopes,
+        controlDepartmentsByInstance: data.controlDepartmentsByInstance,
         workSchedule: data.workSchedule,
         color: data.color,
         language: data.language,
@@ -1261,6 +1257,7 @@ export function PerfilForm({
     departmentIds: [],
     connectionIds: [],
     chatScopes: [],
+    controlDepartmentsByInstance: false,
     workSchedule: defaultWorkSchedule(),
   });
   const [error, setError] = React.useState("");
@@ -1290,7 +1287,9 @@ export function PerfilForm({
         ),
         favoriteDepartmentId: null,
       }));
-    const chatScopes = reconcileRoleChatScopes(storedChatScopes, connections);
+    const controlled =
+      metadata.controlDepartmentsByInstance ?? Boolean(metadata.chatScopes?.length);
+    const chatScopes = reconcileRoleChatScopes(storedChatScopes, connections, controlled);
     const isAdministrator = Boolean(initial && !clone && isAdministratorRole(initial));
     const visibleChatScopes = isAdministrator
       ? administratorChatScopes(connections, chatScopes)
@@ -1320,7 +1319,12 @@ export function PerfilForm({
                     ),
                 )
               : (visiblePermissionIds ?? []),
-            departmentIds: [...new Set(visibleChatScopes.flatMap((scope) => scope.departmentIds))],
+            departmentIds: controlled
+              ? [...new Set(visibleChatScopes.flatMap((scope) => scope.departmentIds))]
+              : (metadata.departmentIds ?? [
+                  ...new Set(visibleChatScopes.flatMap((scope) => scope.departmentIds)),
+                ]),
+            controlDepartmentsByInstance: controlled,
             connectionIds: visibleChatScopes.map((scope) => scope.connectionId),
             chatScopes: visibleChatScopes,
             workSchedule: normalizeWorkSchedule(metadata.workSchedule ?? defaultWorkSchedule()),
@@ -1338,6 +1342,7 @@ export function PerfilForm({
             departmentIds: [],
             connectionIds: [],
             chatScopes: [],
+            controlDepartmentsByInstance: false,
             workSchedule: defaultWorkSchedule(),
           },
     );
@@ -1360,8 +1365,15 @@ export function PerfilForm({
       setActiveTab("geral");
       return;
     }
-    const chatScopes = reconcileRoleChatScopes(form.chatScopes, connections);
-    if (chatScopes.some((scope) => scope.departmentIds.length === 0)) {
+    const chatScopes = reconcileRoleChatScopes(
+      form.chatScopes,
+      connections,
+      form.controlDepartmentsByInstance,
+    );
+    if (
+      form.controlDepartmentsByInstance &&
+      chatScopes.some((scope) => scope.departmentIds.length === 0)
+    ) {
       setActiveTab("visualizacao");
       toast.error("Cada instância habilitada deve possuir pelo menos um departamento.");
       return;
@@ -1388,7 +1400,9 @@ export function PerfilForm({
       permissionIds,
       chatScopes,
       connectionIds: chatScopes.map((scope) => scope.connectionId),
-      departmentIds: [...new Set(chatScopes.flatMap((scope) => scope.departmentIds))],
+      departmentIds: form.controlDepartmentsByInstance
+        ? [...new Set(chatScopes.flatMap((scope) => scope.departmentIds))]
+        : form.departmentIds,
     });
   };
 
@@ -1499,18 +1513,7 @@ export function PerfilForm({
             <ScopeSettings
               form={form}
               connections={connections}
-              onChange={(chatScopes) => {
-                const connectionIds = chatScopes.map((scope) => scope.connectionId);
-                const departmentIds = [
-                  ...new Set(chatScopes.flatMap((scope) => scope.departmentIds)),
-                ];
-                setForm((current) => ({
-                  ...current,
-                  chatScopes,
-                  connectionIds,
-                  departmentIds,
-                }));
-              }}
+              onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
             />
           )}
 
@@ -1631,203 +1634,121 @@ function ScopeSettings({
 }: {
   form: PerfilFormData;
   connections: RoleScopeConnection[];
-  onChange: (scopes: ChatScopeForm[]) => void;
+  onChange: (patch: Partial<PerfilFormData>) => void;
 }) {
-  const sortedConnections = sortByOptionLabel(
-    connections.filter(
-      (connection) =>
-        connection.departments.length > 0 &&
-        (connection.status === "connected" || connection.status === "disconnected"),
-    ),
-    (connection) => connection.name,
+  const sorted = sortByOptionLabel(connections, (connection) => connection.name);
+  const allDepartments = sortByOptionLabel(
+    [
+      ...new Map(
+        connections
+          .flatMap((connection) => connection.departments)
+          .map((department) => [department.id, department]),
+      ).values(),
+    ],
+    (department) => department.name,
   );
-
-  const scopeFor = (connectionId: string) =>
-    form.chatScopes.find((scope) => scope.connectionId === connectionId);
-  const setConnection = (connection: RoleScopeConnection, checked: boolean) => {
-    if (!checked) {
-      onChange(form.chatScopes.filter((scope) => scope.connectionId !== connection.id));
-      return;
-    }
-    if (scopeFor(connection.id)) return;
-    const firstDepartment = sortByOptionLabel(connection.departments, (item) => item.name)[0];
-    if (!firstDepartment) return;
-    onChange([
-      ...form.chatScopes,
-      {
-        connectionId: connection.id,
-        departmentIds: [firstDepartment.id],
-        favoriteDepartmentId: null,
-      },
-    ]);
-  };
-  const setDepartments = (connectionId: string, departmentIds: string[]) => {
-    if (departmentIds.length === 0) {
-      toast.error("Mantenha pelo menos um departamento habilitado para esta instância.");
-      return;
-    }
-    onChange(
-      form.chatScopes.map((scope) =>
-        scope.connectionId === connectionId
-          ? {
-              ...scope,
-              departmentIds,
-              favoriteDepartmentId:
-                scope.favoriteDepartmentId && departmentIds.includes(scope.favoriteDepartmentId)
-                  ? scope.favoriteDepartmentId
-                  : null,
-            }
-          : scope,
-      ),
-    );
-  };
-
+  const setScopes = (chatScopes: ChatScopeForm[]) =>
+    onChange({
+      chatScopes,
+      connectionIds: chatScopes.map((scope) => scope.connectionId),
+      ...(form.controlDepartmentsByInstance
+        ? { departmentIds: [...new Set(chatScopes.flatMap((scope) => scope.departmentIds))] }
+        : {}),
+    });
   return (
     <section className="space-y-3">
-      <div className="flex items-start gap-2.5 rounded-xl border border-info/30 bg-info/10 px-3 py-2 text-sm text-foreground">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden="true" />
-        <div>
-          <p className="font-semibold">Instâncias e departamentos</p>
-          <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
-            Estas seleções definem quais instâncias, departamentos e conversas o perfil pode
-            visualizar e operar no Chat. Elas são independentes dos acessos aos módulos de cadastro
-            de Instâncias e Departamentos.
-          </p>
-        </div>
+      <div className="rounded-xl border border-info/30 bg-info/10 p-3 text-sm">
+        <Info className="mr-2 inline h-4 w-4 text-info" />
+        Estas seleções definem as instâncias, departamentos e conversas disponíveis ao perfil.
+        Favoritos são individuais em Meu Perfil.
       </div>
-
-      {sortedConnections.length === 0 ? (
-        <div className="rounded-xl border border-border p-6 text-center text-sm text-muted-foreground">
-          Nenhuma instância cadastrada.
-        </div>
-      ) : (
-        sortedConnections.map((connection) => {
-          const scope = scopeFor(connection.id);
-          const enabled = !!scope;
-          const favoriteDepartmentId = scope?.favoriteDepartmentId ?? null;
-          const departments = sortByOptionLabel(connection.departments, (item) => item.name).sort(
-            (left, right) =>
-              Number(right.id === favoriteDepartmentId) - Number(left.id === favoriteDepartmentId),
-          );
-          const allSelected =
-            enabled &&
-            departments.length > 0 &&
-            departments.every((department) => scope.departmentIds.includes(department.id));
-          return (
-            <div key={connection.id} className="overflow-hidden rounded-xl border border-border">
-              <div className="grid min-h-10 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 bg-primary/5 py-1.5 pl-3 pr-[21px] sm:flex sm:flex-wrap sm:justify-between sm:gap-2">
-                <strong className="col-start-1 row-start-1 min-w-0 truncate">
-                  {connection.name}
-                </strong>
-                <div className="contents text-sm sm:flex sm:flex-wrap sm:items-center sm:gap-3">
-                  <label className="contents sm:flex sm:min-h-9 sm:items-center sm:gap-2">
-                    <span className="col-start-2 row-start-1 whitespace-nowrap sm:col-auto sm:row-auto">
-                      Acesso à instância
-                    </span>
+      <label className="flex items-center justify-between gap-3 rounded-xl border p-3 font-medium">
+        Controlar departamentos por instância
+        <Switch
+          checked={form.controlDepartmentsByInstance}
+          onCheckedChange={(checked) =>
+            onChange({
+              controlDepartmentsByInstance: checked,
+              ...(!checked
+                ? {
+                    departmentIds: [
+                      ...new Set([
+                        ...form.departmentIds,
+                        ...form.chatScopes.flatMap((scope) => scope.departmentIds),
+                      ]),
+                    ],
+                  }
+                : {}),
+            })
+          }
+        />
+      </label>
+      {!sorted.length && <p className="p-4 text-muted-foreground">Nenhuma instância cadastrada.</p>}
+      {sorted.map((connection) => {
+        const scope = form.chatScopes.find((item) => item.connectionId === connection.id);
+        return (
+          <div key={connection.id} className="overflow-hidden rounded-xl border">
+            <label className="flex items-center justify-between gap-3 bg-primary/5 p-3">
+              <strong>{connection.name}</strong>
+              <Switch
+                aria-label={`Acesso à instância ${connection.name}`}
+                checked={!!scope}
+                onCheckedChange={(checked) =>
+                  setScopes(
+                    checked
+                      ? [
+                          ...form.chatScopes,
+                          {
+                            connectionId: connection.id,
+                            departmentIds: [],
+                            favoriteDepartmentId: null,
+                          },
+                        ]
+                      : form.chatScopes.filter((item) => item.connectionId !== connection.id),
+                  )
+                }
+              />
+            </label>
+            {form.controlDepartmentsByInstance && (
+              <div className="grid gap-2 p-3 sm:grid-cols-2">
+                {connection.departments.map((department) => (
+                  <label
+                    key={department.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border p-2"
+                  >
+                    {department.name}
                     <Switch
-                      className="col-start-3 row-start-1 sm:col-auto sm:row-auto"
-                      checked={enabled}
-                      onCheckedChange={(checked) => setConnection(connection, checked)}
-                    />
-                  </label>
-                  <label className="contents sm:flex sm:min-h-9 sm:items-center sm:gap-2 sm:border-l sm:border-border sm:pl-3">
-                    <span className="col-start-2 row-start-2 whitespace-nowrap sm:col-auto sm:row-auto">
-                      Todos os departamentos
-                    </span>
-                    <Switch
-                      className="col-start-3 row-start-2 sm:col-auto sm:row-auto"
-                      checked={allSelected}
-                      disabled={!enabled || departments.length === 0}
+                      aria-label={`Liberar ${department.name} em ${connection.name}`}
+                      disabled={!scope}
+                      checked={!!scope?.departmentIds.includes(department.id)}
                       onCheckedChange={(checked) =>
-                        setDepartments(
-                          connection.id,
-                          checked
-                            ? departments.map((department) => department.id)
-                            : [
-                                favoriteDepartmentId &&
-                                departments.some(
-                                  (department) => department.id === favoriteDepartmentId,
-                                )
-                                  ? favoriteDepartmentId
-                                  : departments[0].id,
-                              ],
+                        setScopes(
+                          form.chatScopes.map((item) =>
+                            item.connectionId === connection.id
+                              ? {
+                                  ...item,
+                                  departmentIds: checked
+                                    ? [...item.departmentIds, department.id]
+                                    : item.departmentIds.filter((id) => id !== department.id),
+                                  favoriteDepartmentId: null,
+                                }
+                              : item,
+                          ),
                         )
                       }
                     />
                   </label>
-                </div>
-              </div>
-              <div className="grid gap-1.5 p-2 sm:grid-cols-2 sm:pl-6">
-                {departments.length === 0 ? (
-                  <p className="py-3 text-sm text-muted-foreground sm:col-span-2">
-                    Nenhum departamento vinculado a esta instância.
+                ))}
+                {!!scope && !scope.departmentIds.length && (
+                  <p className="text-sm text-destructive sm:col-span-2">
+                    Selecione pelo menos um departamento para esta instância.
                   </p>
-                ) : (
-                  departments.map((department) => {
-                    const checked = !!scope?.departmentIds.includes(department.id);
-                    const favorite = scope?.favoriteDepartmentId === department.id;
-                    return (
-                      <div
-                        key={department.id}
-                        className={`grid min-h-11 grid-cols-[minmax(0,1fr)_2.25rem_2.25rem] items-center gap-2 rounded-lg border px-3 py-1 ${enabled ? "bg-background" : "bg-muted/40 text-muted-foreground"}`}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-medium" title={department.name}>
-                            {department.name}
-                          </p>
-                          {department.description && (
-                            <p className="truncate text-xs text-muted-foreground">
-                              {department.description}
-                            </p>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          disabled={!enabled || !checked}
-                          aria-pressed={favorite}
-                          aria-label={`${favorite ? "Remover" : "Definir"} ${department.name} como departamento principal`}
-                          onClick={() =>
-                            onChange(
-                              form.chatScopes.map((item) =>
-                                item.connectionId === connection.id
-                                  ? {
-                                      ...item,
-                                      favoriteDepartmentId: favorite ? null : department.id,
-                                    }
-                                  : item,
-                              ),
-                            )
-                          }
-                          className="flex h-9 w-9 items-center justify-center rounded-md disabled:opacity-40"
-                        >
-                          <Star
-                            className={`h-5 w-5 ${favorite ? "fill-warning text-warning" : "text-muted-foreground"}`}
-                          />
-                        </button>
-                        <Switch
-                          checked={checked}
-                          disabled={
-                            !enabled || (checked && (scope?.departmentIds.length ?? 0) === 1)
-                          }
-                          aria-label={`Liberar departamento ${department.name}`}
-                          onCheckedChange={(nextChecked) =>
-                            setDepartments(
-                              connection.id,
-                              nextChecked
-                                ? [...new Set([...(scope?.departmentIds ?? []), department.id])]
-                                : (scope?.departmentIds ?? []).filter((id) => id !== department.id),
-                            )
-                          }
-                        />
-                      </div>
-                    );
-                  })
                 )}
               </div>
-            </div>
-          );
-        })
-      )}
+            )}
+          </div>
+        );
+      })}
     </section>
   );
 }

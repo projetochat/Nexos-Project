@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { LEGACY_SETTINGS_CONTEXTS, settingsDestination } from "./settings-route-context";
 import { hasCentralAccess } from "./central-module";
 export type SettingsContext = {
@@ -83,7 +84,7 @@ export function settingsGroups(
       },
       {
         id: "chat-filters",
-        title: "Filtros do Chat",
+        title: "Apresentação do Chat",
         description: "Filtros disponíveis na lista de conversas da empresa.",
         to: "/configuracoes/filtros-chat",
         icon: "list",
@@ -95,14 +96,6 @@ export function settingsGroups(
         to: "/configuracoes/chat",
         search: { tab: "waiting" },
         icon: "bell",
-      },
-      {
-        id: "queues",
-        title: "Filas do Chat",
-        description: "Organização e apresentação das filas de atendimento.",
-        to: "/configuracoes/chat",
-        search: { tab: "queues" },
-        icon: "list",
       },
     );
     chat.push({
@@ -257,11 +250,13 @@ export function settingsGroups(
             : entry;
         })
         .filter((entry) =>
-          `${entry.title} ${entry.description} ${group.title}`
-            .normalize("NFD")
-            .replace(/\p{Diacritic}/gu, "")
-            .toLowerCase()
-            .includes(needle),
+          searchTextMatches(
+            `${entry.title} ${entry.description} ${group.title}`
+              .normalize("NFD")
+              .replace(/\p{Diacritic}/gu, "")
+              .toLowerCase(),
+            needle,
+          ),
         ),
     }))
     .filter((group) => group.entries.length);

@@ -585,6 +585,52 @@ describe("MessagingOutboundService", () => {
     expect(dispatcher.dispatchMessage).toHaveBeenCalledWith("message-a");
   });
 
+  it("keeps the visible signature while storing the exact list response separately", async () => {
+    const prisma = prismaMock();
+    prisma.conversation.findFirst.mockResolvedValue(conversation());
+    prisma.message.findFirst.mockResolvedValue({
+      id: "source-menu",
+      conversationId: "conversation-a",
+      providerMessageId: "provider-menu",
+      direction: MessageDirection.INBOUND,
+      type: MessageType.TEXT,
+      interactiveData: {
+        kind: "list",
+        sections: [{ options: [{ title: "Falar com Atendente" }] }],
+      },
+    });
+    prisma.messagingConnection.findFirst.mockResolvedValue(connection());
+    prisma.message.create.mockResolvedValue(message({ status: MessageStatus.QUEUED }));
+    const senderName = { resolve: vi.fn().mockResolvedValue("Atendente") };
+    const service = new MessagingOutboundService(
+      prisma as never,
+      registryMock() as never,
+      { dispatchMessage: vi.fn().mockResolvedValue(true) } as never,
+      undefined,
+      undefined,
+      undefined,
+      senderName as never,
+    );
+    await service.sendText(
+      "conversation-a",
+      { content: "Falar com Atendente", quotedMessageId: "source-menu" },
+      {
+        ...current,
+        permissions: ["chat.agent_name.show"],
+      } as never,
+    );
+    expect(prisma.message.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          content: "*Atendente:*\n\nFalar com Atendente",
+          interactiveData: { kind: "list-response", title: "Falar com Atendente", rowId: null },
+          quotedMessageId: "source-menu",
+        }),
+      }),
+    );
+    expect(senderName.resolve).toHaveBeenCalled();
+  });
+
   it("prefixes a new administrator message with the current presentation name", async () => {
     const prisma = prismaMock();
     const dispatcher = { dispatchMessage: vi.fn().mockResolvedValue(true) };

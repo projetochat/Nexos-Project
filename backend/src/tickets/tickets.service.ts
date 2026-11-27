@@ -1,3 +1,4 @@
+import { foldedSearchWhere } from "../common/search-where";
 import { ticketDashboardSegmentWhere } from "./ticket-dashboard-drill";
 import { validateDashboardComponents } from "../common/dashboard-component-configuration";
 import { TICKET_DASHBOARD_WIDGETS } from "./dashboard-configuration";
@@ -2735,37 +2736,42 @@ export class TicketsService {
     current: AuthenticatedUser,
     query: ListTicketsQueryDto,
   ): Promise<Prisma.TicketWhereInput> {
-    const where: Prisma.TicketWhereInput = {
-      tenantId: current.tenantId,
-      archivedAt: query.includeArchived ? undefined : null,
-      status: query.status,
-      priority: query.priority,
-      category: query.category,
-      departmentId: query.departmentId,
-      assignedMembershipId: query.assignedMembershipId,
-      requesterContactId: query.requesterContactId,
-      customerId: query.customerId,
-      customerDepartmentId: query.customerDepartmentId,
-      conversationId: query.conversationId,
-      originBranchId: query.originBranchId,
-      createdAt:
-        query.createdFrom || query.createdTo
+    const where: Prisma.TicketWhereInput = await foldedSearchWhere(
+      this.prisma,
+      "Ticket",
+      { tenantId: current.tenantId },
+      {
+        tenantId: current.tenantId,
+        archivedAt: query.includeArchived ? undefined : null,
+        status: query.status,
+        priority: query.priority,
+        category: query.category,
+        departmentId: query.departmentId,
+        assignedMembershipId: query.assignedMembershipId,
+        requesterContactId: query.requesterContactId,
+        customerId: query.customerId,
+        customerDepartmentId: query.customerDepartmentId,
+        conversationId: query.conversationId,
+        originBranchId: query.originBranchId,
+        createdAt:
+          query.createdFrom || query.createdTo
+            ? {
+                gte: query.createdFrom ? new Date(query.createdFrom) : undefined,
+                lte: query.createdTo ? new Date(query.createdTo) : undefined,
+              }
+            : undefined,
+        ...(query.search
           ? {
-              gte: query.createdFrom ? new Date(query.createdFrom) : undefined,
-              lte: query.createdTo ? new Date(query.createdTo) : undefined,
+              OR: [
+                { protocol: { contains: query.search, mode: "insensitive" } },
+                { title: { contains: query.search, mode: "insensitive" } },
+                { requesterContact: { name: { contains: query.search, mode: "insensitive" } } },
+                { customer: { name: { contains: query.search, mode: "insensitive" } } },
+              ],
             }
-          : undefined,
-      ...(query.search
-        ? {
-            OR: [
-              { protocol: { contains: query.search, mode: "insensitive" } },
-              { title: { contains: query.search, mode: "insensitive" } },
-              { requesterContact: { name: { contains: query.search, mode: "insensitive" } } },
-              { customer: { name: { contains: query.search, mode: "insensitive" } } },
-            ],
-          }
-        : {}),
-    };
+          : {}),
+      },
+    );
     return this.applyVisibility(where, current);
   }
 

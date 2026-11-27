@@ -5,7 +5,7 @@ const source = readFileSync(new URL("./inbox.$conversationId.tsx", import.meta.u
 
 describe("cabeçalho da conversa", () => {
   it("exibe telefone e protocolo na mesma linha, separados por hífen", () => {
-    expect(source).toContain("maskBrazilPhone(conv.contact.telefone)");
+    expect(source).toContain("maskBrazilPhone(formatPhoneVariable(conv.contact.telefone))");
     expect(source).toContain("conv.contact?.telefone && conv.protocolo");
     expect(source).toContain('<span aria-hidden="true">-</span>');
     expect(source).toContain('Protocolo: <span className="font-mono">#{conv.protocolo}</span>');

@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { ColumnSortButton } from "@/components/trixus-library/column-sort";
 import {
@@ -189,9 +190,10 @@ function LegacySchedulingPage({ onReturn }: { onReturn?: () => void }) {
   const filtered = screenItems.filter(
     (item) =>
       (!query ||
-        `${item.identifier} ${item.title} ${item.destination}`
-          .toLowerCase()
-          .includes(query.toLowerCase())) &&
+        searchTextMatches(
+          `${item.identifier} ${item.title} ${item.destination}`.toLowerCase(),
+          query.toLowerCase(),
+        )) &&
       (!type || item.type === type) &&
       (!status || item.status === status) &&
       (!connectionId || item.connectionId === connectionId) &&

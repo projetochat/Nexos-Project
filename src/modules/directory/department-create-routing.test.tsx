@@ -24,15 +24,7 @@ async function mount() {
   const root = createRoot(host);
   const save = vi.fn();
   await act(async () =>
-    root.render(
-      <DepartamentoForm
-        open
-        onClose={() => {}}
-        onSubmit={save}
-        departments={[]}
-        connections={[]}
-      />,
-    ),
+    root.render(<DepartamentoForm open onClose={() => {}} onSubmit={save} departments={[]} />),
   );
   const input = host.querySelector<HTMLInputElement>("input")!;
   await act(async () => {
@@ -49,7 +41,7 @@ describe("new department distribution", () => {
     const f = await mount();
     try {
       const tab = Array.from(f.host.querySelectorAll<HTMLButtonElement>('button[role="tab"]')).find(
-        (b) => b.textContent === "Distribuição",
+        (b) => b.textContent === "Configuração",
       )!;
       await act(async () => tab.click());
       expect(tab.getAttribute("aria-selected")).toBe("true");

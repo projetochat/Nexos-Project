@@ -404,11 +404,12 @@ describe("ConversationsController contact variable context", () => {
       $queryRaw: vi.fn().mockResolvedValue([{ conversationId: "conversation-a" }]),
       $transaction: vi.fn(async (queries: Promise<unknown>[]) => Promise.all(queries)),
     };
+    const profilePictures = { enqueueMissing: vi.fn(), enqueuePlaceholderNames: vi.fn() };
     const controller = new ConversationsController(
       prisma as never,
       {} as never,
       {} as never,
-      { enqueueMissing: vi.fn() } as never,
+      profilePictures as never,
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
       ),
@@ -423,6 +424,13 @@ describe("ConversationsController contact variable context", () => {
           { id: "desc" },
         ],
       }),
+    );
+    expect(profilePictures.enqueuePlaceholderNames).toHaveBeenCalledWith({
+      tenantId: "tenant-a",
+      contacts: [{ ...value.contact, remoteJid: value.externalChatId }],
+    });
+    expect(profilePictures.enqueuePlaceholderNames.mock.calls[0]).toEqual(
+      profilePictures.enqueueMissing.mock.calls[0],
     );
     expect(listed.items[0].hasPendingScheduledMessage).toBe(true);
     expect(prisma.$queryRaw).toHaveBeenCalledOnce();
@@ -439,6 +447,7 @@ describe("ConversationsController contact variable context", () => {
       "conversation-a",
       current(["contacts.additional_fields.read"]),
     );
+    expect(profilePictures.enqueuePlaceholderNames).toHaveBeenCalledTimes(2);
     expect(detailed.contact?.customFieldValues).toEqual([
       expect.objectContaining({ variableKey: "codigo", value: "segredo" }),
     ]);
@@ -549,14 +558,10 @@ describe("ConversationsController transfer options", () => {
       membershipIds: ["admin", "allowed"],
       departmentIds: ["department-a"],
     });
-    expect(prisma.department.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          tenantId: "tenant-a",
-          connections: { some: { connectionId: "connection-a" } },
-        }),
-      }),
-    );
+    expect(prisma.department.findMany).toHaveBeenCalledWith({
+      select: { id: true },
+      where: { tenantId: "tenant-a", active: true, AND: [{}] },
+    });
   });
 });
 
@@ -687,7 +692,7 @@ describe("ConversationsController connection selection", () => {
     ).rejects.toThrow("O perfil do atendente não permite esta instância no Chat.");
   });
 
-  it("uses the profile favorite only for its linked instance", async () => {
+  it("validates the explicit personal favorite against the selected instance", async () => {
     const prisma = {
       tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       department: { findFirst: vi.fn().mockResolvedValue({ id: "department-favorite" }) },
@@ -702,6 +707,7 @@ describe("ConversationsController connection selection", () => {
       ),
     );
     const current = {
+      membershipId: "membership-a",
       tenantId: "tenant-a",
       roleKey: "agent",
       connectionIds: ["connection-a"],
@@ -717,10 +723,13 @@ describe("ConversationsController connection selection", () => {
 
     await expect(
       controller["resolveDepartmentId"](undefined, current as never, "connection-a"),
+    ).rejects.toThrow("Selecione um departamento para iniciar o atendimento.");
+    await expect(
+      controller["resolveDepartmentId"]("department-favorite", current as never, "connection-a"),
     ).resolves.toBe("department-favorite");
     await expect(
-      controller["resolveDepartmentId"](undefined, current as never, "connection-b"),
-    ).rejects.toThrow("Selecione um departamento para iniciar o atendimento.");
+      controller["resolveDepartmentId"]("department-favorite", current as never, "connection-b"),
+    ).rejects.toThrow("Departamento não liberado para esta instância.");
   });
 
   it("requires the administrator to select a department explicitly", async () => {
@@ -760,7 +769,7 @@ describe("ConversationsController connection selection", () => {
     ).rejects.toThrow("Selecione um departamento para iniciar o atendimento.");
   });
 
-  it("uses the valid profile favorite when starting an unassigned passive conversation", async () => {
+  it("accepts the explicit authorized personal favorite when starting a passive conversation", async () => {
     const prisma = {
       tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       department: { findFirst: vi.fn().mockResolvedValue({ id: "department-favorite" }) },
@@ -775,6 +784,7 @@ describe("ConversationsController connection selection", () => {
       ),
     );
     const current = {
+      membershipId: "membership-a",
       tenantId: "tenant-a",
       roleKey: "agent",
       connectionIds: ["connection-a"],
@@ -789,11 +799,16 @@ describe("ConversationsController connection selection", () => {
     };
 
     await expect(
-      controller["resolveAssignedDepartmentId"](undefined, null, "connection-a", current as never),
+      controller["resolveAssignedDepartmentId"](
+        "department-favorite",
+        null,
+        "connection-a",
+        current as never,
+      ),
     ).resolves.toBe("department-favorite");
   });
 
-  it("prefers the current favorite over the passive conversation's previous department", async () => {
+  it("prefers the explicitly selected personal favorite over the passive conversation's previous department", async () => {
     const prisma = {
       tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       department: {
@@ -810,6 +825,7 @@ describe("ConversationsController connection selection", () => {
       ),
     );
     const current = {
+      membershipId: "membership-a",
       tenantId: "tenant-a",
       roleKey: "agent",
       connectionIds: ["connection-a"],
@@ -825,7 +841,7 @@ describe("ConversationsController connection selection", () => {
 
     await expect(
       controller["resolveAssignedDepartmentId"](
-        undefined,
+        "department-favorite",
         "department-stale",
         "connection-a",
         current as never,
@@ -1041,7 +1057,7 @@ describe("ConversationsController active conversation creation", () => {
       prisma as never,
       messages as never,
       realtime as never,
-      { enqueueMissing: vi.fn() } as never,
+      { enqueueMissing: vi.fn(), enqueuePlaceholderNames: vi.fn() } as never,
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
       ),
@@ -1106,7 +1122,7 @@ describe("ConversationsController active conversation creation", () => {
       prisma as never,
       messages as never,
       realtime as never,
-      { enqueueMissing: vi.fn() } as never,
+      { enqueueMissing: vi.fn(), enqueuePlaceholderNames: vi.fn() } as never,
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
       ),
@@ -1201,7 +1217,7 @@ describe("ConversationsController active conversation creation", () => {
       prisma as never,
       messages as never,
       realtime as never,
-      { enqueueMissing: vi.fn() } as never,
+      { enqueueMissing: vi.fn(), enqueuePlaceholderNames: vi.fn() } as never,
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
       ),
@@ -1359,7 +1375,7 @@ describe("ConversationsController department transfer scope", () => {
         tenantId: "tenant-a",
         active: true,
         AND: [{ id: "department-target" }, { id: { in: ["department-other"] } }],
-        connections: { some: { connectionId: "connection-a" } },
+        id: { in: ["department-other"] },
       },
     });
     expect(context.prisma.$transaction).not.toHaveBeenCalled();

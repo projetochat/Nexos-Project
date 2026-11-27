@@ -4,7 +4,7 @@
     "tasks": {
       "schemaVersion": 1,
       "service": "tasks",
-      "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
       "activationApproved": false,
       "scope": "Prepared existing HTTP surface with reviewed explicit column capabilities; shared-primary and cross-domain residual authority; no production activation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -191,15 +191,7 @@
           "model": "ContactCustomFieldValue",
           "table": "contact_custom_field_values",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "contactId",
-              "fieldId",
-              "value",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["id", "tenantId", "contactId", "fieldId", "value", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -261,12 +253,7 @@
           "model": "ContactTag",
           "table": "contact_tags",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "contactId",
-              "tagId",
-              "createdAt"
-            ]
+            "SELECT": ["tenantId", "contactId", "tagId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -422,29 +409,10 @@
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
         {
-          "model": "DepartmentConnection",
-          "table": "department_messaging_connections",
-          "grants": {
-            "SELECT": [
-              "tenantId",
-              "departmentId",
-              "connectionId",
-              "createdAt"
-            ]
-          },
-          "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
-        },
-        {
           "model": "DepartmentMembership",
           "table": "department_memberships",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "departmentId",
-              "membershipId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "tenantId", "departmentId", "membershipId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -545,7 +513,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
@@ -588,7 +557,8 @@
               "importGroupsStartDate",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "referenceFormatVersion"
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
@@ -612,10 +582,7 @@
               "createdAt",
               "readAt"
             ],
-            "UPDATE": [
-              "status",
-              "readAt"
-            ]
+            "UPDATE": ["status", "readAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -669,11 +636,7 @@
           "model": "Permission",
           "table": "permissions",
           "grants": {
-            "SELECT": [
-              "id",
-              "description",
-              "createdAt"
-            ]
+            "SELECT": ["id", "description", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -707,14 +670,7 @@
           "model": "PlanVersion",
           "table": "plan_versions",
           "grants": {
-            "SELECT": [
-              "id",
-              "planId",
-              "number",
-              "snapshot",
-              "actorUserId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "planId", "number", "snapshot", "actorUserId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -722,13 +678,7 @@
           "model": "PlatformSetting",
           "table": "platform_settings",
           "grants": {
-            "SELECT": [
-              "key",
-              "value",
-              "updatedByUserId",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["key", "value", "updatedByUserId", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -736,23 +686,9 @@
           "model": "ProcessorAggregateCursor",
           "table": "processor_aggregate_cursors",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ]
+            "SELECT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "INSERT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "UPDATE": ["subscriber", "aggregateKey", "sequence"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -821,26 +757,9 @@
           "model": "ProcessorInboxReceipt",
           "table": "processor_inbox_receipts",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ]
+            "SELECT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "INSERT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "UPDATE": ["subscriber", "eventId", "checksum", "appliedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -942,10 +861,7 @@
           "model": "RolePermission",
           "table": "role_permissions",
           "grants": {
-            "SELECT": [
-              "roleId",
-              "permissionId"
-            ]
+            "SELECT": ["roleId", "permissionId"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -1006,9 +922,7 @@
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "SubscriptionRevision",
@@ -1103,9 +1017,7 @@
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "TaskDelivery",
@@ -1164,9 +1076,7 @@
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "TaskHistory",
@@ -1192,18 +1102,10 @@
               "payload",
               "createdAt"
             ],
-            "UPDATE": [
-              "taskId",
-              "occurrenceId",
-              "action",
-              "membershipId",
-              "payload"
-            ]
+            "UPDATE": ["taskId", "occurrenceId", "action", "membershipId", "payload"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "TaskOccurrence",
@@ -1231,38 +1133,18 @@
               "completedAt",
               "createdAt"
             ],
-            "UPDATE": [
-              "taskId",
-              "dueAt",
-              "status",
-              "lastError",
-              "snapshot",
-              "completedAt"
-            ]
+            "UPDATE": ["taskId", "dueAt", "status", "lastError", "snapshot", "completedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "TaskSettings",
           "table": "task_settings",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "payload",
-              "updatedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "payload",
-              "updatedAt"
-            ],
-            "UPDATE": [
-              "payload",
-              "updatedAt"
-            ]
+            "SELECT": ["tenantId", "payload", "updatedAt"],
+            "INSERT": ["tenantId", "payload", "updatedAt"],
+            "UPDATE": ["payload", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -1314,9 +1196,7 @@
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "Tenant",
@@ -1540,9 +1420,7 @@
           "model": "PlatformAuditLog",
           "table": "platform_audit_logs",
           "grants": {
-            "SELECT": [
-              "id"
-            ],
+            "SELECT": ["id"],
             "INSERT": [
               "id",
               "actorUserId",
@@ -1602,28 +1480,15 @@
             ]
           },
           "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "TenantDashboardConfiguration",
           "table": "tenant_dashboard_configurations",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "configuration",
-              "updatedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "configuration",
-              "updatedAt"
-            ],
-            "UPDATE": [
-              "configuration",
-              "updatedAt"
-            ]
+            "SELECT": ["tenantId", "configuration", "updatedAt"],
+            "INSERT": ["tenantId", "configuration", "updatedAt"],
+            "UPDATE": ["configuration", "updatedAt"]
           },
           "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
         },
@@ -1686,7 +1551,7 @@
     "chat": {
       "schemaVersion": 1,
       "service": "chat",
-      "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
       "activationApproved": false,
       "scope": "Prepared existing HTTP surface with reviewed explicit column capabilities; shared-primary and cross-domain residual authority; no production activation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -1708,9 +1573,7 @@
               "createdAt",
               "updatedAt"
             ],
-            "UPDATE": [
-              "revokedAt"
-            ]
+            "UPDATE": ["revokedAt"]
           },
           "reason": "Reviewed existing transaction/row-lock or purge/revocation residual; UPDATE(updatedAt) also permits timestamp changes, not only row locks"
         },
@@ -1760,9 +1623,7 @@
             ]
           },
           "reason": "Reviewed existing transaction/row-lock or purge/revocation residual; UPDATE(updatedAt) also permits timestamp changes, not only row locks",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "CampaignRecipient",
@@ -1792,15 +1653,10 @@
               "createdAt",
               "updatedAt"
             ],
-            "UPDATE": [
-              "messageId",
-              "updatedAt"
-            ]
+            "UPDATE": ["messageId", "updatedAt"]
           },
           "reason": "Chat connection removal detaches message references and Prisma updates the technical timestamp; DELETE is limited to the connection-owned campaign recipient cleanup.",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "CatalogProduct",
@@ -1906,9 +1762,7 @@
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "ContactCustomField",
@@ -1940,15 +1794,7 @@
           "model": "ContactCustomFieldValue",
           "table": "contact_custom_field_values",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "contactId",
-              "fieldId",
-              "value",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["id", "tenantId", "contactId", "fieldId", "value", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -2010,12 +1856,7 @@
           "model": "ContactTag",
           "table": "contact_tags",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "contactId",
-              "tagId",
-              "createdAt"
-            ]
+            "SELECT": ["tenantId", "contactId", "tagId", "createdAt"]
           },
           "reason": "Chat consumes contact tags read-only; Directory owns tag assignment. Foreign-key cascade deletion does not need direct child-table DELETE authority."
         },
@@ -2103,9 +1944,7 @@
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "ConversationParticipant",
@@ -2158,28 +1997,15 @@
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "ConversationProtocolCounter",
           "table": "conversation_protocol_counters",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "lastNumber",
-              "updatedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "lastNumber",
-              "updatedAt"
-            ],
-            "UPDATE": [
-              "lastNumber",
-              "updatedAt"
-            ]
+            "SELECT": ["tenantId", "lastNumber", "updatedAt"],
+            "INSERT": ["tenantId", "lastNumber", "updatedAt"],
+            "UPDATE": ["lastNumber", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -2276,10 +2102,7 @@
               "updatedAt",
               "userId"
             ],
-            "UPDATE": [
-              "active",
-              "updatedAt"
-            ]
+            "UPDATE": ["active", "updatedAt"]
           },
           "reason": "Reviewed existing transaction/row-lock or purge/revocation residual; UPDATE(updatedAt) also permits timestamp changes, not only row locks"
         },
@@ -2301,45 +2124,16 @@
               "createdAt",
               "updatedAt"
             ],
-            "UPDATE": [
-              "updatedAt"
-            ]
+            "UPDATE": ["updatedAt"]
           },
           "reason": "Reviewed existing transaction/row-lock or purge/revocation residual; UPDATE(updatedAt) also permits timestamp changes, not only row locks"
-        },
-        {
-          "model": "DepartmentConnection",
-          "table": "department_messaging_connections",
-          "grants": {
-            "SELECT": [
-              "tenantId",
-              "departmentId",
-              "connectionId",
-              "createdAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "departmentId",
-              "connectionId",
-              "createdAt"
-            ]
-          },
-          "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
         {
           "model": "DepartmentMembership",
           "table": "department_memberships",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "departmentId",
-              "membershipId",
-              "createdAt"
-            ],
-            "UPDATE": [
-              "createdAt"
-            ]
+            "SELECT": ["id", "tenantId", "departmentId", "membershipId", "createdAt"],
+            "UPDATE": ["createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS Activity24: UPDATE only on technical timestamp permits PostgreSQL FOR SHARE; routing code does not mutate this table or authorization fields."
         },
@@ -2413,9 +2207,7 @@
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "Message",
@@ -2470,7 +2262,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ],
             "INSERT": [
               "id",
@@ -2521,7 +2314,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ],
             "UPDATE": [
               "conversationId",
@@ -2573,9 +2367,7 @@
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "MessageReaction",
@@ -2622,9 +2414,7 @@
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "MessagingConnection",
@@ -2664,7 +2454,8 @@
               "importGroupsStartDate",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "referenceFormatVersion"
             ],
             "INSERT": [
               "serviceEnabled",
@@ -2700,7 +2491,8 @@
               "importGroupsStartDate",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "referenceFormatVersion"
             ],
             "UPDATE": [
               "serviceEnabled",
@@ -2737,9 +2529,7 @@
             ]
           },
           "reason": "Reviewed existing transaction/row-lock or purge/revocation residual; UPDATE(updatedAt) also permits timestamp changes, not only row locks",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "MessagingHistoryImport",
@@ -2759,7 +2549,8 @@
               "startedAt",
               "finishedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "isCurrent"
             ],
             "INSERT": [
               "id",
@@ -2775,7 +2566,8 @@
               "startedAt",
               "finishedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "isCurrent"
             ],
             "UPDATE": [
               "connectionId",
@@ -2788,7 +2580,8 @@
               "error",
               "startedAt",
               "finishedAt",
-              "updatedAt"
+              "updatedAt",
+              "isCurrent"
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
@@ -2829,9 +2622,7 @@
             ]
           },
           "reason": "Lead producer creates notifications and reads delivery projections; only owning Tasks and explicit reference participants update existing notification fields.",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "OutboxEvent",
@@ -2878,19 +2669,13 @@
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "Permission",
           "table": "permissions",
           "grants": {
-            "SELECT": [
-              "id",
-              "description",
-              "createdAt"
-            ]
+            "SELECT": ["id", "description", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -2924,14 +2709,7 @@
           "model": "PlanVersion",
           "table": "plan_versions",
           "grants": {
-            "SELECT": [
-              "id",
-              "planId",
-              "number",
-              "snapshot",
-              "actorUserId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "planId", "number", "snapshot", "actorUserId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -2939,13 +2717,7 @@
           "model": "PlatformSetting",
           "table": "platform_settings",
           "grants": {
-            "SELECT": [
-              "key",
-              "value",
-              "updatedByUserId",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["key", "value", "updatedByUserId", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -2953,23 +2725,9 @@
           "model": "ProcessorAggregateCursor",
           "table": "processor_aggregate_cursors",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ]
+            "SELECT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "INSERT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "UPDATE": ["subscriber", "aggregateKey", "sequence"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -3038,26 +2796,9 @@
           "model": "ProcessorInboxReceipt",
           "table": "processor_inbox_receipts",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ]
+            "SELECT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "INSERT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "UPDATE": ["subscriber", "eventId", "checksum", "appliedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -3099,10 +2840,7 @@
               "tenantId",
               "updatedAt"
             ],
-            "UPDATE": [
-              "active",
-              "updatedAt"
-            ]
+            "UPDATE": ["active", "updatedAt"]
           },
           "reason": "Reviewed existing transaction/row-lock or purge/revocation residual; UPDATE(updatedAt) also permits timestamp changes, not only row locks"
         },
@@ -3126,26 +2864,9 @@
           "model": "ProtocolSequenceCounter",
           "table": "protocol_sequence_counters",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "module",
-              "periodKey",
-              "lastNumber",
-              "updatedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "module",
-              "periodKey",
-              "lastNumber",
-              "updatedAt"
-            ],
-            "UPDATE": [
-              "module",
-              "periodKey",
-              "lastNumber",
-              "updatedAt"
-            ]
+            "SELECT": ["tenantId", "module", "periodKey", "lastNumber", "updatedAt"],
+            "INSERT": ["tenantId", "module", "periodKey", "lastNumber", "updatedAt"],
+            "UPDATE": ["module", "periodKey", "lastNumber", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -3212,9 +2933,7 @@
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "Role",
@@ -3232,10 +2951,7 @@
               "createdAt",
               "updatedAt"
             ],
-            "UPDATE": [
-              "metadata",
-              "updatedAt"
-            ]
+            "UPDATE": ["metadata", "updatedAt"]
           },
           "reason": "Reviewed existing transaction/row-lock or purge/revocation residual; UPDATE(updatedAt) also permits timestamp changes, not only row locks"
         },
@@ -3243,10 +2959,7 @@
           "model": "RolePermission",
           "table": "role_permissions",
           "grants": {
-            "SELECT": [
-              "roleId",
-              "permissionId"
-            ]
+            "SELECT": ["roleId", "permissionId"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -3274,9 +2987,7 @@
             ]
           },
           "reason": "Reviewed existing transaction/row-lock or purge/revocation residual; UPDATE(updatedAt) also permits timestamp changes, not only row locks",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "SubscriptionRevision",
@@ -3347,9 +3058,7 @@
               "createdAt",
               "updatedAt"
             ],
-            "UPDATE": [
-              "updatedAt"
-            ]
+            "UPDATE": ["updatedAt"]
           },
           "reason": "Reviewed existing transaction/row-lock or purge/revocation residual; UPDATE(updatedAt) also permits timestamp changes, not only row locks"
         },
@@ -3368,9 +3077,7 @@
               "updatedAt",
               "last_access_at"
             ],
-            "UPDATE": [
-              "updatedAt"
-            ]
+            "UPDATE": ["updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS Activity24: UPDATE only on technical timestamp permits PostgreSQL FOR SHARE; routing code does not mutate this table or authorization fields."
         },
@@ -3453,9 +3160,7 @@
               "creationRequestId",
               "creationRequestHash"
             ],
-            "UPDATE": [
-              "updatedAt"
-            ]
+            "UPDATE": ["updatedAt"]
           },
           "reason": "Reviewed existing transaction/row-lock or purge/revocation residual; UPDATE(updatedAt) also permits timestamp changes, not only row locks"
         },
@@ -3497,32 +3202,27 @@
               "substatus",
               "archivedAt"
             ],
-            "UPDATE": [
-              "conversationId",
-        "aiExecutionId",
-              "requesterContactId",
-              "updatedAt"
-            ]
+            "UPDATE": ["conversationId", "aiExecutionId", "requesterContactId", "updatedAt"]
           },
           "reason": "Reviewed existing transaction/row-lock or purge/revocation residual; UPDATE(updatedAt) also permits timestamp changes, not only row locks"
         },
-  {
-    "model": "TicketHistory",
-    "table": "ticket_history",
-    "grants": {
-      "INSERT": [
-        "id",
-        "tenantId",
-        "ticketId",
-        "actorMembershipId",
-        "event",
-        "fromValue",
-        "toValue",
-        "metadata"
-      ]
-    },
-    "reason": "Chat connection removal records ticket unlink history in the same transaction; insert-only access preserves the audit trail without granting ticket-history reads or deletion."
-  },
+        {
+          "model": "TicketHistory",
+          "table": "ticket_history",
+          "grants": {
+            "INSERT": [
+              "id",
+              "tenantId",
+              "ticketId",
+              "actorMembershipId",
+              "event",
+              "fromValue",
+              "toValue",
+              "metadata"
+            ]
+          },
+          "reason": "Chat connection removal records ticket unlink history in the same transaction; insert-only access preserves the audit trail without granting ticket-history reads or deletion."
+        },
         {
           "model": "TicketAttachment",
           "table": "ticket_attachments",
@@ -3569,9 +3269,7 @@
               "createdAt",
               "updatedAt"
             ],
-            "UPDATE": [
-              "updatedAt"
-            ]
+            "UPDATE": ["updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS Activity24: UPDATE only on technical timestamp permits PostgreSQL FOR SHARE; routing code does not mutate this table or authorization fields."
         },
@@ -3579,18 +3277,8 @@
           "model": "UserInvitation",
           "table": "user_invitations",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "portalAccessId",
-              "status",
-              "revokedAt"
-            ],
-            "UPDATE": [
-              "revokedAt",
-              "status",
-              "updatedAt"
-            ]
+            "SELECT": ["id", "tenantId", "portalAccessId", "status", "revokedAt"],
+            "UPDATE": ["revokedAt", "status", "updatedAt"]
           },
           "reason": "Reviewed existing transaction/row-lock or purge/revocation residual; UPDATE(updatedAt) also permits timestamp changes, not only row locks"
         },
@@ -3734,9 +3422,7 @@
             ]
           },
           "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "AiExecution",
@@ -3772,18 +3458,10 @@
               "created_at",
               "completed_at"
             ],
-            "UPDATE": [
-              "status",
-              "result_json",
-              "warnings_json",
-              "error_code",
-              "completed_at"
-            ]
+            "UPDATE": ["status", "result_json", "warnings_json", "error_code", "completed_at"]
           },
           "reason": "Existing HTTP operation added to prepared composition; connection removal purges executions only after detaching ticket references; scoped shared-primary capability, no tenant SQL isolation",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "CustomerCommercialProfile",
@@ -3811,14 +3489,7 @@
           "model": "CustomerCustomFieldValue",
           "table": "customer_custom_field_values",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "customerId",
-              "fieldId",
-              "field_table",
-              "value"
-            ]
+            "SELECT": ["id", "tenantId", "customerId", "fieldId", "field_table", "value"]
           },
           "reason": "2026-11-13 reviewed customer template namespace reads only: tenant/customer/definition target and value for cliente.* resolution; no writes or unrelated metadata. Shared-primary capability, not tenant RLS. 2026-11-19: explicit read of the opaque row id required by Prisma nested relation hydration; no additional business fields or writes. Tenant scoping and application authorization remain mandatory."
         },
@@ -3826,23 +3497,9 @@
           "model": "TenantChatFilterConfiguration",
           "table": "tenant_chat_filter_configurations",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "revision",
-              "configuration",
-              "updatedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "revision",
-              "configuration",
-              "updatedAt"
-            ],
-            "UPDATE": [
-              "revision",
-              "configuration",
-              "updatedAt"
-            ]
+            "SELECT": ["tenantId", "revision", "configuration", "updatedAt"],
+            "INSERT": ["tenantId", "revision", "configuration", "updatedAt"],
+            "UPDATE": ["revision", "configuration", "updatedAt"]
           },
           "reason": "2026-11-14 tenant-shared visual Chat filters only; explicit optimistic revisions, no conversation query authorization change."
         },
@@ -3877,10 +3534,7 @@
               "version",
               "updatedAt"
             ],
-            "UPDATE": [
-              "cursorMembershipId",
-              "updatedAt"
-            ]
+            "UPDATE": ["cursorMembershipId", "updatedAt"]
           },
           "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
         },
@@ -3888,12 +3542,7 @@
           "model": "DepartmentRoutingParticipant",
           "table": "department_routing_participants",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "departmentId",
-              "membershipId",
-              "position"
-            ]
+            "SELECT": ["tenantId", "departmentId", "membershipId", "position"]
           },
           "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
         },
@@ -3990,6 +3639,24 @@
             ]
           },
           "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
+        },
+        {
+          "model": "MessageExternalOrigin",
+          "table": "message_external_origins",
+          "grants": {
+            "SELECT": [
+              "tenantId",
+              "originId",
+              "currentConnectionId",
+              "providerType",
+              "externalReference",
+              "ownerPhoneNormalized",
+              "ownerExternalId",
+              "createdAt",
+              "updatedAt"
+            ]
+          },
+          "reason": "Resolve immutable provider identities after connection migration, scoped by tenant; no credential or cross-tenant grant."
         }
       ],
       "allowedTableDeletes": [
@@ -4037,12 +3704,7 @@
               "updated_by_membership_id",
               "updated_at"
             ],
-            "UPDATE": [
-              "revision",
-              "configuration",
-              "updated_by_membership_id",
-              "updated_at"
-            ]
+            "UPDATE": ["revision", "configuration", "updated_by_membership_id", "updated_at"]
           }
         },
         {
@@ -4050,22 +3712,9 @@
           "table": "popup_checkpoints",
           "logicalOwner": "chat",
           "grants": {
-            "SELECT": [
-              "tenant_id",
-              "membership_id",
-              "configuration_revision",
-              "last_presented_at"
-            ],
-            "INSERT": [
-              "tenant_id",
-              "membership_id",
-              "configuration_revision",
-              "last_presented_at"
-            ],
-            "UPDATE": [
-              "configuration_revision",
-              "last_presented_at"
-            ]
+            "SELECT": ["tenant_id", "membership_id", "configuration_revision", "last_presented_at"],
+            "INSERT": ["tenant_id", "membership_id", "configuration_revision", "last_presented_at"],
+            "UPDATE": ["configuration_revision", "last_presented_at"]
           }
         },
         {
@@ -4091,9 +3740,7 @@
               "first_presented_at",
               "last_presented_at"
             ],
-            "UPDATE": [
-              "last_presented_at"
-            ]
+            "UPDATE": ["last_presented_at"]
           }
         },
         {
@@ -4112,20 +3759,8 @@
               "created_at",
               "updated_at"
             ],
-            "INSERT": [
-              "tenant_id",
-              "id",
-              "name",
-              "revision",
-              "graph"
-            ],
-            "UPDATE": [
-              "name",
-              "revision",
-              "graph",
-              "archived_at",
-              "updated_at"
-            ]
+            "INSERT": ["tenant_id", "id", "name", "revision", "graph"],
+            "UPDATE": ["name", "revision", "graph", "archived_at", "updated_at"]
           }
         },
         {
@@ -4134,21 +3769,8 @@
           "logicalOwner": "chat",
           "purpose": "chat-bot-runtime",
           "grants": {
-            "SELECT": [
-              "tenant_id",
-              "id",
-              "flow_id",
-              "revision",
-              "graph",
-              "created_at"
-            ],
-            "INSERT": [
-              "tenant_id",
-              "id",
-              "flow_id",
-              "revision",
-              "graph"
-            ]
+            "SELECT": ["tenant_id", "id", "flow_id", "revision", "graph", "created_at"],
+            "INSERT": ["tenant_id", "id", "flow_id", "revision", "graph"]
           }
         },
         {
@@ -4157,23 +3779,9 @@
           "logicalOwner": "chat",
           "purpose": "chat-bot-runtime",
           "grants": {
-            "SELECT": [
-              "tenant_id",
-              "connection_id",
-              "release_id",
-              "active",
-              "updated_at"
-            ],
-            "INSERT": [
-              "tenant_id",
-              "connection_id",
-              "release_id"
-            ],
-            "UPDATE": [
-              "release_id",
-              "active",
-              "updated_at"
-            ]
+            "SELECT": ["tenant_id", "connection_id", "release_id", "active", "updated_at"],
+            "INSERT": ["tenant_id", "connection_id", "release_id"],
+            "UPDATE": ["release_id", "active", "updated_at"]
           }
         },
         {
@@ -4193,19 +3801,8 @@
               "created_at",
               "updated_at"
             ],
-            "INSERT": [
-              "tenant_id",
-              "conversation_id",
-              "release_id",
-              "status"
-            ],
-            "UPDATE": [
-              "cursor",
-              "handoff_membership_id",
-              "status",
-              "revision",
-              "updated_at"
-            ]
+            "INSERT": ["tenant_id", "conversation_id", "release_id", "status"],
+            "UPDATE": ["cursor", "handoff_membership_id", "status", "revision", "updated_at"]
           }
         },
         {
@@ -4222,15 +3819,8 @@
               "created_at",
               "completed_at"
             ],
-            "INSERT": [
-              "tenant_id",
-              "message_id",
-              "conversation_id"
-            ],
-            "UPDATE": [
-              "status",
-              "completed_at"
-            ]
+            "INSERT": ["tenant_id", "message_id", "conversation_id"],
+            "UPDATE": ["status", "completed_at"]
           }
         },
         {
@@ -4239,14 +3829,7 @@
           "logicalOwner": "chat",
           "purpose": "chat-bot-runtime",
           "grants": {
-            "INSERT": [
-              "tenant_id",
-              "id",
-              "flow_id",
-              "actor_membership_id",
-              "action",
-              "revision"
-            ]
+            "INSERT": ["tenant_id", "id", "flow_id", "actor_membership_id", "action", "revision"]
           }
         },
         {
@@ -4255,22 +3838,9 @@
           "logicalOwner": "chat",
           "purpose": "personal-chat-workspace",
           "grants": {
-            "SELECT": [
-              "tenant_id",
-              "conversation_id",
-              "responded_at",
-              "confirmed_at"
-            ],
-            "INSERT": [
-              "tenant_id",
-              "conversation_id",
-              "responded_at",
-              "confirmed_at"
-            ],
-            "UPDATE": [
-              "responded_at",
-              "confirmed_at"
-            ]
+            "SELECT": ["tenant_id", "conversation_id", "responded_at", "confirmed_at"],
+            "INSERT": ["tenant_id", "conversation_id", "responded_at", "confirmed_at"],
+            "UPDATE": ["responded_at", "confirmed_at"]
           }
         },
         {
@@ -4279,25 +3849,9 @@
           "logicalOwner": "chat",
           "purpose": "personal-chat-workspace",
           "grants": {
-            "SELECT": [
-              "tenant_id",
-              "membership_id",
-              "revision",
-              "stages",
-              "updated_at"
-            ],
-            "INSERT": [
-              "tenant_id",
-              "membership_id",
-              "revision",
-              "stages",
-              "updated_at"
-            ],
-            "UPDATE": [
-              "revision",
-              "stages",
-              "updated_at"
-            ]
+            "SELECT": ["tenant_id", "membership_id", "revision", "stages", "updated_at"],
+            "INSERT": ["tenant_id", "membership_id", "revision", "stages", "updated_at"],
+            "UPDATE": ["revision", "stages", "updated_at"]
           }
         },
         {
@@ -4306,24 +3860,9 @@
           "logicalOwner": "chat",
           "purpose": "personal-chat-workspace",
           "grants": {
-            "SELECT": [
-              "tenant_id",
-              "membership_id",
-              "conversation_id",
-              "stage_id",
-              "updated_at"
-            ],
-            "INSERT": [
-              "tenant_id",
-              "membership_id",
-              "conversation_id",
-              "stage_id",
-              "updated_at"
-            ],
-            "UPDATE": [
-              "stage_id",
-              "updated_at"
-            ]
+            "SELECT": ["tenant_id", "membership_id", "conversation_id", "stage_id", "updated_at"],
+            "INSERT": ["tenant_id", "membership_id", "conversation_id", "stage_id", "updated_at"],
+            "UPDATE": ["stage_id", "updated_at"]
           }
         },
         {
@@ -4445,20 +3984,8 @@
           "logicalOwner": "chat",
           "purpose": "official-meta-messaging",
           "grants": {
-            "SELECT": [
-              "tenant_id",
-              "message_id",
-              "connection_id",
-              "request",
-              "created_at"
-            ],
-            "INSERT": [
-              "tenant_id",
-              "message_id",
-              "connection_id",
-              "request",
-              "created_at"
-            ]
+            "SELECT": ["tenant_id", "message_id", "connection_id", "request", "created_at"],
+            "INSERT": ["tenant_id", "message_id", "connection_id", "request", "created_at"]
           }
         },
         {
@@ -4502,7 +4029,12 @@
           {
             "signature": "public.apply_connection_migration(text,text,text,text)",
             "owner": "trixus_connection_migrator",
-            "bodyMd5": "be1ea20d67e37cce7a13a31db9fce854"
+            "bodyMd5": "95b4643de3114b6b23da96f0139d19ea"
+          },
+          {
+            "signature": "public.connection_migration_remaining(text,text,text)",
+            "owner": "trixus_connection_migrator",
+            "bodyMd5": "1b2da7795734479c2c754c8911b5f468"
           }
         ],
         "helpers": [
@@ -4519,7 +4051,7 @@
           {
             "signature": "trixus_connection_migration.state(text,text,text)",
             "owner": "trixus_connection_migrator",
-            "bodyMd5": "6bb277ecf1f5da34d1d1a200be34025c"
+            "bodyMd5": "46605fb8b61ec8e855c15de646ff99d2"
           }
         ]
       }
@@ -4527,7 +4059,7 @@
     "campaigns": {
       "schemaVersion": 1,
       "service": "campaigns",
-      "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -4675,36 +4207,18 @@
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "CampaignAttachment",
           "table": "campaign_attachments",
           "grants": {
-            "SELECT": [
-              "campaignId",
-              "tenantId",
-              "payload",
-              "snapshot"
-            ],
-            "INSERT": [
-              "campaignId",
-              "tenantId",
-              "payload",
-              "snapshot"
-            ],
-            "UPDATE": [
-              "campaignId",
-              "payload",
-              "snapshot"
-            ]
+            "SELECT": ["campaignId", "tenantId", "payload", "snapshot"],
+            "INSERT": ["campaignId", "tenantId", "payload", "snapshot"],
+            "UPDATE": ["campaignId", "payload", "snapshot"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "CampaignRecipient",
@@ -4781,9 +4295,7 @@
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "CatalogProduct",
@@ -4869,15 +4381,7 @@
           "model": "ContactCustomFieldValue",
           "table": "contact_custom_field_values",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "contactId",
-              "fieldId",
-              "value",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["id", "tenantId", "contactId", "fieldId", "value", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -4958,12 +4462,7 @@
           "model": "ContactTag",
           "table": "contact_tags",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "contactId",
-              "tagId",
-              "createdAt"
-            ]
+            "SELECT": ["tenantId", "contactId", "tagId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -5119,29 +4618,10 @@
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
         {
-          "model": "DepartmentConnection",
-          "table": "department_messaging_connections",
-          "grants": {
-            "SELECT": [
-              "tenantId",
-              "departmentId",
-              "connectionId",
-              "createdAt"
-            ]
-          },
-          "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
-        },
-        {
           "model": "DepartmentMembership",
           "table": "department_memberships",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "departmentId",
-              "membershipId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "tenantId", "departmentId", "membershipId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -5242,7 +4722,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
@@ -5285,7 +4766,8 @@
               "importGroupsStartDate",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "referenceFormatVersion"
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
@@ -5357,19 +4839,13 @@
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "Permission",
           "table": "permissions",
           "grants": {
-            "SELECT": [
-              "id",
-              "description",
-              "createdAt"
-            ]
+            "SELECT": ["id", "description", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -5403,14 +4879,7 @@
           "model": "PlanVersion",
           "table": "plan_versions",
           "grants": {
-            "SELECT": [
-              "id",
-              "planId",
-              "number",
-              "snapshot",
-              "actorUserId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "planId", "number", "snapshot", "actorUserId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -5418,13 +4887,7 @@
           "model": "PlatformSetting",
           "table": "platform_settings",
           "grants": {
-            "SELECT": [
-              "key",
-              "value",
-              "updatedByUserId",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["key", "value", "updatedByUserId", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -5432,23 +4895,9 @@
           "model": "ProcessorAggregateCursor",
           "table": "processor_aggregate_cursors",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ]
+            "SELECT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "INSERT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "UPDATE": ["subscriber", "aggregateKey", "sequence"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -5517,26 +4966,9 @@
           "model": "ProcessorInboxReceipt",
           "table": "processor_inbox_receipts",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ]
+            "SELECT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "INSERT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "UPDATE": ["subscriber", "eventId", "checksum", "appliedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -5638,10 +5070,7 @@
           "model": "RolePermission",
           "table": "role_permissions",
           "grants": {
-            "SELECT": [
-              "roleId",
-              "permissionId"
-            ]
+            "SELECT": ["roleId", "permissionId"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -5979,7 +5408,7 @@
     "evolution-ingress": {
       "schemaVersion": 1,
       "service": "evolution-ingress",
-      "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -6217,15 +5646,7 @@
           "model": "ContactCustomFieldValue",
           "table": "contact_custom_field_values",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "contactId",
-              "fieldId",
-              "value",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["id", "tenantId", "contactId", "fieldId", "value", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -6287,12 +5708,7 @@
           "model": "ContactTag",
           "table": "contact_tags",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "contactId",
-              "tagId",
-              "createdAt"
-            ]
+            "SELECT": ["tenantId", "contactId", "tagId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -6437,20 +5853,9 @@
           "model": "ConversationProtocolCounter",
           "table": "conversation_protocol_counters",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "lastNumber",
-              "updatedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "lastNumber",
-              "updatedAt"
-            ],
-            "UPDATE": [
-              "lastNumber",
-              "updatedAt"
-            ]
+            "SELECT": ["tenantId", "lastNumber", "updatedAt"],
+            "INSERT": ["tenantId", "lastNumber", "updatedAt"],
+            "UPDATE": ["lastNumber", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -6568,39 +5973,16 @@
               "createdAt",
               "updatedAt"
             ],
-            "UPDATE": [
-              "updatedAt"
-            ]
+            "UPDATE": ["updatedAt"]
           },
           "reason": "Reviewed existing transaction/row-lock or purge/revocation residual; UPDATE(updatedAt) also permits timestamp changes, not only row locks"
-        },
-        {
-          "model": "DepartmentConnection",
-          "table": "department_messaging_connections",
-          "grants": {
-            "SELECT": [
-              "tenantId",
-              "departmentId",
-              "connectionId",
-              "createdAt"
-            ]
-          },
-          "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
         {
           "model": "DepartmentMembership",
           "table": "department_memberships",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "departmentId",
-              "membershipId",
-              "createdAt"
-            ],
-            "UPDATE": [
-              "createdAt"
-            ]
+            "SELECT": ["id", "tenantId", "departmentId", "membershipId", "createdAt"],
+            "UPDATE": ["createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS Activity24: UPDATE only on technical timestamp permits PostgreSQL FOR SHARE; routing code does not mutate this table or authorization fields."
         },
@@ -6728,7 +6110,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ],
             "INSERT": [
               "id",
@@ -6779,7 +6162,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ],
             "UPDATE": [
               "conversationId",
@@ -6916,7 +6300,8 @@
               "importGroupsStartDate",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "referenceFormatVersion"
             ],
             "INSERT": [
               "serviceEnabled",
@@ -6952,7 +6337,8 @@
               "importGroupsStartDate",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "referenceFormatVersion"
             ],
             "UPDATE": [
               "serviceEnabled",
@@ -7008,7 +6394,8 @@
               "startedAt",
               "finishedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "isCurrent"
             ],
             "INSERT": [
               "id",
@@ -7024,7 +6411,8 @@
               "startedAt",
               "finishedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "isCurrent"
             ],
             "UPDATE": [
               "connectionId",
@@ -7037,7 +6425,8 @@
               "error",
               "startedAt",
               "finishedAt",
-              "updatedAt"
+              "updatedAt",
+              "isCurrent"
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
@@ -7129,11 +6518,7 @@
           "model": "Permission",
           "table": "permissions",
           "grants": {
-            "SELECT": [
-              "id",
-              "description",
-              "createdAt"
-            ]
+            "SELECT": ["id", "description", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -7167,14 +6552,7 @@
           "model": "PlanVersion",
           "table": "plan_versions",
           "grants": {
-            "SELECT": [
-              "id",
-              "planId",
-              "number",
-              "snapshot",
-              "actorUserId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "planId", "number", "snapshot", "actorUserId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -7182,13 +6560,7 @@
           "model": "PlatformSetting",
           "table": "platform_settings",
           "grants": {
-            "SELECT": [
-              "key",
-              "value",
-              "updatedByUserId",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["key", "value", "updatedByUserId", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -7196,23 +6568,9 @@
           "model": "ProcessorAggregateCursor",
           "table": "processor_aggregate_cursors",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ]
+            "SELECT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "INSERT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "UPDATE": ["subscriber", "aggregateKey", "sequence"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -7281,26 +6639,9 @@
           "model": "ProcessorInboxReceipt",
           "table": "processor_inbox_receipts",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ]
+            "SELECT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "INSERT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "UPDATE": ["subscriber", "eventId", "checksum", "appliedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -7395,9 +6736,7 @@
               "createdAt",
               "updatedAt"
             ],
-            "UPDATE": [
-              "updatedAt"
-            ]
+            "UPDATE": ["updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS Activity24: UPDATE only on technical timestamp permits PostgreSQL FOR SHARE; routing code does not mutate this table or authorization fields."
         },
@@ -7405,10 +6744,7 @@
           "model": "RolePermission",
           "table": "role_permissions",
           "grants": {
-            "SELECT": [
-              "roleId",
-              "permissionId"
-            ]
+            "SELECT": ["roleId", "permissionId"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -7506,9 +6842,7 @@
               "createdAt",
               "updatedAt"
             ],
-            "UPDATE": [
-              "updatedAt"
-            ]
+            "UPDATE": ["updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS Activity 24: timestamp-only capability for Tenant FOR SHARE before routing locks, matching Identity lock order."
         },
@@ -7527,9 +6861,7 @@
               "updatedAt",
               "last_access_at"
             ],
-            "UPDATE": [
-              "updatedAt"
-            ]
+            "UPDATE": ["updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS Activity24: UPDATE only on technical timestamp permits PostgreSQL FOR SHARE; routing code does not mutate this table or authorization fields."
         },
@@ -7694,9 +7026,7 @@
               "createdAt",
               "updatedAt"
             ],
-            "UPDATE": [
-              "updatedAt"
-            ]
+            "UPDATE": ["updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS Activity24: UPDATE only on technical timestamp permits PostgreSQL FOR SHARE; routing code does not mutate this table or authorization fields."
         },
@@ -7726,14 +7056,7 @@
           "model": "CustomerCustomFieldValue",
           "table": "customer_custom_field_values",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "customerId",
-              "fieldId",
-              "field_table",
-              "value"
-            ]
+            "SELECT": ["id", "tenantId", "customerId", "fieldId", "field_table", "value"]
           },
           "reason": "2026-11-13 reviewed customer template namespace reads only: tenant/customer/definition target and value for cliente.* resolution; no writes or unrelated metadata. Shared-primary capability, not tenant RLS. 2026-11-19: explicit read of the opaque row id required by Prisma nested relation hydration; no additional business fields or writes. Tenant scoping and application authorization remain mandatory."
         },
@@ -7750,10 +7073,7 @@
               "version",
               "updatedAt"
             ],
-            "UPDATE": [
-              "cursorMembershipId",
-              "updatedAt"
-            ]
+            "UPDATE": ["cursorMembershipId", "updatedAt"]
           },
           "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
         },
@@ -7761,12 +7081,7 @@
           "model": "DepartmentRoutingParticipant",
           "table": "department_routing_participants",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "departmentId",
-              "membershipId",
-              "position"
-            ]
+            "SELECT": ["tenantId", "departmentId", "membershipId", "position"]
           },
           "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
         },
@@ -7863,6 +7178,24 @@
             ]
           },
           "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
+        },
+        {
+          "model": "MessageExternalOrigin",
+          "table": "message_external_origins",
+          "grants": {
+            "SELECT": [
+              "tenantId",
+              "originId",
+              "currentConnectionId",
+              "providerType",
+              "externalReference",
+              "ownerPhoneNormalized",
+              "ownerExternalId",
+              "createdAt",
+              "updatedAt"
+            ]
+          },
+          "reason": "Resolve immutable provider identities after connection migration, scoped by tenant; no credential or cross-tenant grant."
         }
       ],
       "allowedTableDeletes": [],
@@ -7880,14 +7213,7 @@
           "logicalOwner": "chat",
           "purpose": "chat-bot-runtime",
           "grants": {
-            "SELECT": [
-              "tenant_id",
-              "id",
-              "flow_id",
-              "revision",
-              "graph",
-              "created_at"
-            ]
+            "SELECT": ["tenant_id", "id", "flow_id", "revision", "graph", "created_at"]
           }
         },
         {
@@ -7896,13 +7222,7 @@
           "logicalOwner": "chat",
           "purpose": "chat-bot-runtime",
           "grants": {
-            "SELECT": [
-              "tenant_id",
-              "connection_id",
-              "release_id",
-              "active",
-              "updated_at"
-            ]
+            "SELECT": ["tenant_id", "connection_id", "release_id", "active", "updated_at"]
           }
         },
         {
@@ -7922,19 +7242,8 @@
               "created_at",
               "updated_at"
             ],
-            "INSERT": [
-              "tenant_id",
-              "conversation_id",
-              "release_id",
-              "status"
-            ],
-            "UPDATE": [
-              "cursor",
-              "handoff_membership_id",
-              "status",
-              "revision",
-              "updated_at"
-            ]
+            "INSERT": ["tenant_id", "conversation_id", "release_id", "status"],
+            "UPDATE": ["cursor", "handoff_membership_id", "status", "revision", "updated_at"]
           }
         },
         {
@@ -7951,15 +7260,8 @@
               "created_at",
               "completed_at"
             ],
-            "INSERT": [
-              "tenant_id",
-              "message_id",
-              "conversation_id"
-            ],
-            "UPDATE": [
-              "status",
-              "completed_at"
-            ]
+            "INSERT": ["tenant_id", "message_id", "conversation_id"],
+            "UPDATE": ["status", "completed_at"]
           }
         },
         {
@@ -8004,7 +7306,7 @@
     "chat-outbound": {
       "schemaVersion": 1,
       "service": "chat-outbound",
-      "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -8191,15 +7493,7 @@
           "model": "ContactCustomFieldValue",
           "table": "contact_custom_field_values",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "contactId",
-              "fieldId",
-              "value",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["id", "tenantId", "contactId", "fieldId", "value", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -8261,12 +7555,7 @@
           "model": "ContactTag",
           "table": "contact_tags",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "contactId",
-              "tagId",
-              "createdAt"
-            ]
+            "SELECT": ["tenantId", "contactId", "tagId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -8473,29 +7762,10 @@
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
         {
-          "model": "DepartmentConnection",
-          "table": "department_messaging_connections",
-          "grants": {
-            "SELECT": [
-              "tenantId",
-              "departmentId",
-              "connectionId",
-              "createdAt"
-            ]
-          },
-          "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
-        },
-        {
           "model": "DepartmentMembership",
           "table": "department_memberships",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "departmentId",
-              "membershipId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "tenantId", "departmentId", "membershipId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -8596,7 +7866,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ],
             "INSERT": [
               "id",
@@ -8647,7 +7918,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ],
             "UPDATE": [
               "conversationId",
@@ -8738,7 +8010,8 @@
               "importGroupsStartDate",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "referenceFormatVersion"
             ],
             "INSERT": [
               "serviceEnabled",
@@ -8774,7 +8047,8 @@
               "importGroupsStartDate",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "referenceFormatVersion"
             ],
             "UPDATE": [
               "serviceEnabled",
@@ -8884,11 +8158,7 @@
           "model": "Permission",
           "table": "permissions",
           "grants": {
-            "SELECT": [
-              "id",
-              "description",
-              "createdAt"
-            ]
+            "SELECT": ["id", "description", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -8922,14 +8192,7 @@
           "model": "PlanVersion",
           "table": "plan_versions",
           "grants": {
-            "SELECT": [
-              "id",
-              "planId",
-              "number",
-              "snapshot",
-              "actorUserId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "planId", "number", "snapshot", "actorUserId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -8937,13 +8200,7 @@
           "model": "PlatformSetting",
           "table": "platform_settings",
           "grants": {
-            "SELECT": [
-              "key",
-              "value",
-              "updatedByUserId",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["key", "value", "updatedByUserId", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -8951,23 +8208,9 @@
           "model": "ProcessorAggregateCursor",
           "table": "processor_aggregate_cursors",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ]
+            "SELECT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "INSERT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "UPDATE": ["subscriber", "aggregateKey", "sequence"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -9036,26 +8279,9 @@
           "model": "ProcessorInboxReceipt",
           "table": "processor_inbox_receipts",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ]
+            "SELECT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "INSERT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "UPDATE": ["subscriber", "eventId", "checksum", "appliedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -9150,9 +8376,7 @@
               "createdAt",
               "updatedAt"
             ],
-            "UPDATE": [
-              "updatedAt"
-            ]
+            "UPDATE": ["updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS Activity 24: timestamp-only UPDATE capability required by PostgreSQL FOR SHARE admission locks; no identity or permission fields writable."
         },
@@ -9160,10 +8384,7 @@
           "model": "RolePermission",
           "table": "role_permissions",
           "grants": {
-            "SELECT": [
-              "roleId",
-              "permissionId"
-            ]
+            "SELECT": ["roleId", "permissionId"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -9261,9 +8482,7 @@
               "createdAt",
               "updatedAt"
             ],
-            "UPDATE": [
-              "updatedAt"
-            ]
+            "UPDATE": ["updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS Activity 24: timestamp-only UPDATE capability required by PostgreSQL FOR SHARE admission locks; no identity or permission fields writable."
         },
@@ -9282,9 +8501,7 @@
               "updatedAt",
               "last_access_at"
             ],
-            "UPDATE": [
-              "updatedAt"
-            ]
+            "UPDATE": ["updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS Activity 24: timestamp-only UPDATE capability required by PostgreSQL FOR SHARE admission locks; no identity or permission fields writable."
         },
@@ -9449,9 +8666,7 @@
               "createdAt",
               "updatedAt"
             ],
-            "UPDATE": [
-              "updatedAt"
-            ]
+            "UPDATE": ["updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS Activity 24: timestamp-only UPDATE capability required by PostgreSQL FOR SHARE admission locks; no identity or permission fields writable."
         },
@@ -9510,6 +8725,24 @@
             ]
           },
           "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
+        },
+        {
+          "model": "MessageExternalOrigin",
+          "table": "message_external_origins",
+          "grants": {
+            "SELECT": [
+              "tenantId",
+              "originId",
+              "currentConnectionId",
+              "providerType",
+              "externalReference",
+              "ownerPhoneNormalized",
+              "ownerExternalId",
+              "createdAt",
+              "updatedAt"
+            ]
+          },
+          "reason": "Resolve immutable provider identities after connection migration, scoped by tenant; no credential or cross-tenant grant."
         }
       ],
       "allowedTableDeletes": [],
@@ -9527,14 +8760,7 @@
           "logicalOwner": "chat",
           "purpose": "chat-bot-runtime",
           "grants": {
-            "SELECT": [
-              "tenant_id",
-              "id",
-              "flow_id",
-              "revision",
-              "graph",
-              "created_at"
-            ]
+            "SELECT": ["tenant_id", "id", "flow_id", "revision", "graph", "created_at"]
           }
         },
         {
@@ -9543,13 +8769,7 @@
           "logicalOwner": "chat",
           "purpose": "chat-bot-runtime",
           "grants": {
-            "SELECT": [
-              "tenant_id",
-              "connection_id",
-              "release_id",
-              "active",
-              "updated_at"
-            ]
+            "SELECT": ["tenant_id", "connection_id", "release_id", "active", "updated_at"]
           }
         },
         {
@@ -9614,13 +8834,7 @@
           "logicalOwner": "chat",
           "purpose": "official-meta-messaging",
           "grants": {
-            "SELECT": [
-              "tenant_id",
-              "message_id",
-              "connection_id",
-              "request",
-              "created_at"
-            ]
+            "SELECT": ["tenant_id", "message_id", "connection_id", "request", "created_at"]
           }
         }
       ]
@@ -9628,7 +8842,7 @@
     "chat-maintenance": {
       "schemaVersion": 1,
       "service": "chat-maintenance",
-      "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -9866,15 +9080,7 @@
           "model": "ContactCustomFieldValue",
           "table": "contact_custom_field_values",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "contactId",
-              "fieldId",
-              "value",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["id", "tenantId", "contactId", "fieldId", "value", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -9936,12 +9142,7 @@
           "model": "ContactTag",
           "table": "contact_tags",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "contactId",
-              "tagId",
-              "createdAt"
-            ]
+            "SELECT": ["tenantId", "contactId", "tagId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -10086,20 +9287,9 @@
           "model": "ConversationProtocolCounter",
           "table": "conversation_protocol_counters",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "lastNumber",
-              "updatedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "lastNumber",
-              "updatedAt"
-            ],
-            "UPDATE": [
-              "lastNumber",
-              "updatedAt"
-            ]
+            "SELECT": ["tenantId", "lastNumber", "updatedAt"],
+            "INSERT": ["tenantId", "lastNumber", "updatedAt"],
+            "UPDATE": ["lastNumber", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -10217,36 +9407,15 @@
               "createdAt",
               "updatedAt"
             ],
-            "UPDATE": [
-              "updatedAt"
-            ]
+            "UPDATE": ["updatedAt"]
           },
           "reason": "Reviewed existing transaction/row-lock or purge/revocation residual; UPDATE(updatedAt) also permits timestamp changes, not only row locks"
-        },
-        {
-          "model": "DepartmentConnection",
-          "table": "department_messaging_connections",
-          "grants": {
-            "SELECT": [
-              "tenantId",
-              "departmentId",
-              "connectionId",
-              "createdAt"
-            ]
-          },
-          "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
         {
           "model": "DepartmentMembership",
           "table": "department_memberships",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "departmentId",
-              "membershipId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "tenantId", "departmentId", "membershipId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -10374,7 +9543,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ],
             "INSERT": [
               "id",
@@ -10425,7 +9595,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ],
             "UPDATE": [
               "conversationId",
@@ -10562,7 +9733,8 @@
               "importGroupsStartDate",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "referenceFormatVersion"
             ],
             "INSERT": [
               "serviceEnabled",
@@ -10598,7 +9770,8 @@
               "importGroupsStartDate",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "referenceFormatVersion"
             ],
             "UPDATE": [
               "serviceEnabled",
@@ -10654,7 +9827,8 @@
               "startedAt",
               "finishedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "isCurrent"
             ],
             "INSERT": [
               "id",
@@ -10670,7 +9844,8 @@
               "startedAt",
               "finishedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "isCurrent"
             ],
             "UPDATE": [
               "connectionId",
@@ -10683,7 +9858,8 @@
               "error",
               "startedAt",
               "finishedAt",
-              "updatedAt"
+              "updatedAt",
+              "isCurrent"
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
@@ -10775,11 +9951,7 @@
           "model": "Permission",
           "table": "permissions",
           "grants": {
-            "SELECT": [
-              "id",
-              "description",
-              "createdAt"
-            ]
+            "SELECT": ["id", "description", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -10813,14 +9985,7 @@
           "model": "PlanVersion",
           "table": "plan_versions",
           "grants": {
-            "SELECT": [
-              "id",
-              "planId",
-              "number",
-              "snapshot",
-              "actorUserId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "planId", "number", "snapshot", "actorUserId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -10828,13 +9993,7 @@
           "model": "PlatformSetting",
           "table": "platform_settings",
           "grants": {
-            "SELECT": [
-              "key",
-              "value",
-              "updatedByUserId",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["key", "value", "updatedByUserId", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -10842,23 +10001,9 @@
           "model": "ProcessorAggregateCursor",
           "table": "processor_aggregate_cursors",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ]
+            "SELECT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "INSERT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "UPDATE": ["subscriber", "aggregateKey", "sequence"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -10927,26 +10072,9 @@
           "model": "ProcessorInboxReceipt",
           "table": "processor_inbox_receipts",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ]
+            "SELECT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "INSERT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "UPDATE": ["subscriber", "eventId", "checksum", "appliedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -11048,10 +10176,7 @@
           "model": "RolePermission",
           "table": "role_permissions",
           "grants": {
-            "SELECT": [
-              "roleId",
-              "permissionId"
-            ]
+            "SELECT": ["roleId", "permissionId"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -11370,6 +10495,24 @@
             ]
           },
           "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
+        },
+        {
+          "model": "MessageExternalOrigin",
+          "table": "message_external_origins",
+          "grants": {
+            "SELECT": [
+              "tenantId",
+              "originId",
+              "currentConnectionId",
+              "providerType",
+              "externalReference",
+              "ownerPhoneNormalized",
+              "ownerExternalId",
+              "createdAt",
+              "updatedAt"
+            ]
+          },
+          "reason": "Resolve immutable provider identities after connection migration, scoped by tenant; no credential or cross-tenant grant."
         }
       ],
       "allowedTableDeletes": [],
@@ -11384,7 +10527,7 @@
     "realtime": {
       "schemaVersion": 1,
       "service": "realtime",
-      "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -11571,15 +10714,7 @@
           "model": "ContactCustomFieldValue",
           "table": "contact_custom_field_values",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "contactId",
-              "fieldId",
-              "value",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["id", "tenantId", "contactId", "fieldId", "value", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -11641,12 +10776,7 @@
           "model": "ContactTag",
           "table": "contact_tags",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "contactId",
-              "tagId",
-              "createdAt"
-            ]
+            "SELECT": ["tenantId", "contactId", "tagId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -11802,29 +10932,10 @@
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
         {
-          "model": "DepartmentConnection",
-          "table": "department_messaging_connections",
-          "grants": {
-            "SELECT": [
-              "tenantId",
-              "departmentId",
-              "connectionId",
-              "createdAt"
-            ]
-          },
-          "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
-        },
-        {
           "model": "DepartmentMembership",
           "table": "department_memberships",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "departmentId",
-              "membershipId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "tenantId", "departmentId", "membershipId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -11925,7 +11036,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
@@ -11968,7 +11080,8 @@
               "importGroupsStartDate",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "referenceFormatVersion"
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
@@ -12020,11 +11133,7 @@
           "model": "Permission",
           "table": "permissions",
           "grants": {
-            "SELECT": [
-              "id",
-              "description",
-              "createdAt"
-            ]
+            "SELECT": ["id", "description", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -12058,14 +11167,7 @@
           "model": "PlanVersion",
           "table": "plan_versions",
           "grants": {
-            "SELECT": [
-              "id",
-              "planId",
-              "number",
-              "snapshot",
-              "actorUserId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "planId", "number", "snapshot", "actorUserId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -12073,13 +11175,7 @@
           "model": "PlatformSetting",
           "table": "platform_settings",
           "grants": {
-            "SELECT": [
-              "key",
-              "value",
-              "updatedByUserId",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["key", "value", "updatedByUserId", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -12181,10 +11277,7 @@
           "model": "RolePermission",
           "table": "role_permissions",
           "grants": {
-            "SELECT": [
-              "roleId",
-              "permissionId"
-            ]
+            "SELECT": ["roleId", "permissionId"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -12517,7 +11610,7 @@
     "realtime-processor": {
       "schemaVersion": 1,
       "service": "realtime-processor",
-      "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -12572,23 +11665,9 @@
           "model": "ProcessorAggregateCursor",
           "table": "processor_aggregate_cursors",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ]
+            "SELECT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "INSERT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "UPDATE": ["subscriber", "aggregateKey", "sequence"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -12657,26 +11736,9 @@
           "model": "ProcessorInboxReceipt",
           "table": "processor_inbox_receipts",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ]
+            "SELECT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "INSERT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "UPDATE": ["subscriber", "eventId", "checksum", "appliedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -12724,7 +11786,7 @@
     "campaigns-processor": {
       "schemaVersion": 1,
       "service": "campaigns-processor",
-      "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -12877,23 +11939,9 @@
           "model": "CampaignAttachment",
           "table": "campaign_attachments",
           "grants": {
-            "SELECT": [
-              "campaignId",
-              "tenantId",
-              "payload",
-              "snapshot"
-            ],
-            "INSERT": [
-              "campaignId",
-              "tenantId",
-              "payload",
-              "snapshot"
-            ],
-            "UPDATE": [
-              "campaignId",
-              "payload",
-              "snapshot"
-            ]
+            "SELECT": ["campaignId", "tenantId", "payload", "snapshot"],
+            "INSERT": ["campaignId", "tenantId", "payload", "snapshot"],
+            "UPDATE": ["campaignId", "payload", "snapshot"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -13057,15 +12105,7 @@
           "model": "ContactCustomFieldValue",
           "table": "contact_custom_field_values",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "contactId",
-              "fieldId",
-              "value",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["id", "tenantId", "contactId", "fieldId", "value", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -13127,12 +12167,7 @@
           "model": "ContactTag",
           "table": "contact_tags",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "contactId",
-              "tagId",
-              "createdAt"
-            ]
+            "SELECT": ["tenantId", "contactId", "tagId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -13225,11 +12260,7 @@
           "model": "ConversationProtocolCounter",
           "table": "conversation_protocol_counters",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "lastNumber",
-              "updatedAt"
-            ]
+            "SELECT": ["tenantId", "lastNumber", "updatedAt"]
           },
           "reason": "Message participants never number conversations; no counter write is used by this processor."
         },
@@ -13351,29 +12382,10 @@
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
         {
-          "model": "DepartmentConnection",
-          "table": "department_messaging_connections",
-          "grants": {
-            "SELECT": [
-              "tenantId",
-              "departmentId",
-              "connectionId",
-              "createdAt"
-            ]
-          },
-          "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
-        },
-        {
           "model": "DepartmentMembership",
           "table": "department_memberships",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "departmentId",
-              "membershipId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "tenantId", "departmentId", "membershipId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -13474,7 +12486,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ],
             "INSERT": [
               "id",
@@ -13525,7 +12538,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ],
             "UPDATE": [
               "conversationId",
@@ -13616,7 +12630,8 @@
               "importGroupsStartDate",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "referenceFormatVersion"
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
@@ -13693,11 +12708,7 @@
           "model": "Permission",
           "table": "permissions",
           "grants": {
-            "SELECT": [
-              "id",
-              "description",
-              "createdAt"
-            ]
+            "SELECT": ["id", "description", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -13731,14 +12742,7 @@
           "model": "PlanVersion",
           "table": "plan_versions",
           "grants": {
-            "SELECT": [
-              "id",
-              "planId",
-              "number",
-              "snapshot",
-              "actorUserId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "planId", "number", "snapshot", "actorUserId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -13746,13 +12750,7 @@
           "model": "PlatformSetting",
           "table": "platform_settings",
           "grants": {
-            "SELECT": [
-              "key",
-              "value",
-              "updatedByUserId",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["key", "value", "updatedByUserId", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -13760,23 +12758,9 @@
           "model": "ProcessorAggregateCursor",
           "table": "processor_aggregate_cursors",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ]
+            "SELECT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "INSERT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "UPDATE": ["subscriber", "aggregateKey", "sequence"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -13845,26 +12829,9 @@
           "model": "ProcessorInboxReceipt",
           "table": "processor_inbox_receipts",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ]
+            "SELECT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "INSERT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "UPDATE": ["subscriber", "eventId", "checksum", "appliedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -13966,10 +12933,7 @@
           "model": "RolePermission",
           "table": "role_permissions",
           "grants": {
-            "SELECT": [
-              "roleId",
-              "permissionId"
-            ]
+            "SELECT": ["roleId", "permissionId"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -14302,7 +13266,7 @@
     "chat-schedules": {
       "schemaVersion": 1,
       "service": "chat-schedules",
-      "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -14489,15 +13453,7 @@
           "model": "ContactCustomFieldValue",
           "table": "contact_custom_field_values",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "contactId",
-              "fieldId",
-              "value",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["id", "tenantId", "contactId", "fieldId", "value", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -14559,12 +13515,7 @@
           "model": "ContactTag",
           "table": "contact_tags",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "contactId",
-              "tagId",
-              "createdAt"
-            ]
+            "SELECT": ["tenantId", "contactId", "tagId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -14657,20 +13608,9 @@
           "model": "ConversationProtocolCounter",
           "table": "conversation_protocol_counters",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "lastNumber",
-              "updatedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "lastNumber",
-              "updatedAt"
-            ],
-            "UPDATE": [
-              "lastNumber",
-              "updatedAt"
-            ]
+            "SELECT": ["tenantId", "lastNumber", "updatedAt"],
+            "INSERT": ["tenantId", "lastNumber", "updatedAt"],
+            "UPDATE": ["lastNumber", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -14792,29 +13732,10 @@
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
         {
-          "model": "DepartmentConnection",
-          "table": "department_messaging_connections",
-          "grants": {
-            "SELECT": [
-              "tenantId",
-              "departmentId",
-              "connectionId",
-              "createdAt"
-            ]
-          },
-          "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
-        },
-        {
           "model": "DepartmentMembership",
           "table": "department_memberships",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "departmentId",
-              "membershipId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "tenantId", "departmentId", "membershipId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -14915,7 +13836,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ],
             "INSERT": [
               "id",
@@ -14966,7 +13888,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ],
             "UPDATE": [
               "conversationId",
@@ -15057,11 +13980,10 @@
               "importGroupsStartDate",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "referenceFormatVersion"
             ],
-            "UPDATE": [
-              "updatedAt"
-            ]
+            "UPDATE": ["updatedAt"]
           },
           "reason": "Reviewed existing transaction/row-lock or purge/revocation residual; UPDATE(updatedAt) also permits timestamp changes, not only row locks"
         },
@@ -15137,11 +14059,7 @@
           "model": "Permission",
           "table": "permissions",
           "grants": {
-            "SELECT": [
-              "id",
-              "description",
-              "createdAt"
-            ]
+            "SELECT": ["id", "description", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -15175,14 +14093,7 @@
           "model": "PlanVersion",
           "table": "plan_versions",
           "grants": {
-            "SELECT": [
-              "id",
-              "planId",
-              "number",
-              "snapshot",
-              "actorUserId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "planId", "number", "snapshot", "actorUserId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -15190,13 +14101,7 @@
           "model": "PlatformSetting",
           "table": "platform_settings",
           "grants": {
-            "SELECT": [
-              "key",
-              "value",
-              "updatedByUserId",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["key", "value", "updatedByUserId", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -15204,23 +14109,9 @@
           "model": "ProcessorAggregateCursor",
           "table": "processor_aggregate_cursors",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ]
+            "SELECT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "INSERT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "UPDATE": ["subscriber", "aggregateKey", "sequence"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -15289,26 +14180,9 @@
           "model": "ProcessorInboxReceipt",
           "table": "processor_inbox_receipts",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ]
+            "SELECT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "INSERT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "UPDATE": ["subscriber", "eventId", "checksum", "appliedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -15410,10 +14284,7 @@
           "model": "RolePermission",
           "table": "role_permissions",
           "grants": {
-            "SELECT": [
-              "roleId",
-              "permissionId"
-            ]
+            "SELECT": ["roleId", "permissionId"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -15755,14 +14626,7 @@
           "model": "CustomerCustomFieldValue",
           "table": "customer_custom_field_values",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "customerId",
-              "fieldId",
-              "field_table",
-              "value"
-            ]
+            "SELECT": ["id", "tenantId", "customerId", "fieldId", "field_table", "value"]
           },
           "reason": "2026-11-13 reviewed customer template namespace reads only: tenant/customer/definition target and value for cliente.* resolution; no writes or unrelated metadata. Shared-primary capability, not tenant RLS. 2026-11-19: explicit read of the opaque row id required by Prisma nested relation hydration; no additional business fields or writes. Tenant scoping and application authorization remain mandatory."
         },
@@ -15796,7 +14660,7 @@
     "chat-inactivity": {
       "schemaVersion": 1,
       "service": "chat-inactivity",
-      "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -15983,15 +14847,7 @@
           "model": "ContactCustomFieldValue",
           "table": "contact_custom_field_values",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "contactId",
-              "fieldId",
-              "value",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["id", "tenantId", "contactId", "fieldId", "value", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -16053,12 +14909,7 @@
           "model": "ContactTag",
           "table": "contact_tags",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "contactId",
-              "tagId",
-              "createdAt"
-            ]
+            "SELECT": ["tenantId", "contactId", "tagId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -16265,29 +15116,10 @@
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
         {
-          "model": "DepartmentConnection",
-          "table": "department_messaging_connections",
-          "grants": {
-            "SELECT": [
-              "tenantId",
-              "departmentId",
-              "connectionId",
-              "createdAt"
-            ]
-          },
-          "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
-        },
-        {
           "model": "DepartmentMembership",
           "table": "department_memberships",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "departmentId",
-              "membershipId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "tenantId", "departmentId", "membershipId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -16388,7 +15220,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ],
             "INSERT": [
               "id",
@@ -16439,7 +15272,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ],
             "UPDATE": [
               "conversationId",
@@ -16530,7 +15364,8 @@
               "importGroupsStartDate",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "referenceFormatVersion"
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
@@ -16607,11 +15442,7 @@
           "model": "Permission",
           "table": "permissions",
           "grants": {
-            "SELECT": [
-              "id",
-              "description",
-              "createdAt"
-            ]
+            "SELECT": ["id", "description", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -16645,14 +15476,7 @@
           "model": "PlanVersion",
           "table": "plan_versions",
           "grants": {
-            "SELECT": [
-              "id",
-              "planId",
-              "number",
-              "snapshot",
-              "actorUserId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "planId", "number", "snapshot", "actorUserId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -16660,13 +15484,7 @@
           "model": "PlatformSetting",
           "table": "platform_settings",
           "grants": {
-            "SELECT": [
-              "key",
-              "value",
-              "updatedByUserId",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["key", "value", "updatedByUserId", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -16674,23 +15492,9 @@
           "model": "ProcessorAggregateCursor",
           "table": "processor_aggregate_cursors",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ]
+            "SELECT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "INSERT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "UPDATE": ["subscriber", "aggregateKey", "sequence"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -16759,26 +15563,9 @@
           "model": "ProcessorInboxReceipt",
           "table": "processor_inbox_receipts",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ]
+            "SELECT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "INSERT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "UPDATE": ["subscriber", "eventId", "checksum", "appliedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -16880,10 +15667,7 @@
           "model": "RolePermission",
           "table": "role_permissions",
           "grants": {
-            "SELECT": [
-              "roleId",
-              "permissionId"
-            ]
+            "SELECT": ["roleId", "permissionId"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -17216,7 +16000,7 @@
     "evolution-maintenance": {
       "schemaVersion": 1,
       "service": "evolution-maintenance",
-      "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -17403,15 +16187,7 @@
           "model": "ContactCustomFieldValue",
           "table": "contact_custom_field_values",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "contactId",
-              "fieldId",
-              "value",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["id", "tenantId", "contactId", "fieldId", "value", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -17473,12 +16249,7 @@
           "model": "ContactTag",
           "table": "contact_tags",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "contactId",
-              "tagId",
-              "createdAt"
-            ]
+            "SELECT": ["tenantId", "contactId", "tagId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -17634,29 +16405,10 @@
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
         {
-          "model": "DepartmentConnection",
-          "table": "department_messaging_connections",
-          "grants": {
-            "SELECT": [
-              "tenantId",
-              "departmentId",
-              "connectionId",
-              "createdAt"
-            ]
-          },
-          "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
-        },
-        {
           "model": "DepartmentMembership",
           "table": "department_memberships",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "departmentId",
-              "membershipId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "tenantId", "departmentId", "membershipId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -17757,7 +16509,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
@@ -17800,7 +16553,8 @@
               "importGroupsStartDate",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "referenceFormatVersion"
             ],
             "INSERT": [
               "serviceEnabled",
@@ -17836,7 +16590,8 @@
               "importGroupsStartDate",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "referenceFormatVersion"
             ],
             "UPDATE": [
               "serviceEnabled",
@@ -17892,7 +16647,8 @@
               "startedAt",
               "finishedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "isCurrent"
             ],
             "INSERT": [
               "id",
@@ -17908,7 +16664,8 @@
               "startedAt",
               "finishedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "isCurrent"
             ],
             "UPDATE": [
               "connectionId",
@@ -17921,7 +16678,8 @@
               "error",
               "startedAt",
               "finishedAt",
-              "updatedAt"
+              "updatedAt",
+              "isCurrent"
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
@@ -17998,11 +16756,7 @@
           "model": "Permission",
           "table": "permissions",
           "grants": {
-            "SELECT": [
-              "id",
-              "description",
-              "createdAt"
-            ]
+            "SELECT": ["id", "description", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -18036,14 +16790,7 @@
           "model": "PlanVersion",
           "table": "plan_versions",
           "grants": {
-            "SELECT": [
-              "id",
-              "planId",
-              "number",
-              "snapshot",
-              "actorUserId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "planId", "number", "snapshot", "actorUserId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -18051,13 +16798,7 @@
           "model": "PlatformSetting",
           "table": "platform_settings",
           "grants": {
-            "SELECT": [
-              "key",
-              "value",
-              "updatedByUserId",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["key", "value", "updatedByUserId", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -18065,23 +16806,9 @@
           "model": "ProcessorAggregateCursor",
           "table": "processor_aggregate_cursors",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ]
+            "SELECT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "INSERT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "UPDATE": ["subscriber", "aggregateKey", "sequence"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -18150,26 +16877,9 @@
           "model": "ProcessorInboxReceipt",
           "table": "processor_inbox_receipts",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ]
+            "SELECT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "INSERT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "UPDATE": ["subscriber", "eventId", "checksum", "appliedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -18271,10 +16981,7 @@
           "model": "RolePermission",
           "table": "role_permissions",
           "grants": {
-            "SELECT": [
-              "roleId",
-              "permissionId"
-            ]
+            "SELECT": ["roleId", "permissionId"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -18578,6 +17285,24 @@
             ]
           },
           "reason": "Canonical Customer owns common registration; profile stores only protected commercial recipient/lifecycle and explicit identity. No duplicated name/document/address projection."
+        },
+        {
+          "model": "MessageExternalOrigin",
+          "table": "message_external_origins",
+          "grants": {
+            "SELECT": [
+              "tenantId",
+              "originId",
+              "currentConnectionId",
+              "providerType",
+              "externalReference",
+              "ownerPhoneNormalized",
+              "ownerExternalId",
+              "createdAt",
+              "updatedAt"
+            ]
+          },
+          "reason": "Resolve immutable provider identities after connection migration, scoped by tenant; no credential or cross-tenant grant."
         }
       ],
       "allowedTableDeletes": [],
@@ -18592,7 +17317,7 @@
     "directory-events": {
       "schemaVersion": 1,
       "service": "directory-events",
-      "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -18672,7 +17397,7 @@
     "login-metrics-processor": {
       "schemaVersion": 1,
       "service": "login-metrics-processor",
-      "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -18746,52 +17471,20 @@
           "model": "LoginMetricNonce",
           "table": "login_metric_nonces",
           "grants": {
-            "SELECT": [
-              "source_id",
-              "nonce",
-              "expires_at"
-            ],
-            "INSERT": [
-              "source_id",
-              "nonce",
-              "expires_at"
-            ],
-            "UPDATE": [
-              "source_id",
-              "nonce",
-              "expires_at"
-            ]
+            "SELECT": ["source_id", "nonce", "expires_at"],
+            "INSERT": ["source_id", "nonce", "expires_at"],
+            "UPDATE": ["source_id", "nonce", "expires_at"]
           },
           "reason": "Existing global expiry cleanup of signed-request nonces; DELETE is an explicit residual authority",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "LoginMetricSourceState",
           "table": "login_metric_source_states",
           "grants": {
-            "SELECT": [
-              "source_id",
-              "environment",
-              "last_contact_at",
-              "observed_at",
-              "pending"
-            ],
-            "INSERT": [
-              "source_id",
-              "environment",
-              "last_contact_at",
-              "observed_at",
-              "pending"
-            ],
-            "UPDATE": [
-              "source_id",
-              "environment",
-              "last_contact_at",
-              "observed_at",
-              "pending"
-            ]
+            "SELECT": ["source_id", "environment", "last_contact_at", "observed_at", "pending"],
+            "INSERT": ["source_id", "environment", "last_contact_at", "observed_at", "pending"],
+            "UPDATE": ["source_id", "environment", "last_contact_at", "observed_at", "pending"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -18861,17 +17554,12 @@
           "model": "Tenant",
           "table": "tenants",
           "grants": {
-            "SELECT": [
-              "id",
-              "name"
-            ]
+            "SELECT": ["id", "name"]
           },
           "reason": "Existing canonical tenant discovery for signed login metrics; no tenant secrets or write authority"
         }
       ],
-      "allowedTableDeletes": [
-        "login_metric_nonces"
-      ],
+      "allowedTableDeletes": ["login_metric_nonces"],
       "residuals": [
         "PII and shared authorization/policy reads are real capabilities",
         "Shared outbox and operational receipts may contain domain payloads",
@@ -18883,7 +17571,7 @@
     "login-metrics-collector": {
       "schemaVersion": 1,
       "service": "login-metrics-collector",
-      "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -18957,52 +17645,20 @@
           "model": "LoginMetricNonce",
           "table": "login_metric_nonces",
           "grants": {
-            "SELECT": [
-              "source_id",
-              "nonce",
-              "expires_at"
-            ],
-            "INSERT": [
-              "source_id",
-              "nonce",
-              "expires_at"
-            ],
-            "UPDATE": [
-              "source_id",
-              "nonce",
-              "expires_at"
-            ]
+            "SELECT": ["source_id", "nonce", "expires_at"],
+            "INSERT": ["source_id", "nonce", "expires_at"],
+            "UPDATE": ["source_id", "nonce", "expires_at"]
           },
           "reason": "Existing global expiry cleanup of signed-request nonces; DELETE is an explicit residual authority",
-          "tableGrants": [
-            "DELETE"
-          ]
+          "tableGrants": ["DELETE"]
         },
         {
           "model": "LoginMetricSourceState",
           "table": "login_metric_source_states",
           "grants": {
-            "SELECT": [
-              "source_id",
-              "environment",
-              "last_contact_at",
-              "observed_at",
-              "pending"
-            ],
-            "INSERT": [
-              "source_id",
-              "environment",
-              "last_contact_at",
-              "observed_at",
-              "pending"
-            ],
-            "UPDATE": [
-              "source_id",
-              "environment",
-              "last_contact_at",
-              "observed_at",
-              "pending"
-            ]
+            "SELECT": ["source_id", "environment", "last_contact_at", "observed_at", "pending"],
+            "INSERT": ["source_id", "environment", "last_contact_at", "observed_at", "pending"],
+            "UPDATE": ["source_id", "environment", "last_contact_at", "observed_at", "pending"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -19026,17 +17682,12 @@
           "model": "Tenant",
           "table": "tenants",
           "grants": {
-            "SELECT": [
-              "id",
-              "name"
-            ]
+            "SELECT": ["id", "name"]
           },
           "reason": "Existing canonical tenant discovery for signed login metrics; no tenant secrets or write authority"
         }
       ],
-      "allowedTableDeletes": [
-        "login_metric_nonces"
-      ],
+      "allowedTableDeletes": ["login_metric_nonces"],
       "residuals": [
         "PII and shared authorization/policy reads are real capabilities",
         "Shared outbox and operational receipts may contain domain payloads",
@@ -19048,7 +17699,7 @@
     "tasks-processor": {
       "schemaVersion": 1,
       "service": "tasks-processor",
-      "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -19235,15 +17886,7 @@
           "model": "ContactCustomFieldValue",
           "table": "contact_custom_field_values",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "contactId",
-              "fieldId",
-              "value",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["id", "tenantId", "contactId", "fieldId", "value", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -19305,12 +17948,7 @@
           "model": "ContactTag",
           "table": "contact_tags",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "contactId",
-              "tagId",
-              "createdAt"
-            ]
+            "SELECT": ["tenantId", "contactId", "tagId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -19403,11 +18041,7 @@
           "model": "ConversationProtocolCounter",
           "table": "conversation_protocol_counters",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "lastNumber",
-              "updatedAt"
-            ]
+            "SELECT": ["tenantId", "lastNumber", "updatedAt"]
           },
           "reason": "Message participants never number conversations; no counter write is used by this processor."
         },
@@ -19529,29 +18163,10 @@
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
         {
-          "model": "DepartmentConnection",
-          "table": "department_messaging_connections",
-          "grants": {
-            "SELECT": [
-              "tenantId",
-              "departmentId",
-              "connectionId",
-              "createdAt"
-            ]
-          },
-          "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
-        },
-        {
           "model": "DepartmentMembership",
           "table": "department_memberships",
           "grants": {
-            "SELECT": [
-              "id",
-              "tenantId",
-              "departmentId",
-              "membershipId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "tenantId", "departmentId", "membershipId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -19652,7 +18267,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ],
             "INSERT": [
               "id",
@@ -19703,7 +18319,8 @@
               "externalMessageId",
               "readAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "externalIdentityOrigin"
             ],
             "UPDATE": [
               "conversationId",
@@ -19794,7 +18411,8 @@
               "importGroupsStartDate",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "referenceFormatVersion"
             ]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
@@ -19898,11 +18516,7 @@
           "model": "Permission",
           "table": "permissions",
           "grants": {
-            "SELECT": [
-              "id",
-              "description",
-              "createdAt"
-            ]
+            "SELECT": ["id", "description", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -19936,14 +18550,7 @@
           "model": "PlanVersion",
           "table": "plan_versions",
           "grants": {
-            "SELECT": [
-              "id",
-              "planId",
-              "number",
-              "snapshot",
-              "actorUserId",
-              "createdAt"
-            ]
+            "SELECT": ["id", "planId", "number", "snapshot", "actorUserId", "createdAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -19951,13 +18558,7 @@
           "model": "PlatformSetting",
           "table": "platform_settings",
           "grants": {
-            "SELECT": [
-              "key",
-              "value",
-              "updatedByUserId",
-              "createdAt",
-              "updatedAt"
-            ]
+            "SELECT": ["key", "value", "updatedByUserId", "createdAt", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -19965,23 +18566,9 @@
           "model": "ProcessorAggregateCursor",
           "table": "processor_aggregate_cursors",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "aggregateKey",
-              "sequence"
-            ]
+            "SELECT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "INSERT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+            "UPDATE": ["subscriber", "aggregateKey", "sequence"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -20050,26 +18637,9 @@
           "model": "ProcessorInboxReceipt",
           "table": "processor_inbox_receipts",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ],
-            "UPDATE": [
-              "subscriber",
-              "eventId",
-              "checksum",
-              "appliedAt"
-            ]
+            "SELECT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "INSERT": ["tenantId", "subscriber", "eventId", "checksum", "appliedAt"],
+            "UPDATE": ["subscriber", "eventId", "checksum", "appliedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -20171,10 +18741,7 @@
           "model": "RolePermission",
           "table": "role_permissions",
           "grants": {
-            "SELECT": [
-              "roleId",
-              "permissionId"
-            ]
+            "SELECT": ["roleId", "permissionId"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -20379,13 +18946,7 @@
               "payload",
               "createdAt"
             ],
-            "UPDATE": [
-              "taskId",
-              "occurrenceId",
-              "action",
-              "membershipId",
-              "payload"
-            ]
+            "UPDATE": ["taskId", "occurrenceId", "action", "membershipId", "payload"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -20415,14 +18976,7 @@
               "completedAt",
               "createdAt"
             ],
-            "UPDATE": [
-              "taskId",
-              "dueAt",
-              "status",
-              "lastError",
-              "snapshot",
-              "completedAt"
-            ]
+            "UPDATE": ["taskId", "dueAt", "status", "lastError", "snapshot", "completedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },
@@ -20430,20 +18984,9 @@
           "model": "TaskSettings",
           "table": "task_settings",
           "grants": {
-            "SELECT": [
-              "tenantId",
-              "payload",
-              "updatedAt"
-            ],
-            "INSERT": [
-              "tenantId",
-              "payload",
-              "updatedAt"
-            ],
-            "UPDATE": [
-              "payload",
-              "updatedAt"
-            ]
+            "SELECT": ["tenantId", "payload", "updatedAt"],
+            "INSERT": ["tenantId", "payload", "updatedAt"],
+            "UPDATE": ["payload", "updatedAt"]
           },
           "reason": "Explicit prepared domain capability; shared-primary reads/writes are residual authority, not tenant RLS"
         },

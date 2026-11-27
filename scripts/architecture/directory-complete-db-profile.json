@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "service": "directory-complete-experimental",
-  "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+  "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
   "activationApproved": false,
   "scope": "Full Directory routes, named cross-domain participants, explicit PII and delete/metadata/outbox residuals; no SQL tenant isolation or activation",
   "tables": [
@@ -129,15 +129,7 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": [
-          "customerId",
-          "name",
-          "city",
-          "state",
-          "status",
-          "archivedAt",
-          "updatedAt"
-        ]
+        "UPDATE": ["customerId", "name", "city", "state", "status", "archivedAt", "updatedAt"]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation"
     },
@@ -167,14 +159,7 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": [
-          "customerId",
-          "name",
-          "managerContactId",
-          "active",
-          "archivedAt",
-          "updatedAt"
-        ]
+        "UPDATE": ["customerId", "name", "managerContactId", "active", "archivedAt", "updatedAt"]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation"
     },
@@ -204,15 +189,7 @@
       "model": "Country",
       "table": "countries",
       "grants": {
-        "SELECT": [
-          "active",
-          "code",
-          "created_at",
-          "geonames_id",
-          "id",
-          "name",
-          "updated_at"
-        ]
+        "SELECT": ["active", "code", "created_at", "geonames_id", "id", "name", "updated_at"]
       },
       "reason": "geographic resolution"
     },
@@ -248,10 +225,7 @@
           "updatedAt",
           "last_access_at"
         ],
-        "UPDATE": [
-          "status",
-          "updatedAt"
-        ]
+        "UPDATE": ["status", "updatedAt"]
       },
       "reason": "Read internal/Portal scope and revoke legacy customer_portal status as named transaction participant; SQL cannot scope roleKey or tenant."
     },
@@ -288,9 +262,7 @@
           "timezone",
           "updatedAt"
         ],
-        "UPDATE": [
-          "updatedAt"
-        ]
+        "UPDATE": ["updatedAt"]
       },
       "reason": "Read policy and UPDATE(updatedAt) required by existing FOR UPDATE tenant lock; timestamp write is a residual capability."
     },
@@ -310,10 +282,7 @@
           "tenantId",
           "updatedAt"
         ],
-        "UPDATE": [
-          "metadata",
-          "updatedAt"
-        ]
+        "UPDATE": ["metadata", "updatedAt"]
       },
       "reason": "current authorization/entitlements including legacy fallback"
     },
@@ -486,9 +455,7 @@
         ]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "TenantRegistrationCaseSettings",
@@ -518,10 +485,7 @@
       "model": "TenantOnboarding",
       "table": "tenant_onboarding_states",
       "grants": {
-        "SELECT": [
-          "status",
-          "tenantId"
-        ]
+        "SELECT": ["status", "tenantId"]
       },
       "reason": "current authorization/entitlements including legacy fallback"
     },
@@ -541,10 +505,7 @@
           "updatedAt",
           "userId"
         ],
-        "UPDATE": [
-          "revokedAt",
-          "updatedAt"
-        ]
+        "UPDATE": ["revokedAt", "updatedAt"]
       },
       "reason": "current authorization/entitlements including legacy fallback"
     },
@@ -552,15 +513,8 @@
       "model": "User",
       "table": "users",
       "grants": {
-        "SELECT": [
-          "email",
-          "id",
-          "platformRole",
-          "status"
-        ],
-        "UPDATE": [
-          "updatedAt"
-        ]
+        "SELECT": ["email", "id", "platformRole", "status"],
+        "UPDATE": ["updatedAt"]
       },
       "reason": "current authorization/entitlements including legacy fallback Activity24: UPDATE only on technical timestamp permits PostgreSQL FOR SHARE; routing code does not mutate this table or authorization fields."
     },
@@ -568,10 +522,7 @@
       "model": "RolePermission",
       "table": "role_permissions",
       "grants": {
-        "SELECT": [
-          "permissionId",
-          "roleId"
-        ]
+        "SELECT": ["permissionId", "roleId"]
       },
       "reason": "current authorization/entitlements including legacy fallback"
     },
@@ -591,11 +542,7 @@
           "tenantId",
           "updatedAt"
         ],
-        "UPDATE": [
-          "active",
-          "revokedAt",
-          "updatedAt"
-        ]
+        "UPDATE": ["active", "revokedAt", "updatedAt"]
       },
       "reason": "Read/version and disable selected contact bindings atomically; no insert/delete granted directly."
     },
@@ -603,10 +550,7 @@
       "model": "PlatformSetting",
       "table": "platform_settings",
       "grants": {
-        "SELECT": [
-          "key",
-          "value"
-        ]
+        "SELECT": ["key", "value"]
       },
       "reason": "current authorization/entitlements including legacy fallback"
     },
@@ -652,14 +596,7 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": [
-          "name",
-          "normalizedName",
-          "description",
-          "color",
-          "archivedAt",
-          "updatedAt"
-        ]
+        "UPDATE": ["name", "normalizedName", "description", "color", "archivedAt", "updatedAt"]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation"
     },
@@ -689,14 +626,7 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": [
-          "name",
-          "normalizedName",
-          "description",
-          "color",
-          "archivedAt",
-          "updatedAt"
-        ]
+        "UPDATE": ["name", "normalizedName", "description", "color", "archivedAt", "updatedAt"]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation"
     },
@@ -760,43 +690,18 @@
         ]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "ContactCustomFieldValue",
       "table": "contact_custom_field_values",
       "grants": {
-        "SELECT": [
-          "id",
-          "tenantId",
-          "contactId",
-          "fieldId",
-          "value",
-          "createdAt",
-          "updatedAt"
-        ],
-        "INSERT": [
-          "id",
-          "tenantId",
-          "contactId",
-          "fieldId",
-          "value",
-          "createdAt",
-          "updatedAt"
-        ],
-        "UPDATE": [
-          "contactId",
-          "fieldId",
-          "value",
-          "updatedAt"
-        ]
+        "SELECT": ["id", "tenantId", "contactId", "fieldId", "value", "createdAt", "updatedAt"],
+        "INSERT": ["id", "tenantId", "contactId", "fieldId", "value", "createdAt", "updatedAt"],
+        "UPDATE": ["contactId", "fieldId", "value", "updatedAt"]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "QuickReply",
@@ -822,10 +727,7 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": [
-          "departmentId",
-          "updatedAt"
-        ]
+        "UPDATE": ["departmentId", "updatedAt"]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation"
     },
@@ -873,10 +775,7 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": [
-          "audienceTagIds",
-          "updatedAt"
-        ]
+        "UPDATE": ["audienceTagIds", "updatedAt"]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation"
     },
@@ -898,10 +797,7 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": [
-          "departmentId",
-          "updatedAt"
-        ]
+        "UPDATE": ["departmentId", "updatedAt"]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation"
     },
@@ -909,12 +805,7 @@
       "model": "Schedule",
       "table": "schedules",
       "grants": {
-        "SELECT": [
-          "id",
-          "tenantId",
-          "payload",
-          "updatedAt"
-        ]
+        "SELECT": ["id", "tenantId", "payload", "updatedAt"]
       },
       "reason": "active textual reference protection before physical custom field deletion; cross-domain read"
     },
@@ -960,35 +851,18 @@
         ]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "ContactTag",
       "table": "contact_tags",
       "grants": {
-        "SELECT": [
-          "tenantId",
-          "contactId",
-          "tagId",
-          "createdAt"
-        ],
-        "INSERT": [
-          "tenantId",
-          "contactId",
-          "tagId",
-          "createdAt"
-        ],
-        "UPDATE": [
-          "contactId",
-          "tagId"
-        ]
+        "SELECT": ["tenantId", "contactId", "tagId", "createdAt"],
+        "INSERT": ["tenantId", "contactId", "tagId", "createdAt"],
+        "UPDATE": ["contactId", "tagId"]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "MessagingConnection",
@@ -1006,7 +880,8 @@
           "providerType",
           "serviceEnabled",
           "status",
-          "tenantId"
+          "tenantId",
+          "referenceFormatVersion"
         ]
       },
       "reason": "Read-only tenant option set; provider secrets/settings are excluded."
@@ -1056,63 +931,18 @@
         ]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "DepartmentMembership",
       "table": "department_memberships",
       "grants": {
-        "SELECT": [
-          "id",
-          "tenantId",
-          "departmentId",
-          "membershipId",
-          "createdAt"
-        ],
-        "INSERT": [
-          "id",
-          "tenantId",
-          "departmentId",
-          "membershipId",
-          "createdAt"
-        ],
-        "UPDATE": [
-          "departmentId",
-          "membershipId"
-        ]
+        "SELECT": ["id", "tenantId", "departmentId", "membershipId", "createdAt"],
+        "INSERT": ["id", "tenantId", "departmentId", "membershipId", "createdAt"],
+        "UPDATE": ["departmentId", "membershipId"]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation",
-      "tableGrants": [
-        "DELETE"
-      ]
-    },
-    {
-      "model": "DepartmentConnection",
-      "table": "department_messaging_connections",
-      "grants": {
-        "SELECT": [
-          "tenantId",
-          "departmentId",
-          "connectionId",
-          "createdAt"
-        ],
-        "INSERT": [
-          "tenantId",
-          "departmentId",
-          "connectionId",
-          "createdAt"
-        ],
-        "UPDATE": [
-          "departmentId",
-          "connectionId"
-        ]
-      },
-      "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "Conversation",
@@ -1157,9 +987,7 @@
         ]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "ConversationParticipant",
@@ -1237,12 +1065,10 @@
           "externalMessageId",
           "readAt",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "externalIdentityOrigin"
         ],
-        "UPDATE": [
-          "campaignRecipientId",
-          "updatedAt"
-        ],
+        "UPDATE": ["campaignRecipientId", "updatedAt"],
         "INSERT": [
           "authorMembershipId",
           "content",
@@ -1295,12 +1121,7 @@
           "substatus",
           "archivedAt"
         ],
-        "UPDATE": [
-          "conversationId",
-          "departmentId",
-          "requesterContactId",
-          "updatedAt"
-        ]
+        "UPDATE": ["conversationId", "departmentId", "requesterContactId", "updatedAt"]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation"
     },
@@ -1355,15 +1176,10 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": [
-          "messageId",
-          "updatedAt"
-        ]
+        "UPDATE": ["messageId", "updatedAt"]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "ContactMessagingPreference",
@@ -1402,10 +1218,7 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": [
-          "departmentId",
-          "updatedAt"
-        ]
+        "UPDATE": ["departmentId", "updatedAt"]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation"
     },
@@ -1428,9 +1241,7 @@
           "createdAt",
           "readAt"
         ],
-        "UPDATE": [
-          "departmentId"
-        ]
+        "UPDATE": ["departmentId"]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation"
     },
@@ -1465,12 +1276,7 @@
           "updatedAt",
           "createdAt"
         ],
-        "UPDATE": [
-          "departmentIds",
-          "revokedAt",
-          "status",
-          "updatedAt"
-        ]
+        "UPDATE": ["departmentIds", "revokedAt", "status", "updatedAt"]
       },
       "reason": "Directory domain or explicit cross-domain transaction participant; no SQL tenant isolation"
     },
@@ -1506,29 +1312,16 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": [
-          "status",
-          "processedAt",
-          "processingAt",
-          "attempts",
-          "lastError",
-          "updatedAt"
-        ]
+        "UPDATE": ["status", "processedAt", "processingAt", "attempts", "lastError", "updatedAt"]
       },
       "reason": "Persist event/media intent, claim and retain retries; INSERT/UPDATE/DELETE are not restricted to type or tenant at SQL level.",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "CustomerCommercialProfile",
       "table": "customer_commercial_profiles",
       "grants": {
-        "SELECT": [
-          "id",
-          "customerTenantId",
-          "customerId"
-        ]
+        "SELECT": ["id", "customerTenantId", "customerId"]
       },
       "reason": "Canonical Customer owns common registration; profile stores only protected commercial recipient/lifecycle and explicit identity. No duplicated name/document/address projection."
     },
@@ -1556,31 +1349,18 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": [
-          "value",
-          "updatedAt"
-        ]
+        "UPDATE": ["value", "updatedAt"]
       },
       "reason": "shared customer custom values; tenant/customer/target-table composite foreign keys",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "CustomerRegistrationSequence",
       "table": "customer_registration_sequences",
       "grants": {
-        "SELECT": [
-          "scope",
-          "currentNumber"
-        ],
-        "INSERT": [
-          "scope",
-          "currentNumber"
-        ],
-        "UPDATE": [
-          "currentNumber"
-        ]
+        "SELECT": ["scope", "currentNumber"],
+        "INSERT": ["scope", "currentNumber"],
+        "UPDATE": ["currentNumber"]
       },
       "reason": "Domain-owned transactional registration allocation only; no DELETE, no cross-domain counter access."
     },
@@ -1597,20 +1377,8 @@
           "version",
           "updatedAt"
         ],
-        "INSERT": [
-          "tenantId",
-          "departmentId",
-          "mode",
-          "onlineOnly",
-          "version",
-          "updatedAt"
-        ],
-        "UPDATE": [
-          "mode",
-          "onlineOnly",
-          "version",
-          "updatedAt"
-        ]
+        "INSERT": ["tenantId", "departmentId", "mode", "onlineOnly", "version", "updatedAt"],
+        "UPDATE": ["mode", "onlineOnly", "version", "updatedAt"]
       },
       "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
     },
@@ -1618,23 +1386,11 @@
       "model": "DepartmentRoutingParticipant",
       "table": "department_routing_participants",
       "grants": {
-        "SELECT": [
-          "tenantId",
-          "departmentId",
-          "membershipId",
-          "position"
-        ],
-        "INSERT": [
-          "tenantId",
-          "departmentId",
-          "membershipId",
-          "position"
-        ]
+        "SELECT": ["tenantId", "departmentId", "membershipId", "position"],
+        "INSERT": ["tenantId", "departmentId", "membershipId", "position"]
       },
       "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates.",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "ContactRoutingPreference",
@@ -1656,12 +1412,7 @@
           "version",
           "updatedAt"
         ],
-        "UPDATE": [
-          "preferredMembershipId",
-          "allowVacationSubstitution",
-          "version",
-          "updatedAt"
-        ]
+        "UPDATE": ["preferredMembershipId", "allowVacationSubstitution", "version", "updatedAt"]
       },
       "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
     },
@@ -1683,6 +1434,14 @@
         ]
       },
       "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
+    },
+    {
+      "model": "MembershipChatDepartmentPreference",
+      "table": "membership_chat_department_preferences",
+      "grants": {
+        "SELECT": ["tenantId", "membershipId", "connectionId", "departmentId", "updatedAt"]
+      },
+      "reason": "Individual tenant-membership favorite; never grants access. Identity owns writes; Directory revalidates read against effective scopes."
     }
   ]
 }

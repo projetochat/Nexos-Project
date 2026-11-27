@@ -71,7 +71,7 @@ export function DashboardFiltersBar({
     queryFn: organizationApi.listChatDepartments,
     enabled: showDepartment,
   });
-  const { data: connections = [] } = useQuery({
+  const { data: connections = [], isSuccess: connectionsReady } = useQuery({
     queryKey: ["operations", "filters", "connections", historicalInstances],
     queryFn: historicalInstances
       ? connectionsApi.listHistoricalScope
@@ -94,6 +94,16 @@ export function DashboardFiltersBar({
       ),
     [connections, historicalInstances],
   );
+  React.useEffect(() => {
+    if (
+      showInstance &&
+      connectionsReady &&
+      value.connectionId &&
+      !connections.some((item) => item.id === value.connectionId)
+    ) {
+      onChange({ connectionId: undefined });
+    }
+  }, [showInstance, connectionsReady, connections, value.connectionId, onChange]);
   const automaticDates = datesForOperationalPeriod(value.period);
   const isCustom = value.period === "custom";
   const start = value.start ?? automaticDates.start;

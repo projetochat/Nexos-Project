@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { RecordCard, RecordCardSection, RecordCardFooter } from "@/components/trixus-library";
 import { RecordAction, PresentationToggleButton } from "@/components/trixus-library";
@@ -198,16 +199,16 @@ export function ElementDictionary() {
   const contexts = React.useMemo(
     () =>
       ELEMENT_CONTEXTS.filter((x) =>
-        `${x.label} ${x.description}`
-          .normalize("NFD")
-          .replace(/\p{Diacritic}/gu, "")
-          .toLowerCase()
-          .includes(
-            search
-              .normalize("NFD")
-              .replace(/\p{Diacritic}/gu, "")
-              .toLowerCase(),
-          ),
+        searchTextMatches(
+          `${x.label} ${x.description}`
+            .normalize("NFD")
+            .replace(/\p{Diacritic}/gu, "")
+            .toLowerCase(),
+          search
+            .normalize("NFD")
+            .replace(/\p{Diacritic}/gu, "")
+            .toLowerCase(),
+        ),
       ),
     [search],
   );
@@ -602,7 +603,7 @@ function FieldsDemo() {
                 className="rounded-lg border border-border bg-card p-1"
               >
                 {["Aurora Exemplo", "Horizonte Exemplo", "Vale Exemplo"]
-                  .filter((x) => x.toLowerCase().includes(query.toLowerCase()))
+                  .filter((x) => searchTextMatches(x.toLowerCase(), query.toLowerCase()))
                   .map((x) => (
                     <button
                       key={x}
@@ -903,7 +904,7 @@ function RegistryDemo({
     [deleting, setDeleting] = React.useState<DemoRecord | null>(null);
   const filtered = records.filter(
     (x) =>
-      x.name.toLowerCase().includes(query.toLowerCase()) &&
+      searchTextMatches(x.name.toLowerCase(), query.toLowerCase()) &&
       (!status || (x.inProgress ? "progress" : String(x.active)) === status),
   );
   const visible = filtered.slice((page - 1) * size, page * size);
@@ -1206,7 +1207,7 @@ function FilterPanelExample({ applied }: { applied: boolean }) {
   const hasFilters = !!(query.trim() || status || category);
   const matches = RECORDS.filter(
     (row) =>
-      row.name.toLowerCase().includes(query.toLowerCase()) &&
+      searchTextMatches(row.name.toLowerCase(), query.toLowerCase()) &&
       (!status || (row.inProgress ? "progress" : String(row.active)) === status) &&
       (!category || row.category === category),
   );
@@ -1644,7 +1645,7 @@ function NavigationDemo() {
     [menu, setMenu] = React.useState(false),
     [notification, setNotification] = React.useState(false),
     [menuSearch, setMenuSearch] = React.useState("");
-  const matches = (name: string) => name.toLowerCase().includes(menuSearch.toLowerCase());
+  const matches = (name: string) => searchTextMatches(name.toLowerCase(), menuSearch.toLowerCase());
   return (
     <>
       <Group title="Breadcrumb, busca e atalhos de cabeçalho">

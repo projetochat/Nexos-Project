@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import {
   type ContactCustomField,
   type ContactTextVariant,
@@ -2766,10 +2767,10 @@ function ContactGridConfiguration({
   const [query, setQuery] = React.useState("");
   const normalizedQuery = normalizeGridSearch(query);
   const nativeColumns = CONTACT_GRID_NATIVE_COLUMNS.filter((column) =>
-    normalizeGridSearch(column.label).includes(normalizedQuery),
+    searchTextMatches(normalizeGridSearch(column.label), normalizedQuery),
   );
   const filteredCustomFields = customFields.filter((field) =>
-    normalizeGridSearch(field.label).includes(normalizedQuery),
+    searchTextMatches(normalizeGridSearch(field.label), normalizedQuery),
   );
 
   return (
@@ -3199,7 +3200,10 @@ function AgendaImportPreviewModal({
         (availableStatusFilter === "registered" ? item.registered : !item.registered);
       const matchesSearch =
         !search ||
-        normalizeHeader(`${item.name} ${item.phone} ${item.normalizedPhone}`).includes(search);
+        searchTextMatches(
+          normalizeHeader(`${item.name} ${item.phone} ${item.normalizedPhone}`),
+          search,
+        );
       return matchesStatus && matchesSearch;
     });
   }, [availableItems, availableStatusFilter, query]);
@@ -3208,7 +3212,8 @@ function AgendaImportPreviewModal({
     return ignoredItems.filter((item) => {
       const matchesReason = selectedIgnoredFilter.reasons.includes(item.reason);
       const matchesSearch =
-        !search || normalizeHeader(`${item.name} ${item.phone} ${item.reason}`).includes(search);
+        !search ||
+        searchTextMatches(normalizeHeader(`${item.name} ${item.phone} ${item.reason}`), search);
       return matchesReason && matchesSearch;
     });
   }, [ignoredItems, query, selectedIgnoredFilter]);
@@ -4285,6 +4290,17 @@ export function ContactFormModal({
                       </div>
                     </Field>
 
+                    {showRoutingRules &&
+                      initial &&
+                      routingEntitlements.data?.features.chat === true && (
+                        <ContactRoutingEditor
+                          contactId={initial.id}
+                          readOnly={readOnly}
+                          initialDraft={routingDraft}
+                          onChange={setRoutingDraft}
+                        />
+                      )}
+
                     <section
                       className="space-y-3 border-t border-border pt-3"
                       aria-labelledby="contact-corporate-title"
@@ -4454,13 +4470,6 @@ export function ContactFormModal({
                 </div>
               </div>
             ))}
-            {showRoutingRules && initial && routingEntitlements.data?.features.chat === true && (
-              <ContactRoutingEditor
-                contactId={initial.id}
-                readOnly={readOnly}
-                onChange={setRoutingDraft}
-              />
-            )}
           </fieldset>
         </div>
         {!readOnly && (
@@ -4768,7 +4777,7 @@ function DepartmentsManagerModal({
     const q = query.trim().toLowerCase();
     return departments.filter((department) => {
       if (!q) return true;
-      return `${department.nome} ${department.descricao ?? ""}`.toLowerCase().includes(q);
+      return searchTextMatches(`${department.nome} ${department.descricao ?? ""}`.toLowerCase(), q);
     });
   }, [departments, query]);
 
@@ -5070,7 +5079,7 @@ function ContactProfilesManagerModal({
     const q = query.trim().toLowerCase();
     return profiles.filter((profile) => {
       if (!q) return true;
-      return `${profile.nome} ${profile.descricao ?? ""}`.toLowerCase().includes(q);
+      return searchTextMatches(`${profile.nome} ${profile.descricao ?? ""}`.toLowerCase(), q);
     });
   }, [profiles, query]);
 
@@ -6681,9 +6690,10 @@ export function CountryCodeSelect({
   }, []);
   const selected = COUNTRY_CODES.find((country) => country.code === value) ?? COUNTRY_CODES[0];
   const filtered = SORTED_COUNTRY_CODES.filter((country) =>
-    `${country.country} ${country.code} ${country.flag}`
-      .toLowerCase()
-      .includes(query.toLowerCase()),
+    searchTextMatches(
+      `${country.country} ${country.code} ${country.flag}`.toLowerCase(),
+      query.toLowerCase(),
+    ),
   );
   const favoriteCountries = favoriteCodes
     .map((code) => COUNTRY_CODES.find((country) => country.code === code))

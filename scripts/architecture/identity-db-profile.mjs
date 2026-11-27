@@ -61,6 +61,7 @@ export function identityProfileStatements({
         privilege !== "DELETE" ||
         ![
           "department_memberships",
+          "membership_chat_department_preferences",
           "users",
           "tenant_memberships",
           "roles",

@@ -1,3 +1,4 @@
+import { findExternalMessage } from "./external-message-identity";
 import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { MessageReactionActorType } from "../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
@@ -14,7 +15,7 @@ export class MessagingReactionService {
   ) {}
 
   async process(event: MessageReactionEvent) {
-    const message = await this.prisma.message.findFirst({
+    const message = await findExternalMessage(this.prisma, event, {
       where: {
         tenantId: event.tenantId,
         connectionId: event.connectionId,

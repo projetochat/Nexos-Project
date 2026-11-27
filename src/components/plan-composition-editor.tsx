@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import * as React from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { CatalogIcon } from "./catalog-icon-picker";
@@ -61,7 +62,10 @@ export function PlanCompositionEditor({
     (product) =>
       product.status === "ACTIVE" &&
       Boolean(product.moduleKey) &&
-      product.name.toLocaleLowerCase("pt-BR").includes(query.trim().toLocaleLowerCase("pt-BR")),
+      searchTextMatches(
+        product.name.toLocaleLowerCase("pt-BR"),
+        query.trim().toLocaleLowerCase("pt-BR"),
+      ),
   );
   function compose(product: CatalogProduct): PlatformPlanComposition {
     return {

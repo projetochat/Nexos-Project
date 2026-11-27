@@ -49,6 +49,7 @@ export function processingProfileStatements({
       ![
         "public.plan_connection_migration(text,text,text,text)",
         "public.apply_connection_migration(text,text,text,text)",
+        "public.connection_migration_remaining(text,text,text)",
       ].includes(routine.signature) ||
       routine.owner !== "trixus_connection_migrator" ||
       !/^[a-f0-9]{32}$/.test(routine.bodyMd5)

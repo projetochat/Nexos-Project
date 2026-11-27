@@ -109,7 +109,26 @@ export class DirectoryBridgeController implements OnModuleDestroy {
           instanceIds: true,
         },
       });
-      const target = { tenantId: p.tenantId, contacts };
+      const conversations =
+        input.operation === "enrich.names"
+          ? await this.prisma.conversation.findMany({
+              where: {
+                tenantId: p.tenantId,
+                contactId: { in: contacts.map((contact) => contact.id) },
+              },
+              select: { contactId: true, externalChatId: true },
+              orderBy: { createdAt: "desc" },
+            })
+          : [];
+      const target = {
+        tenantId: p.tenantId,
+        contacts: contacts.map((contact) => ({
+          ...contact,
+          remoteJid:
+            conversations.find((conversation) => conversation.contactId === contact.id)
+              ?.externalChatId ?? undefined,
+        })),
+      };
       if (input.operation === "enrich.photos") this.pictures.enqueueMissing(target);
       else if (input.operation === "enrich.names") this.pictures.enqueuePlaceholderNames(target);
       else return { entries: [...(await this.pictures.syncMissing(target))] };

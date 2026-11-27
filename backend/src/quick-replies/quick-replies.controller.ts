@@ -1,3 +1,4 @@
+import { foldedSearchWhere } from "../common/search-where";
 import {
   BadRequestException,
   Body,
@@ -229,25 +230,30 @@ export class QuickRepliesController {
   ): Promise<Prisma.QuickReplyWhereInput> {
     const status = query.status ?? "active";
     const q = query.q?.trim();
-    const where: Prisma.QuickReplyWhereInput = {
-      tenantId: current.tenantId,
-      ...(status === "active"
-        ? {
-            archivedAt: null,
-            ...(query.scope === "catalog" ? {} : { active: true }),
-          }
-        : {}),
-      ...(status === "archived" ? { archivedAt: { not: null } } : {}),
-      ...(q
-        ? {
-            OR: [
-              { title: { contains: q, mode: "insensitive" } },
-              { shortcut: { contains: q, mode: "insensitive" } },
-              { content: { contains: q, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-    };
+    const where: Prisma.QuickReplyWhereInput = await foldedSearchWhere(
+      this.prisma,
+      "QuickReply",
+      { tenantId: current.tenantId },
+      {
+        tenantId: current.tenantId,
+        ...(status === "active"
+          ? {
+              archivedAt: null,
+              ...(query.scope === "catalog" ? {} : { active: true }),
+            }
+          : {}),
+        ...(status === "archived" ? { archivedAt: { not: null } } : {}),
+        ...(q
+          ? {
+              OR: [
+                { title: { contains: q, mode: "insensitive" } },
+                { shortcut: { contains: q, mode: "insensitive" } },
+                { content: { contains: q, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+    );
     return where;
   }
 

@@ -1,3 +1,4 @@
+import { ConnectionMigrationModal } from "./connection-migration-modal";
 import { ConnectionTypeSelector } from "@/components/connection-type-selector";
 import { SiWhatsapp } from "@icons-pack/react-simple-icons";
 import { MetaConnectionSetup } from "@/components/meta-connection-setup";
@@ -75,7 +76,7 @@ import { QrGenerationLoadingOverlay } from "@/components/qr-generation-loading-o
 import { connectionRemoveErrorMessage } from "@/lib/connection-remove-errors";
 import { todayDateValue, shouldFillTodayFromShortcut } from "@/lib/date-shortcuts";
 import { num } from "@/lib/format";
-import { maskBrazilPhone } from "@/lib/input-masks";
+import { maskBrazilPhone, formatPhoneVariable } from "@/lib/input-masks";
 import { sortByOptionLabel } from "@/lib/sort-options";
 import { usePresentedSession as useSession } from "@/lib/unified-session-runtime";
 import { showRequiredFieldsToast } from "@/lib/required-fields";
@@ -435,7 +436,7 @@ export function Page() {
                         </p>
                         <p className="mt-1 whitespace-nowrap font-mono text-xs text-muted-foreground">
                           {connection.ownerPhone
-                            ? maskBrazilPhone(connection.ownerPhone)
+                            ? maskBrazilPhone(formatPhoneVariable(connection.ownerPhone))
                             : "Sem número"}
                         </p>
                       </div>
@@ -496,11 +497,12 @@ export function Page() {
                       <Button
                         variant="ghost"
                         size="sm"
+                        className="group hover:!border-amber-500 hover:!bg-amber-50 hover:!text-amber-700 focus-visible:!border-amber-500 focus-visible:!bg-amber-50 focus-visible:!text-amber-700 dark:hover:!bg-amber-950 dark:hover:!text-amber-300 dark:focus-visible:!bg-amber-950 dark:focus-visible:!text-amber-300"
                         title="Migrar histórico e vínculos"
                         aria-label="Migrar histórico e vínculos"
                         onClick={() => setMigrating(connection)}
                       >
-                        <ArrowRightLeft className="h-3.5 w-3.5" />
+                        <ArrowRightLeft className="h-3.5 w-3.5 transition-colors group-hover:text-amber-500" />
                       </Button>
                     )}
                     {canUpdate && (
@@ -604,7 +606,7 @@ export function Page() {
             canDeleteSource={canDelete}
             onClose={() => setMigrating(null)}
             onMigrated={() => {
-              setMigrating(null);
+              setMigrating((current) => (current?.id === migrating?.id ? null : current));
               void qc.invalidateQueries();
             }}
           />
@@ -1375,7 +1377,7 @@ function ConnectionSettingsModal({
             [
               "Telefone",
               connection?.ownerPhone
-                ? maskBrazilPhone(connection.ownerPhone)
+                ? maskBrazilPhone(formatPhoneVariable(connection.ownerPhone))
                 : "Sem número conectado",
             ],
             ["Cor", form.color],
@@ -1535,7 +1537,7 @@ function ConnectionSettingsModal({
                       </span>
                       <span className="text-base font-medium text-foreground">
                         {connection?.ownerPhone
-                          ? maskBrazilPhone(connection.ownerPhone)
+                          ? maskBrazilPhone(formatPhoneVariable(connection.ownerPhone))
                           : "Sem número conectado"}
                       </span>
                     </div>
@@ -2832,233 +2834,4 @@ function normalizeHexColor(value?: string | null, _fallback = "#22c55e") {
 function completeHexColor(value?: string | null, fallback = "#22c55e") {
   const normalized = normalizeHexColor(value);
   return normalized.length === 7 ? normalized : normalizeHexColor(fallback);
-}
-
-function ConnectionMigrationModal({
-  source,
-  items,
-  canDeleteSource,
-  onClose,
-  onMigrated,
-}: {
-  source: ApiMessagingConnection | null;
-  items: ApiMessagingConnection[];
-  canDeleteSource: boolean;
-  onClose: () => void;
-  onMigrated: () => void;
-}) {
-  const [destination, setDestination] = React.useState("");
-  const [preview, setPreview] = React.useState<ConnectionMigrationPreview | null>(null);
-  const [deleteSource, setDeleteSource] = React.useState(false);
-  const [deleteConfirmation, setDeleteConfirmation] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState("");
-  const request = React.useRef(0);
-  React.useEffect(() => {
-    request.current++;
-    setDestination("");
-    setPreview(null);
-    setDeleteSource(false);
-    setDeleteConfirmation("");
-    setError("");
-    setBusy(false);
-  }, [source?.id]);
-  const labels: Record<string, string> = {
-    conversations: "Conversas",
-    messages: "Mensagens",
-    departments: "Departamentos",
-    contacts: "Contatos",
-    accessProfiles: "Perfis de acesso",
-    campaigns: "Campanhas",
-    schedules: "Agendamentos legados",
-    tasks: "Agendamentos",
-  };
-  async function run(apply: boolean) {
-    if (!source || !destination) return;
-    const current = ++request.current;
-    const guard = captureUnifiedSessionRequestGuard();
-    setBusy(true);
-    setError("");
-    try {
-      if (apply && preview) {
-        const result = await connectionsApi.migrate(source.id, preview.token, { deleteSource });
-        guard();
-        if (current === request.current) {
-          if (result.sourceDeleted === true)
-            toast.success(
-              "Histórico migrado e instância de origem excluída. Nenhuma mensagem foi reenviada.",
-            );
-          else if (deleteSource)
-            toast.error(
-              `Histórico migrado. A origem permaneceu: ${result.sourceDeletionError ?? "a exclusão não foi confirmada."}`,
-            );
-          else toast.success("Histórico e vínculos migrados. Nenhuma mensagem foi reenviada.");
-          onMigrated();
-        }
-      } else {
-        const result = await connectionsApi.previewMigration(source.id, destination);
-        guard();
-        if (current === request.current) setPreview(result);
-      }
-    } catch (error) {
-      if (current === request.current) {
-        setError((error as Error).message);
-        setPreview(null);
-      }
-    } finally {
-      if (current === request.current) setBusy(false);
-    }
-  }
-  return (
-    <Modal
-      open={!!source}
-      onClose={() => {
-        if (!busy) {
-          request.current++;
-          onClose();
-        }
-      }}
-      title="Migrar histórico e vínculos"
-      size="lg"
-      footer={
-        <>
-          <Button variant="secondary" disabled={busy} onClick={onClose}>
-            Cancelar
-          </Button>
-          {preview ? (
-            <Button
-              variant="primary"
-              disabled={
-                busy ||
-                preview.blockedReasons.length > 0 ||
-                (deleteSource && deleteConfirmation !== "REMOVER")
-              }
-              onClick={() => void run(true)}
-            >
-              {busy
-                ? deleteSource
-                  ? "Migrando e excluindo..."
-                  : "Migrando..."
-                : deleteSource
-                  ? "Migrar e excluir origem"
-                  : "Confirmar migração"}
-            </Button>
-          ) : (
-            <Button
-              variant="primary"
-              disabled={busy || !destination}
-              onClick={() => void run(false)}
-            >
-              {busy ? "Conferindo..." : "Conferir migração"}
-            </Button>
-          )}
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <p className="text-sm">
-          Origem: <strong>{source?.name}</strong>
-        </p>
-        <Field label="Instância de destino *">
-          <Select
-            value={destination}
-            disabled={busy}
-            onChange={(event) => {
-              request.current++;
-              setDestination(event.target.value);
-              setPreview(null);
-              setError("");
-            }}
-          >
-            <option value="">Selecione</option>
-            {items
-              .filter(
-                (item) =>
-                  item.id !== source?.id &&
-                  item.providerType === source?.providerType &&
-                  item.status !== "removed",
-              )
-              .map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-          </Select>
-        </Field>
-        <div className="rounded-xl bg-blue-50 p-3 text-xs text-blue-600">
-          As conversas e mensagens serão preservadas separadamente. Vínculos de departamentos,
-          acessos e agendamentos serão transferidos. A origem ficará com o atendimento desativado.
-          Não haverá reenvio de mensagens ao WhatsApp.
-        </div>
-        {canDeleteSource && (
-          <div className="rounded-xl border border-border p-3">
-            <label className="flex items-center justify-between gap-4 text-sm font-medium">
-              <span>Excluir instância de origem após migração</span>
-              <Switch
-                checked={deleteSource}
-                disabled={busy}
-                aria-label="Excluir instância de origem após migração"
-                onCheckedChange={(checked) => {
-                  setDeleteSource(checked);
-                  setDeleteConfirmation("");
-                  setError("");
-                }}
-              />
-            </label>
-            {deleteSource && (
-              <div className="mt-3 space-y-3">
-                <p className="text-xs text-destructive">
-                  A exclusão só será tentada depois da migração. Se ainda houver registros
-                  vinculados ou a remoção no provedor falhar, a origem será mantida para proteger os
-                  dados.
-                </p>
-                {preview && (
-                  <Field label={'Digite "REMOVER" para confirmar a exclusão da origem'}>
-                    <Input
-                      value={deleteConfirmation}
-                      disabled={busy}
-                      autoComplete="off"
-                      onChange={(event) => setDeleteConfirmation(event.target.value)}
-                    />
-                  </Field>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-        {preview && (
-          <>
-            <dl className="grid grid-cols-2 gap-2 text-sm">
-              {Object.entries(preview.counts).map(([key, count]) => (
-                <div key={key} className="rounded-lg border border-border p-2">
-                  <dt className="text-xs text-muted-foreground">{labels[key] ?? key}</dt>
-                  <dd>{count}</dd>
-                </div>
-              ))}
-            </dl>
-            {preview.blockedReasons.length > 0 && (
-              <div
-                role="alert"
-                className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
-              >
-                <ul className="list-disc pl-4">
-                  {preview.blockedReasons.map((reason) => (
-                    <li key={reason}>{reason}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </>
-        )}
-        {error && (
-          <div
-            role="alert"
-            className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
-          >
-            {error}
-          </div>
-        )}
-      </div>
-    </Modal>
-  );
 }

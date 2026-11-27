@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { formatPhoneVariable, onlyDigits } from "./input-masks";
 import { normalizeOptionLabel } from "./sort-options";
 
@@ -9,8 +10,8 @@ export function matchesGroupContactSearch(
   if (!normalizedQuery) return true;
   const digits = onlyDigits(query);
   return (
-    normalizeOptionLabel(contact.name).includes(normalizedQuery) ||
-    normalizeOptionLabel(contact.phone ?? "").includes(normalizedQuery) ||
+    searchTextMatches(normalizeOptionLabel(contact.name), normalizedQuery) ||
+    searchTextMatches(normalizeOptionLabel(contact.phone ?? ""), normalizedQuery) ||
     (digits.length > 0 &&
       onlyDigits(contact.normalizedPhone || contact.phone || "").includes(digits))
   );

@@ -33,12 +33,7 @@ function deletionClient() {
       ]),
       deleteMany: vi.fn(),
     },
-    departmentConnection: {
-      findMany: vi
-        .fn()
-        .mockResolvedValue([{ connectionId: "connection-a", connection: { name: "WhatsApp" } }]),
-      deleteMany: vi.fn(),
-    },
+    membershipChatDepartmentPreference: { findMany: vi.fn().mockResolvedValue([]) },
     contact: empty(),
     conversation: empty(),
     ticket: {
@@ -143,7 +138,6 @@ describe("department physical deletion", () => {
       data: { departmentId: null },
     });
     expect(tx.departmentMembership.deleteMany).toHaveBeenCalled();
-    expect(tx.departmentConnection.deleteMany).toHaveBeenCalled();
     expect(tx.role.update).toHaveBeenCalledWith({
       where: { id: "role-a" },
       data: {

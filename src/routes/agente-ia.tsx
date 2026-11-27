@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { ConfirmationWarning } from "@/components/trixus-library";
 import { RecordCard, RecordCardSection } from "@/components/trixus-library";
@@ -3744,9 +3745,10 @@ export function AgentEditor({
       promptTemplateCategoryById[template.id] === selectedPromptCategoryId;
     const matchesSearch =
       !normalizedPromptTemplateSearch ||
-      `${template.title} ${template.description}`
-        .toLocaleLowerCase("pt-BR")
-        .includes(normalizedPromptTemplateSearch);
+      searchTextMatches(
+        `${template.title} ${template.description}`.toLocaleLowerCase("pt-BR"),
+        normalizedPromptTemplateSearch,
+      );
     return matchesCategory && matchesSearch;
   });
   const previewPromptTemplate = promptTemplates.find(

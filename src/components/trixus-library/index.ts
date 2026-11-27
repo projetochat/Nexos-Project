@@ -98,3 +98,8 @@ export { PasswordVisibilityInput } from "./password-input";
 export { settingsRestoredMessage } from "@/lib/settings-restored-message";
 export { ReadonlyRecordModal } from "./readonly-record-modal";
 export { ReadonlyAttachment } from "./readonly-attachment";
+
+export {
+  InteractiveMessageFooter,
+  interactiveMessageActionClassName,
+} from "./interactive-message-footer";

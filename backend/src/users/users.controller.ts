@@ -1,3 +1,9 @@
+import { companyPlan } from "./company-plan";
+import {
+  assertOwnChatPreferences,
+  ownChatPreferenceOptions,
+  parseChatDepartmentPreferences,
+} from "./chat-department-preferences";
 import { membershipRoutingReferenceCount } from "../conversations/membership-routing-references.participant";
 import {
   readProtocolDefaultsRestoreState,
@@ -381,6 +387,68 @@ export class UsersController {
     };
   }
 
+  @Get("me/chat-department-preferences")
+  @UseGuards(PermissionsGuard)
+  async myChatDepartmentPreferences(@CurrentUser() current: AuthenticatedUser) {
+    assertOwnChatPreferences(current);
+    await this.entitlements.assertFeature(current.tenantId, "chat");
+    return this.prisma.$transaction((tx) => ownChatPreferenceOptions(tx, current));
+  }
+
+  @Patch("me/chat-department-preferences")
+  @UseGuards(PermissionsGuard)
+  async saveMyChatDepartmentPreferences(
+    @Body() body: unknown,
+    @CurrentUser() current: AuthenticatedUser,
+  ) {
+    assertOwnChatPreferences(current);
+    const preferences = parseChatDepartmentPreferences(body);
+    await this.entitlements.assertFeature(current.tenantId, "chat");
+    return this.prisma.$transaction(async (tx) => {
+      // Serialize concurrent saves of this member's preferences (no global user setting).
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM tenants WHERE id=${current.tenantId} FOR SHARE`);
+      await tx.$queryRaw(
+        Prisma.sql`SELECT id FROM tenant_memberships WHERE id=${current.membershipId} AND "tenantId"=${current.tenantId} FOR UPDATE`,
+      );
+      const options = await ownChatPreferenceOptions(tx, current);
+      for (const preference of preferences) {
+        if (
+          !options.some(
+            (option) =>
+              option.id === preference.connectionId &&
+              option.departments.some((department) => department.id === preference.departmentId),
+          )
+        )
+          throw new BadRequestException(
+            "Departamento inativo ou não autorizado para esta instância. Recarregue as opções.",
+          );
+      }
+      await tx.membershipChatDepartmentPreference.deleteMany({
+        where: { tenantId: current.tenantId, membershipId: current.membershipId },
+      });
+      if (preferences.length)
+        await tx.membershipChatDepartmentPreference.createMany({
+          data: preferences.map((preference) => ({
+            ...preference,
+            tenantId: current.tenantId,
+            membershipId: current.membershipId,
+          })),
+        });
+      await appendPlatformAudit(tx, {
+        data: {
+          actorUserId: current.userId,
+          actorPlatformRole: current.platformRole,
+          action: "chat.department_preferences.updated",
+          targetType: "TenantMembership",
+          targetId: current.membershipId,
+          tenantId: current.tenantId,
+          metadataJson: { preferences },
+        },
+      });
+      return ownChatPreferenceOptions(tx, current);
+    });
+  }
+
   @Patch("me/profile")
   @UseGuards(PermissionsGuard)
   async updateMyProfile(
@@ -484,10 +552,7 @@ export class UsersController {
   @UseGuards(PermissionsGuard)
   @RequirePermissions("settings.manage")
   async company(@CurrentUser() current: AuthenticatedUser) {
-    if (current.roleKey !== "tenant_admin")
-      throw new ForbiddenException(
-        "Somente o Administrador pode acessar os dados da empresa e financeiro.",
-      );
+    await assertOriginalAdministratorActor(this.prisma, current);
     const tenant = await this.prisma.tenant.findUniqueOrThrow({
       where: { id: current.tenantId },
       include: {
@@ -542,8 +607,7 @@ export class UsersController {
     @Body() dto: UpdateCompanySettingsDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    if (current.roleKey !== "tenant_admin")
-      throw new ForbiddenException("Somente o Administrador pode alterar a empresa.");
+    await assertOriginalAdministratorActor(this.prisma, current);
     if (current.impersonationSessionId) {
       throw new ForbiddenException("A empresa não pode ser alterada durante uma impersonação.");
     }
@@ -833,14 +897,19 @@ export class UsersController {
     };
   }
 
+  @Get("company/plan")
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions("settings.manage")
+  async plan(@CurrentUser() current: AuthenticatedUser) {
+    await assertOriginalAdministratorActor(this.prisma, current);
+    return companyPlan(this.prisma, this.entitlements, current.tenantId);
+  }
+
   @Get("company/financial")
   @UseGuards(PermissionsGuard)
   @RequirePermissions("settings.manage")
   async financial(@CurrentUser() current: AuthenticatedUser) {
-    if (current.roleKey !== "tenant_admin")
-      throw new ForbiddenException(
-        "Somente o Administrador pode acessar os dados da empresa e financeiro.",
-      );
+    await assertOriginalAdministratorActor(this.prisma, current);
     const invoices = await this.prisma.invoice.findMany({
       where: { tenantId: current.tenantId },
       orderBy: [{ dueAt: "desc" }, { createdAt: "desc" }],
@@ -1861,9 +1930,16 @@ export class UsersController {
     if (assignedConnectionIds.some((id) => !allowedConnectionIds.has(id))) {
       throw new ForbiddenException("Você não pode atribuir um perfil com instâncias superiores.");
     }
+    if (roleChatDepartmentIds(role) === null && current.chatDepartmentIds !== null)
+      throw new ForbiddenException(
+        "Você não pode atribuir um perfil com departamentos superiores.",
+      );
     const assignedDepartmentIds = roleChatDepartmentIds(role) ?? [];
     const allowedDepartmentIds = new Set(current.chatDepartmentIds ?? []);
-    if (assignedDepartmentIds.some((id) => !allowedDepartmentIds.has(id))) {
+    if (
+      current.chatDepartmentIds !== null &&
+      assignedDepartmentIds.some((id) => !allowedDepartmentIds.has(id))
+    ) {
       throw new ForbiddenException(
         "Você não pode atribuir um perfil com departamentos superiores.",
       );

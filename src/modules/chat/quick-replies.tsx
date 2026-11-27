@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import {
   ReadonlySection,
@@ -85,11 +86,12 @@ export function QuickRepliesPage() {
     const q = query.trim().toLowerCase();
     const matchingItems = q
       ? items.filter((item) =>
-          `${item.atalho} ${quickReplyMessages(item)
-            .map((message) => `${message.text} ${message.attachment?.fileName ?? ""}`)
-            .join(" ")}`
-            .toLowerCase()
-            .includes(q),
+          searchTextMatches(
+            `${item.atalho} ${quickReplyMessages(item)
+              .map((message) => `${message.text} ${message.attachment?.fileName ?? ""}`)
+              .join(" ")}`.toLowerCase(),
+            q,
+          ),
         )
       : items;
     return sortByOptionLabel(

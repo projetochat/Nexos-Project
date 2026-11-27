@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import {
   productItemChoice,
@@ -138,7 +139,7 @@ export function ProductsPage() {
   const visible = products.filter(
     (p) =>
       (!status || p.status === status) &&
-      p.name.toLocaleLowerCase("pt-BR").includes(query.toLocaleLowerCase("pt-BR")),
+      searchTextMatches(p.name.toLocaleLowerCase("pt-BR"), query.toLocaleLowerCase("pt-BR")),
   );
   const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
   const currentPage = Math.min(page, totalPages);

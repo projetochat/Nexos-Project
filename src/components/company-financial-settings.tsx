@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { ColumnSortButton } from "@/components/trixus-library/column-sort";
 import {
   nextColumnSort,
@@ -44,7 +45,7 @@ export function FinanceiroSettings() {
             record.service,
             formatReference(record.referenceAt),
             invoiceStatusLabel(record.status),
-          ].some((value) => value.toLowerCase().includes(normalizedSearch));
+          ].some((value) => searchTextMatches(value.toLowerCase(), normalizedSearch));
         const matchesPeriod = period === "all" || record.referenceAt.startsWith(period);
         return matchesSearch && matchesPeriod;
       }),

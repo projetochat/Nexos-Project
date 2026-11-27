@@ -11,9 +11,16 @@ export function selectedSettingsTab(location: {
   state: unknown;
 }) {
   const query = location.search as { tab?: unknown };
-  if (typeof query?.tab === "string") return query.tab;
+  if (typeof query?.tab === "string")
+    return location.pathname === "/configuracoes/chat" && query.tab === "queues"
+      ? "chat-filters"
+      : query.tab;
   const stored = (location.state as TabState | undefined)?.trixusSettingsTab;
-  return stored?.path === location.pathname ? stored.tab : undefined;
+  return stored?.path === location.pathname
+    ? location.pathname === "/configuracoes/chat" && stored.tab === "queues"
+      ? "chat-filters"
+      : stored.tab
+    : undefined;
 }
 /** Compatibility for saved URLs: consume tab once, retaining the selected panel in history. */
 export function cleanSettingsTabUrl(

@@ -265,9 +265,10 @@ it("offers Clientes em Espera to root and customer tenants only with Chat config
       .some((e) => e.id === "waiting"),
   ).toBe(false);
 });
-it("places Clientes em Espera immediately before Filas do Chat", () => {
+it("keeps queues inside Chat presentation rather than a separate tab", () => {
   const ids = settingsGroups({ permissions: ["chat.configure"] }, { chat: true })
     .find((g) => g.id === "chat")!
     .entries.map((e) => e.id);
-  expect(ids.indexOf("waiting") + 1).toBe(ids.indexOf("queues"));
+  expect(ids).toContain("waiting");
+  expect(ids).not.toContain("queues");
 });

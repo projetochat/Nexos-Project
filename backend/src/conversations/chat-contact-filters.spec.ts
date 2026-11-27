@@ -44,6 +44,8 @@ it("accepts old six flags and optional bounded field identifiers, rejecting malf
   expect(validateChatFilterConfiguration(CHAT_FILTER_DEFAULTS)).toEqual({
     ...CHAT_FILTER_DEFAULTS,
     printLogs: false,
+    printCorporateData: false,
+    cardFields: { customer: true, department: true, profile: true },
   });
   expect(
     validateChatFilterConfiguration({

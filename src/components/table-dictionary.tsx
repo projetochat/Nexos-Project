@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { ArrowLeft } from "lucide-react";
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -70,19 +71,22 @@ export function TableDictionary() {
     );
   const needle = normalize(search.trim());
   const tables = (query.data?.tables ?? []).filter((t) =>
-    normalize(
-      [
-        t.model,
-        t.name,
-        t.description,
-        ...t.fields.map((f) => `${f.name} ${f.description}`),
-        ...t.screens.map((s) => s.route),
-      ].join(" "),
-    ).includes(needle),
+    searchTextMatches(
+      normalize(
+        [
+          t.model,
+          t.name,
+          t.description,
+          ...t.fields.map((f) => `${f.name} ${f.description}`),
+          ...t.screens.map((s) => s.route),
+        ].join(" "),
+      ),
+      needle,
+    ),
   );
   const table = tables.find((t) => t.model === selected) ?? tables[0];
   const custom = (query.data?.customFields ?? []).filter((f) =>
-    normalize(`${f.label} ${f.table} ${f.qualifiedVariableKey}`).includes(needle),
+    searchTextMatches(normalize(`${f.label} ${f.table} ${f.qualifiedVariableKey}`), needle),
   );
   return (
     <div className="min-w-0 space-y-3">

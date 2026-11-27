@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { toast } from "sonner";
 import { settingsRestoredMessage } from "@/lib/settings-restored-message";
 import { SearchInput } from "@/components/ui-kit";
@@ -261,7 +262,7 @@ export function MenuSettings({
                   .filter(
                     (item) =>
                       !selected.has(menuItemId(item)) &&
-                      item.label.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
+                      searchTextMatches(item.label.toLocaleLowerCase(), query.toLocaleLowerCase()),
                   )
                   .map((item) => (
                     <div
@@ -293,7 +294,7 @@ export function MenuSettings({
               {!items.some(
                 (item) =>
                   !selected.has(menuItemId(item)) &&
-                  item.label.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
+                  searchTextMatches(item.label.toLocaleLowerCase(), query.toLocaleLowerCase()),
               ) && (
                 <p className="py-4 text-sm text-muted-foreground">
                   Nenhuma tela disponível para esta busca.

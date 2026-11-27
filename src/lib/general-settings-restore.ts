@@ -50,6 +50,7 @@ export type GeneralRestoreDependencies = {
   authorization: () => Promise<Authorization>;
   entitlements: () => Promise<{ tenantId: string; features: Record<string, boolean> }>;
   companyTimezone: () => Promise<{ timezone: string }>;
+  masterCapabilities: typeof organizationApi.userCapabilities;
   updateCompanyTimezone: typeof organizationApi.updateCompany;
   taskCapabilities: typeof taskManagementApi.capabilities;
   taskSettings: typeof taskManagementApi.settings;
@@ -83,6 +84,7 @@ const defaults: GeneralRestoreDependencies = {
   authorization: () => apiRequest<Authorization>("/auth/me"),
   entitlements: organizationApi.entitlements,
   // Dedicated read-only endpoint: GET /company may materialize legacy technical email.
+  masterCapabilities: () => organizationApi.userCapabilities(),
   companyTimezone: () => apiRequest<{ timezone: string }>("/company/timezone"),
   updateCompanyTimezone: organizationApi.updateCompany,
   taskCapabilities: taskManagementApi.capabilities,
@@ -252,7 +254,11 @@ export async function preflightGeneralSettingsRestore(
   const steps: PrivateStep[] = [];
   const add = (id: string, label: string, consequence: string, apply: PrivateStep["apply"]) =>
     steps.push({ id, label, consequence, apply });
-  if (!scope || scope === "general") {
+  if (
+    (!scope || scope === "general") &&
+    (await read(dependencies.masterCapabilities)).capabilities.canAssignAdministratorProfile ===
+      true
+  ) {
     const timezone = await read(dependencies.companyTimezone);
     if (typeof timezone.timezone !== "string" || !timezone.timezone)
       throw new Error(
@@ -389,8 +395,8 @@ export async function preflightGeneralSettingsRestore(
     const expected = revision(filters.revision);
     add(
       "filters:chat",
-      "Filtros do Chat e Histórico de Conversas",
-      "Remove escolhas personalizadas e restaura os filtros padrão, respeitando a política vigente de instâncias.",
+      "Apresentação do Chat e Impressão de Conversas",
+      "Restaura os filtros padrão e desmarca os três dados corporativos dos cards, a impressão de logs e a impressão de dados corporativos.",
       () => dependencies.saveChatFilters(null, expected),
     );
   }

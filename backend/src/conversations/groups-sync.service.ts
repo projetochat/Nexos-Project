@@ -657,7 +657,6 @@ export class GroupsSyncService implements OnModuleDestroy {
       where: {
         tenantId,
         active: true,
-        connections: { some: { connectionId } },
       },
       orderBy: { createdAt: "asc" },
       select: { id: true },

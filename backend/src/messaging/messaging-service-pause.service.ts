@@ -135,10 +135,38 @@ export class MessagingServicePauseService
                   where: {
                     ...this.pendingWhere(connection),
                     id: { not: row.id },
-                    payload: {
-                      path: ["event", "providerMessageId"],
-                      equals: translated.event.providerMessageId,
-                    },
+                    AND: [
+                      {
+                        payload: {
+                          path: ["event", "providerMessageId"],
+                          equals: translated.event.providerMessageId,
+                        },
+                      },
+                      {
+                        OR: [
+                          {
+                            payload: {
+                              path: ["event", "providerOriginConnectionId"],
+                              equals:
+                                translated.event.providerOriginConnectionId ??
+                                translated.event.connectionId,
+                            },
+                          },
+                          ...(translated.event.providerOriginConnectionId &&
+                          translated.event.providerOriginConnectionId !==
+                            translated.event.connectionId
+                            ? []
+                            : [
+                                {
+                                  payload: {
+                                    path: ["event", "providerOriginConnectionId"],
+                                    equals: Prisma.DbNull,
+                                  },
+                                },
+                              ]),
+                        ],
+                      },
+                    ],
                     OR: [
                       { createdAt: { lt: row.createdAt } },
                       { createdAt: row.createdAt, id: { lt: row.id } },

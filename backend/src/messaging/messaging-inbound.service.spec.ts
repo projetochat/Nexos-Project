@@ -2085,6 +2085,18 @@ function prismaMock() {
         callback(prisma),
     ),
   };
+  Object.assign(prisma.message, {
+    findMany: vi.fn(async (query) => {
+      if (query.where.AND[0].externalIdentityOrigin) return [];
+      const row = await prisma.message.findFirst({
+        where: query.where.AND[1],
+        ...(query.select ? { select: query.select } : {}),
+      });
+      return row
+        ? [{ ...row, externalIdentityOrigin: query.where.AND[0].externalIdentityOrigin }]
+        : [];
+    }),
+  });
   return prisma;
 }
 
@@ -2170,4 +2182,36 @@ it("keeps the last Bot response as inbox preview and suppresses welcome/absence"
   );
   expect(outbound.publishQueuedBotMessages).toHaveBeenCalledWith("tenant-a", ["bot-message"]);
   expect(outbound.queueAutomatedText).not.toHaveBeenCalled();
+});
+
+it("routes preserved open histories by real activity with stable tie breakers", async () => {
+  const prisma = prismaMock();
+  prisma.conversation.findFirst.mockResolvedValue(conversation());
+  const service = new MessagingInboundService(prisma as never);
+  await (service as never).findOrCreateConversation(
+    prisma,
+    {
+      tenantId: "tenant-a",
+      connectionId: "connection-a",
+      conversationType: "DIRECT",
+      externalChatId: "5511987654321@s.whatsapp.net",
+    },
+    contact(),
+    null,
+    false,
+  );
+  expect(prisma.conversation.findFirst).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: expect.objectContaining({
+        tenantId: "tenant-a",
+        connectionId: "connection-a",
+        status: { not: ConversationStatus.FECHADA },
+      }),
+      orderBy: [
+        { lastMessageAt: { sort: "desc", nulls: "last" } },
+        { createdAt: "desc" },
+        { id: "asc" },
+      ],
+    }),
+  );
 });

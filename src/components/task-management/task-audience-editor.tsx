@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RefreshButton, RefreshLoading, RefreshContent } from "@/components/refresh-button";
 import { useManualRefresh } from "@/hooks/use-manual-refresh";
 import * as React from "react";
@@ -81,7 +82,7 @@ export function TaskAudienceEditor({
   const choices = value.mode === "groups" ? options.groups : options.contacts;
   const selected = value.mode === "groups" ? value.groupIds : value.contactIds;
   const filteredChoices = choices.filter((item) =>
-    item.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+    searchTextMatches(item.name.toLocaleLowerCase(), search.toLocaleLowerCase()),
   );
   const totalPages = Math.max(1, Math.ceil(filteredChoices.length / pageSize));
   const currentPage = Math.min(page, totalPages);

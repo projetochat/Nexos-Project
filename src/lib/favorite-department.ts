@@ -1,6 +1,6 @@
 export type DepartmentScopeOption = {
   id: string;
-  connectionIds: string[];
+  allowedConnectionIds: string[];
   favoriteConnectionIds?: string[];
 };
 
@@ -9,7 +9,7 @@ export function departmentsForConnection<T extends DepartmentScopeOption>(
   connectionId: string | null | undefined,
 ) {
   if (!connectionId) return [];
-  return departments.filter((department) => department.connectionIds.includes(connectionId));
+  return departments.filter((department) => department.allowedConnectionIds.includes(connectionId));
 }
 
 export function favoriteDepartmentForConnection<T extends DepartmentScopeOption>(

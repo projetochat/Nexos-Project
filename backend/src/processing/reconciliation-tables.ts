@@ -151,10 +151,10 @@ export const RECONCILIATION_TABLES = [
     keys: ["id"],
   },
   {
-    model: "DepartmentConnection",
-    table: "department_messaging_connections",
+    model: "MembershipChatDepartmentPreference",
+    table: "membership_chat_department_preferences",
     owner: "tenantId",
-    keys: ["tenantId", "departmentId", "connectionId"],
+    keys: ["tenantId", "membershipId", "connectionId"],
   },
   {
     model: "DepartmentMembership",

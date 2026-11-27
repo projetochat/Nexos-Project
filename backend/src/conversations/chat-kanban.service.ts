@@ -1,3 +1,4 @@
+import { foldedSearchWhere } from "../common/search-where";
 import {
   BadRequestException,
   ConflictException,
@@ -85,8 +86,14 @@ export class ChatKanbanService {
             },
           ],
         };
-        const rows = await tx.conversation.findMany({
+        const searchedWhere = await foldedSearchWhere(
+          tx,
+          "Conversation",
+          { tenantId: c.tenantId },
           where,
+        );
+        const rows = await tx.conversation.findMany({
+          where: searchedWhere,
           select: {
             id: true,
             protocol: true,

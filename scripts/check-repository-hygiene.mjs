@@ -152,7 +152,7 @@ const credentialFixtureHashes = new Map([
   ],
   [
     "backend/src/messaging/evolution/evolution-webhook.translator.spec.ts",
-    "7b5398bc40f837557a966d82c404d6a5539e66f47b29ede8a50e0273fa1c4de6",
+    "22c7c3fbf63d9ef409cdf2c23413c22d0c5feaf6cc18a0210d8ff2db428d7005",
   ],
   [
     "backend/src/messaging/evolution/evolution-webhook.controller.spec.ts",
@@ -188,7 +188,7 @@ const credentialFixtureHashes = new Map([
   ],
   [
     "src/lib/trixus-api.test.ts",
-    "1911db15a7d80867ed86465521c91ce326937d7077cab879c28e00e8ef81acf3",
+    "7b145e1751855e2cac4838c76aff42cbc2bb3cc5e3eb3b460de8bf8587066aa2",
   ],
   [
     "backend/src/platform/platform.service.spec.ts",

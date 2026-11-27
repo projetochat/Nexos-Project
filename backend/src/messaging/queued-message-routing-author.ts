@@ -61,7 +61,9 @@ export async function assertQueuedMessageRoutingAuthor(
     !roleChatScopes(member.role).some(
       (scope) =>
         scope.connectionId === conversation.connectionId &&
-        (!conversation.departmentId || scope.departmentIds.includes(conversation.departmentId)),
+        (!conversation.departmentId ||
+          scope.allDepartments === true ||
+          scope.departmentIds.includes(conversation.departmentId)),
     )
   )
     throw deny();

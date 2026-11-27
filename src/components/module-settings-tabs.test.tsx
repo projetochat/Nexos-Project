@@ -237,15 +237,14 @@ it("hides Chat integrations and refuses direct content for a client tenant even 
   expect(state.mounts).not.toContain("channels");
 });
 
-it("orders Chat tabs as numbering, filters and queues for a client", async () => {
+it("keeps presentation as a single tab without a separate queues tab", async () => {
   state.permissions = ["chat.configure", "contacts.read"];
   await render("chat");
   expect([...host.querySelectorAll("[role=tab]")].map((tab) => tab.textContent)).toEqual([
     "Parâmetros Gerais",
     "Numeração do Chat",
-    "Filtros do Chat",
+    "Apresentação do Chat",
     "Clientes em Espera",
-    "Filas do Chat",
     "Notificações",
   ]);
 });

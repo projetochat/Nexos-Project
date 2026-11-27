@@ -55,153 +55,15 @@ describe("DepartmentsController", () => {
     );
   });
 
-  it("does not expose archived or incompatible instance links in department editing", async () => {
+  it("lists departments independently of a physical instance association", async () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const controller = new DepartmentsController(
       { department: { findMany } } as never,
       {} as never,
     );
-
     await controller.list({ tenantId: "tenant-a" } as never);
-
-    expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        include: expect.objectContaining({
-          connections: {
-            where: { connection: { providerType: "EVOLUTION", archivedAt: null } },
-            select: { connectionId: true },
-          },
-        }),
-      }),
-    );
-  });
-
-  it("filters departments through the selected active Evolution instance", async () => {
-    const findMany = vi.fn().mockResolvedValue([]);
-    const controller = new DepartmentsController(
-      { department: { findMany } } as never,
-      {} as never,
-    );
-
-    await controller.list({ tenantId: "tenant-a" } as never, { connectionId: "connection-a" });
-
-    expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          tenantId: "tenant-a",
-          connections: {
-            some: {
-              tenantId: "tenant-a",
-              connectionId: "connection-a",
-              connection: { providerType: "EVOLUTION", archivedAt: null },
-            },
-          },
-        }),
-      }),
-    );
-  });
-
-  it("persists an icon change while removing an instance link", async () => {
-    const timestamp = new Date("2026-10-02T12:00:00.000Z");
-    const existing = {
-      id: "department-a",
-      tenantId: "tenant-a",
-      name: "Comercial",
-      description: null,
-      color: "#3B82F6",
-      icon: "cart",
-      active: true,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-      connections: [{ connectionId: "connection-a" }, { connectionId: "connection-b" }],
-    };
-    const updated = {
-      ...existing,
-      icon: "truck",
-      connections: [{ connectionId: "connection-a" }],
-    };
-    const tx = {
-      messagingConnection: { count: vi.fn().mockResolvedValue(1) },
-      departmentConnection: { deleteMany: vi.fn().mockResolvedValue({ count: 2 }) },
-      department: { update: vi.fn().mockResolvedValue(updated) },
-    };
-    const prisma = {
-      department: { findFirst: vi.fn().mockResolvedValue(existing) },
-      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
-    };
-    const controller = new DepartmentsController(prisma as never, {} as never);
-
-    await expect(
-      controller.update("department-a", { icon: "truck", connectionIds: ["connection-a"] }, {
-        tenantId: "tenant-a",
-      } as never),
-    ).resolves.toMatchObject({ icon: "truck", connectionIds: ["connection-a"] });
-
-    expect(tx.messagingConnection.count).toHaveBeenCalledWith({
-      where: {
-        tenantId: "tenant-a",
-        providerType: "EVOLUTION",
-        archivedAt: null,
-        id: { in: ["connection-a"] },
-      },
-    });
-    expect(tx.departmentConnection.deleteMany).toHaveBeenCalledWith({
-      where: { tenantId: "tenant-a", departmentId: "department-a" },
-    });
-    expect(tx.department.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: "department-a" },
-        data: expect.objectContaining({
-          icon: "truck",
-          connections: { create: [{ connectionId: "connection-a" }] },
-        }),
-      }),
-    );
-  });
-
-  it("allows removing every instance link from a department", async () => {
-    const timestamp = new Date("2026-10-08T12:00:00.000Z");
-    const existing = {
-      id: "department-a",
-      tenantId: "tenant-a",
-      name: "Comercial",
-      description: null,
-      color: "#3B82F6",
-      icon: "department",
-      active: true,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-      connections: [{ connectionId: "connection-a" }],
-    };
-    const updated = { ...existing, connections: [] };
-    const tx = {
-      messagingConnection: { count: vi.fn().mockResolvedValue(0) },
-      departmentConnection: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
-      department: { update: vi.fn().mockResolvedValue(updated) },
-    };
-    const prisma = {
-      department: { findFirst: vi.fn().mockResolvedValue(existing) },
-      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
-    };
-    const controller = new DepartmentsController(prisma as never, {} as never);
-
-    await expect(
-      controller.update("department-a", { connectionIds: [] }, {
-        tenantId: "tenant-a",
-      } as never),
-    ).resolves.toMatchObject({ connectionIds: [] });
-
-    expect(tx.messagingConnection.count).toHaveBeenCalledWith({
-      where: {
-        tenantId: "tenant-a",
-        providerType: "EVOLUTION",
-        archivedAt: null,
-        id: { in: [] },
-      },
-    });
-    expect(tx.departmentConnection.deleteMany).toHaveBeenCalledWith({
-      where: { tenantId: "tenant-a", departmentId: "department-a" },
-    });
+    expect(findMany.mock.calls[0][0].where).toEqual({ tenantId: "tenant-a", active: true });
+    expect(findMany.mock.calls[0][0].include).not.toHaveProperty("connections");
   });
 
   it("updates a department whose optional description is null", async () => {
@@ -252,7 +114,6 @@ describe("DepartmentsController", () => {
   it("validates inactivity timeout limits without requiring the setting when disabled", async () => {
     const disabled = new CreateDepartmentDto();
     disabled.name = "Suporte";
-    disabled.connectionIds = [];
     disabled.inactivityClosureEnabled = false;
     const invalid = new UpdateDepartmentDto();
     invalid.inactivityTimeoutMinutes = 0;
@@ -264,7 +125,11 @@ describe("DepartmentsController", () => {
   });
 
   it("lists only profile departments through the Chat catalog", async () => {
-    const prisma = { department: { findMany: vi.fn().mockResolvedValue([]) } };
+    const prisma = {
+      department: { findMany: vi.fn().mockResolvedValue([]) },
+      messagingConnection: { findMany: vi.fn().mockResolvedValue([]) },
+      membershipChatDepartmentPreference: { findMany: vi.fn().mockResolvedValue([]) },
+    };
     const controller = new DepartmentsController(prisma as never, {} as never);
 
     await controller.listChatScope({
@@ -280,16 +145,10 @@ describe("DepartmentsController", () => {
         id: { in: ["department-a"] },
       },
       orderBy: { name: "asc" },
-      include: {
-        connections: {
-          where: { connection: { providerType: "EVOLUTION", archivedAt: null } },
-          select: { connectionId: true },
-        },
-      },
     });
   });
 
-  it("marks the administrator favorite while keeping every active tenant department visible", async () => {
+  it("marks only the personal favorite while keeping all authorized departments visible", async () => {
     const timestamp = new Date("2026-10-20T12:00:00.000Z");
     const prisma = {
       department: {
@@ -327,6 +186,16 @@ describe("DepartmentsController", () => {
         ]),
       },
     };
+    Object.assign(prisma, {
+      messagingConnection: {
+        findMany: vi.fn().mockResolvedValue([{ id: "connection-a" }, { id: "connection-b" }]),
+      },
+      membershipChatDepartmentPreference: {
+        findMany: vi
+          .fn()
+          .mockResolvedValue([{ connectionId: "connection-a", departmentId: "department-a" }]),
+      },
+    });
     const controller = new DepartmentsController(prisma as never, {} as never);
 
     const result = await controller.listChatScope({
@@ -351,12 +220,12 @@ describe("DepartmentsController", () => {
     expect(result).toEqual([
       expect.objectContaining({
         id: "department-a",
-        connectionIds: ["connection-a"],
+        allowedConnectionIds: ["connection-a", "connection-b"],
         favoriteConnectionIds: ["connection-a"],
       }),
       expect.objectContaining({
         id: "department-b",
-        connectionIds: ["connection-b"],
+        allowedConnectionIds: ["connection-a", "connection-b"],
         favoriteConnectionIds: [],
       }),
     ]);
@@ -413,9 +282,8 @@ describe("DepartmentsController", () => {
         inactivityClosureEnabled: false,
         inactivityTimeoutMinutes: null,
         inactivityClosureMessage: null,
-        connections: { create: [] },
       },
-      include: { connections: { select: { connectionId: true } } },
+      include: {},
     });
   });
 
@@ -474,9 +342,8 @@ describe("DepartmentsController", () => {
         inactivityClosureEnabled: false,
         inactivityTimeoutMinutes: null,
         inactivityClosureMessage: null,
-        connections: { create: [] },
       },
-      include: { connections: { select: { connectionId: true } } },
+      include: {},
     });
   });
 

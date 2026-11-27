@@ -56,18 +56,38 @@ export class EvolutionMessagingProvider implements MessagingProvider {
           participant: command.quotedParticipant,
         })
       : null;
+    if (
+      command.listReply &&
+      (!quoted || !recipient.number || command.content.type !== MessageType.TEXT)
+    ) {
+      throw new MessagingProviderError(
+        MessagingErrorCode.INVALID_PROVIDER_PAYLOAD,
+        "A list reply requires its original message.",
+        false,
+      );
+    }
     const response =
-      command.content.type === MessageType.TEXT
-        ? await this.client.sendText({
+      command.listReply && quoted
+        ? await this.client.sendListReply({
             instanceName: command.providerConnectionRef,
-            payload: this.payloads.text({
-              recipient,
-              text: command.content.text,
-              quoted,
-              mentions: command.mentions,
-            }),
+            payload: {
+              number: recipient.number!,
+              text: command.listReply.title,
+              selectedRowId: command.listReply.rowId,
+              quoted: { key: quoted },
+            },
           })
-        : await this.sendMedia(command, recipient, quoted);
+        : command.content.type === MessageType.TEXT
+          ? await this.client.sendText({
+              instanceName: command.providerConnectionRef,
+              payload: this.payloads.text({
+                recipient,
+                text: command.content.text,
+                quoted,
+                mentions: command.mentions,
+              }),
+            })
+          : await this.sendMedia(command, recipient, quoted);
 
     return {
       accepted: true,

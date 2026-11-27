@@ -14,11 +14,8 @@ export async function lockActiveDepartmentForConversation(
         AND d."tenantId" = ${input.tenantId}
         AND d.active = true
         AND EXISTS (
-          SELECT 1
-          FROM "department_messaging_connections" dc
-          WHERE dc."tenantId" = d."tenantId"
-            AND dc."departmentId" = d.id
-            AND dc."connectionId" = ${input.connectionId}
+          SELECT 1 FROM "messaging_connections" c
+          WHERE c."tenantId" = d."tenantId" AND c.id = ${input.connectionId} AND c."archivedAt" IS NULL
         )
       FOR SHARE
     `,

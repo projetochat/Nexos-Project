@@ -4,6 +4,44 @@ import { EvolutionClient } from "./evolution.client";
 import { EvolutionMessagingProvider } from "./evolution-messaging.provider";
 
 describe("EvolutionMessagingProvider", () => {
+  it("sends native list metadata instead of signed display text and never falls back to text", async () => {
+    const client = {
+      sendText: vi.fn(),
+      sendListReply: vi.fn().mockResolvedValue({ key: { id: "NATIVE-1" } }),
+    };
+    const provider = new EvolutionMessagingProvider(client as unknown as EvolutionClient);
+    const command = {
+      tenantId: "tenant",
+      conversationId: "conversation",
+      messageId: "message",
+      connectionId: "connection",
+      providerConnectionRef: "tenant-support",
+      providerType: MessagingProviderType.EVOLUTION,
+      recipient: { phone: "11999990000", normalizedPhone: "+5511999990000" },
+      content: { type: MessageType.TEXT, text: "*Atendente:*\n\nSuporte" } as const,
+      listReply: { title: "Suporte", rowId: "support-id" },
+      quotedProviderMessageId: "MENU-1",
+      quotedProviderChatId: "5511999990000@s.whatsapp.net",
+      quotedFromMe: false,
+    };
+    await provider.send(command);
+    expect(client.sendText).not.toHaveBeenCalled();
+    expect(client.sendListReply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          text: "Suporte",
+          selectedRowId: "support-id",
+          quoted: {
+            key: { id: "MENU-1", remoteJid: "5511999990000@s.whatsapp.net", fromMe: false },
+          },
+        }),
+      }),
+    );
+    client.sendListReply.mockRejectedValueOnce(new Error("unsupported route"));
+    await expect(provider.send(command)).rejects.toThrow("unsupported route");
+    expect(client.sendText).not.toHaveBeenCalled();
+  });
+
   it("maps canonical text commands to Evolution sendText", async () => {
     const client = {
       sendText: vi.fn().mockResolvedValue({

@@ -511,6 +511,28 @@ describe("trixus-api auth client", () => {
     await expect(apiRequest("/users")).rejects.toThrow("Número máximo de atendentes atingido");
   });
 
+  it.each([
+    ["PRODUCT_CONNECTION_ACCESS_REQUIRED", "Esta instância não está vinculada ao produto Chat"],
+    ["PRODUCT_CONNECTION_LIMIT_REACHED", "O limite de instâncias do produto Chat foi atingido"],
+    ["PRODUCT_CONNECTION_NOT_LICENSED", "A assinatura atual não possui licença de Chat"],
+  ])("explains the instance license failure %s", async (code, message) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        responseJson(403, {
+          code,
+          message: "Você não possui permissão para realizar esta ação.",
+        }),
+      ),
+    );
+    await expect(
+      apiRequest("/conversations/example/assignee", {
+        method: "PATCH",
+        body: JSON.stringify({ self: true }),
+      }),
+    ).rejects.toThrow(message);
+  });
+
   it("uses one refresh request for concurrent 401 responses and retries each request once", async () => {
     localStorage.setItem("trixus.api.accessToken", "old-access");
     localStorage.setItem("trixus.api.refreshToken", "refresh");

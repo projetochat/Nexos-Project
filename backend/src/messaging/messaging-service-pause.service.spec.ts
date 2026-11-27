@@ -340,7 +340,9 @@ describe("retained target and media recovery", () => {
       encoding: "base64",
       data: Buffer.from("fixture bytes").toString("base64"),
     });
-    expect(update.where.status).toBe(OutboxEventStatus.PENDING);
+    expect(update.where.status).toEqual({
+      in: [OutboxEventStatus.PENDING, OutboxEventStatus.FAILED],
+    });
   });
 
   it("keeps a failed capture envelope and retries even while the connection remains paused", async () => {
@@ -479,7 +481,14 @@ it("does not apply a newer edit ahead of an older pending edit for the same targ
   expect(tx.outboxEvent.findFirst).toHaveBeenCalledWith(
     expect.objectContaining({
       where: expect.objectContaining({
-        payload: { path: ["event", "providerMessageId"], equals: "message-a" },
+        AND: expect.arrayContaining([
+          { payload: { path: ["event", "providerMessageId"], equals: "message-a" } },
+          expect.objectContaining({
+            OR: expect.arrayContaining([
+              { payload: { path: ["event", "providerOriginConnectionId"], equals: connection.id } },
+            ]),
+          }),
+        ]),
       }),
     }),
   );
@@ -631,4 +640,53 @@ it("does not overwrite a migration that commits while the original media downloa
       where: expect.objectContaining({ payload: { equals: originalPayload } }),
     }),
   );
+});
+
+it("captures failed deferred media for migration without replaying or resetting its status", async () => {
+  const { MessagingRetentionProducer } = await import("./messaging-retention.producer");
+  const event = inboundEvent();
+  event.event.media = { rawMessage: { key: { id: "message-a" } }, mimetype: "image/png" } as never;
+  const payload = serializeDeferredEvent(event as never);
+  let captured: unknown;
+  const updateMany = vi.fn(async (input: { data: { payload: unknown }; where: unknown }) => {
+    captured = input.data.payload;
+    return { count: 1 };
+  });
+  const db = {
+    messagingConnection: {
+      findFirst: vi.fn().mockResolvedValue({ externalReference: "original" }),
+    },
+    outboxEvent: {
+      findMany: vi
+        .fn()
+        .mockResolvedValue([{ id: "failed", status: OutboxEventStatus.FAILED, payload }]),
+      updateMany,
+      findFirst: vi.fn(async () => ({ status: OutboxEventStatus.FAILED, payload: captured })),
+    },
+  };
+  const producer = new MessagingRetentionProducer(
+    db as never,
+    {
+      getBase64FromMediaMessage: vi
+        .fn()
+        .mockResolvedValue({ body: Buffer.from("bytes"), mimeType: "image/png" }),
+    } as never,
+  );
+  await producer.preserveMigrationMedia(connection.tenantId, connection.id);
+  expect(updateMany.mock.calls[0][0].where).toMatchObject({
+    id: "failed",
+    tenantId: connection.tenantId,
+    status: { in: [OutboxEventStatus.PENDING, OutboxEventStatus.FAILED] },
+    payload: { equals: payload },
+  });
+  expect(updateMany.mock.calls[0][0].data).not.toHaveProperty("status");
+  expect(updateMany.mock.calls[0][0].data).not.toHaveProperty("attempts");
+  db.outboxEvent.findMany.mockResolvedValue([
+    { id: "processing", status: OutboxEventStatus.PROCESSING, payload },
+  ]);
+  updateMany.mockClear();
+  await expect(producer.preserveMigrationMedia(connection.tenantId, connection.id)).rejects.toThrow(
+    "sendo processada",
+  );
+  expect(updateMany).not.toHaveBeenCalled();
 });

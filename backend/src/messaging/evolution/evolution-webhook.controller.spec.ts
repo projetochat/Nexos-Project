@@ -191,3 +191,19 @@ describe("live update webhook admission while service pauses", () => {
     );
   });
 });
+
+it("does not apply an old migrated source logout or QR to the destination", async () => {
+  const f = fixture("status");
+  Object.assign(f.connection, { providerOriginConnectionId: "old-source" });
+  Object.assign(f.translated, {
+    kind: "connection",
+    status: "DISCONNECTED",
+    qrCodeBase64: "old-qr",
+  });
+  await expect(request(f.controller)).resolves.toEqual({
+    ok: true,
+    ignored: "MIGRATED_SOURCE_CONNECTION_EVENT",
+  });
+  expect(f.selected).not.toHaveBeenCalled();
+  expect(f.prisma.$transaction).not.toHaveBeenCalled();
+});

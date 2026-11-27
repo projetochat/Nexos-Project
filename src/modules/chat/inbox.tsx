@@ -1,3 +1,4 @@
+import { useChatKanbanPreference } from "@/lib/chat-view-preference";
 import { ChatKanban } from "./kanban";
 import { FilterGrid } from "@/components/trixus-library";
 import {
@@ -37,8 +38,6 @@ import {
   ChevronRight,
   MoreVertical,
   Columns3,
-  FileText,
-  Download,
   Image as ImageIcon,
   Mic,
   CalendarClock,
@@ -80,7 +79,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { connectionDisplayLabel, connectionInstanceValue } from "@/lib/connection-options";
-import { maskBrazilPhone } from "@/lib/input-masks";
+import { formatPhoneVariable, maskBrazilPhone } from "@/lib/input-masks";
 import {
   conversationApi,
   crmApi,
@@ -163,14 +162,11 @@ const inboxListMemory: {
 
 export function InboxLayout({
   children,
-  onPrintConversation,
-  onExportConversation,
 }: {
   children: React.ReactNode;
   onPrintConversation?: () => void;
   onExportConversation?: () => void;
 }) {
-  const [kanban, setKanban] = React.useState(false);
   const memoryScope = JSON.stringify(moduleSessionQueryKey("chat"));
   if (memoryScope !== inboxMemoryScope) {
     Object.assign(inboxListMemory, {
@@ -192,6 +188,7 @@ export function InboxLayout({
   const queuePrefs = useQueuePrefs();
   const perms = useChatPerms();
   const user = useSession((state) => state.user);
+  const [kanban, setKanban] = useChatKanbanPreference(user?.id, user?.empresaId);
   const permissions = user?.permissions ?? [];
   const filterConfiguration = useChatFilterConfiguration();
   const configuredFilters = filterConfiguration.data?.configuration ?? {
@@ -219,7 +216,6 @@ export function InboxLayout({
   const emptyFilterSelection = React.useMemo(() => new Set<string>(), []);
   const canStartConversation = canStartActiveConversation(permissions);
   const canBulkActions = permissions.includes("chat.bulk_actions.execute");
-  const canPrintExportConversations = permissions.includes("conversations.export");
   const activeTabs = React.useMemo(
     () => queuePrefs.filter((p) => p.enabled && (perms.visualiza_leads || p.id !== "leads")),
     [queuePrefs, perms.visualiza_leads],
@@ -558,32 +554,11 @@ export function InboxLayout({
                     )}
                     <DropdownMenuItem
                       onSelect={() => setKanban(true)}
-                      className="cursor-pointer focus:bg-surface-2 focus:text-foreground data-[highlighted]:bg-surface-2 data-[highlighted]:text-foreground focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-0"
+                      className="cursor-pointer hover:!bg-emerald-50 focus:!bg-emerald-50 focus:text-foreground data-[highlighted]:!bg-emerald-50 data-[highlighted]:text-foreground dark:hover:!bg-emerald-950 dark:focus:!bg-emerald-950 dark:data-[highlighted]:!bg-emerald-950 focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-0"
                     >
-                      <Columns3 className="h-4 w-4" />
+                      <Columns3 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                       {" Kanban"}
                     </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    {canPrintExportConversations && (
-                      <>
-                        <DropdownMenuItem
-                          disabled={!activeId || !onPrintConversation}
-                          onSelect={() => onPrintConversation?.()}
-                          className="cursor-pointer focus:bg-surface-2 focus:text-foreground data-[highlighted]:bg-surface-2 data-[highlighted]:text-foreground focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-0"
-                        >
-                          <FileText className="h-4 w-4" />
-                          {" Imprimir Conversa"}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          disabled={!activeId || !onExportConversation}
-                          onSelect={() => onExportConversation?.()}
-                          className="cursor-pointer focus:bg-surface-2 focus:text-foreground data-[highlighted]:bg-surface-2 data-[highlighted]:text-foreground focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-0"
-                        >
-                          <Download className="h-4 w-4" />
-                          {" Exportar conversa"}
-                        </DropdownMenuItem>
-                      </>
-                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
@@ -749,11 +724,24 @@ export function InboxLayout({
                   const customerName = (c.contact as unknown as { customer?: { nome?: string } })
                     ?.customer?.nome;
                   const metadataLabel = conversationListMetadataLabel({
-                    company: customerName,
-                    department: c.contact?.contactDepartment?.nome,
-                    legacyDepartment: c.contact?.departamento,
-                    profile: c.contact?.contactProfile?.nome,
-                    legacyProfile: c.contact?.nivel_gerencia,
+                    company:
+                      configuredFilters.cardFields?.customer === false ? undefined : customerName,
+                    department:
+                      configuredFilters.cardFields?.department === false
+                        ? undefined
+                        : c.contact?.contactDepartment?.nome,
+                    legacyDepartment:
+                      configuredFilters.cardFields?.department === false
+                        ? undefined
+                        : c.contact?.departamento,
+                    profile:
+                      configuredFilters.cardFields?.profile === false
+                        ? undefined
+                        : c.contact?.contactProfile?.nome,
+                    legacyProfile:
+                      configuredFilters.cardFields?.profile === false
+                        ? undefined
+                        : c.contact?.nivel_gerencia,
                   });
                   return (
                     <li
@@ -1213,7 +1201,7 @@ export function NewConversationModal({ open, onClose }: { open: boolean; onClose
                     <div className="min-w-0 flex-1 text-sm">
                       <p className="truncate font-medium">{contact.nome}</p>
                       <p className="truncate text-[11px] text-muted-foreground">
-                        {maskBrazilPhone(contact.telefone)}
+                        {maskBrazilPhone(formatPhoneVariable(contact.telefone))}
                       </p>
                     </div>
                     <Button

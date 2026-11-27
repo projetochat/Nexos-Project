@@ -34,7 +34,7 @@ it.each(["tenant_admin", "agent"])(
       db as never,
       {} as never,
       {} as never,
-      { enqueueMissing: vi.fn() } as never,
+      { enqueueMissing: vi.fn(), enqueuePlaceholderNames: vi.fn() } as never,
       {} as never,
       {} as never,
     );

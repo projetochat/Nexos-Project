@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { ReadonlySection, ReadonlyRecordModal } from "@/components/trixus-library";
 import { MembershipVacationEditor } from "@/modules/directory/membership-vacation-editor";
@@ -258,7 +259,8 @@ export function AtendentesPage() {
       if (perfilFilter && a.perfilId !== perfilFilter) return false;
       if (ativoFilter === "active" && !a.ativo) return false;
       if (ativoFilter === "inactive" && a.ativo) return false;
-      if (query) return (a.nome + a.email + a.cargo).toLowerCase().includes(query.toLowerCase());
+      if (query)
+        return searchTextMatches((a.nome + a.email + a.cargo).toLowerCase(), query.toLowerCase());
       return true;
     }),
     columnSort,
@@ -1196,9 +1198,10 @@ export function AtendenteForm({
                     selectedName={perfis.find((perfil) => perfil.id === form.perfilId)?.nome}
                     options={perfis
                       .filter((perfil) =>
-                        perfil.nome
-                          .toLocaleLowerCase("pt-BR")
-                          .includes(profileQuery.toLocaleLowerCase("pt-BR")),
+                        searchTextMatches(
+                          perfil.nome.toLocaleLowerCase("pt-BR"),
+                          profileQuery.toLocaleLowerCase("pt-BR"),
+                        ),
                       )
                       .map((perfil) => ({ id: perfil.id, name: perfil.nome }))}
                     query={profileQuery}

@@ -263,40 +263,18 @@ export function ActiveConversationOrchestrator({ request, onCancel, onOpened }: 
         void openExistingConversation(existing);
         return;
       }
-      let departments = departmentsForConnection(departmentsQuery.data ?? [], selectedConnectionId);
-      if (departments.length === 0) {
-        if (!isTenantAdmin) {
-          toast.error("Nenhum departamento permitido para esta instância.");
-          close();
-          return;
-        }
-        setBusy(true);
-        try {
-          await onboardingApi.ensureDepartmentConnection(selectedConnectionId);
-          const refreshed = await refetchDepartments();
-          departments = departmentsForConnection(refreshed.data ?? [], selectedConnectionId);
-        } catch (error) {
-          toast.error(
-            error instanceof Error
-              ? error.message
-              : "Não foi possível vincular o departamento à instância.",
-          );
-          close();
-          return;
-        } finally {
-          setBusy(false);
-        }
-        if (departments.length === 0) {
-          toast.error("Nenhum departamento permitido para esta instância.");
-          close();
-          return;
-        }
+      const departments = departmentsForConnection(
+        departmentsQuery.data ?? [],
+        selectedConnectionId,
+      );
+      if (!departments.length) {
+        toast.error("Nenhum departamento ativo e autorizado para esta instância.");
+        close();
+        return;
       }
-      const favorite = isTenantAdmin
-        ? null
-        : favoriteDepartmentForConnection(departments, selectedConnectionId);
+      const favorite = favoriteDepartmentForConnection(departments, selectedConnectionId);
       if (favorite) {
-        void createConversation(selectedConnectionId, favorite.id);
+        await createConversation(selectedConnectionId, favorite.id);
         return;
       }
       setStep("department");
@@ -306,9 +284,7 @@ export function ActiveConversationOrchestrator({ request, onCancel, onOpened }: 
       createConversation,
       departmentsQuery.data,
       existingForConnection,
-      isTenantAdmin,
       openExistingConversation,
-      refetchDepartments,
       request,
     ],
   );

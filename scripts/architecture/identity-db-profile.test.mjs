@@ -61,6 +61,7 @@ test("preparation never provisions roles or changes PUBLIC; credential writes st
     deletes,
     [
       "department_memberships",
+      "membership_chat_department_preferences",
       "role_permissions",
       "roles",
       "tenant_memberships",
@@ -86,7 +87,7 @@ test("preparation never provisions roles or changes PUBLIC; credential writes st
   );
   assert.equal(
     messageSelect,
-    'GRANT SELECT ("id", "tenantId", "authorMembershipId", "participantName") ON TABLE "public"."messages" TO "trixus_identity_runtime_test"',
+    'GRANT SELECT ("id", "tenantId", "authorMembershipId", "participantName", "externalIdentityOrigin") ON TABLE "public"."messages" TO "trixus_identity_runtime_test"',
   );
   const messageUpdate = grants.find(
     (line) => line.startsWith("GRANT UPDATE") && line.includes('"public"."messages"'),

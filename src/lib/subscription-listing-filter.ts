@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 type SubscriptionListingRow = {
   createdAt?: string | null;
   startsAt?: string | null;
@@ -40,7 +41,8 @@ export function filterSubscriptionListing<T extends SubscriptionListingRow>(
       (!filters.from || registeredAt >= filters.from) &&
       (!filters.to || registeredAt <= filters.to) &&
       (!filters.query.trim() ||
-        normalized(`${client.name} ${client.responsibleName} ${row.plan.name}`).includes(
+        searchTextMatches(
+          normalized(`${client.name} ${client.responsibleName} ${row.plan.name}`),
           normalized(filters.query),
         ))
     );

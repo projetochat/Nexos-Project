@@ -1,3 +1,10 @@
+import {
+  InteractiveMessageFooter,
+  interactiveMessageActionClassName,
+} from "@/components/trixus-library/interactive-message-footer";
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
+import { selectedInteractiveOption } from "@/lib/interactive-answer";
+import { formatPrintedMessage } from "./print-message-format";
 import { MetaTemplatePicker } from "@/components/meta-template-picker";
 import { ConversationWorkspace } from "./conversation-workspace";
 import { CONVERSATION_REFRESHED_EVENT } from "@/lib/refresh-inbox";
@@ -15,6 +22,7 @@ import { useNavigate, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Info,
+  ExternalLink,
   SendHorizontal,
   ArrowRightLeft,
   CircleCheckBig,
@@ -65,13 +73,13 @@ import { CollapsibleMessageText } from "@/components/collapsible-message-text";
 import { DepartmentIcon } from "@/components/department-icon";
 import { MessageActionsMenu } from "@/components/message-actions-menu";
 import { MessageEmojiPicker } from "@/components/message-emoji-picker";
-import { InboxMobileActions } from "@/components/inbox-mobile-actions";
+import { ConversationComposerActions } from "./conversation-composer-actions";
 import { InboxContactPicker, type SharedContactSelection } from "@/components/inbox-contact-picker";
 import { ProfileCameraModal } from "@/components/profile-photo-controls";
 import { ScheduleMessageModal } from "@/components/schedule-message-modal";
 import { Modal, ConfirmDialog } from "@/components/trixus-library";
 import { useDisclosure } from "@/hooks/use-disclosure";
-import { formatBrazilPhoneWithDdi, maskBrazilPhone } from "@/lib/input-masks";
+import { formatBrazilPhoneWithDdi, formatPhoneVariable, maskBrazilPhone } from "@/lib/input-masks";
 import {
   conversationApi,
   aiApi,
@@ -734,7 +742,7 @@ export function ConversationPage({ conversationId }: { conversationId: string })
     const needle = messageSearch.trim().toLocaleLowerCase("pt-BR");
     if (!needle) return [];
     return orderedMessages
-      .filter((message) => message.content?.toLocaleLowerCase("pt-BR").includes(needle))
+      .filter((message) => searchTextMatches(message.content?.toLocaleLowerCase("pt-BR"), needle))
       .map((message) => message.id);
   }, [messageSearch, orderedMessages]);
   const latestMessageId = orderedMessages.at(-1)?.id;
@@ -910,11 +918,12 @@ export function ConversationPage({ conversationId }: { conversationId: string })
       return;
     }
     popup.opener = null;
-    let includeSystemLogs = chatPrintSettings.data?.configuration.printLogs === true;
+    let printConfiguration = chatPrintSettings.data?.configuration;
+    let includeSystemLogs = printConfiguration?.printLogs === true;
     if (!chatPrintSettings.data) {
       try {
-        includeSystemLogs =
-          (await chatPrintSettings.refetch()).data?.configuration.printLogs === true;
+        printConfiguration = (await chatPrintSettings.refetch()).data?.configuration;
+        includeSystemLogs = printConfiguration?.printLogs === true;
       } catch {
         // A missing/unavailable preference preserves the agreed safe default: logs stay hidden.
       }
@@ -1044,7 +1053,7 @@ export function ConversationPage({ conversationId }: { conversationId: string })
           ? `<p class="attachment">Anexo: ${escapeHtml(message.media_data.file_name)}${message.media_data.mime_type ? ` · ${escapeHtml(message.media_data.mime_type)}` : ""}</p>`
           : "";
         const quote = message.quoted?.content_preview
-          ? `<blockquote>${escapeHtml(message.quoted.content_preview)}</blockquote>`
+          ? `<blockquote>${formatPrintedMessage(message.quoted.content_preview)}</blockquote>`
           : "";
         const choices =
           message.interactive_data?.kind === "list"
@@ -1057,7 +1066,7 @@ export function ConversationPage({ conversationId }: { conversationId: string })
         const identity = isSystem
           ? `<strong>${escapeHtml(kind)}</strong>`
           : `<span class="identity"><span class="identity-icon">${identityIcon}${identityAvatarUrl ? `<img src="${escapeHtml(identityAvatarUrl)}" alt="" onerror="this.remove()">` : ""}</span><strong>${escapeHtml(kind)}</strong></span>`;
-        return `<article class="message ${messageClass}"><div class="message-card"><div class="message-head">${identity}<time>${escapeHtml(fmt(message.created_at))}</time></div>${quote}<div class="message-body">${escapeHtml(message.content).replace(/\r?\n/g, "<br>")}</div>${choices ? `<p class="attachment">Opções: ${escapeHtml(choices)}</p>` : ""}${attachment}</div></article>`;
+        return `<article class="message ${messageClass}"><div class="message-card"><div class="message-head">${identity}<time>${escapeHtml(fmt(message.created_at))}</time></div>${quote}<div class="message-body">${formatPrintedMessage(message.content)}</div>${choices ? `<p class="attachment">Opções: ${escapeHtml(choices)}</p>` : ""}${attachment}</div></article>`;
       })
       .join("");
     const imageMessages = printableMessages.filter((message) => message.type === "image");
@@ -1070,16 +1079,38 @@ export function ConversationPage({ conversationId }: { conversationId: string })
           })
           .join("")}</div></section>`
       : "";
+    const corporateContact = conv.contact;
+    const corporateEntries =
+      printConfiguration?.printCorporateData === true
+        ? [
+            ["Cliente do Contato", corporateContact?.customer?.nome],
+            ["Filial do Contato", corporateContact?.customerBranch?.name],
+            [
+              "Departamento do Contato",
+              corporateContact?.effectiveDepartment?.name ??
+                corporateContact?.customerDepartment?.name ??
+                corporateContact?.departamento ??
+                corporateContact?.contactDepartment?.nome,
+            ],
+            [
+              "Perfil do Contato",
+              corporateContact?.contactProfile?.nome ?? corporateContact?.nivel_gerencia,
+            ],
+          ].filter(([, value]) => typeof value === "string" && value.trim())
+        : [];
+    const corporateHeader = corporateEntries.length
+      ? `<dl class="metadata corporate-metadata">${corporateEntries.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}</dl>`
+      : "";
     const logo = `${window.location.origin}/trixus-logo-wordmark.png`;
     const contactName = conv.contact?.nome?.trim() || conv.group_name?.trim() || "Contato";
     const start = conv.created_at;
     const end = conv.closed_at ?? null;
     const generatedAt = displayDateTime(new Date(), { dateStyle: "short", timeStyle: "short" });
-    const footerIdSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="30" viewBox="0 0 1000 30"><text x="0" y="21" font-family="Arial, sans-serif" font-size="12.5" fill="#334155"><tspan font-weight="700">ID da Conversa:</tspan><tspan dx="4" font-weight="400">${escapeHtml(conv.id)}</tspan></text></svg>`;
+    const footerIdSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="12" viewBox="0 0 1000 12"><text x="0" y="10" font-family="Arial, sans-serif" font-size="10.6667" fill="#334155"><tspan font-weight="700">ID da Conversa:</tspan><tspan dx="4" font-weight="400">${escapeHtml(conv.id)}</tspan></text></svg>`;
     const footerIdSvgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(footerIdSvg)}`;
     popup.document
       .write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Histórico de atendimento</title><style>
-      @page { size: A4; margin: 18mm 15mm 20mm; @top-left { content:"${escapeHtml(generatedAt)}"; vertical-align:middle; color:#64748b; font:8pt Arial,sans-serif; } @top-center { content:""; } @top-right { content:""; } @bottom-left { content:url("${footerIdSvgUrl}"); width:75%; height:8mm; vertical-align:top; padding-top:2.5mm; background-image:linear-gradient(#cbd5e1,#cbd5e1); background-size:100% 1px; background-position:top left; background-repeat:no-repeat; } @bottom-right { content:"Página " counter(page) " de " counter(pages); width:25%; height:8mm; vertical-align:top; padding-top:2.5mm; text-align:right; color:#334155; font:8pt Arial,sans-serif; background-image:linear-gradient(#cbd5e1,#cbd5e1); background-size:100% 1px; background-position:top left; background-repeat:no-repeat; } }
+      @page { size: A4; margin: 18mm 15mm 20mm; @top-left { content:"${escapeHtml(generatedAt)}"; vertical-align:middle; color:#64748b; font:8pt Arial,sans-serif; } @top-center { content:""; } @top-right { content:""; } @bottom-left { content:url("${footerIdSvgUrl}"); width:75%; height:8mm; vertical-align:middle; padding-top:0; border-top:1px solid #cbd5e1; } @bottom-right { content:"Página " counter(page) " de " counter(pages); width:25%; height:8mm; vertical-align:middle; padding-top:0; text-align:right; color:#334155; font:8pt Arial,sans-serif; border-top:1px solid #cbd5e1; } }
       * { box-sizing:border-box; } body { margin:0; color:#172033; font:10pt Arial,sans-serif; line-height:1.45; }
       header { display:flex; align-items:center; justify-content:space-between; gap:18px; border-bottom:2px solid #dbe3ee; padding:0 0 14px; margin-bottom:16px; }
       header img { width:132px; height:auto; object-fit:contain; } h1 { margin:0; font-size:17pt; } .eyebrow { color:#64748b; font-size:8pt; letter-spacing:.08em; text-transform:uppercase; } .protocol-line { margin-top:2px; color:#475569; font-size:8.5pt; }
@@ -1088,9 +1119,9 @@ export function ConversationPage({ conversationId }: { conversationId: string })
       .message.contact, .message.trixus, .message.external, .message.system { justify-content:flex-start; } .message.contact .message-card { border-left:4px solid #16a34a !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; } .message.trixus .message-card { border-right:4px solid #1d4ed8 !important; background:#f8fbff; -webkit-print-color-adjust:exact; print-color-adjust:exact; } .message.external .message-card { border-right:3px solid #94a3b8; }
       .message.system .message-card { background:#f8fafc; border-left:3px solid #94a3b8; } .message-head { display:flex; align-items:center; justify-content:space-between; gap:10px; color:#334155; margin-bottom:5px; font-size:8.5pt; } .identity { display:inline-flex; align-items:center; gap:6px; } .message.contact .identity { color:#15803d; } .message.trixus .identity { color:#1d4ed8; } .identity-icon { position:relative; display:inline-flex; width:20px; height:20px; align-items:center; justify-content:center; flex:none; border:1px solid currentColor; border-radius:50%; background:#fff; color:inherit; overflow:hidden; -webkit-print-color-adjust:exact; print-color-adjust:exact; } .message.external .identity-icon { color:#64748b; } .identity-icon svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; } .identity-icon img { position:absolute; inset:0; width:100%; height:100%; border-radius:50%; object-fit:cover; background:#fff; } .message.contact .message-body, .message.trixus .message-body, .message.external .message-body, .message.contact blockquote, .message.trixus blockquote, .message.external blockquote, .message.contact .attachment, .message.trixus .attachment, .message.external .attachment { margin-left:26px; } time { white-space:nowrap; color:#64748b; }
       .system-log { display:flex; align-items:center; gap:8px; margin:0 0 8px; width:100%; break-inside:avoid; text-align:center; } .system-log-line { height:1px; flex:1 1 auto; background:transparent; } .system-log.with-lines .system-log-line { background:#a7f3d0; -webkit-print-color-adjust:exact; print-color-adjust:exact; } .system-log-pill { display:flex; flex:0 1 auto; max-width:88%; flex-direction:column; align-items:center; justify-content:center; border:1px solid transparent; border-radius:999px; padding:5px 12px; color:#475569; background:transparent; font-size:7.5pt; font-weight:600; line-height:1.4; letter-spacing:.08em; overflow-wrap:anywhere; -webkit-print-color-adjust:exact; print-color-adjust:exact; } .system-log.started .system-log-pill { border-color:#6ee7b7; color:#059669; background:#ecfdf5; } .system-log.closed .system-log-pill { border-color:#fca5a5; color:#dc2626; background:#fef2f2; } .system-log.opening .system-log-pill { border-color:#93c5fd; color:#2563eb; background:#eff6ff; } .system-log.other .system-log-pill { border-color:#fcd34d; color:#b45309; background:#fffbeb; }
-      .message-body { overflow-wrap:anywhere; white-space:normal; } .attachment { margin:6px 0 0; color:#475569; font-size:8.5pt; } .image-section { break-before:page; } .image-gallery { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } .image-item { min-width:0; margin:0; padding:8px; border:1px solid #b8c4d4; border-radius:8px; break-inside:avoid; } .image-item figcaption { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:6px; color:#334155; font-size:8pt; overflow-wrap:anywhere; } .image-item time { font-size:7pt; } .image-item img { display:block; width:100%; height:auto; max-height:105mm; object-fit:contain; } .image-unavailable { padding:20px 8px; border:1px dashed #cbd5e1; color:#64748b; text-align:center; font-size:8pt; } blockquote { border-left:2px solid #94a3b8; color:#64748b; margin:0 0 6px; padding-left:8px; font-size:8.5pt; }
+      .message-body pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:4px 0; } .message-body { overflow-wrap:anywhere; white-space:normal; } .attachment { margin:6px 0 0; color:#475569; font-size:8.5pt; } .image-section { break-before:page; } .image-gallery { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } .image-item { min-width:0; margin:0; padding:8px; border:1px solid #b8c4d4; border-radius:8px; break-inside:avoid; } .image-item figcaption { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:6px; color:#334155; font-size:8pt; overflow-wrap:anywhere; } .image-item time { font-size:7pt; } .image-item img { display:block; width:100%; height:auto; max-height:105mm; object-fit:contain; } .image-unavailable { padding:20px 8px; border:1px dashed #cbd5e1; color:#64748b; text-align:center; font-size:8pt; } blockquote { border-left:2px solid #94a3b8; color:#64748b; margin:0 0 6px; padding-left:8px; font-size:8.5pt; }
       @media screen { body { max-width:210mm; margin:14mm auto; padding:0 15mm; } }
-    </style></head><body><header><div><div class="eyebrow">Histórico de atendimento</div><h1>Conversa</h1><div class="protocol-line"><strong>Nº do protocolo:</strong> ${conv.protocolo ? `#${escapeHtml(conv.protocolo)}` : "Não informado"}</div></div><img src="${escapeHtml(logo)}" alt="Trixus"></header>
+    </style></head><body><header><div><div class="eyebrow">Histórico de atendimento</div><h1>Conversa</h1><div class="protocol-line"><strong>Nº do protocolo:</strong> ${conv.protocolo ? `#${escapeHtml(conv.protocolo)}` : "Não informado"}</div></div><img src="${escapeHtml(logo)}" alt="Trixus"></header>${corporateHeader}
       <dl class="metadata"><div><dt>Contato</dt><dd>${escapeHtml(contactName)}</dd></div><div><dt>Atendente</dt><dd>${escapeHtml(conv.agent?.nome ?? conv.assigned_membership_name_snapshot ?? "Não atribuído")}</dd></div><div><dt>Início</dt><dd>${escapeHtml(fmt(start))}</dd></div><div><dt>Fim</dt><dd>${escapeHtml(end ? fmt(end) : conv.status === "fechada" ? "Não informado" : "Em andamento")}</dd></div><div><dt>Instância</dt><dd>${escapeHtml(conv.connection?.name ?? "Não informada")}</dd></div><div><dt>Situação</dt><dd>${escapeHtml(conv.status)}</dd></div></dl>
       <h2 class="body-title">Mensagens e registros</h2>${entries || "<p>Nenhuma mensagem registrada.</p>"}${imageGallery}
       <script>window.onafterprint=()=>window.close();const ready=Promise.all(Array.from(document.images,image=>image.complete?Promise.resolve():new Promise(resolve=>{image.onload=resolve;image.onerror=resolve;})));Promise.race([ready,new Promise(resolve=>setTimeout(resolve,1500))]).then(()=>setTimeout(()=>window.print(),100));</script></body></html>`);
@@ -1307,29 +1338,18 @@ export function ConversationPage({ conversationId }: { conversationId: string })
     setStartPending(true);
     setStartError(null);
     try {
-      const favorite =
-        user.role === "admin"
-          ? null
-          : favoriteDepartmentForConnection(apiDepartments, conv.connection_id);
-      if (!conv.protocolo && !departmentId && !favorite) {
-        let permitted = departmentsForConnection(apiDepartments, conv.connection_id);
-        if (permitted.length === 0) {
-          if (user.role !== "admin")
-            throw new Error("Nenhum departamento permitido para esta instância.");
-          if (!conv.connection_id)
-            throw new Error(
-              "A conversa não possui uma instância disponível para iniciar atendimento.",
-            );
-          await onboardingApi.ensureDepartmentConnection(conv.connection_id);
-          const refreshed = await departmentsQuery.refetch({ throwOnError: true });
-          if (currentConversationId.current !== conv.id) return;
-          permitted = departmentsForConnection(refreshed.data ?? [], conv.connection_id);
-          if (permitted.length === 0)
-            throw new Error("Nenhum departamento permitido para esta instância.");
+      if (!conv.protocolo && !departmentId) {
+        const permitted = departmentsForConnection(apiDepartments, conv.connection_id);
+        if (!permitted.length)
+          throw new Error("Nenhum departamento ativo e autorizado para esta instância.");
+        const favorite = favoriteDepartmentForConnection(permitted, conv.connection_id);
+        if (favorite) {
+          departmentId = favorite.id;
+        } else {
+          setStartDepartmentId("");
+          startDepartmentModal.show();
+          return;
         }
-        setStartDepartmentId("");
-        startDepartmentModal.show();
-        return;
       }
       const hadProtocolo = !!conv.protocolo;
       await conversationApi.assign(conv.id, { self: true, departmentId });
@@ -1389,7 +1409,7 @@ export function ConversationPage({ conversationId }: { conversationId: string })
   };
 
   return (
-    <InboxLayout onPrintConversation={printConversation} onExportConversation={exportConversation}>
+    <InboxLayout>
       <ConversationWorkspace key="conversation-workspace" sidebar={contactPanel}>
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface-1 px-5 py-3">
@@ -1403,38 +1423,46 @@ export function ConversationPage({ conversationId }: { conversationId: string })
             >
               <ArrowLeft className="h-4 w-4" />
             </Button>
-            <button
-              type="button"
-              onClick={() => setPanelOpen((v) => !v)}
-              aria-expanded={panelOpen}
-              aria-label="Abrir informações do contato"
-              className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1 py-0.5 text-left transition hover:bg-surface-2/60 focus:outline-none focus:ring-2 focus:ring-primary/40"
-            >
-              <Avatar name={conv.contact?.nome ?? "?"} size={38} src={conv.contact?.avatar_url} />
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="truncate text-sm font-semibold">
-                    {conv.contact?.nome ?? "Contato"}
-                    {conv.is_group && (
-                      <span className="ml-1 text-[10px] text-muted-foreground">· grupo</span>
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <MessageAvatar
+                name={conv.contact?.nome ?? "?"}
+                size={38}
+                src={conv.contact?.avatar_url}
+              />
+              <button
+                type="button"
+                onClick={() => setPanelOpen((v) => !v)}
+                aria-expanded={panelOpen}
+                aria-label="Abrir informações do contato"
+                className="flex min-h-[42px] min-w-0 flex-1 items-center gap-3 rounded-lg px-1 py-0.5 text-left transition hover:bg-surface-2/60 focus:outline-none focus:ring-2 focus:ring-primary/40"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="truncate text-sm font-semibold">
+                      {conv.contact?.nome ?? "Contato"}
+                      {conv.is_group && (
+                        <span className="ml-1 text-[10px] text-muted-foreground">· grupo</span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex min-w-0 items-center gap-1 whitespace-nowrap text-[11px] text-muted-foreground">
+                    {perms.visualiza_numero && conv.contact?.telefone && (
+                      <span className="shrink-0">
+                        {maskBrazilPhone(formatPhoneVariable(conv.contact.telefone))}
+                      </span>
                     )}
-                  </p>
+                    {perms.visualiza_numero && conv.contact?.telefone && conv.protocolo && (
+                      <span aria-hidden="true">-</span>
+                    )}
+                    {conv.protocolo && (
+                      <span className="truncate">
+                        Protocolo: <span className="font-mono">#{conv.protocolo}</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <div className="flex min-w-0 items-center gap-1 whitespace-nowrap text-[11px] text-muted-foreground">
-                  {perms.visualiza_numero && conv.contact?.telefone && (
-                    <span className="shrink-0">{maskBrazilPhone(conv.contact.telefone)}</span>
-                  )}
-                  {perms.visualiza_numero && conv.contact?.telefone && conv.protocolo && (
-                    <span aria-hidden="true">-</span>
-                  )}
-                  {conv.protocolo && (
-                    <span className="truncate">
-                      Protocolo: <span className="font-mono">#{conv.protocolo}</span>
-                    </span>
-                  )}
-                </div>
-              </div>
-            </button>
+              </button>
+            </div>
             <div className="flex shrink-0 flex-wrap items-center gap-1.5">
               <Button
                 variant="ghost"
@@ -1695,7 +1723,9 @@ export function ConversationPage({ conversationId }: { conversationId: string })
                     : null;
                   const interactiveOptions =
                     m.interactive_data?.kind === "quick-reply"
-                      ? m.interactive_data.options.map((option) => option.text)
+                      ? m.interactive_data.options
+                          .filter((option) => !option.url)
+                          .map((option) => option.text)
                       : m.interactive_data?.kind === "list"
                         ? m.interactive_data.sections.flatMap((section) =>
                             section.options.map((option) => option.title),
@@ -1708,8 +1738,9 @@ export function ConversationPage({ conversationId }: { conversationId: string })
                       )
                     : undefined;
                   const quickReplyAnsweredOption = existingInteractiveAnswer
-                    ? interactiveOptions.find(
-                        (option) => option.trim() === existingInteractiveAnswer.content.trim(),
+                    ? selectedInteractiveOption(
+                        existingInteractiveAnswer.content,
+                        interactiveOptions,
                       )
                     : undefined;
                   return (
@@ -1750,7 +1781,7 @@ export function ConversationPage({ conversationId }: { conversationId: string })
                         canDeleteMessage={perms.excluir_mensagem}
                         canSendMessage={canSendMessages}
                         onSelectQuickReply={
-                          canSend
+                          canSendMessages && contactActive && conv.status !== "fechada"
                             ? async (text, sourceMessage) => {
                                 await messageApi.sendText(
                                   conv.id,
@@ -1835,6 +1866,8 @@ export function ConversationPage({ conversationId }: { conversationId: string })
                             ? "not-mine"
                             : null
                 }
+                onPrint={canPrintExportConversations ? printConversation : undefined}
+                onExport={canPrintExportConversations ? exportConversation : undefined}
                 onStart={showStart ? handleAssume : undefined}
                 allowQuickReplies={canSendMessages && perms.acessa_mensagens_rapidas}
                 allowAudio={canSendMessages}
@@ -1961,7 +1994,8 @@ export function ConversationPage({ conversationId }: { conversationId: string })
           {apiDepartments
             .filter(
               (department) =>
-                !!conv.connection_id && department.connectionIds.includes(conv.connection_id),
+                !!conv.connection_id &&
+                department.allowedConnectionIds.includes(conv.connection_id),
             )
             .map((department) => (
               <button
@@ -2392,10 +2426,7 @@ export function MessageBubble({
   const mediaState = m.media_data?.state ?? null;
   const quickReplyData = m.interactive_data?.kind === "quick-reply" ? m.interactive_data : null;
   const showQuickReplyPresentation =
-    !!quickReplyData &&
-    m.direction === "inbound" &&
-    !m.deleted_for_everyone &&
-    (readOnly || !!onSelectQuickReply);
+    !!quickReplyData && m.direction === "inbound" && !m.deleted_for_everyone;
   const visibleMessageContent = showQuickReplyPresentation
     ? removeQuickReplyOptionsFromContent(m.content, quickReplyData.options)
     : m.content;
@@ -2611,7 +2642,7 @@ export function MessageBubble({
           }
         >
           {!isAudioMessage && (
-            <Avatar
+            <MessageAvatar
               name={avatarName}
               size={30}
               src={contactAvatarUrl}
@@ -2911,28 +2942,6 @@ export function MessageBubble({
                     </div>
                   </div>
                 )}
-              {m.interactive_data?.kind === "list" && (
-                <WhatsAppListMessage
-                  message={m}
-                  interactive={m.interactive_data}
-                  mine={mine}
-                  conversationStarted={conversationStarted}
-                  answered={quickReplyAnswered}
-                  answeredOption={quickReplyAnsweredOption}
-                  readOnly={readOnly}
-                  onSelect={onSelectNativeList}
-                />
-              )}
-              {showQuickReplyPresentation && quickReplyData && (
-                <WhatsAppQuickReplyMessage
-                  message={m}
-                  interactive={quickReplyData}
-                  answered={quickReplyAnswered}
-                  answeredOption={quickReplyAnsweredOption}
-                  readOnly={readOnly}
-                  onSelect={onSelectQuickReply}
-                />
-              )}
               {m.reactions && m.reactions.length > 0 && (
                 <div
                   aria-label="Reações da mensagem"
@@ -2970,27 +2979,63 @@ export function MessageBubble({
             <span>Mensagem apagada</span>
           </div>
         )}
-        <div className="mt-1 flex items-center justify-end">
-          <span
-            className={`flex shrink-0 items-center justify-end whitespace-nowrap text-right font-mono text-[10px] leading-4 ${mine ? "text-slate-600" : "text-muted-foreground"}`}
-          >
-            {timestamp.day ? `${timestamp.day} ${timestamp.time}` : timestamp.time}
-            {mine && (
-              <MessageStatusIcon
-                status={m.status}
-                onRetry={
-                  !readOnly && m.status === "failed" && (!m.media_data || mediaAccessAllowed)
-                    ? () => setResendRequest((value) => value + 1)
-                    : undefined
-                }
-              />
-            )}
-          </span>
-        </div>
+        <InteractiveMessageFooter
+          timestamp={
+            <span
+              className={`flex shrink-0 items-center justify-end whitespace-nowrap text-right font-mono text-[10px] leading-4 ${mine ? "text-slate-600" : "text-muted-foreground"}`}
+            >
+              {timestamp.day ? `${timestamp.day} ${timestamp.time}` : timestamp.time}
+              {mine && (
+                <MessageStatusIcon
+                  status={m.status}
+                  onRetry={
+                    !readOnly && m.status === "failed" && (!m.media_data || mediaAccessAllowed)
+                      ? () => setResendRequest((value) => value + 1)
+                      : undefined
+                  }
+                />
+              )}
+            </span>
+          }
+          actions={
+            (m.interactive_data?.kind === "list" && !m.deleted_for_everyone) ||
+            showQuickReplyPresentation ? (
+              <>
+                {m.interactive_data?.kind === "list" && !m.deleted_for_everyone && (
+                  <>
+                    <WhatsAppListMessage
+                      message={m}
+                      interactive={m.interactive_data}
+                      mine={mine}
+                      conversationStarted={conversationStarted}
+                      answered={quickReplyAnswered}
+                      answeredOption={quickReplyAnsweredOption}
+                      readOnly={readOnly}
+                      onSelect={onSelectNativeList}
+                    />
+                  </>
+                )}
+                {showQuickReplyPresentation && quickReplyData && (
+                  <>
+                    <WhatsAppQuickReplyMessage
+                      message={m}
+                      interactive={quickReplyData}
+                      conversationStarted={conversationStarted}
+                      answered={quickReplyAnswered}
+                      answeredOption={quickReplyAnsweredOption}
+                      readOnly={readOnly}
+                      onSelect={onSelectQuickReply}
+                    />
+                  </>
+                )}
+              </>
+            ) : undefined
+          }
+        />
       </div>
       {mine && !isAudioMessage && (
         <div className={isGroup ? "shrink-0" : "hidden shrink-0 md:block"}>
-          <Avatar
+          <MessageAvatar
             name={outboundAvatarName}
             src={outboundAvatarUrl}
             size={30}
@@ -2999,6 +3044,50 @@ export function MessageBubble({
         </div>
       )}
     </div>
+  );
+}
+
+function MessageAvatar({
+  name,
+  src,
+  size,
+  className,
+}: {
+  name: string;
+  src?: string | null;
+  size: number;
+  className?: string;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const avatar = <Avatar name={name} src={src} size={size} className={className} />;
+  if (!src) return avatar;
+  return (
+    <>
+      <button
+        type="button"
+        className="shrink-0 rounded-full"
+        title="Ver foto"
+        aria-label={`Ver foto de ${name}`}
+        onClick={() => setOpen(true)}
+      >
+        {avatar}
+      </button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Foto do Contato"
+        size="xl"
+        footer={null}
+      >
+        <div className="flex min-h-[60vh] items-center justify-center">
+          <img
+            src={src}
+            alt={`Foto de ${name}`}
+            className="max-h-[70vh] max-w-full rounded-lg object-contain"
+          />
+        </div>
+      </Modal>
+    </>
   );
 }
 
@@ -3088,23 +3177,29 @@ function WhatsAppListMessage({
   return (
     <>
       <span
-        className="mt-3 block"
+        className="block"
         title={unavailable ? unavailableMessage : undefined}
         aria-label={unavailable ? unavailableMessage : undefined}
       >
         <button
           data-whatsapp-list-trigger
           type="button"
-          disabled={unavailable || sending}
+          disabled={sending || readOnly || (conversationStarted && unavailable)}
           onClick={() => {
-            if (!conversationStarted) return;
+            if (!conversationStarted) {
+              systemToast.info("Inicie a conversa primeiro para selecionar uma opção.", {
+                position: "top-right",
+              });
+              return;
+            }
+            if (unavailable || sending) return;
             setOpen(true);
           }}
           aria-haspopup="dialog"
-          className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-2 border-solid px-3 py-2.5 text-sm font-medium text-emerald-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-70 dark:text-emerald-300 ${
+          className={`${interactiveMessageActionClassName} text-blue-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-70 dark:text-blue-300 ${
             mine
-              ? "border-[#d0f1e2] bg-[#f8fffb] hover:bg-[#effbf5] dark:border-emerald-900/60 dark:bg-emerald-950/25 dark:hover:bg-emerald-900/35"
-              : "border-[#d0f1e2] bg-[#f8fffb] hover:bg-[#effbf5] dark:border-emerald-900/60 dark:bg-emerald-950/25 dark:hover:bg-emerald-900/35"
+              ? "border-[#d0e6fb] bg-[#f8fbff] hover:bg-[#eff6ff] dark:border-blue-900/60 dark:bg-blue-950/25 dark:hover:bg-blue-900/35"
+              : "border-[#d0e6fb] bg-[#f8fbff] hover:bg-[#eff6ff] dark:border-blue-900/60 dark:bg-blue-950/25 dark:hover:bg-blue-900/35"
           }`}
           aria-label={`${interactive.buttonText}: abrir opções`}
           aria-disabled={unavailable || sending}
@@ -3221,11 +3316,26 @@ function WhatsAppListMessage({
   );
 }
 
+function safeButtonUrl(value: string): boolean {
+  if (
+    value.length > 4096 ||
+    [...value].some((character) => character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127)
+  )
+    return false;
+  try {
+    const url = new URL(value);
+    return ["https:", "http:"].includes(url.protocol) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 function WhatsAppQuickReplyMessage({
   message,
   interactive,
   answered,
   answeredOption,
+  conversationStarted = true,
   readOnly = false,
   onSelect,
 }: {
@@ -3233,6 +3343,7 @@ function WhatsAppQuickReplyMessage({
   interactive: NonNullable<Message["interactive_data"]> & { kind: "quick-reply" };
   answered: boolean;
   answeredOption?: string;
+  conversationStarted?: boolean;
   readOnly?: boolean;
   onSelect?: (text: string, message: Message) => Promise<void>;
 }) {
@@ -3244,6 +3355,12 @@ function WhatsAppQuickReplyMessage({
   const unavailable = readOnly || answered || sent || failed;
 
   const select = async (text: string) => {
+    if (!conversationStarted) {
+      systemToast.info("Inicie a conversa primeiro para selecionar uma opção.", {
+        position: "top-right",
+      });
+      return;
+    }
     if (!onSelect || sending || unavailable) return;
     setSending(true);
     setPendingText(text);
@@ -3261,40 +3378,44 @@ function WhatsAppQuickReplyMessage({
   };
 
   return (
-    <div data-quick-reply-options className="mt-3 overflow-hidden rounded-xl border border-border">
-      {interactive.options.map((option, index) => (
-        <button
-          key={`${option.text}-${index}`}
-          type="button"
-          className={`flex min-h-11 w-full items-center justify-center gap-2 border-b border-border px-3 py-2 text-sm font-medium text-primary transition last:border-b-0 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60 ${answeredOption === option.text ? "bg-primary/10 font-semibold" : ""} ${sending ? "cursor-wait" : ""}`}
-          aria-label={readOnly ? `Opção ${option.text}` : `Enviar opção ${option.text}`}
-          aria-pressed={(sent && selectedText === option.text) || answeredOption === option.text}
-          title={
-            answeredOption === option.text
-              ? `Resposta já enviada: ${option.text}`
-              : readOnly
-                ? "Opção exibida no histórico"
-                : unavailable
-                  ? "Já existe uma resposta para esta mensagem"
-                  : `Responder: ${option.text}`
-          }
-          disabled={sending || unavailable}
-          onClick={readOnly ? undefined : () => void select(option.text)}
-        >
-          {sending && pendingText === option.text ? "Enviando…" : option.text}
-        </button>
-      ))}
-      {(answered || sent) && (
-        <p
-          role="status"
-          className="border-t border-border bg-surface-1 px-3 py-1.5 text-center text-xs text-muted-foreground"
-        >
-          {selectedText
-            ? `Resposta enviada: ${selectedText}`
-            : answeredOption
-              ? `Resposta enviada: ${answeredOption}`
-              : "Resposta enviada"}
-        </p>
+    <div data-quick-reply-options className="overflow-hidden">
+      {interactive.options.map((option, index) =>
+        option.url && safeButtonUrl(option.url) ? (
+          <a
+            key={`${option.text}-${index}`}
+            href={option.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={interactiveMessageActionClassName}
+            title={`Abrir link: ${option.text}`}
+            aria-label={`Abrir link ${option.text}`}
+          >
+            <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {option.text}
+          </a>
+        ) : option.url ? null : (
+          <button
+            key={`${option.text}-${index}`}
+            type="button"
+            className={`${interactiveMessageActionClassName} disabled:cursor-not-allowed disabled:opacity-60 ${(selectedText ?? answeredOption) === option.text ? "bg-primary/10 font-semibold ring-1 ring-inset ring-primary/20" : ""} ${sending ? "cursor-wait" : ""}`}
+            aria-label={readOnly ? `Opção ${option.text}` : `Enviar opção ${option.text}`}
+            aria-pressed={(sent && selectedText === option.text) || answeredOption === option.text}
+            title={
+              answeredOption === option.text
+                ? `Resposta já enviada: ${option.text}`
+                : readOnly
+                  ? "Opção exibida no histórico"
+                  : unavailable
+                    ? "Já existe uma resposta para esta mensagem"
+                    : `Responder: ${option.text}`
+            }
+            disabled={sending || readOnly || (conversationStarted && unavailable)}
+            onClick={readOnly ? undefined : () => void select(option.text)}
+          >
+            <Reply className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {sending && pendingText === option.text ? "Enviando…" : option.text}
+          </button>
+        ),
       )}
       {failed && (
         <p
@@ -3619,7 +3740,7 @@ function AudioPlayer({
         <AudioWaveform progress={progress} />
         <div className="mt-1 text-[10px] opacity-80">{secs !== null ? `${secs}s` : "Áudio"}</div>
       </div>
-      <Avatar
+      <MessageAvatar
         name={avatarName}
         src={avatarUrl ?? undefined}
         size={38}
@@ -3653,6 +3774,8 @@ function Composer({
   disabled,
   disabledReason,
   onStart,
+  onPrint,
+  onExport,
   onSent,
   replyTo,
   onCancelReply,
@@ -3671,6 +3794,8 @@ function Composer({
   disabled: boolean;
   disabledReason?: DisabledReason;
   onStart?: () => void;
+  onPrint?: () => void;
+  onExport?: () => void;
   onSent: () => void;
   replyTo?: Message | null;
   onCancelReply?: () => void;
@@ -3889,9 +4014,12 @@ function Composer({
     if (!qrFilter) return quickReplies;
     return quickReplies.filter(
       (q) =>
-        q.atalho.toLowerCase().includes(qrFilter) ||
+        searchTextMatches(q.atalho.toLowerCase(), qrFilter) ||
         quickReplyMessages(q).some((message) =>
-          `${message.text} ${message.attachment?.fileName ?? ""}`.toLowerCase().includes(qrFilter),
+          searchTextMatches(
+            `${message.text} ${message.attachment?.fileName ?? ""}`.toLowerCase(),
+            qrFilter,
+          ),
         ),
     );
   }, [quickReplies, qrFilter]);
@@ -3929,7 +4057,7 @@ function Composer({
     return mentionOptions
       .filter((item) => {
         const haystack = `${item.label} ${item.phone}`.toLowerCase();
-        return haystack.includes(mentionFilter);
+        return searchTextMatches(haystack, mentionFilter);
       })
       .slice(0, 6);
   }, [mentionFilter, mentionOptions]);
@@ -4670,7 +4798,7 @@ function Composer({
             className={`flex items-end gap-2 rounded-xl border border-border p-2 shadow-card focus-within:border-primary ${composerProtected ? "cursor-not-allowed bg-surface-2" : "bg-card"}`}
           >
             <div className="flex items-center gap-0.5">
-              <InboxMobileActions
+              <ConversationComposerActions
                 disabled={
                   disabled ||
                   sequenceSending ||
@@ -4687,6 +4815,8 @@ function Composer({
                 onContact={() => setShowContacts(true)}
                 onTicket={onTicket}
                 onSchedule={() => setShowSchedule(true)}
+                onPrint={onPrint}
+                onExport={onExport}
               />
               <input
                 ref={fileRef}
@@ -4858,6 +4988,12 @@ export function ContactPanel({
   onClose: () => void;
   onProtocolNavigate?: (conversationId: string) => void;
 }) {
+  const presentation = useChatFilterConfiguration();
+  const corporateFields = presentation.data?.configuration.cardFields ?? {
+    customer: false,
+    department: false,
+    profile: false,
+  };
   const perms = useChatPerms();
   const user = useSession((state) => state.user);
   const conversationScope = conversationAuthorizationScope(user);
@@ -4918,10 +5054,7 @@ export function ContactPanel({
 
   const [protoFilter, setProtoFilter] = React.useState("");
   const filteredProtocolos = React.useMemo(
-    () =>
-      protocolos.filter((p) =>
-        p.protocolo.toLowerCase().includes(protoFilter.trim().toLowerCase()),
-      ),
+    () => protocolos.filter((p) => searchTextMatches(p.protocolo, protoFilter)),
     [protocolos, protoFilter],
   );
 
@@ -4952,54 +5085,45 @@ export function ContactPanel({
           <p className="truncate text-xs text-muted-foreground">
             {perms.visualiza_numero
               ? contact?.telefone
-                ? maskBrazilPhone(contact.telefone)
+                ? maskBrazilPhone(formatPhoneVariable(contact.telefone))
                 : "—"
               : "•••"}
             {contact?.email ? ` - ${contact.email}` : ""}
           </p>
 
           <dl className="mt-3 space-y-1 text-[11px]">
-            <div className="flex items-start justify-between gap-2">
-              <dt className="uppercase tracking-wide text-muted-foreground">Instância</dt>
-              <dd className="truncate text-right text-foreground/90">
-                {(contactOptions?.instances ?? [])
-                  .filter(
-                    (instance) =>
-                      contact?.instanceIds?.includes(instance.id) ||
-                      (!!contact?.instancia &&
-                        (instance.value === contact.instancia ||
-                          instance.externalReference === contact.instancia)),
-                  )
-                  .map((instance) => instance.name)
-                  .join(", ") || "—"}
-              </dd>
-            </div>
-            <div className="flex items-start justify-between gap-2">
-              <dt className="uppercase tracking-wide text-muted-foreground">Cliente</dt>
-              <dd className="flex min-w-0 items-center justify-end gap-1.5 truncate text-right text-foreground/90">
-                {customer?.cor && (
-                  <span
-                    className="h-2 w-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: customer.cor }}
-                  />
-                )}
-                <span className="truncate">{customer?.nome ?? "—"}</span>
-              </dd>
-            </div>
-            <div className="flex items-start justify-between gap-2">
-              <dt className="uppercase tracking-wide text-muted-foreground">
-                Departamento do Contato
-              </dt>
-              <dd className="truncate text-right text-foreground/90">
-                {contact?.departamento ?? "—"}
-              </dd>
-            </div>
-            <div className="flex items-start justify-between gap-2">
-              <dt className="uppercase tracking-wide text-muted-foreground">Perfil do Contato</dt>
-              <dd className="truncate text-right text-foreground/90">
-                {contact?.nivel_gerencia ?? "—"}
-              </dd>
-            </div>
+            {corporateFields.customer && (
+              <div className="flex items-start justify-between gap-2">
+                <dt className="uppercase tracking-wide text-muted-foreground">Cliente</dt>
+                <dd className="flex min-w-0 items-center justify-end gap-1.5 truncate text-right text-foreground/90">
+                  {customer?.cor && (
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: customer.cor }}
+                    />
+                  )}
+                  <span className="truncate">{customer?.nome ?? "—"}</span>
+                </dd>
+              </div>
+            )}
+            {corporateFields.department && (
+              <div className="flex items-start justify-between gap-2">
+                <dt className="uppercase tracking-wide text-muted-foreground">
+                  Departamento do Contato
+                </dt>
+                <dd className="truncate text-right text-foreground/90">
+                  {contact?.departamento ?? "—"}
+                </dd>
+              </div>
+            )}
+            {corporateFields.profile && (
+              <div className="flex items-start justify-between gap-2">
+                <dt className="uppercase tracking-wide text-muted-foreground">Perfil do Contato</dt>
+                <dd className="truncate text-right text-foreground/90">
+                  {contact?.nivel_gerencia ?? "—"}
+                </dd>
+              </div>
+            )}
           </dl>
         </div>
 

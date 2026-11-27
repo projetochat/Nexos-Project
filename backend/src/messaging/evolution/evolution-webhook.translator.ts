@@ -32,7 +32,10 @@ export type EvolutionWebhookTranslation =
 
 @Injectable()
 export class EvolutionWebhookTranslator {
-  translate(payload: EvolutionWebhookPayload, connection: { tenantId: string; id: string }) {
+  translate(
+    payload: EvolutionWebhookPayload,
+    connection: { tenantId: string; id: string; providerOriginConnectionId?: string },
+  ) {
     const event = normalizeEvent(payload.event);
     if (!payload.instance) return { kind: "ignored", reason: "MISSING_INSTANCE" } as const;
 
@@ -84,7 +87,7 @@ export class EvolutionWebhookTranslator {
 
   private translateDeletion(
     payload: EvolutionWebhookPayload,
-    connection: { tenantId: string; id: string },
+    connection: { tenantId: string; id: string; providerOriginConnectionId?: string },
   ): EvolutionWebhookTranslation {
     const data = payload.data ?? {};
     const protocol =
@@ -103,6 +106,7 @@ export class EvolutionWebhookTranslator {
       event: {
         tenantId: connection.tenantId,
         connectionId: connection.id,
+        providerOriginConnectionId: connection.providerOriginConnectionId ?? connection.id,
         providerMessageId,
         occurredAt: timestamp(payload),
       },
@@ -111,7 +115,7 @@ export class EvolutionWebhookTranslator {
 
   private translateInbound(
     payload: EvolutionWebhookPayload,
-    connection: { tenantId: string; id: string },
+    connection: { tenantId: string; id: string; providerOriginConnectionId?: string },
   ): EvolutionWebhookTranslation {
     const data = payload.data ?? {};
     const key = readRecord(data, "key");
@@ -141,11 +145,15 @@ export class EvolutionWebhookTranslator {
         event: {
           tenantId: connection.tenantId,
           connectionId: connection.id,
+          providerOriginConnectionId: connection.providerOriginConnectionId ?? connection.id,
           providerMessageId: reaction.providerMessageId,
           providerReactionId: externalMessageId,
           emoji: reaction.emoji,
           actorExternalId: participantExternalId,
-          actorName: readString(data, "pushName"),
+          actorName:
+            readString(data, "pushName") ??
+            readString(data, "verifiedBizName") ??
+            readString(data, "verifiedName"),
           occurredAt: timestamp(payload),
         },
       };
@@ -190,6 +198,7 @@ export class EvolutionWebhookTranslator {
       event: {
         tenantId: connection.tenantId,
         connectionId: connection.id,
+        providerOriginConnectionId: connection.providerOriginConnectionId ?? connection.id,
         externalMessageId,
         externalChatId: remoteJid,
         conversationType,
@@ -197,11 +206,17 @@ export class EvolutionWebhookTranslator {
         participantExternalId,
         participantPhone,
         participantLid,
-        participantName: readString(data, "pushName"),
+        participantName:
+          readString(data, "pushName") ??
+          readString(data, "verifiedBizName") ??
+          readString(data, "verifiedName"),
         sender: {
           phone,
           normalizedPhone: normalizedPhoneCandidates[0],
-          displayName: readString(data, "pushName"),
+          displayName:
+            readString(data, "pushName") ??
+            readString(data, "verifiedBizName") ??
+            readString(data, "verifiedName"),
         },
         type: content.type,
         content: text,
@@ -221,7 +236,9 @@ export class EvolutionWebhookTranslator {
               ? (readString(data, "groupSubject") ??
                 readString(data, "subject") ??
                 readNestedString(data, ["group", "subject"]))
-              : readString(data, "pushName"),
+              : (readString(data, "pushName") ??
+                readString(data, "verifiedBizName") ??
+                readString(data, "verifiedName")),
           remoteJid,
           profilePictureUrl: extractProfilePictureUrl(data),
           normalizedPhoneCandidates,
@@ -233,7 +250,7 @@ export class EvolutionWebhookTranslator {
 
   private translateStatus(
     payload: EvolutionWebhookPayload,
-    connection: { tenantId: string; id: string },
+    connection: { tenantId: string; id: string; providerOriginConnectionId?: string },
   ): EvolutionWebhookTranslation {
     const data = payload.data ?? {};
     const key = readRecord(data, "key");
@@ -246,6 +263,7 @@ export class EvolutionWebhookTranslator {
       event: {
         tenantId: connection.tenantId,
         connectionId: connection.id,
+        providerOriginConnectionId: connection.providerOriginConnectionId ?? connection.id,
         providerMessageId,
         status,
         occurredAt: timestamp(payload),
@@ -255,7 +273,7 @@ export class EvolutionWebhookTranslator {
 
   private translateEdit(
     payload: EvolutionWebhookPayload,
-    connection: { tenantId: string; id: string },
+    connection: { tenantId: string; id: string; providerOriginConnectionId?: string },
   ): EvolutionWebhookTranslation {
     const data = payload.data ?? {};
     const key = readRecord(data, "key");
@@ -312,6 +330,7 @@ export class EvolutionWebhookTranslator {
       event: {
         tenantId: connection.tenantId,
         connectionId: connection.id,
+        providerOriginConnectionId: connection.providerOriginConnectionId ?? connection.id,
         providerMessageId,
         content: text ?? null,
         occurredAt: timestamp(payload),
@@ -439,14 +458,10 @@ function extractMessageContent(message: Record<string, unknown> | null): {
   }
   const template = readRecord(message, "templateMessage");
   if (template) {
-    return {
-      type: MessageType.TEXT,
-      text: templateMessageText(template),
-      interactive: templateQuickReplyData(template),
-    };
+    return templateMessageContent(template);
   }
   const hydratedHsm = readNestedRecord(message, ["highlyStructuredMessage", "hydratedHsm"]);
-  if (hydratedHsm) return { type: MessageType.TEXT, text: templateMessageText(hydratedHsm) };
+  if (hydratedHsm) return templateMessageContent(hydratedHsm);
   const buttons = readRecord(message, "buttonsMessage");
   if (buttons) {
     return {
@@ -636,6 +651,7 @@ function interactiveListData(
     options: recordArray(section.rows).map((row) => ({
       title: readString(row, "title") ?? "Opção",
       description: readString(row, "description"),
+      rowId: readString(row, "rowId") ?? readString(row, "id"),
     })),
   }));
   return {
@@ -693,12 +709,18 @@ function templateQuickReplyData(
   const hydrated =
     readRecord(template, "hydratedTemplate") ?? readRecord(template, "hydratedFourRowTemplate");
   if (hydrated) {
-    return quickReplyData(
-      recordArray(hydrated.hydratedButtons).map((button) => {
-        const reply = readRecord(button, "quickReplyButton");
-        return quickReplyLabel(reply?.displayText);
-      }),
-    );
+    const options: Array<{ text: string; url?: string }> = [];
+    for (const button of recordArray(hydrated.hydratedButtons).slice(0, 10)) {
+      const reply = readRecord(button, "quickReplyButton");
+      const link = readRecord(button, "urlButton");
+      const validated = quickReplyData([quickReplyLabel(reply?.displayText ?? link?.displayText)]);
+      if (!validated || validated.kind !== "quick-reply") continue;
+      if (link) {
+        const url = safeInteractiveUrl(readString(link, "url"));
+        if (url) options.push({ text: validated.options[0].text, url });
+      } else if (reply) options.push(validated.options[0]);
+    }
+    return options.length ? { kind: "quick-reply", options } : null;
   }
 
   const nativeTemplate = readRecord(template, "interactiveMessageTemplate");
@@ -726,25 +748,84 @@ function legacyQuickReplyData(
   );
 }
 
+function safeInteractiveUrl(value: string | null): string | null {
+  if (
+    !value ||
+    value.length > 4096 ||
+    [...value].some((character) => character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127)
+  )
+    return null;
+  try {
+    const url = new URL(value);
+    return ["https:", "http:"].includes(url.protocol) && !url.username && !url.password
+      ? value
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function nativeQuickReplyData(
   interactive: Record<string, unknown>,
 ): InboundMessageEvent["interactive"] {
   const nativeFlow = readRecord(interactive, "nativeFlowMessage");
   if (!nativeFlow) return null;
-  return quickReplyData(
-    recordArray(nativeFlow.buttons).map((button) => {
-      if (readString(button, "name") !== "quick_reply") return null;
-      const params = readString(button, "buttonParamsJson");
-      if (!params) return null;
-      try {
-        const parsed: unknown = JSON.parse(params);
-        const record = readRecord({ value: parsed }, "value");
-        return readString(record ?? {}, "display_text") ?? readString(record ?? {}, "title");
-      } catch {
-        return null;
-      }
-    }),
-  );
+  const options: Array<{ text: string; url?: string }> = [];
+  for (const button of recordArray(nativeFlow.buttons).slice(0, 10)) {
+    const name = readString(button, "name");
+    if (name !== "quick_reply" && name !== "cta_url") continue;
+    const params = readString(button, "buttonParamsJson");
+    if (!params || params.length > 16_384) continue;
+    try {
+      const parsed = readRecord({ value: JSON.parse(params) }, "value") ?? {};
+      const text = readString(parsed, "display_text") ?? readString(parsed, "title");
+      const validated = quickReplyData([text]);
+      if (!validated || validated.kind !== "quick-reply") continue;
+      if (name === "cta_url") {
+        const url = safeInteractiveUrl(readString(parsed, "url"));
+        if (url) options.push({ text: validated.options[0].text, url });
+      } else options.push(validated.options[0]);
+    } catch {
+      /* Invalid provider button data must not suppress the message. */
+    }
+  }
+  return options.length ? { kind: "quick-reply", options } : null;
+}
+
+function templateMessageContent(
+  template: Record<string, unknown>,
+): ReturnType<typeof extractMessageContent> {
+  const body =
+    readRecord(template, "hydratedTemplate") ??
+    readRecord(template, "hydratedFourRowTemplate") ??
+    readRecord(template, "fourRowTemplate");
+  const text = templateMessageText(template);
+  const interactive = templateQuickReplyData(template);
+  const image = body && readRecord(body, "imageMessage");
+  if (image)
+    return {
+      type: MessageType.IMAGE,
+      caption: text,
+      interactive,
+      media: extractMediaEnvelope(image),
+    };
+  const video = body && readRecord(body, "videoMessage");
+  if (video)
+    return {
+      type: MessageType.VIDEO,
+      caption: text,
+      interactive,
+      media: extractMediaEnvelope(video),
+    };
+  const document = body && readRecord(body, "documentMessage");
+  if (document)
+    return {
+      type: MessageType.DOCUMENT,
+      caption: text,
+      interactive,
+      media: extractMediaEnvelope(document),
+    };
+  return { type: MessageType.TEXT, text, interactive };
 }
 
 function templateMessageText(template: Record<string, unknown>, depth = 0): string | null {

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "service": "tickets-experimental",
-  "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+  "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
   "activationApproved": false,
   "scope": "Prepared current 33 Tickets/Portal routes and authorization/realtime/storage dependencies; no activation or SQL row isolation",
   "residualAuthorityAcknowledgementRequired": true,
@@ -37,10 +37,7 @@
           "expiresAt",
           "revokedAt"
         ],
-        "UPDATE": [
-          "revokedAt",
-          "updatedAt"
-        ]
+        "UPDATE": ["revokedAt", "updatedAt"]
       },
       "reason": "Validate/revoke bound sessions; revocation authority is a real cross-domain residual; no session INSERT/DELETE"
     },
@@ -48,11 +45,7 @@
       "model": "Campaign",
       "table": "campaigns",
       "grants": {
-        "SELECT": [
-          "id",
-          "tenantId",
-          "createdAt"
-        ]
+        "SELECT": ["id", "tenantId", "createdAt"]
       },
       "reason": "Existing usage count emits SELECT id in a subquery; no campaign payload or write authority"
     },
@@ -60,11 +53,7 @@
       "model": "CampaignRecipient",
       "table": "campaign_recipients",
       "grants": {
-        "SELECT": [
-          "id",
-          "tenantId",
-          "createdAt"
-        ]
+        "SELECT": ["id", "tenantId", "createdAt"]
       },
       "reason": "Existing usage count emits SELECT id in a subquery; no campaign payload or write authority"
     },
@@ -301,12 +290,7 @@
       "model": "DepartmentMembership",
       "table": "department_memberships",
       "grants": {
-        "SELECT": [
-          "id",
-          "tenantId",
-          "departmentId",
-          "membershipId"
-        ]
+        "SELECT": ["id", "tenantId", "departmentId", "membershipId"]
       },
       "reason": "Realtime membership projection includes primary id and composite relation keys; actual Prisma SQL captured in disposable proof"
     },
@@ -344,7 +328,8 @@
           "mediaMimeType",
           "mediaFileName",
           "mediaChecksum",
-          "createdAt"
+          "createdAt",
+          "externalIdentityOrigin"
         ],
         "INSERT": [
           "id",
@@ -377,7 +362,8 @@
           "providerType",
           "status",
           "externalReference",
-          "archivedAt"
+          "archivedAt",
+          "referenceFormatVersion"
         ]
       },
       "reason": "Current Tickets/Portal composition dependency; no SQL tenant isolation"
@@ -455,10 +441,7 @@
       "model": "PlatformSetting",
       "table": "platform_settings",
       "grants": {
-        "SELECT": [
-          "key",
-          "value"
-        ]
+        "SELECT": ["key", "value"]
       },
       "reason": "Current Tickets/Portal composition dependency; no SQL tenant isolation"
     },
@@ -466,21 +449,9 @@
       "model": "ProcessorAggregateCursor",
       "table": "processor_aggregate_cursors",
       "grants": {
-        "SELECT": [
-          "tenantId",
-          "subscriber",
-          "aggregateKey",
-          "sequence"
-        ],
-        "INSERT": [
-          "tenantId",
-          "subscriber",
-          "aggregateKey",
-          "sequence"
-        ],
-        "UPDATE": [
-          "sequence"
-        ]
+        "SELECT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+        "INSERT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
+        "UPDATE": ["sequence"]
       },
       "reason": "Prepared realtime producer orders its persisted intents; residual cross-tenant cursor authority without RLS"
     },
@@ -488,14 +459,7 @@
       "model": "ProcessorEventDelivery",
       "table": "processor_event_deliveries",
       "grants": {
-        "SELECT": [
-          "tenantId",
-          "subscriber",
-          "eventId",
-          "checksum",
-          "aggregateKey",
-          "version"
-        ],
+        "SELECT": ["tenantId", "subscriber", "eventId", "checksum", "aggregateKey", "version"],
         "INSERT": [
           "id",
           "tenantId",
@@ -513,10 +477,7 @@
       "model": "ProcessorSubscriberCheckpoint",
       "table": "processor_subscriber_checkpoints",
       "grants": {
-        "SELECT": [
-          "subscriber",
-          "state"
-        ]
+        "SELECT": ["subscriber", "state"]
       },
       "reason": "Prepared realtime producer checks the release checkpoint; no checkpoint mutation"
     },
@@ -524,12 +485,7 @@
       "model": "ProductMembershipAccess",
       "table": "product_membership_access",
       "grants": {
-        "SELECT": [
-          "tenantId",
-          "productId",
-          "membershipId",
-          "active"
-        ]
+        "SELECT": ["tenantId", "productId", "membershipId", "active"]
       },
       "reason": "Current Tickets/Portal composition dependency; no SQL tenant isolation"
     },
@@ -537,24 +493,9 @@
       "model": "ProtocolSequenceCounter",
       "table": "protocol_sequence_counters",
       "grants": {
-        "SELECT": [
-          "tenantId",
-          "module",
-          "periodKey",
-          "lastNumber",
-          "updatedAt"
-        ],
-        "INSERT": [
-          "tenantId",
-          "module",
-          "periodKey",
-          "lastNumber",
-          "updatedAt"
-        ],
-        "UPDATE": [
-          "lastNumber",
-          "updatedAt"
-        ]
+        "SELECT": ["tenantId", "module", "periodKey", "lastNumber", "updatedAt"],
+        "INSERT": ["tenantId", "module", "periodKey", "lastNumber", "updatedAt"],
+        "UPDATE": ["lastNumber", "updatedAt"]
       },
       "reason": "Current Tickets/Portal composition dependency; no SQL tenant isolation"
     },
@@ -585,10 +526,7 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": [
-          "active",
-          "updatedAt"
-        ]
+        "UPDATE": ["active", "updatedAt"]
       },
       "reason": "Current Portal profile normalization; SQL does not limit INSERT/UPDATE to customer_portal"
     },
@@ -596,19 +534,11 @@
       "model": "RolePermission",
       "table": "role_permissions",
       "grants": {
-        "SELECT": [
-          "roleId",
-          "permissionId"
-        ],
-        "INSERT": [
-          "roleId",
-          "permissionId"
-        ]
+        "SELECT": ["roleId", "permissionId"],
+        "INSERT": ["roleId", "permissionId"]
       },
       "reason": "Current Portal profile normalization; residual global role-permission DELETE authority",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "Tenant",
@@ -668,10 +598,7 @@
       "model": "TenantOnboarding",
       "table": "tenant_onboarding_states",
       "grants": {
-        "SELECT": [
-          "tenantId",
-          "status"
-        ]
+        "SELECT": ["tenantId", "status"]
       },
       "reason": "Current Tickets/Portal composition dependency; no SQL tenant isolation"
     },
@@ -696,10 +623,7 @@
       "model": "TenantRegistrationCaseSettings",
       "table": "tenant_registration_case_settings",
       "grants": {
-        "SELECT": [
-          "tenantId",
-          "ticket_titles"
-        ]
+        "SELECT": ["tenantId", "ticket_titles"]
       },
       "reason": "Current Tickets/Portal composition dependency; no SQL tenant isolation"
     },
@@ -825,9 +749,7 @@
         ]
       },
       "reason": "Owned ticket record and D-003 atomic history/workflow/attachment lifecycle; hard deletion remains real authority",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "TicketApproval",
@@ -861,17 +783,10 @@
           "requestCommentId",
           "requestedAt"
         ],
-        "UPDATE": [
-          "status",
-          "decisionCommentId",
-          "decidedAt",
-          "decidedByMembershipId"
-        ]
+        "UPDATE": ["status", "decisionCommentId", "decidedAt", "decidedByMembershipId"]
       },
       "reason": "Owned ticket record and D-003 atomic history/workflow/attachment lifecycle; hard deletion remains real authority",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "TicketAttachment",
@@ -913,16 +828,10 @@
           "createdAt",
           "sourceMessageId"
         ],
-        "UPDATE": [
-          "status",
-          "scanStatus",
-          "deletedAt"
-        ]
+        "UPDATE": ["status", "scanStatus", "deletedAt"]
       },
       "reason": "Owned ticket record and D-003 atomic history/workflow/attachment lifecycle; hard deletion remains real authority",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "TicketComment",
@@ -955,17 +864,10 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": [
-          "bodyText",
-          "bodyHtmlSanitized",
-          "editedAt",
-          "updatedAt"
-        ]
+        "UPDATE": ["bodyText", "bodyHtmlSanitized", "editedAt", "updatedAt"]
       },
       "reason": "Owned ticket record and D-003 atomic history/workflow/attachment lifecycle; hard deletion remains real authority",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "TicketHistory",
@@ -995,28 +897,15 @@
         ]
       },
       "reason": "Owned ticket record and D-003 atomic history/workflow/attachment lifecycle; hard deletion remains real authority",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "TicketProtocolCounter",
       "table": "ticket_protocol_counters",
       "grants": {
-        "SELECT": [
-          "tenantId",
-          "lastNumber",
-          "updatedAt"
-        ],
-        "INSERT": [
-          "tenantId",
-          "lastNumber",
-          "updatedAt"
-        ],
-        "UPDATE": [
-          "lastNumber",
-          "updatedAt"
-        ]
+        "SELECT": ["tenantId", "lastNumber", "updatedAt"],
+        "INSERT": ["tenantId", "lastNumber", "updatedAt"],
+        "UPDATE": ["lastNumber", "updatedAt"]
       },
       "reason": "Current Tickets/Portal composition dependency; no SQL tenant isolation"
     },
@@ -1080,11 +969,7 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": [
-          "status",
-          "revokedAt",
-          "updatedAt"
-        ]
+        "UPDATE": ["status", "revokedAt", "updatedAt"]
       },
       "reason": "Portal invitation issuance/revocation; no acceptance or global identity credential writes"
     },
@@ -1092,27 +977,9 @@
       "model": "TicketDashboardConfiguration",
       "table": "ticket_dashboard_configurations",
       "grants": {
-        "SELECT": [
-          "tenantId",
-          "revision",
-          "configuration",
-          "updatedAt",
-          "components"
-        ],
-        "INSERT": [
-          "tenantId",
-          "revision",
-          "configuration",
-          "updatedAt",
-          "components"
-        ],
-        "UPDATE": [
-          "tenantId",
-          "revision",
-          "configuration",
-          "updatedAt",
-          "components"
-        ]
+        "SELECT": ["tenantId", "revision", "configuration", "updatedAt", "components"],
+        "INSERT": ["tenantId", "revision", "configuration", "updatedAt", "components"],
+        "UPDATE": ["tenantId", "revision", "configuration", "updatedAt", "components"]
       },
       "reason": "Tenant-scoped dashboard widget configuration, owned only by Tickets; no role grants or cross-module configuration writes."
     },
@@ -1120,10 +987,7 @@
       "model": "ConversationProtocolCounter",
       "table": "conversation_protocol_counters",
       "grants": {
-        "SELECT": [
-          "tenantId",
-          "lastNumber"
-        ]
+        "SELECT": ["tenantId", "lastNumber"]
       },
       "reason": "2026-11-13 read-only legacy CHAT GLOBAL baseline for Portal WhatsApp protocol allocation; no legacy mutations."
     },

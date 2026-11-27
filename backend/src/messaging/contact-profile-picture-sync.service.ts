@@ -200,27 +200,120 @@ export class ContactProfilePictureSyncService implements OnModuleDestroy {
         if (this.stopping) break;
         const first = entries[0];
         if (!first) continue;
-        const instanceName = await this.resolveInstanceName(first.tenantId, first.contact);
-        if (!instanceName) continue;
-        const providerContacts = await this.evolution.findContacts({ instanceName });
-        const providerNames = providerContactNamesByIdentity(providerContacts);
-
-        for (const entry of entries) {
-          const name = contactIdentityKeys(entry.contact)
-            .map((key) => providerNames.get(key))
-            .find(Boolean);
-          if (!name) continue;
-          const updated = await updatePlaceholderContactName(
-            this.prisma,
-            entry.tenantId,
-            entry.contact,
-            name,
-          );
-          if (!updated.count) continue;
-          this.realtime.publishContactUpdated({
-            tenantId: entry.tenantId,
-            contactId: entry.contact.id,
+        try {
+          const keys = [
+            ...new Set(
+              entries
+                .flatMap(({ contact }) => [contact.instance, ...contact.instanceIds])
+                .filter(Boolean),
+            ),
+          ] as string[];
+          const connections = await this.prisma.messagingConnection.findMany({
+            where: {
+              tenantId: first.tenantId,
+              archivedAt: null,
+              providerType: MessagingProviderType.EVOLUTION,
+              status: {
+                in: [MessagingConnectionStatus.CONNECTED, MessagingConnectionStatus.DISCONNECTED],
+              },
+              OR: [{ id: { in: keys } }, { externalReference: { in: keys } }],
+            },
+            select: { externalReference: true, status: true },
           });
+          connections.sort(
+            (a, b) =>
+              Number(b.status === MessagingConnectionStatus.CONNECTED) -
+              Number(a.status === MessagingConnectionStatus.CONNECTED),
+          );
+          const remaining = new Set(entries);
+          for (const connection of connections) {
+            const instanceName = connection.externalReference;
+            if (!instanceName || !remaining.size) continue;
+            try {
+              const names = providerContactNamesByIdentity(
+                await this.evolution.findContacts({ instanceName }),
+              );
+              const findName = (entry: QueuedContactProfilePictureTarget) =>
+                contactIdentityKeys(entry.contact)
+                  .map((key) => names.get(key))
+                  .find(Boolean);
+              if ([...remaining].some((entry) => !findName(entry))) {
+                try {
+                  const chats = await this.evolution.findChats({
+                    instanceName,
+                    page: 1,
+                    pageSize: 100,
+                  });
+                  for (const [key, name] of providerContactNamesByIdentity(
+                    storedRecordContacts(chats, false),
+                  ))
+                    if (!names.has(key)) names.set(key, name);
+                } catch {
+                  /* An unavailable fallback must not discard directory names. */
+                }
+              }
+              let historicalLookups = 0;
+              for (const entry of [...remaining]) {
+                let name = findName(entry);
+                if (!name && historicalLookups < 10) {
+                  historicalLookups++;
+                  const remoteJid =
+                    entry.contact.remoteJid ||
+                    `${entry.contact.normalizedPhone.replace(/\D/g, "")}@s.whatsapp.net`;
+                  try {
+                    const records = await this.evolution.findMessages({
+                      instanceName,
+                      remoteJid,
+                      page: 1,
+                      pageSize: 50,
+                    });
+                    for (const [key, found] of providerContactNamesByIdentity(
+                      storedRecordContacts(records, true),
+                    ))
+                      if (!names.has(key)) names.set(key, found);
+                  } catch {
+                    /* Keep processing the other contacts when this lookup fails. */
+                  }
+                  name = findName(entry);
+                  if (!name && connection.status === MessagingConnectionStatus.CONNECTED) {
+                    try {
+                      const verified = await this.evolution.fetchBusinessName({
+                        instanceName,
+                        remoteJid,
+                      });
+                      if (verified) {
+                        const found = providerContactNamesByIdentity([
+                          { remoteJid, verifiedName: verified },
+                        ]);
+                        for (const [key, value] of found) names.set(key, value);
+                        name = findName(entry);
+                      }
+                    } catch {
+                      /* Business lookup is optional and cannot block other contacts. */
+                    }
+                  }
+                }
+                if (!name) continue;
+                const updated = await updatePlaceholderContactName(
+                  this.prisma,
+                  entry.tenantId,
+                  entry.contact,
+                  name,
+                );
+                remaining.delete(entry);
+                if (updated.count)
+                  this.realtime.publishContactUpdated({
+                    tenantId: entry.tenantId,
+                    contactId: entry.contact.id,
+                  });
+              }
+            } catch {
+              this.logger.warn({ event: "contact.name.provider-lookup-unavailable" });
+              // Continue with the other currently linked provider instances.
+            }
+          }
+        } catch {
+          this.logger.warn({ event: "contact.name.lookup-unavailable" });
         }
       }
     } catch (error) {
@@ -302,7 +395,7 @@ export class ContactProfilePictureSyncService implements OnModuleDestroy {
 }
 
 const PROFILE_PICTURE_RETRY_INTERVAL_MS = 3 * 60 * 60 * 1000;
-const PROFILE_NAME_RETRY_INTERVAL_MS = 3 * 60 * 60 * 1000;
+const PROFILE_NAME_RETRY_INTERVAL_MS = 5 * 60 * 1000;
 
 function uniqueContacts(contacts: ContactProfilePictureTarget[]) {
   const seen = new Set<string>();
@@ -329,6 +422,26 @@ function isPlaceholderContactName(contact: ContactProfilePictureTarget) {
   return [...identityKeysFromValues([contact.normalizedPhone, contact.phone])].some((key) =>
     nameKeys.has(key),
   );
+}
+
+/** Only inbound sender names may enrich a direct contact, never an attendant echo. */
+function storedRecordContacts(records: unknown[], messages: boolean): EvolutionContact[] {
+  return records.flatMap((value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+    const row = value as Record<string, unknown>;
+    const key = row.key && typeof row.key === "object" ? (row.key as Record<string, unknown>) : row;
+    if (messages && key.fromMe !== false) return [];
+    const pushName =
+      [row.pushName, row.verifiedBizName, row.verifiedName, row.name, row.notify].find(
+        (value): value is string => typeof value === "string" && !!value.trim(),
+      ) ?? null;
+    const remote = typeof key.remoteJid === "string" ? key.remoteJid : null;
+    const alternate = typeof key.remoteJidAlt === "string" ? key.remoteJidAlt : null;
+    if (!pushName || remote?.endsWith("@g.us")) return [];
+    return [remote, alternate]
+      .filter((id): id is string => !!id)
+      .map((remoteJid) => ({ remoteJid, pushName }));
+  });
 }
 
 function providerContactNamesByIdentity(contacts: EvolutionContact[]) {

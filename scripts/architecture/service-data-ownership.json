@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "databaseModel": "shared-primary",
-  "schemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+  "schemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
   "logicalOwnershipOnly": true,
   "sqlTenantIsolationProvided": false,
   "closureEligible": false,
@@ -309,13 +309,13 @@
       }
     },
     {
-      "model": "DepartmentConnection",
-      "table": "department_messaging_connections",
-      "logicalOwner": "directory",
-      "basis": "Recommended shared directory domain; departmental/member and contact identities have security/chat participants that need explicit contracts.",
+      "model": "MembershipChatDepartmentPreference",
+      "table": "membership_chat_department_preferences",
+      "logicalOwner": "identity",
+      "basis": "Individual per-tenant-membership favorites owned by Identity; Directory reads only after effective access validation.",
       "schemaEvidence": {
         "file": "backend/prisma/schema.prisma",
-        "line": 1203
+        "line": 3155
       }
     },
     {
@@ -1217,6 +1217,16 @@
         "file": "backend/prisma/schema.prisma",
         "line": 3149
       }
+    },
+    {
+      "model": "MessageExternalOrigin",
+      "table": "message_external_origins",
+      "logicalOwner": "chat",
+      "basis": "Immutable provider origin and current connection mapping; tenant-scoped migration identity, no credentials.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 3174
+      }
     }
   ],
   "profiles": {
@@ -1224,145 +1234,145 @@
       "profile": "identity",
       "file": "scripts/architecture/identity-db-profile.json",
       "pointer": "",
-      "sha256": "7d26137e8c09f65e89423378db4553af70f3c4f83d6b09fa6a068201f18c1b94"
+      "sha256": "f19efd29b9677832712639958c735f47d9faf478ee8bbc4f7beaee81d2c55108"
     },
     "control": {
       "profile": "control-admin-experimental",
       "file": "scripts/architecture/control-admin-db-profile.json",
       "pointer": "",
-      "sha256": "a45985939a6790856d4b90820b0d51f8ac55362309e5ac6657f1003ee894fabc"
+      "sha256": "1411b30406b8af126f741f067d6e26c4ba30194362f817e3a6b529174a5afbfd"
     },
     "directory": {
       "profile": "directory-complete-experimental",
       "file": "scripts/architecture/directory-complete-db-profile.json",
       "pointer": "",
-      "sha256": "e6e0f89f58880afca984d340eb1debc47f29f09800818304c60226c46ca5abfe"
+      "sha256": "8bc71af340bf12df9364d546d7099786f121c575ed8f4e4cd34176c4f4204700"
     },
     "subscriptions": {
       "profile": "subscriptions",
       "file": "scripts/architecture/subscriptions-db-profile.json",
       "pointer": "",
-      "sha256": "3f937794e665e676deba4cb526b5e2b725e6ea352091c850a701e0f289e72409"
+      "sha256": "96233d74dc41e72cfbde15453f790b6aaa12824f2abcd8e0658a4d5a7ebd0ccf"
     },
     "tickets": {
       "profile": "tickets-experimental",
       "file": "scripts/architecture/tickets-db-profile.json",
       "pointer": "",
-      "sha256": "7cac76c3554b3ceb785249ceee418204ce5005b0bf35e4641f5689571860c51b"
+      "sha256": "56483e8134f1a52d27498c1dbb02ba2cc93adcbe470f7c5a0a0fb92b6886ed27"
     },
     "identity-maintenance": {
       "profile": "identity-maintenance-experimental",
       "file": "scripts/architecture/identity-maintenance-db-profile.json",
       "pointer": "",
-      "sha256": "6248bb6d2f60c07504a93410d939630b24b0a290327578d2e15bb0fe77334cdb"
+      "sha256": "ae0c62cc2921fb664770a9e4c47c60843ce6768c9f382843a4a68562eaa7b550"
     },
     "tickets-processor": {
       "profile": "tickets-processor-experimental",
       "file": "scripts/architecture/tickets-processor-db-profile.json",
       "pointer": "",
-      "sha256": "78edaa47b3b73cdc81b6a4466cf47f1e8ddc7ee28eb68b02f344d94181946222"
+      "sha256": "fb2e0e4a484c826c54513cc4c89e8193103eff195bb3b3f22561db66fda15de7"
     },
     "chat": {
       "profile": "processing:chat-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/chat",
-      "sha256": "22606f58033c7206df4c4a690fe68dc112d3666c63eb2e235962d0f5c7a371ea"
+      "sha256": "a42c919eac819ae8a12aaf59fd4bf0159ea917b240250a91e90ac02d6635e6d5"
     },
     "campaigns": {
       "profile": "processing:campaigns-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/campaigns",
-      "sha256": "b330e02edf58569fa24a1866bba749310ffef306f933b9e00680e1cb3531c439"
+      "sha256": "68434f68be0c64fa85b0e5a6badb97d120a3a5e8d6ad45f95544aeb288061068"
     },
     "evolution-ingress": {
       "profile": "processing:evolution-ingress-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/evolution-ingress",
-      "sha256": "2b0f909913e3d655a56f2a0bcc9d9e4dedb83e62a8be848554ce70c00ce26a82"
+      "sha256": "1987e17b080aa1ab15acdc35748d7f4c2f5a337aa4d45b8e8b19a708389427de"
     },
     "realtime": {
       "profile": "processing:realtime-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/realtime",
-      "sha256": "f710473d6c2f53fafc2f30ffa38232d7beb7fed2f4ed89293eab0ed382006783"
+      "sha256": "d378b981a128835afd782bf8f43fa112ad7a1829ca33809f95151b99c25089b3"
     },
     "realtime-processor": {
       "profile": "processing:realtime-processor-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/realtime-processor",
-      "sha256": "6fdf999547ae033f4b2e3a4bb6267c4c4014bcc89417627dfd788410d178756e"
+      "sha256": "a9d32a06849e0304bca35e123034f91215d0db4cb9fa20fb2ccba6bdb8a725da"
     },
     "chat-outbound": {
       "profile": "processing:chat-outbound-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/chat-outbound",
-      "sha256": "180179aab01fcb2ed2d366ef0c9e8a44f22ab62383163fa5053e2c275deabf0f"
+      "sha256": "4960e45fe20ba467a1b0319c32c65d45c7f5b1cd84f6ebadc6f8bd6b3135b893"
     },
     "chat-maintenance": {
       "profile": "processing:chat-maintenance-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/chat-maintenance",
-      "sha256": "31b04289f30d59128de6711efe6c9ed0f466a44b47a3ee42b183249304f33d98"
+      "sha256": "2b8607a42f1f5eb6a0fd979e01da432b6131fa6f52451a1ee3b85db9b3d5f9c8"
     },
     "campaigns-processor": {
       "profile": "processing:campaigns-processor-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/campaigns-processor",
-      "sha256": "5168f6c7cc2c33bf6b1a38c5adddf518bba4932b4b28e2cf27583c30d8d6b30e"
+      "sha256": "74c619afd334723cd6cdb9518a76207c45f405510c045960991e421b3b558016"
     },
     "chat-schedules": {
       "profile": "processing:chat-schedules-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/chat-schedules",
-      "sha256": "bb5b423e46a10516bc01286a7c1531c2ab8d0926871b9b5667b3b8440e2d4ead"
+      "sha256": "48e6821fa5b29da863165a1b3533e9ef1a735aad710fe09129968bb1a7aa757a"
     },
     "chat-inactivity": {
       "profile": "processing:chat-inactivity-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/chat-inactivity",
-      "sha256": "777d27c4f1036db08d975113734287e7dfc2ce7e53a8a020e622fe0a3c8da123"
+      "sha256": "a1bc5f6060bf355173fa9e6051ad38a055aaa3714d4607367a2c79161b73bec9"
     },
     "evolution-maintenance": {
       "profile": "processing:evolution-maintenance-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/evolution-maintenance",
-      "sha256": "5b9c7c09cb982dd45c76b09682d0d8c1bae616be75f67b535b3bce80503d08c1"
+      "sha256": "910812aaab1584cfce662914864f3b359dd019ce96c8f8687b309716dc43de28"
     },
     "directory-events": {
       "profile": "processing:directory-events-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/directory-events",
-      "sha256": "05a4649fc49845124308fa80db61f3bd1ca01444e0d4e72a1d298b0082e2c8e1"
+      "sha256": "a36bc58ccb143cb92f57e65c5db02871e2948be17abbd24c09243b23b9dc4c08"
     },
     "login-metrics-processor": {
       "profile": "processing:login-metrics-processor-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/login-metrics-processor",
-      "sha256": "fe4ff545c827987429ecca142ba1b5973166d4066eb3bc1dc3fdfda1682f5282"
+      "sha256": "c311ba6d314852c0db0dfae93ac7f82862ef3963b5aa1b3b5a119ad8b5a6d610"
     },
     "tasks-processor": {
       "profile": "processing:tasks-processor-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/tasks-processor",
-      "sha256": "b636631929242904aaa850116153aa4bf6e3ab7f3f5f98b3e8abfe0cda99ad55"
+      "sha256": "c7fe9c13d9aa1c709a8ca7963af39bfdba7746aab5a25f3f45c3fca7a34ab193"
     },
     "login-metrics-collector": {
       "profile": "processing:login-metrics-collector-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/login-metrics-collector",
-      "sha256": "c19131eb38a13cd6cdfac72c6a9328cc765941ff518fe92c5691e12286353c36"
+      "sha256": "52f19d8709b2a7545deb22324f27eade67f5257c572b58f35103d66dc74c597c"
     },
     "tasks": {
       "profile": "processing:tasks-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/tasks",
-      "sha256": "e6c00b95ac926d71d3681e563699810f61b57cd052e82c8955adb9f310263790"
+      "sha256": "3d53155fb6e118ee02b358d70eeaf0b97fdd5a9c2a702568fe1564acff914454"
     },
     "telemetry": {
       "profile": "telemetry",
       "file": "scripts/architecture/telemetry-db-profile.json",
       "pointer": "",
-      "sha256": "92f555bf533197fd59e1f85ea214925f78b474a73bea10fb621e382f0c9f8310"
+      "sha256": "6dc25959b889e8ba2bebde151126e84dd0779d7880317fc54e4d810be396e9aa"
     }
   },
   "sharedPrimaryImplementation": {
@@ -1390,9 +1400,7 @@
         "file": "backend/prisma/migrations/20261113110000_telemetry_vehicle_identification/migration.sql",
         "sha256": "8efc68d3907a5f78f288788f338e58f6f5f557f8b038769706166494064e8e04"
       },
-      "lifecycleConsumers": [
-        "control"
-      ],
+      "lifecycleConsumers": ["control"],
       "previousMigrations": [
         {
           "file": "backend/prisma/migrations/20261113050000_telemetry_operations/migration.sql",
@@ -1407,11 +1415,7 @@
     {
       "schema": "trixus_chat_waiting",
       "logicalOwner": "chat",
-      "tables": [
-        "configuration",
-        "popup_checkpoints",
-        "alert_receipts"
-      ],
+      "tables": ["configuration", "popup_checkpoints", "alert_receipts"],
       "migration": {
         "file": "backend/prisma/migrations/20261118190000_chat_waiting_monitoring/migration.sql",
         "sha256": "411c4b1080f697f05626c0b09f534c695d2f9ed9967e421c129cdadd5d04e78e"
@@ -1421,32 +1425,18 @@
     {
       "schema": "trixus_chat_bot",
       "logicalOwner": "chat",
-      "tables": [
-        "flows",
-        "releases",
-        "bindings",
-        "runs",
-        "events",
-        "audit"
-      ],
+      "tables": ["flows", "releases", "bindings", "runs", "events", "audit"],
       "migration": {
         "file": "backend/prisma/migrations/20261118210000_chat_bot_flows/migration.sql",
         "sha256": "ca3094587a0d8d0f58ee410aa3d519252515d12ac7ffce8b27f5967dd82d40d2"
       },
       "lifecycleConsumers": [],
-      "runtimeConsumers": [
-        "evolution-ingress",
-        "chat-outbound"
-      ]
+      "runtimeConsumers": ["evolution-ingress", "chat-outbound"]
     },
     {
       "schema": "trixus_chat_workspace",
       "logicalOwner": "chat",
-      "tables": [
-        "responses",
-        "boards",
-        "cards"
-      ],
+      "tables": ["responses", "boards", "cards"],
       "migration": {
         "file": "backend/prisma/migrations/20261123230000_chat_queue_updates/migration.sql",
         "sha256": "8b5f63dc65d794ed2ed5901bfd24dfd9f26cca6b7b03385e37cc7fe5d388bb72"
@@ -1456,22 +1446,13 @@
     {
       "schema": "trixus_meta_cloud",
       "logicalOwner": "chat",
-      "tables": [
-        "apps",
-        "bindings",
-        "oauth_states",
-        "template_requests",
-        "audit"
-      ],
+      "tables": ["apps", "bindings", "oauth_states", "template_requests", "audit"],
       "migration": {
         "file": "backend/prisma/migrations/20261124043000_meta_cloud/migration.sql",
         "sha256": "3e0b90589db29103b71cbe7b7cc8b549087fb8915154dc1e737b1dd19cf5d325"
       },
       "lifecycleConsumers": [],
-      "runtimeConsumers": [
-        "evolution-ingress",
-        "chat-outbound"
-      ]
+      "runtimeConsumers": ["evolution-ingress", "chat-outbound"]
     }
   ]
 }

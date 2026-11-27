@@ -12,6 +12,7 @@ export type RoleScopeConnectionCatalog = {
 export function reconcileRoleChatScopes(
   scopes: readonly RoleChatScope[],
   connections: readonly RoleScopeConnectionCatalog[],
+  controlled = true,
 ): RoleChatScope[] {
   const departmentsByConnection = new Map(
     connections.map((connection) => [
@@ -31,13 +32,11 @@ export function reconcileRoleChatScopes(
         ...scope.departmentIds.filter((departmentId) => allowedDepartments.has(departmentId)),
       ]),
     ];
-    if (departmentIds.length === 0) continue;
-    const requestedFavorite = current?.favoriteDepartmentId ?? scope.favoriteDepartmentId;
+    if (controlled && departmentIds.length === 0) continue;
     reconciled.set(scope.connectionId, {
       connectionId: scope.connectionId,
       departmentIds,
-      favoriteDepartmentId:
-        requestedFavorite && departmentIds.includes(requestedFavorite) ? requestedFavorite : null,
+      favoriteDepartmentId: null,
     });
   }
 

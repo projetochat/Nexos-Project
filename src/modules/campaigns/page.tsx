@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { loadPlatformPages } from "@/lib/load-platform-pages";
 import { ColumnSortButton } from "@/components/trixus-library/column-sort";
 import {
@@ -1593,7 +1594,7 @@ function FilterableCheckGrid({
   const toggle = (id: string) =>
     onChange(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id]);
   const filtered = items.filter((item) =>
-    item.label.toLowerCase().includes(search.trim().toLowerCase()),
+    searchTextMatches(item.label.toLowerCase(), search.trim().toLowerCase()),
   );
   return (
     <div className="space-y-3">

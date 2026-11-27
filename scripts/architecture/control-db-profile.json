@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "service": "control",
   "scope": "current ControlModule: fourteen business routes plus liveness; bootstrap, lifecycle, policy, root, reconciliation and access validation",
-  "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+  "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
   "activationApproved": false,
   "requiresControlAuthorityAcknowledgement": true,
   "tables": [
@@ -94,10 +94,7 @@
           "icon",
           "inactivityClosureEnabled"
         ],
-        "UPDATE": [
-          "active",
-          "updatedAt"
-        ]
+        "UPDATE": ["active", "updatedAt"]
       },
       "reason": "same-transaction provisioning participant; not independent authority per tenant"
     },
@@ -105,16 +102,8 @@
       "model": "Permission",
       "table": "permissions",
       "grants": {
-        "SELECT": [
-          "id",
-          "description",
-          "createdAt"
-        ],
-        "INSERT": [
-          "id",
-          "description",
-          "createdAt"
-        ]
+        "SELECT": ["id", "description", "createdAt"],
+        "INSERT": ["id", "description", "createdAt"]
       },
       "reason": "same-transaction provisioning participant; not independent authority per tenant"
     },
@@ -145,11 +134,7 @@
           "createdAt",
           "active"
         ],
-        "UPDATE": [
-          "name",
-          "system",
-          "updatedAt"
-        ]
+        "UPDATE": ["name", "system", "updatedAt"]
       },
       "reason": "same-transaction provisioning participant; not independent authority per tenant"
     },
@@ -157,28 +142,17 @@
       "model": "RolePermission",
       "table": "role_permissions",
       "grants": {
-        "SELECT": [
-          "roleId",
-          "permissionId"
-        ],
-        "INSERT": [
-          "roleId",
-          "permissionId"
-        ]
+        "SELECT": ["roleId", "permissionId"],
+        "INSERT": ["roleId", "permissionId"]
       },
       "reason": "replace bootstrap profile permissions; DELETE is a global table capability, not scoped by SQL to newly created profiles",
-      "tableGrants": [
-        "DELETE"
-      ]
+      "tableGrants": ["DELETE"]
     },
     {
       "model": "TenantOnboarding",
       "table": "tenant_onboarding_states",
       "grants": {
-        "SELECT": [
-          "tenantId",
-          "status"
-        ],
+        "SELECT": ["tenantId", "status"],
         "INSERT": [
           "tenantId",
           "status",
@@ -196,20 +170,8 @@
       "model": "User",
       "table": "users",
       "grants": {
-        "SELECT": [
-          "id",
-          "email",
-          "status",
-          "platformRole"
-        ],
-        "INSERT": [
-          "id",
-          "email",
-          "passwordHash",
-          "status",
-          "updatedAt",
-          "createdAt"
-        ]
+        "SELECT": ["id", "email", "status", "platformRole"],
+        "INSERT": ["id", "email", "passwordHash", "status", "updatedAt", "createdAt"]
       },
       "reason": "create a new global identity and reject existing email; INSERT passwordHash, never SELECT hash or UPDATE existing identity"
     },
@@ -228,15 +190,7 @@
           "updatedAt",
           "last_access_at"
         ],
-        "INSERT": [
-          "id",
-          "tenantId",
-          "userId",
-          "roleId",
-          "updatedAt",
-          "createdAt",
-          "status"
-        ]
+        "INSERT": ["id", "tenantId", "userId", "roleId", "updatedAt", "createdAt", "status"]
       },
       "reason": "same-transaction provisioning participant; not independent authority per tenant"
     },
@@ -244,25 +198,9 @@
       "model": "PlatformSetting",
       "table": "platform_settings",
       "grants": {
-        "SELECT": [
-          "key",
-          "value",
-          "updatedByUserId",
-          "createdAt",
-          "updatedAt"
-        ],
-        "INSERT": [
-          "key",
-          "value",
-          "updatedByUserId",
-          "updatedAt",
-          "createdAt"
-        ],
-        "UPDATE": [
-          "value",
-          "updatedByUserId",
-          "updatedAt"
-        ]
+        "SELECT": ["key", "value", "updatedByUserId", "createdAt", "updatedAt"],
+        "INSERT": ["key", "value", "updatedByUserId", "updatedAt", "createdAt"],
+        "UPDATE": ["value", "updatedByUserId", "updatedAt"]
       },
       "reason": "same-transaction provisioning participant; not independent authority per tenant"
     },
@@ -386,12 +324,7 @@
       "model": "SQL:impersonation_sessions",
       "table": "impersonation_sessions",
       "grants": {
-        "SELECT": [
-          "id",
-          "actorUserId",
-          "status",
-          "expiresAt"
-        ]
+        "SELECT": ["id", "actorUserId", "status", "expiresAt"]
       },
       "reason": "authentication, reconciliation and allocation validation only; no domain writes"
     },
@@ -417,12 +350,7 @@
       "model": "SQL:contacts",
       "table": "contacts",
       "grants": {
-        "SELECT": [
-          "id",
-          "tenantId",
-          "active",
-          "archivedAt"
-        ]
+        "SELECT": ["id", "tenantId", "active", "archivedAt"]
       },
       "reason": "authentication, reconciliation and allocation validation only; no domain writes"
     },
@@ -430,12 +358,7 @@
       "model": "SQL:customers",
       "table": "customers",
       "grants": {
-        "SELECT": [
-          "id",
-          "tenantId",
-          "status",
-          "archivedAt"
-        ]
+        "SELECT": ["id", "tenantId", "status", "archivedAt"]
       },
       "reason": "authentication, reconciliation and allocation validation only; no domain writes"
     },
@@ -443,13 +366,7 @@
       "model": "SQL:customer_branches",
       "table": "customer_branches",
       "grants": {
-        "SELECT": [
-          "id",
-          "tenantId",
-          "customerId",
-          "status",
-          "archivedAt"
-        ]
+        "SELECT": ["id", "tenantId", "customerId", "status", "archivedAt"]
       },
       "reason": "authentication, reconciliation and allocation validation only; no domain writes"
     },
@@ -457,13 +374,7 @@
       "model": "SQL:customer_departments",
       "table": "customer_departments",
       "grants": {
-        "SELECT": [
-          "id",
-          "tenantId",
-          "customerId",
-          "active",
-          "archivedAt"
-        ]
+        "SELECT": ["id", "tenantId", "customerId", "active", "archivedAt"]
       },
       "reason": "authentication, reconciliation and allocation validation only; no domain writes"
     },
@@ -471,12 +382,7 @@
       "model": "SQL:product_membership_access",
       "table": "product_membership_access",
       "grants": {
-        "SELECT": [
-          "tenantId",
-          "productId",
-          "membershipId",
-          "active"
-        ]
+        "SELECT": ["tenantId", "productId", "membershipId", "active"]
       },
       "reason": "authentication, reconciliation and allocation validation only; no domain writes"
     },
@@ -484,12 +390,7 @@
       "model": "SQL:product_connection_access",
       "table": "product_connection_access",
       "grants": {
-        "SELECT": [
-          "tenantId",
-          "productId",
-          "connectionId",
-          "active"
-        ]
+        "SELECT": ["tenantId", "productId", "connectionId", "active"]
       },
       "reason": "authentication, reconciliation and allocation validation only; no domain writes"
     },
@@ -497,12 +398,7 @@
       "model": "SQL:messaging_connections",
       "table": "messaging_connections",
       "grants": {
-        "SELECT": [
-          "id",
-          "tenantId",
-          "status",
-          "archivedAt"
-        ]
+        "SELECT": ["id", "tenantId", "status", "archivedAt"]
       },
       "reason": "authentication, reconciliation and allocation validation only; no domain writes"
     },
@@ -510,12 +406,7 @@
       "model": "SQL:catalog_products",
       "table": "catalog_products",
       "grants": {
-        "SELECT": [
-          "id",
-          "moduleKey",
-          "status",
-          "archivedAt"
-        ]
+        "SELECT": ["id", "moduleKey", "status", "archivedAt"]
       },
       "reason": "authentication, reconciliation and allocation validation only; no domain writes"
     }

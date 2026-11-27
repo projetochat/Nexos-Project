@@ -89,7 +89,7 @@ it("starts empty and prepares the optional instance with multiple selected conta
 
   expect(document.body.textContent).toContain("Número da instância");
   expect(document.body.textContent).toContain("Flow iD");
-  expect(document.body.textContent).toContain("+55 62 9617-1414");
+  expect(document.body.textContent).toContain("+55 62 99617-1414");
   expect(mocks.listContactsForMessagePicker).toHaveBeenCalledWith(
     expect.objectContaining({ page: 1, pageSize: 100 }),
   );

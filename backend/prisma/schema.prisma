@@ -446,6 +446,7 @@ enum AiExecutionStatus {
 }
 
 model Tenant {
+  messageExternalOrigins MessageExternalOrigin[]
   chatFilterConfiguration TenantChatFilterConfiguration?
   commercialProducts           CommercialProduct[]
   commercialPlans              CommercialPlan[]
@@ -1104,6 +1105,7 @@ model PlatformAuditLog {
 }
 
 model TenantMembership {
+  chatDepartmentPreferences MembershipChatDepartmentPreference[]
   routingHistory ConversationRoutingHistory[]
   preferredContactRules ContactRoutingPreference[] @relation("ContactRoutingPreferred")
   vacationPlan MembershipVacationPlan? @relation("VacationPlanOwner")
@@ -1189,6 +1191,7 @@ model AuthSession {
 }
 
 model Department {
+  personalFavorites MembershipChatDepartmentPreference[]
   routingPolicy DepartmentRoutingPolicy?
   id                       String                 @id @default(uuid())
   tenantId                 String
@@ -1211,7 +1214,6 @@ model Department {
   leads                    Lead[]
   notifications            Notification[]
   automationRules          AutomationRule[]
-  connections              DepartmentConnection[]
 
   @@unique([tenantId, name])
   @@unique([tenantId, id])
@@ -1220,19 +1222,6 @@ model Department {
   @@map("departments")
 }
 
-model DepartmentConnection {
-  tenantId     String
-  departmentId String
-  connectionId String
-  createdAt    DateTime            @default(now())
-  department   Department          @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Cascade)
-  connection   MessagingConnection @relation(fields: [tenantId, connectionId], references: [tenantId, id], onDelete: Cascade)
-
-  @@id([tenantId, departmentId, connectionId])
-  @@index([tenantId, connectionId])
-  @@index([tenantId, departmentId])
-  @@map("department_messaging_connections")
-}
 
 model DepartmentMembership {
   id           String           @id @default(uuid())
@@ -1690,6 +1679,7 @@ model Conversation {
 }
 
 model Message {
+  externalIdentityOrigin String?
   id                      String               @id @default(uuid())
   tenantId                String
   conversationId          String
@@ -1751,8 +1741,8 @@ model Message {
 
   @@unique([tenantId, conversationId, clientMessageId])
   @@unique([tenantId, id])
-  @@unique([tenantId, connectionId, externalMessageId])
-  @@unique([tenantId, connectionId, providerMessageId])
+  @@unique([tenantId, externalIdentityOrigin, externalMessageId], map: "messages_origin_external_key")
+  @@unique([tenantId, externalIdentityOrigin, providerMessageId], map: "messages_origin_provider_key")
   @@index([tenantId])
   @@index([tenantId, connectionId])
   @@index([tenantId, providerMessageId])
@@ -1837,6 +1827,8 @@ model OutboxEvent {
 }
 
 model MessagingConnection {
+  referenceFormatVersion    Int                       @default(2)
+  personalDepartmentPreferences MembershipChatDepartmentPreference[]
   serviceEnabled            Boolean                   @default(true)
   serviceHours              Json?
   timezone                  String                    @default("America/Sao_Paulo")
@@ -1873,7 +1865,6 @@ model MessagingConnection {
   createdAt                 DateTime                  @default(now())
   updatedAt                 DateTime                  @updatedAt
   tenant                    Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  departments               DepartmentConnection[]
   conversations             Conversation[]
   messages                  Message[]
   productAccess             ProductConnectionAccess[]
@@ -1889,6 +1880,7 @@ model MessagingConnection {
 }
 
 model MessagingHistoryImport {
+  isCurrent        Boolean                      @default(true)
   id               String                       @id @default(uuid())
   tenantId         String
   connectionId     String
@@ -1906,7 +1898,7 @@ model MessagingHistoryImport {
   tenant           Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   connection       MessagingConnection          @relation(fields: [tenantId, connectionId], references: [tenantId, id], onDelete: Cascade)
 
-  @@unique([connectionId, kind])
+  @@index([connectionId, kind, isCurrent])
   @@index([tenantId, status])
   @@index([tenantId, connectionId])
   @@map("messaging_history_imports")
@@ -3161,4 +3153,37 @@ model ConversationRoutingHistory {
   actor TenantMembership? @relation(fields:[tenantId,actorMembershipId],references:[tenantId,id],onDelete:Restrict)
   @@index([tenantId,targetType,targetId,createdAt])
   @@map("conversation_routing_history")
+}
+
+// An individual preference never grants access; validate against the current role when saved/used.
+model MembershipChatDepartmentPreference {
+  tenantId String
+  membershipId String
+  connectionId String
+  departmentId String
+  updatedAt DateTime @updatedAt
+  membership TenantMembership @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Cascade)
+  connection MessagingConnection @relation(fields: [tenantId, connectionId], references: [tenantId, id], onDelete: Cascade)
+  department Department @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Cascade)
+  @@id([tenantId, membershipId, connectionId])
+  @@index([tenantId, departmentId])
+  @@map("membership_chat_department_preferences")
+}
+
+// Immutable provider identity survives replacement/deletion of the operational connection.
+model MessageExternalOrigin {
+  tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade)
+  tenantId String
+  originId String
+  currentConnectionId String
+  providerType MessagingProviderType
+  externalReference String?
+  ownerPhoneNormalized String?
+  ownerExternalId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@id([tenantId, originId])
+  @@index([tenantId, currentConnectionId])
+  @@index([providerType, externalReference])
+  @@map("message_external_origins")
 }

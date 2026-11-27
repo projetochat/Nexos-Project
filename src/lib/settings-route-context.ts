@@ -16,8 +16,7 @@ export const SETTINGS_SECTIONS = {
     tabs: {
       "chat-parameters": "Parâmetros Gerais",
       waiting: "Clientes em Espera",
-      "chat-filters": "Filtros do Chat",
-      queues: "Filas do Chat",
+      "chat-filters": "Apresentação do Chat",
       "chat-numbering": "Numeração do Chat",
       channels: "Integrações do Chat",
       notifications: "Notificações",
@@ -68,7 +67,10 @@ export const LEGACY_SETTINGS_CONTEXTS: Record<string, { section: SettingsSection
   "/configuracoes/auditoria": { section: "subscriptions", tab: "auditoria" },
 };
 export function settingsDestination(section: SettingsSection, tab: string) {
-  return { to: SETTINGS_SECTIONS[section].path, search: { tab } };
+  return {
+    to: SETTINGS_SECTIONS[section].path,
+    search: { tab: section === "chat" && tab === "queues" ? "chat-filters" : tab },
+  };
 }
 export function settingsTabLabel(path: string, tab: unknown) {
   const section = Object.values(SETTINGS_SECTIONS).find((s) => s.path === path);

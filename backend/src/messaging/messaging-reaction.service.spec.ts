@@ -12,6 +12,16 @@ describe("MessagingReactionService", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    Object.assign(prisma.message, {
+      findMany: vi.fn(async (query) => {
+        if (query.where.AND[0].externalIdentityOrigin) return [];
+        const row = await prisma.message.findFirst({
+          where: query.where.AND[1],
+          ...(query.select ? { select: query.select } : {}),
+        });
+        return row ? [row] : [];
+      }),
+    });
     service = new MessagingReactionService(prisma as never, realtime as never);
   });
 

@@ -13,58 +13,92 @@ export function roleConnectionIds(role: { key: string; metadata?: unknown }): st
     : [];
 }
 
+/** Existing profiles remain controlled until migrated; new profiles persist false explicitly. */
+export function roleControlsDepartmentsByInstance(role: { metadata?: unknown }): boolean {
+  const metadata = role.metadata as {
+    controlDepartmentsByInstance?: unknown;
+    chatScopes?: unknown;
+  } | null;
+  if (typeof metadata?.controlDepartmentsByInstance === "boolean")
+    return metadata.controlDepartmentsByInstance;
+  return Array.isArray(metadata?.chatScopes) && metadata.chatScopes.length > 0;
+}
+
 export function roleChatDepartmentIds(role: { key: string; metadata?: unknown }): string[] | null {
   if (role.key === "tenant_admin") return null;
-  const rawScopes = (role.metadata as { chatScopes?: unknown } | null)?.chatScopes;
-  const scopes = roleChatScopes(role);
-  if (Array.isArray(rawScopes)) {
-    return [...new Set(scopes.flatMap((scope) => scope.departmentIds))];
-  }
-  const ids = (role.metadata as { departmentIds?: unknown } | null)?.departmentIds;
-  return Array.isArray(ids)
-    ? [...new Set(ids.filter((id): id is string => typeof id === "string"))]
+  if (
+    (role.metadata as { controlDepartmentsByInstance?: unknown } | null)
+      ?.controlDepartmentsByInstance === false
+  )
+    return null;
+  const metadata = role.metadata as { departmentIds?: unknown; chatScopes?: unknown } | null;
+  if (Array.isArray(metadata?.chatScopes) && metadata.chatScopes.length === 0) return [];
+  if (!roleControlsDepartmentsByInstance(role) && Array.isArray(metadata?.departmentIds))
+    return [
+      ...new Set(metadata.departmentIds.filter((id): id is string => typeof id === "string")),
+    ];
+  if (Array.isArray(metadata?.chatScopes))
+    return [...new Set(rawRoleChatScopes(role).flatMap((scope) => scope.departmentIds))];
+  return Array.isArray(metadata?.departmentIds)
+    ? [...new Set(metadata.departmentIds.filter((id): id is string => typeof id === "string"))]
     : [];
 }
 
 export function roleChatScopes(role: { key: string; metadata?: unknown }): ChatScope[] {
   if (role.key === "tenant_admin") return [];
-  return roleChatPreferences(role);
+  const scopes = rawRoleChatScopes(role);
+  if (roleControlsDepartmentsByInstance(role)) return scopes;
+  return scopes.map((scope) => ({
+    ...scope,
+    departmentIds:
+      (role.metadata as { controlDepartmentsByInstance?: unknown } | null)
+        ?.controlDepartmentsByInstance === false
+        ? []
+        : [...(roleChatDepartmentIds(role) ?? [])],
+    ...((role.metadata as { controlDepartmentsByInstance?: unknown } | null)
+      ?.controlDepartmentsByInstance === false
+      ? { allDepartments: true }
+      : {}),
+    favoriteDepartmentId: null,
+  }));
 }
 
-// Preferências não são limites de acesso. O Administrador continua irrestrito
-// pelos helpers abaixo, mas ainda precisa do favorito salvo pelo Wizard.
+/** Compatibility helper for scope readers. Favorites belong to memberships, never roles. */
 export function roleChatPreferences(role: { metadata?: unknown }): ChatScope[] {
-  const value = (role.metadata as { chatScopes?: unknown } | null)?.chatScopes;
-  if (!Array.isArray(value)) {
-    const metadata = role.metadata as
-      | { connectionIds?: unknown; departmentIds?: unknown }
-      | null
-      | undefined;
-    const connectionIds = Array.isArray(metadata?.connectionIds)
+  return roleChatScopes({ key: "custom", metadata: role.metadata });
+}
+function rawRoleChatScopes(role: { metadata?: unknown }): ChatScope[] {
+  const metadata = role.metadata as {
+    chatScopes?: unknown;
+    connectionIds?: unknown;
+    departmentIds?: unknown;
+  } | null;
+  if (!Array.isArray(metadata?.chatScopes)) {
+    const connections = Array.isArray(metadata?.connectionIds)
       ? metadata.connectionIds.filter((id): id is string => typeof id === "string")
       : [];
-    const departmentIds = Array.isArray(metadata?.departmentIds)
+    const departments = Array.isArray(metadata?.departmentIds)
       ? metadata.departmentIds.filter((id): id is string => typeof id === "string")
       : [];
-    return [...new Set(connectionIds)].map((connectionId) => ({
+    return [...new Set(connections)].map((connectionId) => ({
       connectionId,
-      departmentIds: [...new Set(departmentIds)],
+      departmentIds: [...new Set(departments)],
       favoriteDepartmentId: null,
     }));
   }
-  return value.flatMap((item) => {
+  return metadata.chatScopes.flatMap((item) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) return [];
     const raw = item as Record<string, unknown>;
     if (typeof raw.connectionId !== "string" || !Array.isArray(raw.departmentIds)) return [];
-    const departmentIds = [
-      ...new Set(raw.departmentIds.filter((id): id is string => typeof id === "string")),
+    return [
+      {
+        connectionId: raw.connectionId,
+        departmentIds: [
+          ...new Set(raw.departmentIds.filter((id): id is string => typeof id === "string")),
+        ],
+        favoriteDepartmentId: null,
+      },
     ];
-    const favoriteDepartmentId =
-      typeof raw.favoriteDepartmentId === "string" &&
-      departmentIds.includes(raw.favoriteDepartmentId)
-        ? raw.favoriteDepartmentId
-        : null;
-    return [{ connectionId: raw.connectionId, departmentIds, favoriteDepartmentId }];
   });
 }
 
@@ -78,7 +112,7 @@ export function conversationChatScopeAccess(
   if (current.chatScopes === undefined) {
     return {
       connectionId: { in: current.connectionIds ?? [] },
-      ...(current.chatDepartmentIds === undefined
+      ...(current.chatDepartmentIds == null
         ? {}
         : { departmentId: { in: current.chatDepartmentIds ?? [] } }),
     };
@@ -89,7 +123,9 @@ export function conversationChatScopeAccess(
   return {
     OR: current.chatScopes.map((scope) => ({
       connectionId: { in: [scope.connectionId] },
-      OR: [{ departmentId: { in: scope.departmentIds } }, { departmentId: null }],
+      ...(scope.allDepartments
+        ? {}
+        : { OR: [{ departmentId: { in: scope.departmentIds } }, { departmentId: null }] }),
     })),
   };
 }
@@ -111,7 +147,7 @@ export function connectionIdAccess(
 export function departmentAccess(
   current: Pick<AuthenticatedUser, "roleKey" | "chatDepartmentIds">,
 ): Prisma.ConversationWhereInput {
-  return current.roleKey === "tenant_admin"
+  return current.roleKey === "tenant_admin" || current.chatDepartmentIds === null
     ? {}
     : { departmentId: { in: current.chatDepartmentIds ?? [] } };
 }
@@ -119,5 +155,24 @@ export function departmentAccess(
 export function departmentIdAccess(
   current: Pick<AuthenticatedUser, "roleKey" | "chatDepartmentIds">,
 ): Prisma.DepartmentWhereInput {
-  return current.roleKey === "tenant_admin" ? {} : { id: { in: current.chatDepartmentIds ?? [] } };
+  return current.roleKey === "tenant_admin" || current.chatDepartmentIds === null
+    ? {}
+    : { id: { in: current.chatDepartmentIds ?? [] } };
+}
+
+/** The permitted pair comes exclusively from the freshly resolved role policy. */
+export function departmentForConnectionAccess(
+  current: Pick<
+    AuthenticatedUser,
+    "roleKey" | "chatScopes" | "connectionIds" | "chatDepartmentIds"
+  >,
+  connectionId: string,
+): Prisma.DepartmentWhereInput {
+  if (current.roleKey === "tenant_admin") return {};
+  if (current.chatScopes !== undefined) {
+    const scope = current.chatScopes?.find((item) => item.connectionId === connectionId);
+    return scope?.allDepartments ? {} : { id: { in: scope?.departmentIds ?? [] } };
+  }
+  if (!(current.connectionIds ?? []).includes(connectionId)) return { id: { in: [] } };
+  return current.chatDepartmentIds === null ? {} : { id: { in: current.chatDepartmentIds ?? [] } };
 }

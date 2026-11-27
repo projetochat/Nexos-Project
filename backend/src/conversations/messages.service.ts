@@ -1,3 +1,4 @@
+import { assertExternalMessageTransport } from "../messaging/external-message-identity";
 import { ChatSystemMessageParticipant } from "./chat-system-message.participant";
 import { conversationVisibilityWhere } from "./conversation-visibility";
 import { withMessagingServiceEnabled } from "../messaging/service-availability";
@@ -170,6 +171,8 @@ export class MessagesService {
     if (context?.connection?.serviceEnabled === false) {
       throw new BadRequestException("O atendimento desta instância está desativado.");
     }
+    if (context?.connection)
+      await assertExternalMessageTransport(this.prisma, message, context.connection);
     const providerChatId = message.providerChatId ?? context?.externalChatId;
     if (
       this.evolution &&
@@ -228,6 +231,8 @@ export class MessagesService {
     if (context?.connection?.serviceEnabled === false) {
       throw new BadRequestException("O atendimento desta instância está desativado.");
     }
+    if (context?.connection)
+      await assertExternalMessageTransport(this.prisma, message, context.connection);
     const providerChatId = message.providerChatId ?? context?.externalChatId;
     if (!this.evolution) {
       throw new BadRequestException("A exclusão para todos não está disponível nesta instância.");

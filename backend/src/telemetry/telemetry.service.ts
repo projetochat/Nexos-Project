@@ -1,3 +1,5 @@
+import { searchSqlText } from "../common/search-where";
+import { normalizeSearchText } from "../common/search-text";
 import {
   BadRequestException,
   ConflictException,
@@ -84,9 +86,9 @@ export class TelemetryService {
           Prisma.sql`data->>${field === "membershipId" ? "assignedMembershipId" : field}=${requiredText(q[field])}`,
         );
     if (q.search) {
-      const term = "%" + requiredText(q.search, 200).replace(/[\\%_]/g, "\\$&") + "%";
+      const term = normalizeSearchText(requiredText(q.search, 200));
       clauses.push(
-        Prisma.sql`(data->>'name' ILIKE ${term} OR data->>'externalEventId' ILIKE ${term} OR data->>'plate' ILIKE ${term} OR data->>'customerName' ILIKE ${term})`,
+        Prisma.sql`(strpos(${searchSqlText(Prisma.sql`data->>'name'`)},${term}) > 0 OR strpos(${searchSqlText(Prisma.sql`data->>'externalEventId'`)},${term}) > 0 OR strpos(${searchSqlText(Prisma.sql`data->>'plate'`)},${term}) > 0 OR strpos(${searchSqlText(Prisma.sql`data->>'customerName'`)},${term}) > 0)`,
       );
     }
     if (q.drillGroup !== undefined || q.drillSegment !== undefined) {

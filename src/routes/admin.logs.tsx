@@ -1,3 +1,4 @@
+import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { FilterGrid } from "@/components/trixus-library";
 import * as React from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
@@ -23,9 +24,10 @@ export function LogsSettingsContent() {
       .catch((err) => setError((err as Error).message));
   }, []);
   const filtered = rows.filter((row) =>
-    `${row.action} ${row.targetType} ${row.tenant?.slug ?? ""}`
-      .toLowerCase()
-      .includes(q.toLowerCase()),
+    searchTextMatches(
+      `${row.action} ${row.targetType} ${row.tenant?.slug ?? ""}`.toLowerCase(),
+      q.toLowerCase(),
+    ),
   );
   return (
     <>

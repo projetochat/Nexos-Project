@@ -1,3 +1,5 @@
+import { searchSqlText, foldedSearchWhere } from "../common/search-where";
+import { normalizeSearchText } from "../common/search-text";
 import {
   BadRequestException,
   ConflictException,
@@ -277,7 +279,7 @@ export class TelemetryCatalog {
     const status = q.status
       ? Prisma.sql`AND data->>'active'=${q.status === "active" ? "true" : "false"}`
       : Prisma.empty;
-    const term = "%" + (q.search ?? "").replace(/[\\%_]/g, "\\$&").slice(0, 200) + "%";
+    const term = normalizeSearchText((q.search ?? "").slice(0, 200));
     const label =
       kind === "vehicles" ? Prisma.sql`data->>'identification'` : Prisma.sql`data->>'name'`;
     const sortFields =
@@ -309,10 +311,10 @@ export class TelemetryCatalog {
     return this.db.$transaction(
       async (tx) => {
         const rows = await tx.$queryRaw<Array<{ data: Record<string, unknown> }>>(
-          Prisma.sql`SELECT t.data || jsonb_build_object('customerName',(SELECT c.name FROM customers c WHERE c."tenantId"=t.tenant_id AND c.id=t.data->>'customerId'),'integrationName',(SELECT i.data->>'name' FROM trixus_telemetry.integrations i WHERE i.tenant_id=t.tenant_id AND i.id=t.data->>'integrationId')) data FROM ${table(kind)} t WHERE tenant_id=${c.tenantId} ${visible} ${status} ${category} ${customer} ${integration} ${severity} AND (${label} ILIKE ${term} OR data->>'externalCode' ILIKE ${term}) ORDER BY ${sortValue} ${sortDirection},data->>'id' LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
+          Prisma.sql`SELECT t.data || jsonb_build_object('customerName',(SELECT c.name FROM customers c WHERE c."tenantId"=t.tenant_id AND c.id=t.data->>'customerId'),'integrationName',(SELECT i.data->>'name' FROM trixus_telemetry.integrations i WHERE i.tenant_id=t.tenant_id AND i.id=t.data->>'integrationId')) data FROM ${table(kind)} t WHERE tenant_id=${c.tenantId} ${visible} ${status} ${category} ${customer} ${integration} ${severity} AND (strpos(${searchSqlText(label)},${term}) > 0 OR strpos(${searchSqlText(Prisma.sql`data->>'externalCode'`)},${term}) > 0) ORDER BY ${sortValue} ${sortDirection},data->>'id' LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
         );
         const [count] = await tx.$queryRaw<Array<{ n: bigint }>>(
-          Prisma.sql`SELECT count(*) n FROM ${table(kind)} WHERE tenant_id=${c.tenantId} ${visible} ${status} ${category} ${customer} ${integration} ${severity} AND (${label} ILIKE ${term} OR data->>'externalCode' ILIKE ${term})`,
+          Prisma.sql`SELECT count(*) n FROM ${table(kind)} WHERE tenant_id=${c.tenantId} ${visible} ${status} ${category} ${customer} ${integration} ${severity} AND (strpos(${searchSqlText(label)},${term}) > 0 OR strpos(${searchSqlText(Prisma.sql`data->>'externalCode'`)},${term}) > 0)`,
         );
         return { items: rows.map((r) => r.data), total: Number(count.n), page, pageSize };
       },
@@ -503,12 +505,17 @@ export class TelemetryCatalog {
     const term = search.trim().slice(0, 100);
     const [customers, operators, integrations, vehicles, rules] = await Promise.all([
       this.db.customer.findMany({
-        where: {
-          tenantId: c.tenantId,
-          archivedAt: null,
-          status: { not: "CANCELLED" },
-          ...(term ? { name: { contains: term, mode: "insensitive" as const } } : {}),
-        },
+        where: await foldedSearchWhere(
+          this.db,
+          "Customer",
+          { tenantId: c.tenantId },
+          {
+            tenantId: c.tenantId,
+            archivedAt: null,
+            status: { not: "CANCELLED" },
+            ...(term ? { name: { contains: term, mode: "insensitive" as const } } : {}),
+          },
+        ),
         select: { id: true, name: true },
         orderBy: { name: "asc" },
         take: 100,
@@ -581,10 +588,10 @@ export class TelemetryCatalog {
             vehicleCount: number;
           }>
         >(
-          Prisma.sql`SELECT * FROM ${source} WHERE name ILIKE ${term} ORDER BY name,id LIMIT 25 OFFSET ${(page - 1) * 25}`,
+          Prisma.sql`SELECT * FROM ${source} WHERE strpos(${searchSqlText(Prisma.sql`name`)},${normalizeSearchText(term.replace(/^%|%$/g, ""))}) > 0 ORDER BY name,id LIMIT 25 OFFSET ${(page - 1) * 25}`,
         );
         const [total] = await tx.$queryRaw<Array<{ n: bigint }>>(
-          Prisma.sql`SELECT count(*) n FROM ${source} WHERE name ILIKE ${term}`,
+          Prisma.sql`SELECT count(*) n FROM ${source} WHERE strpos(${searchSqlText(Prisma.sql`name`)},${normalizeSearchText(term.replace(/^%|%$/g, ""))}) > 0`,
         );
         const selected = q.selected
           ? await tx.$queryRaw<typeof items>(
