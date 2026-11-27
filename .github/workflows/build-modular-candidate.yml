@@ -2,6 +2,8 @@ name: Build modular candidate without deployment
 
 on:
   workflow_dispatch:
+  push:
+    branches: [codex/hml-development2-20261126]
 
 permissions:
   contents: read
