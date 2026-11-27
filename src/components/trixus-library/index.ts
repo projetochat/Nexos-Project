@@ -74,7 +74,7 @@ export {
   sortTableRecords,
 } from "@/components/trixus-library/column-sort-state";
 
-export { ColumnSortState } from "@/components/trixus-library/column-sort-state";
+export type { ColumnSortState } from "@/components/trixus-library/column-sort-state";
 
 export { loadSortedTablePage } from "./sorted-table-page";
 
