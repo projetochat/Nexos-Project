@@ -6,20 +6,36 @@ import { PrismaService } from "../prisma/prisma.service";
 export class AuthSessionCleanupService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AuthSessionCleanupService.name);
   private timer?: NodeJS.Timeout;
+  private scheduled?: Promise<void>;
+  private stopping = false;
+  protected readonly keepAlive: boolean = false;
+  protected readonly owner: "monolith" | "identity-worker" = "monolith";
 
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   onModuleInit() {
-    void this.prune().catch((error) => this.logFailure(error));
-    this.timer = setInterval(
-      () => void this.prune().catch((error) => this.logFailure(error)),
-      60 * 60_000,
-    );
-    this.timer.unref();
+    const owner = process.env.TRIXUS_SESSION_CLEANUP_OWNER ?? "monolith";
+    if (owner !== "monolith" && owner !== "identity-worker")
+      throw new Error("Invalid session maintenance owner.");
+    if (owner !== this.owner) return;
+    void this.schedulePrune();
+    this.timer = setInterval(() => void this.schedulePrune(), 60 * 60_000);
+    if (!this.keepAlive) this.timer.unref();
   }
 
-  onModuleDestroy() {
+  async onModuleDestroy() {
+    this.stopping = true;
     if (this.timer) clearInterval(this.timer);
+    await this.scheduled;
+  }
+  private schedulePrune() {
+    if (this.stopping || this.scheduled) return;
+    this.scheduled = this.prune()
+      .then(() => undefined)
+      .catch((error) => this.logFailure(error))
+      .finally(() => {
+        this.scheduled = undefined;
+      });
   }
 
   async prune() {

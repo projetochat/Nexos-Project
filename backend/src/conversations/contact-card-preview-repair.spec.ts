@@ -1,8 +1,9 @@
+import { resolve as resolveTestPath } from "node:path";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { contactCardPreview } from "../messaging/messaging-outbound.service";
 
-const source = readFileSync(new URL("./messages.service.ts", import.meta.url), "utf8");
+const source = readFileSync(resolveTestPath(__dirname, "./messages.service.ts"), "utf8");
 
 describe("contact card conversation preview repair", () => {
   it("uses the last contact name from the vCard", () => {

@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { refreshInboxData } from "./refresh-inbox";
+import { CONVERSATION_REFRESHED_EVENT, refreshInboxData } from "./refresh-inbox";
 
 describe("refreshInboxData", () => {
   it("refetches only the current list, open conversation and its messages", async () => {
@@ -36,6 +37,20 @@ describe("refreshInboxData", () => {
       { throwOnError: true },
     );
     expect(queryClient.refetchQueries).toHaveBeenCalledTimes(3);
+  });
+
+  it("requests scrolling only after all refreshes succeed, even with unchanged messages", async () => {
+    const listener = vi.fn();
+    window.addEventListener(CONVERSATION_REFRESHED_EVENT, listener);
+    try {
+      const client = { refetchQueries: vi.fn().mockResolvedValue(undefined) };
+      await refreshInboxData(client as never, ["list"], "open");
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(listener.mock.calls[0][0].detail.conversationId).toBe("open");
+      client.refetchQueries.mockRejectedValueOnce(new Error("offline"));
+      await expect(refreshInboxData(client as never, ["list"], "open")).rejects.toThrow("offline");
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally { window.removeEventListener(CONVERSATION_REFRESHED_EVENT, listener); }
   });
 
   it("refetches only the current list when no conversation is open", async () => {

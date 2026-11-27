@@ -1,3 +1,4 @@
+import { orderMessageVariables } from "@/lib/message-variable-options";
 import * as React from "react";
 import { Braces } from "lucide-react";
 import { Button } from "@/components/ui-kit";
@@ -39,7 +40,7 @@ export function MessageVariablesMenu({
         className="z-[260] max-h-64 w-64 overflow-y-auto p-1"
       >
         <TooltipProvider delayDuration={150}>
-          {variables.map(({ token, description }) => (
+          {orderMessageVariables(variables).map(({ token, description }) => (
             <Tooltip key={token}>
               <TooltipTrigger asChild>
                 <button

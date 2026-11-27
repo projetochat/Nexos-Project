@@ -1,15 +1,18 @@
+import {useTenantEntitlements,tenantModules} from "@/hooks/use-tenant-entitlements";
+import {redirect as companyTabRedirect} from "@tanstack/react-router";
+import {redirect as registrationRedirect} from "@tanstack/react-router";
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Info } from "lucide-react";
 import { toast } from "sonner";
-import { ConfirmDialog } from "@/components/modal";
+import { ConfirmDialog } from "@/components/trixus-library";
 import { RegistrationCaseIcon } from "@/components/registration-case-icon";
-import { Card } from "@/components/ui-kit";
+import { Card,SectionHeader } from "@/components/trixus-library";
 import { organizationApi, type ApiRegistrationCaseKey } from "@/lib/trixus-api";
 
 export const Route = createFileRoute("/configuracoes/padrao-cadastros")({
-  component: RegistrationCasePage,
+  beforeLoad: ({location}) => {throw companyTabRedirect({href:"/configuracoes/empresas-padrao-cadastros" + location.searchStr,replace:true});},
 });
 
 const ITEMS: Array<{
@@ -18,21 +21,22 @@ const ITEMS: Array<{
   unavailable?: boolean;
 }> = [
   { key: "contacts", label: "Contatos" },
-  { key: "contactCompanies", label: "Empresa do Contato" },
+  { key: "contactCompanies", label: "Cliente do Contato" },
   { key: "contactDepartments", label: "Departamento do Contato" },
   { key: "contactProfiles", label: "Perfil do Contato" },
-  { key: "attendants", label: "Atendente" },
-  { key: "accessProfiles", label: "Perfil de Acesso" },
+  { key: "attendants", label: "Atendentes" },
+  { key: "accessProfiles", label: "Perfis de Acesso" },
   { key: "departments", label: "Departamentos" },
   { key: "tags", label: "Etiquetas" },
   { key: "botFlows", label: "Fluxo de Bot", unavailable: true },
-  { key: "automations", label: "Automações" },
   { key: "aiAgents", label: "Agente de IA", unavailable: true },
   { key: "ticketTitles", label: "Título de Chamados" },
 ];
 
-function RegistrationCasePage() {
+export function RegistrationCasePage() {
   const queryClient = useQueryClient();
+  const entitlements=useTenantEntitlements();
+  const modules=tenantModules(entitlements.data?.features,Boolean(entitlements.data)&&!entitlements.isError&&!entitlements.isPending);
   const [pending, setPending] = React.useState<{
     key: ApiRegistrationCaseKey;
     label: string;
@@ -51,7 +55,7 @@ function RegistrationCasePage() {
           ? result.converted > 0
             ? `${result.converted} registros convertidos e padrão ativado.`
             : "Padrão de maiúsculas ativado."
-          : "Padrão desativado. Os registros já convertidos foram preservados.",
+          : "Os novos cadastros e alterações não serão mais convertidos automaticamente para maiúsculas. Os registros já convertidos permanecerão como estão.",
       );
     },
     onError: () => toast.error("Não foi possível atualizar o padrão de cadastros."),
@@ -71,9 +75,9 @@ function RegistrationCasePage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <Card>
-        <div className="mb-4 flex items-start gap-3">
+        <div className="mb-3 flex items-start gap-3">
           <div className="rounded-lg bg-primary/10 p-2 text-primary">
             <RegistrationCaseIcon className="h-5 w-5" />
           </div>
@@ -93,7 +97,7 @@ function RegistrationCasePage() {
           </button>
         ) : (
           <ul className="grid gap-2 sm:grid-cols-2">
-            {ITEMS.map((item) => {
+            {ITEMS.filter(item=>item.key!=="ticketTitles"||modules.tickets).map((item) => {
               const enabled = query.data?.values[item.key] ?? false;
               return (
                 <li
@@ -115,6 +119,7 @@ function RegistrationCasePage() {
                   <button
                     type="button"
                     role="switch"
+          data-toggle-track
                     aria-label={`Gravar ${item.label} em maiúsculas`}
                     aria-checked={enabled}
                     disabled={mutation.isPending}
@@ -131,7 +136,7 @@ function RegistrationCasePage() {
           </ul>
         )}
 
-        <div className="mt-4 flex gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800">
+        <div className="mt-3 flex gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800">
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
             Ao desativar, registros já convertidos permanecem em maiúsculas. Fluxo de Bot e Agente

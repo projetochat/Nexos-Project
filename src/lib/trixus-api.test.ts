@@ -981,3 +981,15 @@ function responseJson(status: number, body: unknown) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+describe('authentication failure metadata',()=>{
+ afterEach(()=>{vi.restoreAllMocks();clearTrixusApiSession();});
+ it('keeps an expired destination selection separate from invalid credentials',async()=>{
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(responseJson(401,{message:'Unauthorized'})));
+  await expect(selectTenantWithTrixusApi({selectionToken:'expired-fixture',tenantId:'tenant-fixture'})).rejects.toMatchObject({status:401,code:'AUTH_SESSION_EXPIRED',message:'Sua solicitação de acesso expirou. Inicie novamente.'});
+ });
+ it('preserves unavailable service status even with an unreadable proxy response',async()=>{
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response('<html>Unavailable</html>',{status:503})));
+  await expect(loginWithTrixusApi('fixture@example.test','fixture')).rejects.toMatchObject({status:503});
+ });
+});

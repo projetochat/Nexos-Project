@@ -63,7 +63,7 @@ describe("PlatformService changeOwnPassword", () => {
     ).resolves.toEqual({ ok: true, sessionsRevoked: 3 });
 
     expect(tx.user.findFirst).toHaveBeenCalledWith({
-      where: { id: current.userId, status: "ACTIVE", platformRole: { not: "USER" } },
+      where: { id: current.userId, status: "ACTIVE" },
       select: { id: true, passwordHash: true },
     });
     const updatedHash = tx.user.update.mock.calls[0]?.[0]?.data.passwordHash as string;

@@ -1,14 +1,16 @@
+import {redirect as rootScreenRedirect} from "@tanstack/react-router";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LifeBuoy } from "lucide-react";
 import { AdminContainer } from "@/components/admin-shell";
-import { Card, SectionHeader } from "@/components/ui-kit";
+import { Card, SectionHeader } from "@/components/trixus-library";
 
 export const Route = createFileRoute("/admin/suporte")({
-  head: () => ({ meta: [{ title: "Trixus" }] }),
+ beforeLoad: ({search})=>{throw rootScreenRedirect({to:"/assinaturas/suporte",search:search as never,replace:true});},
+  head: () => ({ meta: [{ title: "Trixus | App" }] }),
   component: SuporteAdmin,
 });
 
-function SuporteAdmin() {
+export function SuporteAdmin() {
   return (
     <AdminContainer>
       <SectionHeader
@@ -26,7 +28,7 @@ function SuporteAdmin() {
               Esta tela não exibe tickets de demonstração. Use auditoria, tenants e monitoramento
               para suporte operacional até a fila platform dedicada ser implementada.
             </p>
-            <Link to="/admin/auditoria" className="mt-4 inline-flex text-sm text-primary">
+            <Link to="/assinaturas/auditoria" className="mt-3 inline-flex text-sm text-primary">
               Abrir auditoria
             </Link>
           </div>

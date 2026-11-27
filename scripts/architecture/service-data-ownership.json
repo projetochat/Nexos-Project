@@ -1,0 +1,1477 @@
+{
+  "schemaVersion": 1,
+  "databaseModel": "shared-primary",
+  "schemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+  "logicalOwnershipOnly": true,
+  "sqlTenantIsolationProvided": false,
+  "closureEligible": false,
+  "residualCrossDomainFlowGroups": 9,
+  "residualReview": "docs/architecture/plano-servicos-2026-10-30/fechamento-fronteiras-20261106/ESTADO.md",
+  "tables": [
+    {
+      "model": "Tenant",
+      "table": "tenants",
+      "logicalOwner": "control",
+      "basis": "Platform licencing/lifecycle/commercial data; distinct from tenant commercial_* subscription module. Shared platform_settings key namespaces need review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 443
+      }
+    },
+    {
+      "model": "AiConnection",
+      "table": "ai_connections",
+      "logicalOwner": "chat",
+      "basis": "Recommended Chat domain, including its AI/onboarding and messaging integration participants. Schema presence does not certify executors/features.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 534
+      }
+    },
+    {
+      "model": "AiAgent",
+      "table": "ai_agents",
+      "logicalOwner": "chat",
+      "basis": "Recommended Chat domain, including its AI/onboarding and messaging integration participants. Schema presence does not certify executors/features.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 558
+      }
+    },
+    {
+      "model": "AiAgentUsage",
+      "table": "ai_agent_usages",
+      "logicalOwner": "chat",
+      "basis": "Recommended Chat domain, including its AI/onboarding and messaging integration participants. Schema presence does not certify executors/features.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 584
+      }
+    },
+    {
+      "model": "AiExecution",
+      "table": "ai_executions",
+      "logicalOwner": "chat",
+      "basis": "Recommended Chat domain, including its AI/onboarding and messaging integration participants. Schema presence does not certify executors/features.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 603
+      }
+    },
+    {
+      "model": "TenantRegistrationCaseSettings",
+      "table": "tenant_registration_case_settings",
+      "logicalOwner": "identity",
+      "basis": "Users settings surface owns registration-case configuration; consumers read shared configuration.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 629
+      }
+    },
+    {
+      "model": "TenantProtocolConfiguration",
+      "table": "tenant_protocol_configurations",
+      "logicalOwner": "identity",
+      "basis": "Recommended security/identity domain. Some present credentials, portal and reference-maintenance operations are hosted elsewhere; no transfer is approved by this inventory.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 650
+      }
+    },
+    {
+      "model": "ProtocolSequenceCounter",
+      "table": "protocol_sequence_counters",
+      "logicalOwner": "protocol-numbering",
+      "basis": "Technical counter partitioned by tenant/module; Chat and Tickets retain their atomic numbering participants.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 664
+      }
+    },
+    {
+      "model": "TenantDashboardConfiguration",
+      "table": "tenant_dashboard_configurations",
+      "logicalOwner": "tasks",
+      "basis": "Tasks hosts OperationsController; shared reporting reads remain explicit.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 694
+      }
+    },
+    {
+      "model": "TenantOnboarding",
+      "table": "tenant_onboarding_states",
+      "logicalOwner": "chat",
+      "basis": "Recommended Chat domain, including its AI/onboarding and messaging integration participants. Schema presence does not certify executors/features.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 703
+      }
+    },
+    {
+      "model": "CustomerCommercialProfile",
+      "table": "customer_commercial_profiles",
+      "logicalOwner": "control",
+      "basis": "Commercial metadata belongs to the canonical Customer; no duplicated registration fields.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 719
+      }
+    },
+    {
+      "model": "Country",
+      "table": "countries",
+      "logicalOwner": "directory",
+      "basis": "Recommended shared directory domain; departmental/member and contact identities have security/chat participants that need explicit contracts.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 742
+      }
+    },
+    {
+      "model": "AdministrativeDivision",
+      "table": "administrative_divisions",
+      "logicalOwner": "directory",
+      "basis": "Recommended shared directory domain; departmental/member and contact identities have security/chat participants that need explicit contracts.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 757
+      }
+    },
+    {
+      "model": "City",
+      "table": "cities",
+      "logicalOwner": "directory",
+      "basis": "Recommended shared directory domain; departmental/member and contact identities have security/chat participants that need explicit contracts.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 774
+      }
+    },
+    {
+      "model": "LocationCatalogVersion",
+      "table": "location_catalog_versions",
+      "logicalOwner": "directory",
+      "basis": "Recommended shared directory domain; departmental/member and contact identities have security/chat participants that need explicit contracts.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 798
+      }
+    },
+    {
+      "model": "User",
+      "table": "users",
+      "logicalOwner": "identity",
+      "basis": "Recommended security/identity domain. Some present credentials, portal and reference-maintenance operations are hosted elsewhere; no transfer is approved by this inventory.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 810
+      }
+    },
+    {
+      "model": "CatalogProduct",
+      "table": "catalog_products",
+      "logicalOwner": "control",
+      "basis": "Platform licencing/lifecycle/commercial data; distinct from tenant commercial_* subscription module. Shared platform_settings key namespaces need review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 853
+      }
+    },
+    {
+      "model": "CatalogProductItem",
+      "table": "catalog_product_items",
+      "logicalOwner": "control",
+      "basis": "Platform licencing/lifecycle/commercial data; distinct from tenant commercial_* subscription module. Shared platform_settings key namespaces need review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 872
+      }
+    },
+    {
+      "model": "Plan",
+      "table": "plans",
+      "logicalOwner": "control",
+      "basis": "Platform licencing/lifecycle/commercial data; distinct from tenant commercial_* subscription module. Shared platform_settings key namespaces need review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 887
+      }
+    },
+    {
+      "model": "TenantSubscription",
+      "table": "tenant_subscriptions",
+      "logicalOwner": "control",
+      "basis": "Platform licencing/lifecycle/commercial data; distinct from tenant commercial_* subscription module. Shared platform_settings key namespaces need review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 914
+      }
+    },
+    {
+      "model": "SubscriptionHistory",
+      "table": "subscription_history",
+      "logicalOwner": "control",
+      "basis": "Platform licencing/lifecycle/commercial data; distinct from tenant commercial_* subscription module. Shared platform_settings key namespaces need review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 961
+      }
+    },
+    {
+      "model": "Invoice",
+      "table": "invoices",
+      "logicalOwner": "control",
+      "basis": "Platform licencing/lifecycle/commercial data; distinct from tenant commercial_* subscription module. Shared platform_settings key namespaces need review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 983
+      }
+    },
+    {
+      "model": "InvoiceCounter",
+      "table": "invoice_counters",
+      "logicalOwner": "control",
+      "basis": "Platform licencing/lifecycle/commercial data; distinct from tenant commercial_* subscription module. Shared platform_settings key namespaces need review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1014
+      }
+    },
+    {
+      "model": "PlatformSetting",
+      "table": "platform_settings",
+      "logicalOwner": "control",
+      "basis": "Platform licencing/lifecycle/commercial data; distinct from tenant commercial_* subscription module. Shared platform_settings key namespaces need review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1022
+      }
+    },
+    {
+      "model": "TenantUsageSnapshot",
+      "table": "tenant_usage_snapshots",
+      "logicalOwner": "control",
+      "basis": "Platform licencing/lifecycle/commercial data; distinct from tenant commercial_* subscription module. Shared platform_settings key namespaces need review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1032
+      }
+    },
+    {
+      "model": "ImpersonationSession",
+      "table": "impersonation_sessions",
+      "logicalOwner": "identity",
+      "basis": "Recommended security/identity domain. Some present credentials, portal and reference-maintenance operations are hosted elsewhere; no transfer is approved by this inventory.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1047
+      }
+    },
+    {
+      "model": "PlatformAuditLog",
+      "table": "platform_audit_logs",
+      "logicalOwner": "control",
+      "basis": "Platform licencing/lifecycle/commercial data; distinct from tenant commercial_* subscription module. Shared platform_settings key namespaces need review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1072
+      }
+    },
+    {
+      "model": "TenantMembership",
+      "table": "tenant_memberships",
+      "logicalOwner": "identity",
+      "basis": "Recommended security/identity domain. Some present credentials, portal and reference-maintenance operations are hosted elsewhere; no transfer is approved by this inventory.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1096
+      }
+    },
+    {
+      "model": "AuthSession",
+      "table": "auth_sessions",
+      "logicalOwner": "identity",
+      "basis": "Recommended security/identity domain. Some present credentials, portal and reference-maintenance operations are hosted elsewhere; no transfer is approved by this inventory.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1141
+      }
+    },
+    {
+      "model": "Department",
+      "table": "departments",
+      "logicalOwner": "directory",
+      "basis": "Recommended shared directory domain; departmental/member and contact identities have security/chat participants that need explicit contracts.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1172
+      }
+    },
+    {
+      "model": "DepartmentConnection",
+      "table": "department_messaging_connections",
+      "logicalOwner": "directory",
+      "basis": "Recommended shared directory domain; departmental/member and contact identities have security/chat participants that need explicit contracts.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1203
+      }
+    },
+    {
+      "model": "DepartmentMembership",
+      "table": "department_memberships",
+      "logicalOwner": "identity",
+      "basis": "Identity manages attendant memberships and their scopes; Directory deletion retains referential cleanup.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1217
+      }
+    },
+    {
+      "model": "Role",
+      "table": "roles",
+      "logicalOwner": "identity",
+      "basis": "Recommended security/identity domain. Some present credentials, portal and reference-maintenance operations are hosted elsewhere; no transfer is approved by this inventory.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1233
+      }
+    },
+    {
+      "model": "Permission",
+      "table": "permissions",
+      "logicalOwner": "identity",
+      "basis": "Recommended security/identity domain. Some present credentials, portal and reference-maintenance operations are hosted elsewhere; no transfer is approved by this inventory.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1256
+      }
+    },
+    {
+      "model": "RolePermission",
+      "table": "role_permissions",
+      "logicalOwner": "identity",
+      "basis": "Recommended security/identity domain. Some present credentials, portal and reference-maintenance operations are hosted elsewhere; no transfer is approved by this inventory.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1265
+      }
+    },
+    {
+      "model": "Customer",
+      "table": "customers",
+      "logicalOwner": "directory",
+      "basis": "Recommended shared directory domain; departmental/member and contact identities have security/chat participants that need explicit contracts.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1276
+      }
+    },
+    {
+      "model": "CustomerBranch",
+      "table": "customer_branches",
+      "logicalOwner": "directory",
+      "basis": "Recommended shared directory domain; departmental/member and contact identities have security/chat participants that need explicit contracts.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1325
+      }
+    },
+    {
+      "model": "CustomerDepartment",
+      "table": "customer_departments",
+      "logicalOwner": "directory",
+      "basis": "Recommended shared directory domain; departmental/member and contact identities have security/chat participants that need explicit contracts.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1349
+      }
+    },
+    {
+      "model": "Contact",
+      "table": "contacts",
+      "logicalOwner": "directory",
+      "basis": "Recommended shared directory domain; departmental/member and contact identities have security/chat participants that need explicit contracts.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1374
+      }
+    },
+    {
+      "model": "CustomerPortalAccess",
+      "table": "customer_portal_accesses",
+      "logicalOwner": "identity",
+      "basis": "Identity owns the access binding and revocation; Tickets retains explicit portal-profile provisioning and Directory revocation participants.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1435
+      }
+    },
+    {
+      "model": "ContactDepartment",
+      "table": "contact_departments",
+      "logicalOwner": "directory",
+      "basis": "Recommended shared directory domain; departmental/member and contact identities have security/chat participants that need explicit contracts.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1471
+      }
+    },
+    {
+      "model": "ContactProfile",
+      "table": "contact_profiles",
+      "logicalOwner": "directory",
+      "basis": "Recommended shared directory domain; departmental/member and contact identities have security/chat participants that need explicit contracts.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1489
+      }
+    },
+    {
+      "model": "ContactCustomField",
+      "table": "contact_custom_fields",
+      "logicalOwner": "directory",
+      "basis": "Recommended shared directory domain; departmental/member and contact identities have security/chat participants that need explicit contracts.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1507
+      }
+    },
+    {
+      "model": "ContactCustomFieldValue",
+      "table": "contact_custom_field_values",
+      "logicalOwner": "directory",
+      "basis": "Recommended shared directory domain; departmental/member and contact identities have security/chat participants that need explicit contracts.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1533
+      }
+    },
+    {
+      "model": "Tag",
+      "table": "tags",
+      "logicalOwner": "directory",
+      "basis": "Recommended shared directory domain; departmental/member and contact identities have security/chat participants that need explicit contracts.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1549
+      }
+    },
+    {
+      "model": "ContactTag",
+      "table": "contact_tags",
+      "logicalOwner": "directory",
+      "basis": "Recommended shared directory domain; departmental/member and contact identities have security/chat participants that need explicit contracts.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1572
+      }
+    },
+    {
+      "model": "ConversationProtocolCounter",
+      "table": "conversation_protocol_counters",
+      "logicalOwner": "chat",
+      "basis": "Recommended Chat domain, including its AI/onboarding and messaging integration participants. Schema presence does not certify executors/features.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1586
+      }
+    },
+    {
+      "model": "Conversation",
+      "table": "conversations",
+      "logicalOwner": "chat",
+      "basis": "Recommended Chat domain, including its AI/onboarding and messaging integration participants. Schema presence does not certify executors/features.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1595
+      }
+    },
+    {
+      "model": "Message",
+      "table": "messages",
+      "logicalOwner": "chat",
+      "basis": "Recommended Chat domain, including its AI/onboarding and messaging integration participants. Schema presence does not certify executors/features.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1645
+      }
+    },
+    {
+      "model": "ConversationParticipant",
+      "table": "conversation_participants",
+      "logicalOwner": "chat",
+      "basis": "Recommended Chat domain, including its AI/onboarding and messaging integration participants. Schema presence does not certify executors/features.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1723
+      }
+    },
+    {
+      "model": "MessageReaction",
+      "table": "message_reactions",
+      "logicalOwner": "chat",
+      "basis": "Recommended Chat domain, including its AI/onboarding and messaging integration participants. Schema presence does not certify executors/features.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1748
+      }
+    },
+    {
+      "model": "OutboxEvent",
+      "table": "outbox_events",
+      "logicalOwner": "event-infrastructure",
+      "basis": "Technical multi-producer/consumer data. Owner of infrastructure is not sole writer of every event; stream/subscriber authority must be mapped.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1771
+      }
+    },
+    {
+      "model": "MessagingConnection",
+      "table": "messaging_connections",
+      "logicalOwner": "chat",
+      "basis": "Recommended Chat domain, including its AI/onboarding and messaging integration participants. Schema presence does not certify executors/features.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1792
+      }
+    },
+    {
+      "model": "MessagingHistoryImport",
+      "table": "messaging_history_imports",
+      "logicalOwner": "chat",
+      "basis": "Recommended Chat domain, including its AI/onboarding and messaging integration participants. Schema presence does not certify executors/features.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1844
+      }
+    },
+    {
+      "model": "QuickReply",
+      "table": "quick_replies",
+      "logicalOwner": "chat",
+      "basis": "Recommended Chat domain, including its AI/onboarding and messaging integration participants. Schema presence does not certify executors/features.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1868
+      }
+    },
+    {
+      "model": "TicketProtocolCounter",
+      "table": "ticket_protocol_counters",
+      "logicalOwner": "tickets",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1899
+      }
+    },
+    {
+      "model": "Ticket",
+      "table": "tickets",
+      "logicalOwner": "tickets",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1908
+      }
+    },
+    {
+      "model": "TicketComment",
+      "table": "ticket_comments",
+      "logicalOwner": "tickets",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1974
+      }
+    },
+    {
+      "model": "TicketApproval",
+      "table": "ticket_approvals",
+      "logicalOwner": "tickets",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2001
+      }
+    },
+    {
+      "model": "TicketHistory",
+      "table": "ticket_history",
+      "logicalOwner": "tickets",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2032
+      }
+    },
+    {
+      "model": "TicketAttachment",
+      "table": "ticket_attachments",
+      "logicalOwner": "tickets",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2051
+      }
+    },
+    {
+      "model": "ContactMessagingPreference",
+      "table": "contact_messaging_preferences",
+      "logicalOwner": "campaigns",
+      "basis": "CampaignsController owns marketing-preference; CampaignsService is the only explicit writer. Chat only counts this relation during contact purge. This corrects two inventory false positives without changing SQL.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2081
+      }
+    },
+    {
+      "model": "UserInvitation",
+      "table": "user_invitations",
+      "logicalOwner": "identity",
+      "basis": "Recommended security/identity domain. Some present credentials, portal and reference-maintenance operations are hosted elsewhere; no transfer is approved by this inventory.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2099
+      }
+    },
+    {
+      "model": "PasswordResetToken",
+      "table": "password_reset_tokens",
+      "logicalOwner": "identity",
+      "basis": "Recommended security/identity domain. Some present credentials, portal and reference-maintenance operations are hosted elsewhere; no transfer is approved by this inventory.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2129
+      }
+    },
+    {
+      "model": "Lead",
+      "table": "leads",
+      "logicalOwner": "chat",
+      "basis": "Recommended Chat domain, including its AI/onboarding and messaging integration participants. Schema presence does not certify executors/features.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2143
+      }
+    },
+    {
+      "model": "Notification",
+      "table": "notifications",
+      "logicalOwner": "tasks",
+      "basis": "Tasks hosts NotificationsController; domain producers retain append/update participants.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2171
+      }
+    },
+    {
+      "model": "AutomationRule",
+      "table": "automation_rules",
+      "logicalOwner": "tasks",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2197
+      }
+    },
+    {
+      "model": "Campaign",
+      "table": "campaigns",
+      "logicalOwner": "campaigns",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2220
+      }
+    },
+    {
+      "model": "CampaignAttachment",
+      "table": "campaign_attachments",
+      "logicalOwner": "campaigns",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2275
+      }
+    },
+    {
+      "model": "CampaignRecipient",
+      "table": "campaign_recipients",
+      "logicalOwner": "campaigns",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2287
+      }
+    },
+    {
+      "model": "Schedule",
+      "table": "schedules",
+      "logicalOwner": "tasks",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2325
+      }
+    },
+    {
+      "model": "LoginMetricBinding",
+      "table": "login_metric_bindings",
+      "logicalOwner": "login-metrics",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2353
+      }
+    },
+    {
+      "model": "LoginMetricEvent",
+      "table": "login_metric_events",
+      "logicalOwner": "login-metrics",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2366
+      }
+    },
+    {
+      "model": "LoginMetricNonce",
+      "table": "login_metric_nonces",
+      "logicalOwner": "login-metrics",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2380
+      }
+    },
+    {
+      "model": "LoginMetricSourceState",
+      "table": "login_metric_source_states",
+      "logicalOwner": "login-metrics",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2390
+      }
+    },
+    {
+      "model": "TaskDefinition",
+      "table": "task_definitions",
+      "logicalOwner": "tasks",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2400
+      }
+    },
+    {
+      "model": "TaskOccurrence",
+      "table": "task_occurrences",
+      "logicalOwner": "tasks",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2425
+      }
+    },
+    {
+      "model": "TaskDelivery",
+      "table": "task_deliveries",
+      "logicalOwner": "tasks",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2445
+      }
+    },
+    {
+      "model": "TaskSmtpAccount",
+      "table": "task_smtp_accounts",
+      "logicalOwner": "tasks",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2469
+      }
+    },
+    {
+      "model": "TaskSettings",
+      "table": "task_settings",
+      "logicalOwner": "tasks",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2491
+      }
+    },
+    {
+      "model": "TaskHistory",
+      "table": "task_history",
+      "logicalOwner": "tasks",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2499
+      }
+    },
+    {
+      "model": "PlanVersion",
+      "table": "plan_versions",
+      "logicalOwner": "control",
+      "basis": "Platform licencing/lifecycle/commercial data; distinct from tenant commercial_* subscription module. Shared platform_settings key namespaces need review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2514
+      }
+    },
+    {
+      "model": "SubscriptionRevision",
+      "table": "subscription_revisions",
+      "logicalOwner": "control",
+      "basis": "Platform licencing/lifecycle/commercial data; distinct from tenant commercial_* subscription module. Shared platform_settings key namespaces need review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2528
+      }
+    },
+    {
+      "model": "ProductConnectionAccess",
+      "table": "product_connection_access",
+      "logicalOwner": "control",
+      "basis": "Platform licencing/lifecycle/commercial data; distinct from tenant commercial_* subscription module. Shared platform_settings key namespaces need review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2543
+      }
+    },
+    {
+      "model": "ProductMembershipAccess",
+      "table": "product_membership_access",
+      "logicalOwner": "control",
+      "basis": "Platform licencing/lifecycle/commercial data; distinct from tenant commercial_* subscription module. Shared platform_settings key namespaces need review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2560
+      }
+    },
+    {
+      "model": "CommercialProduct",
+      "table": "commercial_products",
+      "logicalOwner": "subscriptions",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2577
+      }
+    },
+    {
+      "model": "CommercialPlan",
+      "table": "commercial_plans",
+      "logicalOwner": "subscriptions",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2598
+      }
+    },
+    {
+      "model": "CommercialPlanVersion",
+      "table": "commercial_plan_versions",
+      "logicalOwner": "subscriptions",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2622
+      }
+    },
+    {
+      "model": "CommercialContract",
+      "table": "commercial_contracts",
+      "logicalOwner": "subscriptions",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2638
+      }
+    },
+    {
+      "model": "CommercialContractHistory",
+      "table": "commercial_contract_history",
+      "logicalOwner": "subscriptions",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2669
+      }
+    },
+    {
+      "model": "CommercialInvoice",
+      "table": "commercial_invoices",
+      "logicalOwner": "subscriptions",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2686
+      }
+    },
+    {
+      "model": "CommercialInvoiceHistory",
+      "table": "commercial_invoice_history",
+      "logicalOwner": "subscriptions",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2712
+      }
+    },
+    {
+      "model": "CommercialInvoiceCounter",
+      "table": "commercial_invoice_counters",
+      "logicalOwner": "subscriptions",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2728
+      }
+    },
+    {
+      "model": "CommercialOperation",
+      "table": "commercial_operations",
+      "logicalOwner": "subscriptions",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2738
+      }
+    },
+    {
+      "model": "CommercialAudit",
+      "table": "commercial_audit_logs",
+      "logicalOwner": "subscriptions",
+      "basis": "Suggested from model semantics, source references and service composition; requires root review.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2751
+      }
+    },
+    {
+      "model": "ProcessorOwnership",
+      "table": "processor_ownership",
+      "logicalOwner": "ownership-control-infrastructure",
+      "basis": "Administrative ownership/release control; ordinary application roles must not gain broad writes from this recommendation.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2767
+      }
+    },
+    {
+      "model": "ProcessorEventDelivery",
+      "table": "processor_event_deliveries",
+      "logicalOwner": "event-infrastructure",
+      "basis": "Technical multi-producer/consumer data. Owner of infrastructure is not sole writer of every event; stream/subscriber authority must be mapped.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2783
+      }
+    },
+    {
+      "model": "ProcessorInboxReceipt",
+      "table": "processor_inbox_receipts",
+      "logicalOwner": "event-infrastructure",
+      "basis": "Technical multi-producer/consumer data. Owner of infrastructure is not sole writer of every event; stream/subscriber authority must be mapped.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2808
+      }
+    },
+    {
+      "model": "ProcessorAggregateCursor",
+      "table": "processor_aggregate_cursors",
+      "logicalOwner": "event-infrastructure",
+      "basis": "Technical multi-producer/consumer data. Owner of infrastructure is not sole writer of every event; stream/subscriber authority must be mapped.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2819
+      }
+    },
+    {
+      "model": "ProcessorOwnershipTransition",
+      "table": "processor_ownership_transitions",
+      "logicalOwner": "ownership-control-infrastructure",
+      "basis": "Administrative ownership/release control; ordinary application roles must not gain broad writes from this recommendation.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2829
+      }
+    },
+    {
+      "model": "ReleaseExecutionGuard",
+      "table": "release_execution_guard",
+      "logicalOwner": "ownership-control-infrastructure",
+      "basis": "Administrative ownership/release control; ordinary application roles must not gain broad writes from this recommendation.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2844
+      }
+    },
+    {
+      "model": "ProcessorSubscriberCheckpoint",
+      "table": "processor_subscriber_checkpoints",
+      "logicalOwner": "event-infrastructure",
+      "basis": "Technical multi-producer/consumer data. Owner of infrastructure is not sole writer of every event; stream/subscriber authority must be mapped.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2855
+      }
+    },
+    {
+      "model": "TicketDashboardConfiguration",
+      "table": "ticket_dashboard_configurations",
+      "logicalOwner": "tickets",
+      "basis": "Versioned tenant dashboard configuration written only by Tickets.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2867
+      }
+    },
+    {
+      "model": "TenantMenuConfiguration",
+      "table": "tenant_menu_configurations",
+      "logicalOwner": "identity",
+      "basis": "Shared tenant menu organization, independent of Chat and commercial modules; authorization remains per screen.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 685
+      }
+    },
+    {
+      "model": "SubscriptionDashboardConfiguration",
+      "table": "subscription_dashboard_configurations",
+      "logicalOwner": "subscriptions",
+      "basis": "Operational subscription indicators and layout, tenant scoped; separate from Platform subscriptions.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 676
+      }
+    },
+    {
+      "model": "CustomerCustomFieldValue",
+      "table": "customer_custom_field_values",
+      "logicalOwner": "directory",
+      "basis": "Shared customer custom field values; isolated from Contact values and tenant scoped by composite foreign keys.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 1543
+      }
+    },
+    {
+      "model": "TenantChatFilterConfiguration",
+      "table": "tenant_chat_filter_configurations",
+      "logicalOwner": "chat",
+      "basis": "2026-11-14 tenant-shared visual Chat filters; only Chat can read/write configuration, optimistic revision and append-only transaction audit.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2906
+      }
+    },
+    {
+      "model": "FinancialCatalog",
+      "table": "financial_catalogs",
+      "logicalOwner": "control",
+      "basis": "Additive Control financial ledger; subscription invoice contracts unchanged.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2921
+      }
+    },
+    {
+      "model": "FinancialEntry",
+      "table": "financial_entries",
+      "logicalOwner": "control",
+      "basis": "Additive Control financial ledger; subscription invoice contracts unchanged.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2939
+      }
+    },
+    {
+      "model": "FinancialEntryHistory",
+      "table": "financial_entry_history",
+      "logicalOwner": "control",
+      "basis": "Additive Control financial ledger; subscription invoice contracts unchanged.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2983
+      }
+    },
+    {
+      "model": "FinancialAttachment",
+      "table": "financial_attachments",
+      "logicalOwner": "control",
+      "basis": "Additive Control financial ledger; subscription invoice contracts unchanged.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 2996
+      }
+    },
+    {
+      "model": "InvoiceFinancialAttachment",
+      "table": "invoice_financial_attachments",
+      "logicalOwner": "control",
+      "basis": "Full subscription-invoice financial editing, explicitly requested; technical subscription binding preserved.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 3015
+      }
+    },
+    {
+      "model": "InvoiceFinancialHistory",
+      "table": "invoice_financial_history",
+      "logicalOwner": "control",
+      "basis": "Full subscription-invoice financial editing, explicitly requested; technical subscription binding preserved.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 3029
+      }
+    },
+    {
+      "model": "CustomerRegistrationSequence",
+      "table": "customer_registration_sequences",
+      "logicalOwner": "directory",
+      "basis": "Registration sequence is allocated atomically by its existing domain owner; consumers do not receive counter write access. UUID identity and links are preserved.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 3045
+      }
+    },
+    {
+      "model": "ProductRegistrationSequence",
+      "table": "product_registration_sequences",
+      "logicalOwner": "control",
+      "basis": "Registration sequence is allocated atomically by its existing domain owner; consumers do not receive counter write access. UUID identity and links are preserved.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 3052
+      }
+    },
+    {
+      "model": "DepartmentRoutingPolicy",
+      "table": "department_routing_policies",
+      "logicalOwner": "chat",
+      "basis": "2026-11-18 activity24: Chat routing state and configuration; named Directory/Identity transactional participants, column-scoped profiles. No cross-tenant authority.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 3070
+      }
+    },
+    {
+      "model": "DepartmentRoutingParticipant",
+      "table": "department_routing_participants",
+      "logicalOwner": "chat",
+      "basis": "2026-11-18 activity24: Chat routing state and configuration; named Directory/Identity transactional participants, column-scoped profiles. No cross-tenant authority.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 3085
+      }
+    },
+    {
+      "model": "ContactRoutingPreference",
+      "table": "contact_routing_preferences",
+      "logicalOwner": "chat",
+      "basis": "2026-11-18 activity24: Chat routing state and configuration; named Directory/Identity transactional participants, column-scoped profiles. No cross-tenant authority.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 3096
+      }
+    },
+    {
+      "model": "MembershipVacationPlan",
+      "table": "membership_vacation_plans",
+      "logicalOwner": "chat",
+      "basis": "2026-11-18 activity24: Chat routing state and configuration; named Directory/Identity transactional participants, column-scoped profiles. No cross-tenant authority.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 3110
+      }
+    },
+    {
+      "model": "ConversationRoutingState",
+      "table": "conversation_routing_states",
+      "logicalOwner": "chat",
+      "basis": "2026-11-18 activity24: Chat routing state and configuration; named Directory/Identity transactional participants, column-scoped profiles. No cross-tenant authority.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 3128
+      }
+    },
+    {
+      "model": "ConversationRoutingHistory",
+      "table": "conversation_routing_history",
+      "logicalOwner": "chat",
+      "basis": "2026-11-18 activity24: Chat routing state and configuration; named Directory/Identity transactional participants, column-scoped profiles. No cross-tenant authority.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 3149
+      }
+    }
+  ],
+  "profiles": {
+    "identity": {
+      "profile": "identity",
+      "file": "scripts/architecture/identity-db-profile.json",
+      "pointer": "",
+      "sha256": "7d26137e8c09f65e89423378db4553af70f3c4f83d6b09fa6a068201f18c1b94"
+    },
+    "control": {
+      "profile": "control-admin-experimental",
+      "file": "scripts/architecture/control-admin-db-profile.json",
+      "pointer": "",
+      "sha256": "a45985939a6790856d4b90820b0d51f8ac55362309e5ac6657f1003ee894fabc"
+    },
+    "directory": {
+      "profile": "directory-complete-experimental",
+      "file": "scripts/architecture/directory-complete-db-profile.json",
+      "pointer": "",
+      "sha256": "e6e0f89f58880afca984d340eb1debc47f29f09800818304c60226c46ca5abfe"
+    },
+    "subscriptions": {
+      "profile": "subscriptions",
+      "file": "scripts/architecture/subscriptions-db-profile.json",
+      "pointer": "",
+      "sha256": "3f937794e665e676deba4cb526b5e2b725e6ea352091c850a701e0f289e72409"
+    },
+    "tickets": {
+      "profile": "tickets-experimental",
+      "file": "scripts/architecture/tickets-db-profile.json",
+      "pointer": "",
+      "sha256": "7cac76c3554b3ceb785249ceee418204ce5005b0bf35e4641f5689571860c51b"
+    },
+    "identity-maintenance": {
+      "profile": "identity-maintenance-experimental",
+      "file": "scripts/architecture/identity-maintenance-db-profile.json",
+      "pointer": "",
+      "sha256": "6248bb6d2f60c07504a93410d939630b24b0a290327578d2e15bb0fe77334cdb"
+    },
+    "tickets-processor": {
+      "profile": "tickets-processor-experimental",
+      "file": "scripts/architecture/tickets-processor-db-profile.json",
+      "pointer": "",
+      "sha256": "78edaa47b3b73cdc81b6a4466cf47f1e8ddc7ee28eb68b02f344d94181946222"
+    },
+    "chat": {
+      "profile": "processing:chat-experimental",
+      "file": "scripts/architecture/processing-db-profiles.json",
+      "pointer": "/profiles/chat",
+      "sha256": "83209d58dad1b51988a668490590994c747fae5a8e798e1185b15c6890352435"
+    },
+    "campaigns": {
+      "profile": "processing:campaigns-experimental",
+      "file": "scripts/architecture/processing-db-profiles.json",
+      "pointer": "/profiles/campaigns",
+      "sha256": "b330e02edf58569fa24a1866bba749310ffef306f933b9e00680e1cb3531c439"
+    },
+    "evolution-ingress": {
+      "profile": "processing:evolution-ingress-experimental",
+      "file": "scripts/architecture/processing-db-profiles.json",
+      "pointer": "/profiles/evolution-ingress",
+      "sha256": "2b0f909913e3d655a56f2a0bcc9d9e4dedb83e62a8be848554ce70c00ce26a82"
+    },
+    "realtime": {
+      "profile": "processing:realtime-experimental",
+      "file": "scripts/architecture/processing-db-profiles.json",
+      "pointer": "/profiles/realtime",
+      "sha256": "f710473d6c2f53fafc2f30ffa38232d7beb7fed2f4ed89293eab0ed382006783"
+    },
+    "realtime-processor": {
+      "profile": "processing:realtime-processor-experimental",
+      "file": "scripts/architecture/processing-db-profiles.json",
+      "pointer": "/profiles/realtime-processor",
+      "sha256": "6fdf999547ae033f4b2e3a4bb6267c4c4014bcc89417627dfd788410d178756e"
+    },
+    "chat-outbound": {
+      "profile": "processing:chat-outbound-experimental",
+      "file": "scripts/architecture/processing-db-profiles.json",
+      "pointer": "/profiles/chat-outbound",
+      "sha256": "180179aab01fcb2ed2d366ef0c9e8a44f22ab62383163fa5053e2c275deabf0f"
+    },
+    "chat-maintenance": {
+      "profile": "processing:chat-maintenance-experimental",
+      "file": "scripts/architecture/processing-db-profiles.json",
+      "pointer": "/profiles/chat-maintenance",
+      "sha256": "31b04289f30d59128de6711efe6c9ed0f466a44b47a3ee42b183249304f33d98"
+    },
+    "campaigns-processor": {
+      "profile": "processing:campaigns-processor-experimental",
+      "file": "scripts/architecture/processing-db-profiles.json",
+      "pointer": "/profiles/campaigns-processor",
+      "sha256": "5168f6c7cc2c33bf6b1a38c5adddf518bba4932b4b28e2cf27583c30d8d6b30e"
+    },
+    "chat-schedules": {
+      "profile": "processing:chat-schedules-experimental",
+      "file": "scripts/architecture/processing-db-profiles.json",
+      "pointer": "/profiles/chat-schedules",
+      "sha256": "bb5b423e46a10516bc01286a7c1531c2ab8d0926871b9b5667b3b8440e2d4ead"
+    },
+    "chat-inactivity": {
+      "profile": "processing:chat-inactivity-experimental",
+      "file": "scripts/architecture/processing-db-profiles.json",
+      "pointer": "/profiles/chat-inactivity",
+      "sha256": "777d27c4f1036db08d975113734287e7dfc2ce7e53a8a020e622fe0a3c8da123"
+    },
+    "evolution-maintenance": {
+      "profile": "processing:evolution-maintenance-experimental",
+      "file": "scripts/architecture/processing-db-profiles.json",
+      "pointer": "/profiles/evolution-maintenance",
+      "sha256": "5b9c7c09cb982dd45c76b09682d0d8c1bae616be75f67b535b3bce80503d08c1"
+    },
+    "directory-events": {
+      "profile": "processing:directory-events-experimental",
+      "file": "scripts/architecture/processing-db-profiles.json",
+      "pointer": "/profiles/directory-events",
+      "sha256": "05a4649fc49845124308fa80db61f3bd1ca01444e0d4e72a1d298b0082e2c8e1"
+    },
+    "login-metrics-processor": {
+      "profile": "processing:login-metrics-processor-experimental",
+      "file": "scripts/architecture/processing-db-profiles.json",
+      "pointer": "/profiles/login-metrics-processor",
+      "sha256": "fe4ff545c827987429ecca142ba1b5973166d4066eb3bc1dc3fdfda1682f5282"
+    },
+    "tasks-processor": {
+      "profile": "processing:tasks-processor-experimental",
+      "file": "scripts/architecture/processing-db-profiles.json",
+      "pointer": "/profiles/tasks-processor",
+      "sha256": "b636631929242904aaa850116153aa4bf6e3ab7f3f5f98b3e8abfe0cda99ad55"
+    },
+    "login-metrics-collector": {
+      "profile": "processing:login-metrics-collector-experimental",
+      "file": "scripts/architecture/processing-db-profiles.json",
+      "pointer": "/profiles/login-metrics-collector",
+      "sha256": "c19131eb38a13cd6cdfac72c6a9328cc765941ff518fe92c5691e12286353c36"
+    },
+    "tasks": {
+      "profile": "processing:tasks-experimental",
+      "file": "scripts/architecture/processing-db-profiles.json",
+      "pointer": "/profiles/tasks",
+      "sha256": "e6c00b95ac926d71d3681e563699810f61b57cd052e82c8955adb9f310263790"
+    },
+    "telemetry": {
+      "profile": "telemetry",
+      "file": "scripts/architecture/telemetry-db-profile.json",
+      "pointer": "",
+      "sha256": "92f555bf533197fd59e1f85ea214925f78b474a73bea10fb621e382f0c9f8310"
+    }
+  },
+  "sharedPrimaryImplementation": {
+    "status": "validated-locally",
+    "reviewedCoordinationGroups": 9,
+    "sharedTransactionImplementationsRemain": true,
+    "independentSqlAutonomy": false,
+    "evidence": "docs/architecture/plano-servicos-2026-10-30/fechamento-fronteiras-20261106/ESTADO.md"
+  },
+  "sqlNamespaces": [
+    {
+      "schema": "trixus_telemetry",
+      "logicalOwner": "telemetry",
+      "tables": [
+        "configuration_history",
+        "dashboard_configurations",
+        "events",
+        "history",
+        "integrations",
+        "occurrences",
+        "rules",
+        "vehicle_bindings"
+      ],
+      "migration": {
+        "file": "backend/prisma/migrations/20261113110000_telemetry_vehicle_identification/migration.sql",
+        "sha256": "8efc68d3907a5f78f288788f338e58f6f5f557f8b038769706166494064e8e04"
+      },
+      "lifecycleConsumers": [
+        "control"
+      ],
+      "previousMigrations": [
+        {
+          "file": "backend/prisma/migrations/20261113050000_telemetry_operations/migration.sql",
+          "sha256": "91392148c4bf7d7696bfa5c7afe504dd48009c73687cdf1b1496a5d6ac30fb51"
+        },
+        {
+          "file": "backend/prisma/migrations/20261113100000_telemetry_vehicle_photo/migration.sql",
+          "sha256": "120215bdf6659f535cbc6b0c462f0b01204b1a9c1cb5799d94ebaa4da4b6f5cd"
+        }
+      ]
+    },
+    {
+      "schema": "trixus_chat_waiting",
+      "logicalOwner": "chat",
+      "tables": [
+        "configuration",
+        "popup_checkpoints",
+        "alert_receipts"
+      ],
+      "migration": {
+        "file": "backend/prisma/migrations/20261118190000_chat_waiting_monitoring/migration.sql",
+        "sha256": "411c4b1080f697f05626c0b09f534c695d2f9ed9967e421c129cdadd5d04e78e"
+      },
+      "lifecycleConsumers": []
+    },
+    {
+      "schema": "trixus_chat_bot",
+      "logicalOwner": "chat",
+      "tables": [
+        "flows",
+        "releases",
+        "bindings",
+        "runs",
+        "events",
+        "audit"
+      ],
+      "migration": {
+        "file": "backend/prisma/migrations/20261118210000_chat_bot_flows/migration.sql",
+        "sha256": "ca3094587a0d8d0f58ee410aa3d519252515d12ac7ffce8b27f5967dd82d40d2"
+      },
+      "lifecycleConsumers": [],
+      "runtimeConsumers": [
+        "evolution-ingress",
+        "chat-outbound"
+      ]
+    },
+    {
+      "schema": "trixus_chat_workspace",
+      "logicalOwner": "chat",
+      "tables": [
+        "responses",
+        "boards",
+        "cards"
+      ],
+      "migration": {
+        "file": "backend/prisma/migrations/20261123230000_chat_queue_updates/migration.sql",
+        "sha256": "8b5f63dc65d794ed2ed5901bfd24dfd9f26cca6b7b03385e37cc7fe5d388bb72"
+      },
+      "lifecycleConsumers": []
+    },
+    {
+      "schema": "trixus_meta_cloud",
+      "logicalOwner": "chat",
+      "tables": [
+        "apps",
+        "bindings",
+        "oauth_states",
+        "template_requests",
+        "audit"
+      ],
+      "migration": {
+        "file": "backend/prisma/migrations/20261124043000_meta_cloud/migration.sql",
+        "sha256": "3e0b90589db29103b71cbe7b7cc8b549087fb8915154dc1e737b1dd19cf5d325"
+      },
+      "lifecycleConsumers": [],
+      "runtimeConsumers": [
+        "evolution-ingress",
+        "chat-outbound"
+      ]
+    }
+  ]
+}

@@ -6,6 +6,33 @@ import {
 } from "./evolution-provider-error.classifier";
 
 describe("classifyEvolutionProviderError", () => {
+  it("recognizes native fetch's nested Undici socket error as an unknown send outcome", () => {
+    const cause = new TypeError("fetch failed", {
+      cause: Object.assign(new Error("peer closed"), { code: "UND_ERR_SOCKET" }),
+    });
+    expect(
+      classifyEvolutionProviderError({
+        cause,
+        method: "POST",
+        endpointPath: "/message/sendText/i",
+      }),
+    ).toMatchObject({ unknownOutcome: true, retryable: true, providerCode: "UND_ERR_SOCKET" });
+  });
+  it("distinguishes nested refusal before a connection from an unknown accepted POST", () => {
+    const cause = new TypeError("fetch failed", {
+      cause: Object.assign(new Error("refused"), { code: "ECONNREFUSED" }),
+    });
+    expect(classifyEvolutionProviderError({ cause, method: "POST" })).toMatchObject({
+      unknownOutcome: false,
+      retryable: true,
+    });
+    expect(
+      classifyEvolutionProviderError({
+        cause: new SyntaxError("invalid acceptance response"),
+        method: "POST",
+      }),
+    ).toMatchObject({ unknownOutcome: true });
+  });
   it("classifies HTTP 500 as retryable with provider diagnostics", () => {
     const error = classifyEvolutionProviderError({
       status: 500,

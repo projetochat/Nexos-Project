@@ -1,18 +1,11 @@
 import { Module } from "@nestjs/common";
-import { ConfigModule } from "@nestjs/config";
-import { PrismaModule } from "../prisma/prisma.module";
-import { MessagingOutboundQueue, RedisConnectionFactory } from "./messaging-outbound.queue";
-import { OutboxDispatcherService } from "./outbox-dispatcher.service";
+import { QueueProducerModule } from "./queue-producer.module";
 import { OutboxPollerService } from "./outbox-poller.service";
 
+/** Legacy composition retains its poller and reexports the same queue providers. */
 @Module({
-  imports: [ConfigModule, PrismaModule],
-  providers: [
-    RedisConnectionFactory,
-    MessagingOutboundQueue,
-    OutboxDispatcherService,
-    OutboxPollerService,
-  ],
-  exports: [RedisConnectionFactory, MessagingOutboundQueue, OutboxDispatcherService],
+  imports: [QueueProducerModule],
+  providers: [OutboxPollerService],
+  exports: [QueueProducerModule],
 })
 export class QueueModule {}

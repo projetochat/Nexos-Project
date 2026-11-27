@@ -1,3 +1,10 @@
+import {BotFlowRuntime} from "../bot-flows/bot-flow-runtime.service";
+import { loadCustomerTemplateFields } from "./customer-template-fields";
+import { applyConversationRouting } from "../conversations/conversation-routing-runtime";
+import { ConversationRoutingPresence } from "../conversations/conversation-routing-presence.service";
+import { createLeadNotifications } from "../notifications/lead-notification.participant";
+import { updateInboundContactProfilePicture } from "../directory/contact-enrichment.participant";
+import { upsertDiscoveredContact } from "../directory/contact-discovery.participant";
 import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { lockMessagingServiceState, MessagingServicePausedError } from "./service-availability";
 import {
@@ -49,6 +56,8 @@ export class MessagingInboundService {
     @Inject(MessagingOutboundService)
     private readonly outbound?: MessagingOutboundService,
     @Optional() @Inject(MESSAGE_CLOCK) private readonly messageClock?: MessageClock,
+    @Optional() @Inject(ConversationRoutingPresence) private readonly routingPresence?: ConversationRoutingPresence,
+    @Optional() @Inject(BotFlowRuntime) private readonly botFlows?: BotFlowRuntime,
   ) {}
 
   async process(
@@ -79,6 +88,7 @@ export class MessagingInboundService {
     };
     let strictCallbackCompleted = false;
     const persistMessage = async (tx: Prisma.TransactionClient) => {
+      if(!historical&&!isGroup&&!event.fromMe&&this.routingPresence)await tx.$queryRaw(Prisma.sql`SELECT id FROM tenants WHERE id=${event.tenantId} FOR SHARE`);
       await lockMessagingServiceState(tx, event.tenantId, event.connectionId);
       const connection = await tx.messagingConnection.findFirst({
         where: { id: event.connectionId, tenantId: event.tenantId },
@@ -181,49 +191,19 @@ export class MessagingInboundService {
           event.externalChatId,
         ]),
       );
-      const contact = existingContact
-        ? await tx.contact.update({
-            where: { tenantId_id: { tenantId: event.tenantId, id: existingContact.id } },
-            data: {
-              phone: isGroup ? event.externalChatId : event.sender.phone,
-              name: isGroup
-                ? groupDisplayName && existingContact.name === "Grupo WhatsApp"
-                  ? groupDisplayName
-                  : existingContact.name
-                : contactNameUpdated && directDisplayName
-                  ? directDisplayName
-                  : undefined,
-              instance: connection.externalReference ?? existingContact.instance,
-              instanceIds: Array.from(
-                new Set([...(existingContact.instanceIds ?? []), connection.id]),
-              ),
-            },
-          })
-        : await tx.contact.upsert({
-            where: {
-              tenantId_normalizedPhone: {
-                tenantId: event.tenantId,
-                normalizedPhone: canonicalPhone,
-              },
-            },
-            update: {
-              name: isGroup ? (groupDisplayName ?? "Grupo WhatsApp") : undefined,
-              phone: isGroup ? event.externalChatId : event.sender.phone,
-              instance: connection.externalReference,
-              instanceIds: [connection.id],
-              archivedAt: null,
-            },
-            create: {
-              tenantId: event.tenantId,
-              name: isGroup
-                ? (groupDisplayName ?? "Grupo WhatsApp")
-                : (directDisplayName ?? event.sender.phone),
-              phone: isGroup ? event.externalChatId : event.sender.phone,
-              normalizedPhone: canonicalPhone,
-              instance: connection.externalReference,
-              instanceIds: [connection.id],
-            },
-          });
+      const contact = await upsertDiscoveredContact(tx, {
+        tenantId: event.tenantId,
+        existingContact,
+        isGroup,
+        externalChatId: event.externalChatId,
+        senderPhone: event.sender.phone,
+        canonicalPhone,
+        connectionId: connection.id,
+        externalReference: connection.externalReference,
+        groupDisplayName,
+        directDisplayName,
+        contactNameUpdated,
+      });
 
       const initialConversationDepartmentId = historical ? (contact.departmentId ?? null) : null;
 
@@ -236,6 +216,14 @@ export class MessagingInboundService {
         initialConversationDepartmentId,
       );
       let conversation = conversationResult.conversation;
+      const botContext={tenantId:event.tenantId,conversationId:conversation.id,connectionId:event.connectionId,createdConversation:conversationResult.created};
+      const botAdmission=!historical&&!isGroup&&!event.fromMe&&contact.active!==false&&this.botFlows?await this.botFlows.prepare(tx,botContext):{suppressAutomaticReply:false,advance:false};
+      if (!historical && !isGroup && !event.fromMe && this.routingPresence && !botAdmission.advance) {
+        // upsertDiscoveredContact above holds the contact row until this commit.
+        const routed = await applyConversationRouting(tx,event.tenantId,conversation.id,
+          (tenantId,ids)=>this.routingPresence!.onlineMembers(tenantId,ids),(this.messageClock??SYSTEM_MESSAGE_CLOCK).now());
+        if (routed) conversation = routed;
+      }
       const createdConversation = conversationResult.created;
       const preview = event.content ?? mediaPreview(event.type);
       const quoted = event.quotedProviderMessageId
@@ -413,6 +401,16 @@ export class MessagingInboundService {
           },
         });
       }
+      let botMessages:Array<{id:string;content:string;createdAt:Date}>=[];
+      if(botAdmission.advance&&this.botFlows){
+        const advanced=await this.botFlows.advance(tx,{...botContext,messageId:message.id,answer:event.content??"",now:(this.messageClock??SYSTEM_MESSAGE_CLOCK).now()});
+        if(advanced&&"messages" in advanced){botMessages=advanced.messages??[];const last=botMessages.at(-1);if(last)conversation={...conversation,lastMessageAt:last.createdAt,lastMessagePreview:truncatePreview(last.content)};}
+        if((advanced?.transferred||advanced?.failed)&&this.routingPresence){
+          const routed=await applyConversationRouting(tx,event.tenantId,conversation.id,(tenantId,ids)=>this.routingPresence!.onlineMembers(tenantId,ids),(this.messageClock??SYSTEM_MESSAGE_CLOCK).now());
+          if(routed)conversation=routed;
+          if(advanced.transferred)await tx.$executeRaw(Prisma.sql`UPDATE trixus_chat_bot.runs SET handoff_membership_id=${conversation.assignedMembershipId} WHERE tenant_id=${event.tenantId} AND conversation_id=${conversation.id}`);
+        }
+      }
       const messageIsOlder =
         conversation.lastMessageAt instanceof Date && conversation.lastMessageAt > timelineAt;
       const updatedConversation = await tx.conversation.update({
@@ -487,9 +485,10 @@ export class MessagingInboundService {
               contactName: contact.name,
             })
           : [];
+      if(!historical&&!isGroup&&event.fromMe&&this.botFlows)await this.botFlows.stop(tx,event.tenantId,conversation.id);
       const automaticReplyAt = (this.messageClock ?? SYSTEM_MESSAGE_CLOCK).now();
       const automaticReply =
-        historical || options.suppressAutomaticReply || contact.active === false
+        historical || options.suppressAutomaticReply || botAdmission.suppressAutomaticReply || contact.active === false
           ? null
           : selectAutomaticReply({
               createdConversation,
@@ -505,6 +504,7 @@ export class MessagingInboundService {
               timezone: connection.timezone,
               at: automaticReplyAt,
             });
+      const replyCustomer = automaticReply && contact.customerId ? await tx.customer.findFirst({where:{id:contact.customerId,tenantId:event.tenantId,archivedAt:null},select:{id:true,tenantId:true,name:true,archivedAt:true}}) : null;
       const reply = automaticReply
         ? {
             ...automaticReply,
@@ -545,14 +545,10 @@ export class MessagingInboundService {
                   contact.departmentName ??
                   null)
                 : (contact.departmentName ?? null),
-            customerName: contact.customerId
-              ? ((
-                  await tx.customer.findFirst({
-                    where: { id: contact.customerId, tenantId: event.tenantId, archivedAt: null },
-                    select: { name: true },
-                  })
-                )?.name ?? null)
-              : null,
+            customerName: replyCustomer?.tenantId === event.tenantId && !replyCustomer.archivedAt ? replyCustomer.name : null,
+            customerReference: replyCustomer,
+            profileName: contact.contactProfileId ? (await tx.contactProfile.findFirst({where:{id:contact.contactProfileId,tenantId:event.tenantId,archivedAt:null},select:{name:true}}))?.name ?? null : null,
+
           }
         : null;
       const tagNotification =
@@ -588,6 +584,7 @@ export class MessagingInboundService {
         unreadCount: updatedConversation.unreadCount,
         clearsPendingResponse,
         automaticReply: reply,
+        botMessageIds:botMessages.map(item=>item.id),
         contactNameUpdated,
       };
     };
@@ -710,13 +707,16 @@ export class MessagingInboundService {
           unreadCount: result.unreadCount ?? 0,
         });
       }
+      if("botMessageIds" in result&&result.botMessageIds?.length&&this.outbound){
+        try{await this.outbound.publishQueuedBotMessages(event.tenantId,result.botMessageIds);}catch{this.logger.warn({event:"messaging.bot.realtime_pending",tenantId:event.tenantId});}
+      }
       if (result.automaticReply && this.outbound) {
         try {
           const customFieldValues = await this.prisma.contactCustomFieldValue.findMany({
             where: {
               tenantId: event.tenantId,
               contactId: result.contactId!,
-              field: { tenantId: event.tenantId, archivedAt: null },
+              field: { tenantId: event.tenantId, table:"CONTACTS", archivedAt: null },
             },
             include: {
               field: {
@@ -724,6 +724,9 @@ export class MessagingInboundService {
               },
             },
           });
+          const customerCustomFieldValues = await loadCustomerTemplateFields(
+            this.prisma, event.tenantId, result.automaticReply.customerReference, true,
+          );
           const templateContext = {
             contactName: result.automaticReply.contact.name,
             phone: result.automaticReply.contact.phone,
@@ -731,6 +734,8 @@ export class MessagingInboundService {
             instance: result.providerInstanceName,
             department: result.automaticReply.departmentName,
             customer: result.automaticReply.customerName,
+            profile: result.automaticReply.profileName,
+            customerCustomFieldValues,
             customFieldValues: customFieldValues.map((item) => ({
               label: item.field.label,
               variableKey: item.field.variableKey,
@@ -797,14 +802,12 @@ export class MessagingInboundService {
     const avatarUrl = event.metadata?.profilePictureUrl;
     if (!avatarUrl) return false;
 
-    const updated = await this.prisma.contact.updateMany({
-      where: {
-        tenantId: event.tenantId,
-        id: result.contactId,
-        OR: [{ avatarUrl: null }, { avatarUrl: { not: avatarUrl } }],
-      },
-      data: { avatarUrl },
-    });
+    const updated = await updateInboundContactProfilePicture(
+      this.prisma,
+      event.tenantId,
+      result.contactId,
+      avatarUrl,
+    );
     return updated.count > 0;
   }
 
@@ -1136,34 +1139,7 @@ export class MessagingInboundService {
     const uniqueRecipients = [...new Set(recipients.map((item) => item.id))];
     if (uniqueRecipients.length === 0) return [];
 
-    await tx.notification.createMany({
-      data: uniqueRecipients.map((membershipId) => ({
-        tenantId: input.tenantId,
-        membershipId,
-        departmentId: input.departmentId,
-        connectionId: input.connectionId,
-        kind: NotificationKind.LEAD_CREATED,
-        title: "Novo lead recebido",
-        body: truncatePreview(input.contactName),
-        entityType: "lead",
-        entityId: input.leadId,
-      })),
-    });
-    return tx.notification.findMany({
-      where: {
-        tenantId: input.tenantId,
-        entityType: "lead",
-        entityId: input.leadId,
-        kind: NotificationKind.LEAD_CREATED,
-      },
-      select: {
-        id: true,
-        membershipId: true,
-        departmentId: true,
-        connectionId: true,
-        kind: true,
-      },
-    });
+    return createLeadNotifications(tx, input, uniqueRecipients, truncatePreview(input.contactName));
   }
 
   private async resolveGroupDisplayName(

@@ -1,0 +1,302 @@
+{
+  "schemaVersion": 1,
+  "service": "control-provisioning",
+  "scope": "ControlTenantsService.create and local provisioning participants only; not a runnable ControlModule profile",
+  "prismaSchemaSha256": "a7c8c39597eee9074ad672bcab1763896faeccf43cbda547e6b4a535d77a5557",
+  "activationApproved": false,
+  "requiresProvisioningAuthorityAcknowledgement": true,
+  "tables": [
+    {
+      "model": "Tenant",
+      "table": "tenants",
+      "grants": {
+        "SELECT": [
+          "id",
+          "name",
+          "slug",
+          "legalName",
+          "displayName",
+          "status",
+          "timezone",
+          "locale",
+          "document",
+          "billingEmail",
+          "technicalEmail",
+          "responsibleName",
+          "responsibleEmail",
+          "responsiblePhone",
+          "responsibleTitle",
+          "notes",
+          "maxUsers",
+          "maxConnections",
+          "featureOverrides",
+          "limitOverrides",
+          "authRevokedAt",
+          "activatedAt",
+          "suspendedAt",
+          "terminatedAt",
+          "suspensionReason",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "name",
+          "legalName",
+          "displayName",
+          "slug",
+          "timezone",
+          "locale",
+          "status",
+          "activatedAt",
+          "technicalEmail",
+          "updatedAt",
+          "createdAt"
+        ],
+        "UPDATE": [
+          "updatedAt"
+        ]
+      },
+      "reason": "create tenant plus FOR UPDATE policy lock; UPDATE(updatedAt) is a real residual timestamp write, not lock-only"
+    },
+    {
+      "model": "Department",
+      "table": "departments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "description",
+          "color",
+          "icon",
+          "active",
+          "inactivityClosureEnabled",
+          "inactivityTimeoutMinutes",
+          "inactivityClosureMessage",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "name",
+          "description",
+          "color",
+          "active",
+          "updatedAt",
+          "createdAt",
+          "icon",
+          "inactivityClosureEnabled"
+        ],
+        "UPDATE": [
+          "active",
+          "updatedAt"
+        ]
+      },
+      "reason": "same-transaction provisioning participant; not independent authority per tenant"
+    },
+    {
+      "model": "Permission",
+      "table": "permissions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "description",
+          "createdAt"
+        ],
+        "INSERT": [
+          "id",
+          "description",
+          "createdAt"
+        ]
+      },
+      "reason": "same-transaction provisioning participant; not independent authority per tenant"
+    },
+    {
+      "model": "Role",
+      "table": "roles",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "key",
+          "name",
+          "description",
+          "metadata",
+          "system",
+          "active",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "key",
+          "name",
+          "system",
+          "metadata",
+          "updatedAt",
+          "createdAt",
+          "active"
+        ],
+        "UPDATE": [
+          "name",
+          "system",
+          "updatedAt"
+        ]
+      },
+      "reason": "same-transaction provisioning participant; not independent authority per tenant"
+    },
+    {
+      "model": "RolePermission",
+      "table": "role_permissions",
+      "grants": {
+        "SELECT": [
+          "roleId",
+          "permissionId"
+        ],
+        "INSERT": [
+          "roleId",
+          "permissionId"
+        ]
+      },
+      "reason": "replace bootstrap profile permissions; DELETE is a global table capability, not scoped by SQL to newly created profiles",
+      "tableGrants": [
+        "DELETE"
+      ]
+    },
+    {
+      "model": "TenantOnboarding",
+      "table": "tenant_onboarding_states",
+      "grants": {
+        "SELECT": [
+          "tenantId"
+        ],
+        "INSERT": [
+          "tenantId",
+          "status",
+          "currentStep",
+          "maxCompletedStep",
+          "version",
+          "startedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "same-transaction provisioning participant; not independent authority per tenant"
+    },
+    {
+      "model": "User",
+      "table": "users",
+      "grants": {
+        "SELECT": [
+          "id",
+          "email"
+        ],
+        "INSERT": [
+          "id",
+          "email",
+          "passwordHash",
+          "status",
+          "updatedAt",
+          "createdAt"
+        ]
+      },
+      "reason": "create a new global identity and reject existing email; INSERT passwordHash, never SELECT hash or UPDATE existing identity"
+    },
+    {
+      "model": "TenantMembership",
+      "table": "tenant_memberships",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "userId",
+          "roleId",
+          "presentation_name",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "last_access_at"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "userId",
+          "roleId",
+          "updatedAt",
+          "createdAt",
+          "status"
+        ]
+      },
+      "reason": "same-transaction provisioning participant; not independent authority per tenant"
+    },
+    {
+      "model": "PlatformSetting",
+      "table": "platform_settings",
+      "grants": {
+        "SELECT": [
+          "key",
+          "value",
+          "updatedByUserId",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "key",
+          "value",
+          "updatedByUserId",
+          "updatedAt",
+          "createdAt"
+        ],
+        "UPDATE": [
+          "value",
+          "updatedByUserId",
+          "updatedAt"
+        ]
+      },
+      "reason": "same-transaction provisioning participant; not independent authority per tenant"
+    },
+    {
+      "model": "PlatformAuditLog",
+      "table": "platform_audit_logs",
+      "grants": {
+        "SELECT": [
+          "id",
+          "actorUserId",
+          "actorPlatformRole",
+          "action",
+          "targetType",
+          "targetId",
+          "tenantId",
+          "impersonationSessionId",
+          "requestId",
+          "ipHash",
+          "userAgentHash",
+          "metadataJson",
+          "createdAt"
+        ],
+        "INSERT": [
+          "id",
+          "actorUserId",
+          "actorPlatformRole",
+          "action",
+          "targetType",
+          "targetId",
+          "tenantId",
+          "metadataJson",
+          "createdAt"
+        ]
+      },
+      "reason": "same-transaction provisioning participant; not independent authority per tenant"
+    }
+  ],
+  "limitations": [
+    "No SQL isolation by tenant, newly created resource, platform setting key, role or actor.",
+    "Residual capabilities include identity/membership creation, profile permission replacement including global DELETE role_permissions, setting writes and tenant timestamp update.",
+    "No HTTP guards, sessions, lifecycle, legacy imports, reconciliation or full ControlModule grants are covered.",
+    "INSERT user passwordHash is required to create a credential. SELECT passwordHash and UPDATE any existing user are denied.",
+    "Preparation acknowledgement is not approval to activate or change live database permissions."
+  ]
+}

@@ -7,7 +7,10 @@ describe("subtítulos responsivos da Platform", () => {
   it.each(["admin.assinaturas.tsx", "admin.financeiro.tsx"])(
     "oculta o subtítulo no mobile e o preserva no desktop em %s",
     (file) => {
-      expect(source(file)).toContain('subtitleClassName="hidden md:block"');
+      if (file === "admin.assinaturas.tsx") {
+        expect(source(file)).toContain('subtitle={`${filtered.length} ${filtered.length === 1 ? "registro" : "registros"}.`}');
+        expect(source(file)).not.toContain('subtitleClassName="hidden md:block"');
+      } else expect(source(file)).toContain('subtitleClassName="hidden md:block"');
     },
   );
 });

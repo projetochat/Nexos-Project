@@ -45,10 +45,10 @@ describe("alternância de visualização das tenants", () => {
 
   it("mantém os cards sem balão externo e usa rodapé independente", () => {
     expect(source).toContain(
-      '<thead className="border-b border-border bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground',
+      '<DataTableHead className="border-b border-border bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground',
     );
     expect(source).toContain("data-platform-card-shell");
-    expect(source).toContain('? "space-y-3"');
+    expect(source).toContain('? "!mt-3 md:!mt-0 space-y-3"');
     expect(source).toContain('className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"');
     expect(source).toContain('className="overflow-hidden rounded-xl border border-border"');
     expect(source).not.toContain("md:bg-card md:shadow-card");
@@ -58,12 +58,12 @@ describe("alternância de visualização das tenants", () => {
 
   it("mantém o rodapé e o seletor de paginação compactos", () => {
     expect(source).toContain("<GridPaginationFooter");
-    expect(source).toContain("visible={data.items.length}");
+    expect(source).toContain("visible={visibleRows.length}");
     expect(source).toContain("total={data.total}");
   });
 
   it("mantém Busca em uma linha e alinha Plano e Status no mobile", () => {
-    const filterStart = source.indexOf('<Card className="mb-4">');
+    const filterStart = source.indexOf('<Card className="mb-3">');
     const filterEnd = source.indexOf('aria-label="Visualização das tenants"', filterStart);
     const filters = source.slice(filterStart, filterEnd);
 

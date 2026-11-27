@@ -1,5 +1,3 @@
-import { createFileRoute, Navigate } from "@tanstack/react-router";
-
-export const Route = createFileRoute("/configuracoes/")({
-  component: () => <Navigate to="/configuracoes/empresa" replace />,
-});
+import {createFileRoute} from '@tanstack/react-router';
+import {SettingsHub} from '@/components/settings-hub';
+export const Route=createFileRoute('/configuracoes/')({component:SettingsHub});

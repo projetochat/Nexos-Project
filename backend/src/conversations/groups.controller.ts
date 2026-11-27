@@ -1,4 +1,8 @@
 import {
+  upsertGroupContact,
+  groupContactNameMutation,
+} from "../directory/group-contact.participant";
+import {
   BadRequestException,
   Body,
   Controller,
@@ -142,8 +146,11 @@ const groupSummaryInclude = {
       externalReference: true,
       status: true,
       color: true,
+      ownerExternalId:true,
+      ownerPhoneNormalized:true,
     },
   },
+  participants:{where:{active:true,OR:[{isAdmin:true},{isSuperAdmin:true}]},select:{active:true,externalParticipantId:true,lid:true,phone:true,isAdmin:true,isSuperAdmin:true}},
   _count: {
     select: {
       participants: { where: { active: true } },
@@ -365,28 +372,12 @@ export class GroupsController {
           externalChatId: groupJid,
         },
       )}, 0))`;
-      const contact = await tx.contact.upsert({
-        where: {
-          tenantId_normalizedPhone: {
-            tenantId: current.tenantId,
-            normalizedPhone: `group:${groupJid}`,
-          },
-        },
-        update: {
-          name: dto.name.trim(),
-          phone: groupJid,
-          instance: connection.externalReference,
-          avatarUrl: imageDataUrl ?? undefined,
-          archivedAt: null,
-        },
-        create: {
-          tenantId: current.tenantId,
-          name: dto.name.trim(),
-          phone: groupJid,
-          normalizedPhone: `group:${groupJid}`,
-          instance: connection.externalReference,
-          avatarUrl: imageDataUrl ?? undefined,
-        },
+      const contact = await upsertGroupContact(tx, {
+        tenantId: current.tenantId,
+        groupJid,
+        name: dto.name.trim(),
+        instance: connection.externalReference,
+        avatarUrl: imageDataUrl ?? undefined,
       });
 
       const existingConversation = await tx.conversation.findFirst({
@@ -579,7 +570,7 @@ export class GroupsController {
       data: {
         groupName: name,
         groupSubjectUpdatedAt: new Date(),
-        contact: { update: { name } },
+        contact: groupContactNameMutation(name),
       },
       include: groupInclude,
     });
@@ -884,7 +875,9 @@ function assertCanManageGroupParticipants(group: GroupConversation) {
   );
 }
 
-function groupCanManageParticipants(group: GroupConversation) {
+type ParticipantIdentity=Pick<GroupConversation["participants"][number],"active"|"externalParticipantId"|"lid"|"phone"|"isAdmin"|"isSuperAdmin">;
+type ConnectionIdentity=Pick<NonNullable<GroupConversation["connection"]>,"ownerExternalId"|"ownerPhoneNormalized">|null;
+function groupCanManageParticipants(group: {participants:ParticipantIdentity[];connection:ConnectionIdentity}) {
   return group.participants.some(
     (participant) =>
       participant.active &&
@@ -910,8 +903,8 @@ function assertParticipantTargetsCanBeManaged(group: GroupConversation, particip
 }
 
 function participantMatchesConnection(
-  participant: GroupConversation["participants"][number],
-  connection: GroupConversation["connection"],
+  participant: ParticipantIdentity,
+  connection: ConnectionIdentity,
 ) {
   if (!connection) return false;
   const ownerExternalId = connection.ownerExternalId?.trim().toLowerCase();
@@ -962,6 +955,7 @@ function serializeGroupSummary(group: GroupConversationSummary) {
     createdAt: groupCreatedAt(group),
     updatedAt: group.updatedAt,
     participantsCount: group._count.participants,
+    canManageParticipants:groupCanManageParticipants(group),
     connection: group.connection
       ? {
           id: group.connection.id,

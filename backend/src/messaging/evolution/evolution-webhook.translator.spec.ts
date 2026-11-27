@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MessageStatus, MessagingConnectionStatus } from "../../generated/prisma";
-import { EvolutionWebhookTranslator } from "./evolution-webhook.translator";
+import { EvolutionWebhookTranslator, evolutionStoredText } from "./evolution-webhook.translator";
 
 describe("EvolutionWebhookTranslator", () => {
   const translator = new EvolutionWebhookTranslator();
@@ -744,6 +744,66 @@ describe("EvolutionWebhookTranslator", () => {
     });
   });
 
+  it("normalizes native-flow WhatsApp lists for the chat list button", () => {
+    const result = translator.translate(
+      {
+        event: "messages.upsert",
+        instance: "tenant-support",
+        data: {
+          key: { remoteJid: "5511999990000@s.whatsapp.net", fromMe: true, id: "NATIVE-LIST-1" },
+          message: {
+            interactiveMessage: {
+              body: { text: "Como deseja o atendimento?" },
+              nativeFlowMessage: {
+                buttons: [
+                  {
+                    name: "single_select",
+                    buttonParamsJson: JSON.stringify({
+                      title: "Atendimento",
+                      sections: [
+                        {
+                          title: "Escolha uma opção",
+                          rows: [
+                            { id: "support", title: "Falar com Atendente" },
+                            { id: "meeting", title: "Agendar Reunião", description: "Escolha um horário" },
+                          ],
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          },
+          messageTimestamp: 1_790_000_000,
+        },
+      },
+      connection,
+    );
+
+    expect(result).toMatchObject({
+      kind: "inbound",
+      event: {
+        externalMessageId: "NATIVE-LIST-1",
+        fromMe: true,
+        content: "Como deseja o atendimento?",
+        interactive: {
+          kind: "list",
+          buttonText: "Clique para ver",
+          sections: [
+            {
+              title: "Escolha uma opção",
+              options: [
+                { title: "Falar com Atendente" },
+                { title: "Agendar Reunião", description: "Escolha um horário" },
+              ],
+            },
+          ],
+        },
+      },
+    });
+  });
+
   it.each([
     [
       "list response",
@@ -802,5 +862,212 @@ describe("EvolutionWebhookTranslator", () => {
         connection,
       ),
     ).toMatchObject({ kind: "ignored", reason: "MISSING_MESSAGE_ID" });
+  });
+});
+
+describe("WhatsApp choice templates", () => {
+  const translator = new EvolutionWebhookTranslator();
+  const connection = { tenantId: "tenant-a", id: "connection-a" };
+  const translate = (message: Record<string, unknown>) =>
+    translator.translate(
+      {
+        event: "messages.upsert",
+        instance: "tenant-support",
+        data: {
+          key: { remoteJid: "5511999990000@s.whatsapp.net", fromMe: false, id: "TEMPLATE-1" },
+          message,
+        },
+      },
+      connection,
+    );
+  const choices = {
+    hydratedTitleText: "Atendimento",
+    hydratedContentText: "Você está disponível?",
+    hydratedFooterText: "Selecione uma opção",
+    hydratedButtons: [
+      { quickReplyButton: { displayText: "Sim", id: "yes" } },
+      { quickReplyButton: { displayText: "Não", id: "no" } },
+    ],
+  };
+  it.each(["hydratedTemplate", "hydratedFourRowTemplate"])(
+    "preserves body and options for %s",
+    (format) => {
+      expect(translate({ templateMessage: { [format]: choices } })).toMatchObject({
+        kind: "inbound",
+        event: {
+          tenantId: "tenant-a",
+          connectionId: "connection-a",
+          externalMessageId: "TEMPLATE-1",
+          content:
+            "Atendimento\n\nVocê está disponível?\n\nSelecione uma opção\n\nOpções:\n• Sim\n• Não",
+          interactive: {
+            kind: "quick-reply",
+            options: [{ text: "Sim" }, { text: "Não" }],
+          },
+        },
+      });
+    },
+  );
+  it("reads legacy structured templates only from their hydrated text", () => {
+    const hsm = (text: string) => ({
+      hydratedHsm: { hydratedTemplate: { hydratedContentText: text } },
+    });
+    expect(
+      translate({
+        templateMessage: {
+          fourRowTemplate: {
+            content: hsm("Disponível?"),
+            buttons: [
+              { quickReplyButton: { displayText: hsm("Sim"), id: "yes" } },
+              { quickReplyButton: { displayText: hsm("Não"), id: "no" } },
+            ],
+          },
+        },
+      }),
+    ).toMatchObject({
+      kind: "inbound",
+      event: {
+        content: "Disponível?\n\nOpções:\n• Sim\n• Não",
+        interactive: { kind: "quick-reply", options: [{ text: "Sim" }, { text: "Não" }] },
+      },
+    });
+  });
+  it("does not reconstruct opaque legacy localization parameters", () => {
+    expect(
+      translate({
+        templateMessage: {
+          fourRowTemplate: {
+            content: { namespace: "business", elementName: "support", params: ["private-value"] },
+          },
+        },
+      }),
+    ).toMatchObject({ kind: "ignored", reason: "INVALID_PAYLOAD" });
+  });
+  it("reads native interactive templates using the provider field name", () => {
+    expect(
+      translate({
+        templateMessage: {
+          interactiveMessageTemplate: {
+            body: { text: "Escolha" },
+            nativeFlowMessage: {
+              buttons: [{ name: "quick_reply", buttonParamsJson: '{"display_text":"Sim"}' }],
+            },
+          },
+        },
+      }),
+    ).toMatchObject({
+      kind: "inbound",
+      event: {
+        content: "Escolha\n\nOpções:\n• Sim",
+        interactive: { kind: "quick-reply", options: [{ text: "Sim" }] },
+      },
+    });
+  });
+  it("bounds nested hydrated legacy templates", () => {
+    let template: Record<string, unknown> = {
+      hydratedTemplate: { hydratedContentText: "Hidden after limit" },
+    };
+    for (let n = 0; n < 8; n++)
+      template = { fourRowTemplate: { content: { hydratedHsm: template } } };
+    expect(translate({ templateMessage: template })).toMatchObject({
+      kind: "ignored",
+      reason: "INVALID_PAYLOAD",
+    });
+  });
+  it("preserves URL and call button labels", () => {
+    expect(
+      translate({
+        templateMessage: {
+          hydratedTemplate: {
+            hydratedContentText: "Contato",
+            hydratedButtons: [
+              { urlButton: { displayText: "Abrir site", url: "https://example.invalid" } },
+              { callButton: { displayText: "Ligar", phoneNumber: "000" } },
+            ],
+          },
+        },
+      }),
+    ).toMatchObject({
+      kind: "inbound",
+      event: { content: "Contato\n\nOpções:\n• Abrir site\n• Ligar", media: null },
+    });
+  });
+  it.each([{}, { hydratedButtons: [null, {}, { quickReplyButton: { id: "only-id" } }] }])(
+    "keeps empty/malformed templates ignored",
+    (hydratedTemplate) => {
+      expect(translate({ templateMessage: { hydratedTemplate } })).toMatchObject({
+        kind: "ignored",
+        reason: "INVALID_PAYLOAD",
+      });
+    },
+  );
+  it.each(["ephemeralMessage", "viewOnceMessage"])(
+    "handles templates in %s envelopes",
+    (wrapper) => {
+      expect(
+        translate({ [wrapper]: { message: { templateMessage: { hydratedTemplate: choices } } } }),
+      ).toMatchObject({
+        kind: "inbound",
+        event: { content: expect.stringContaining("• Sim\n• Não") },
+      });
+    },
+  );
+  it("uses the same extraction for persisted provider messages", () => {
+    expect(
+      evolutionStoredText({ message: { templateMessage: { hydratedTemplate: choices } } }),
+    ).toContain("Opções:\n• Sim\n• Não");
+  });
+  it("preserves choice-only templates without inventing a body", () => {
+    expect(
+      translate({
+        templateMessage: { hydratedTemplate: { hydratedButtons: choices.hydratedButtons } },
+      }),
+    ).toMatchObject({ kind: "inbound", event: { content: "Opções:\n• Sim\n• Não" } });
+  });
+  it("preserves quoted templates as readable text", () => {
+    expect(
+      translate({
+        extendedTextMessage: {
+          text: "Sim",
+          contextInfo: {
+            stanzaId: "ORIGINAL",
+            quotedMessage: { templateMessage: { hydratedTemplate: choices } },
+          },
+        },
+      }),
+    ).toMatchObject({
+      kind: "inbound",
+      event: {
+        quotedProviderMessageId: "ORIGINAL",
+        quotedContentPreview: expect.stringContaining("Você está disponível?"),
+      },
+    });
+  });
+  it("keeps existing button messages readable", () => {
+    expect(
+      translate({
+        buttonsMessage: {
+          contentText: "Escolha",
+          buttons: [{ buttonText: { displayText: "Sim" } }, { buttonText: { displayText: "Não" } }],
+        },
+      }),
+    ).toMatchObject({ kind: "inbound", event: { content: "Escolha\n\nOpções:\n• Sim\n• Não" } });
+  });
+  it("keeps native flow choices readable", () => {
+    expect(
+      translate({
+        interactiveMessage: {
+          body: { text: "Escolha" },
+          nativeFlowMessage: {
+            buttons: [
+              {
+                name: "quick_reply",
+                buttonParamsJson: JSON.stringify({ display_text: "Sim", id: "yes" }),
+              },
+            ],
+          },
+        },
+      }),
+    ).toMatchObject({ kind: "inbound", event: { content: "Escolha\n\nOpções:\n• Sim" } });
   });
 });

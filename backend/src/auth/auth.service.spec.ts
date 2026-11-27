@@ -64,7 +64,13 @@ describe("AuthService session hydration", () => {
         sid: "session-a",
       }),
     };
-    const config = { get: vi.fn().mockReturnValue("test-secret-with-at-least-32-characters") };
+    const config = {
+      get: vi.fn((key: string) =>
+        ["JWT_SECRET", "JWT_REFRESH_SECRET"].includes(key)
+          ? "test-secret-with-at-least-32-characters"
+          : undefined,
+      ),
+    };
     const service = new AuthService(prisma as never, jwt as never, config as never);
 
     await expect(service.refresh("signed-but-inconsistent-token")).rejects.toThrow(
@@ -81,32 +87,10 @@ describe("AuthService session hydration", () => {
     );
   });
 
-  it("restores an active owner session without requiring a tenant membership", async () => {
-    const prisma = {
-      user: {
-        findFirst: vi.fn().mockResolvedValue({
-          id: "owner-1",
-          email: "platform@trixus.app",
-          name: "Platform Admin",
-          avatarUrl: null,
-          keepSidebarCollapsed: false,
-          status: "ACTIVE",
-          platformRole: "ADMIN",
-        }),
-      },
-    };
-    const service = new AuthService(prisma as never, {} as never, {} as never);
-
-    await expect(service.me(owner())).resolves.toMatchObject({
-      user: {
-        id: "owner-1",
-        email: "platform@trixus.app",
-        roleKey: "platform_admin",
-        roleName: "Dono",
-        platformRole: "ADMIN",
-      },
-      tenant: { id: "platform", slug: "platform" },
-      membership: { id: "", role: "platform_admin" },
+  it("requires a fresh Root login for an obsolete membership-free Central session", async () => {
+    const service = new AuthService({} as never, {} as never, {} as never);
+    await expect(service.me(owner())).rejects.toMatchObject({
+      response: { code: "CENTRAL_LOGIN_REQUIRED" },
     });
   });
 
@@ -157,7 +141,13 @@ describe("AuthService session hydration", () => {
       tenantSubscription: { findFirst: vi.fn().mockResolvedValue(null) },
     };
     const jwt = { signAsync: vi.fn().mockResolvedValue("setup-token") };
-    const config = { get: vi.fn().mockReturnValue("test-secret-with-at-least-32-characters") };
+    const config = {
+      get: vi.fn((key: string) =>
+        ["JWT_SECRET", "JWT_REFRESH_SECRET"].includes(key)
+          ? "test-secret-with-at-least-32-characters"
+          : undefined,
+      ),
+    };
     const service = new AuthService(prisma as never, jwt as never, config as never);
 
     const result = await service.login({ email: user.email, password: "Trixus@2026" });
@@ -202,7 +192,13 @@ describe("AuthService session hydration", () => {
       userInvitation: { findFirst: vi.fn().mockResolvedValue(null) },
     };
     const jwt = { signAsync: vi.fn().mockResolvedValue("selection-token") };
-    const config = { get: vi.fn().mockReturnValue("test-secret-with-at-least-32-characters") };
+    const config = {
+      get: vi.fn((key: string) =>
+        ["JWT_SECRET", "JWT_REFRESH_SECRET"].includes(key)
+          ? "test-secret-with-at-least-32-characters"
+          : undefined,
+      ),
+    };
     const service = new AuthService(prisma as never, jwt as never, config as never);
 
     const result = await service.login({ email: user.email, password: "SenhaDefinitiva@2026" });
@@ -276,6 +272,9 @@ describe("AuthService session hydration", () => {
     const prisma = {
       user: { findUnique: vi.fn().mockResolvedValue(user) },
       customerPortalAccess: { findMany },
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      platformSetting: { findUnique: vi.fn().mockResolvedValue(null), findMany: vi.fn().mockResolvedValue([]) },
+      tenantMembership: { findFirst: vi.fn().mockResolvedValue(membership), findMany: vi.fn().mockResolvedValue([{ ...membership, role: { key: "tenant_admin", active: true }, user: { status: "ACTIVE" } }]) },
       userInvitation: { findFirst: vi.fn().mockResolvedValue(null) },
       authSession: { create: vi.fn().mockResolvedValue({ id: "session-a" }) },
       tenantSubscription: { findFirst: vi.fn().mockResolvedValue(null) },
@@ -291,10 +290,17 @@ describe("AuthService session hydration", () => {
     const audit = { create: vi.fn().mockResolvedValue({ id: "audit-a" }) };
     Object.assign(prisma, {
       platformAuditLog: audit,
+      $executeRaw: vi.fn().mockResolvedValue(1),
       $transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(prisma)),
     });
     const jwt = { signAsync: vi.fn().mockResolvedValue("selection-token") };
-    const config = { get: vi.fn().mockReturnValue("test-secret-with-at-least-32-characters") };
+    const config = {
+      get: vi.fn((key: string) =>
+        ["JWT_SECRET", "JWT_REFRESH_SECRET"].includes(key)
+          ? "test-secret-with-at-least-32-characters"
+          : undefined,
+      ),
+    };
     const service = new AuthService(prisma as never, jwt as never, config as never);
 
     const internalResult = await service.loginTenant({
@@ -308,6 +314,7 @@ describe("AuthService session hydration", () => {
 
     expect(internalResult).toMatchObject({ user: { roleKey: "tenant_admin" } });
     expect(portalResult).toMatchObject({ user: { roleKey: "customer_portal" } });
+    expect((prisma as unknown as {$executeRaw:ReturnType<typeof vi.fn>}).$executeRaw).toHaveBeenCalledOnce();
     expect(audit.create).toHaveBeenCalledOnce();
     expect(audit.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -342,7 +349,13 @@ describe("AuthService session hydration", () => {
         typ: "tenant_selection",
       }),
     };
-    const config = { get: vi.fn().mockReturnValue("test-secret-with-at-least-32-characters") };
+    const config = {
+      get: vi.fn((key: string) =>
+        ["JWT_SECRET", "JWT_REFRESH_SECRET"].includes(key)
+          ? "test-secret-with-at-least-32-characters"
+          : undefined,
+      ),
+    };
     const service = new AuthService({} as never, jwt as never, config as never);
 
     await expect(service.selectTenant("selection-token")).rejects.toMatchObject({
@@ -369,7 +382,13 @@ describe("AuthService session hydration", () => {
           aud: "trixus-tenant",
         }),
     };
-    const config = { get: vi.fn().mockReturnValue("test-secret-with-at-least-32-characters") };
+    const config = {
+      get: vi.fn((key: string) =>
+        ["JWT_SECRET", "JWT_REFRESH_SECRET"].includes(key)
+          ? "test-secret-with-at-least-32-characters"
+          : undefined,
+      ),
+    };
     const service = new AuthService({} as never, jwt as never, config as never);
 
     await expect(
@@ -428,7 +447,13 @@ describe("AuthService session hydration", () => {
         aud: "trixus-tenant",
       }),
     };
-    const config = { get: vi.fn().mockReturnValue("test-secret-with-at-least-32-characters") };
+    const config = {
+      get: vi.fn((key: string) =>
+        ["JWT_SECRET", "JWT_REFRESH_SECRET"].includes(key)
+          ? "test-secret-with-at-least-32-characters"
+          : undefined,
+      ),
+    };
     const service = new AuthService(prisma as never, jwt as never, config as never);
     vi.spyOn(service, "loginTenant").mockResolvedValue({ accessToken: "normal-access" } as never);
 
@@ -908,10 +933,13 @@ describe("AuthService session hydration", () => {
     const userCreate = vi.fn().mockImplementation(({ data }) => ({ id: "admin-1", ...data }));
     const membershipUpsert = vi.fn().mockResolvedValue({ id: "membership-a" });
     const tx = {
+      $queryRaw:vi.fn(async(query:any)=>query.sql.includes('claim_original')?[{marker:{version:1,tenantId:'tenant-a',membershipId:'membership-a',userId:'admin-1'}}]:[]),
+      platformSetting:{findUnique:vi.fn().mockResolvedValue(null)},
       user: { findUnique: vi.fn().mockResolvedValue(null), create: userCreate },
-      tenantMembership: { upsert: membershipUpsert },
+      tenantMembership: { upsert: membershipUpsert, findFirst: vi.fn().mockResolvedValue({id:"membership-a",tenant:{featureOverrides:null}}), findMany:vi.fn().mockResolvedValueOnce([]).mockResolvedValue([{id:"membership-a",userId:"admin-1",status:"ACTIVE",role:{key:"tenant_admin",active:true},user:{status:"ACTIVE"}}]) },
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue(null) },
       departmentMembership: { deleteMany: vi.fn(), createMany: vi.fn() },
-      userInvitation: { update: vi.fn().mockResolvedValue({}) },
+      userInvitation: {findFirst:vi.fn().mockResolvedValue({id:"invite-admin",roleId:"role-admin",invitedByMembershipId:null}), update: vi.fn().mockResolvedValue({}) },
     };
     const prisma = {
       userInvitation: {
@@ -933,8 +961,9 @@ describe("AuthService session hydration", () => {
     await service.acceptInvitation({ token: "invite-token", password: "NovaSenha@2026" });
 
     expect(userCreate).toHaveBeenCalledWith({
-      data: expect.objectContaining({ name: "Ana Administradora" }),
+      data: expect.objectContaining({ email: "admin@tenant.test", passwordHash: expect.any(String) }),
     });
+    expect(userCreate.mock.calls[0][0].data).not.toHaveProperty("name");
     expect(membershipUpsert).toHaveBeenCalledWith(
       expect.objectContaining({
         create: expect.objectContaining({ presentationName: "Ana Administradora" }),
@@ -1025,59 +1054,31 @@ describe("AuthService session hydration", () => {
     expect(prisma.$transaction).toHaveBeenCalledOnce();
   });
 
-  it("issues an explicitly scoped platform session only through the platform surface", async () => {
-    const platformUser = {
-      id: "platform-1",
-      email: "platform@example.test",
-      name: "Platform",
-      passwordHash: await hash("SenhaPlatform@2026", 4),
-      status: "ACTIVE",
-      platformRole: "ADMIN",
-      avatarUrl: null,
-      keepSidebarCollapsed: false,
-      memberships: [],
-    };
-    const jwt = {
-      signAsync: vi.fn().mockResolvedValueOnce("access").mockResolvedValueOnce("refresh"),
-    };
-    const prisma = {
-      user: { findUnique: vi.fn().mockResolvedValue(platformUser) },
-      authSession: { create: vi.fn().mockResolvedValue({ id: "platform-session" }) },
-    };
-    const config = { get: vi.fn().mockReturnValue("test-secret-with-at-least-32-characters") };
-    const service = new AuthService(prisma as never, jwt as never, config as never);
-
-    await expect(
-      service.loginPlatform({ email: platformUser.email, password: "SenhaPlatform@2026" }),
-    ).resolves.toMatchObject({ accessToken: "access", tenant: { id: "platform" } });
-    expect(jwt.signAsync).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ surface: "platform", aud: "trixus-platform", typ: "access" }),
-      expect.anything(),
-    );
-    expect(jwt.signAsync).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({ surface: "platform", aud: "trixus-platform", typ: "refresh" }),
-      expect.anything(),
-    );
-  });
-
-  it("rejects tenant-only identities on the platform surface", async () => {
-    const user = {
-      id: "tenant-user",
-      email: "tenant@example.test",
-      passwordHash: await hash("SenhaTenant@2026", 4),
-      status: "ACTIVE",
-      platformRole: "USER",
-      memberships: [],
-    };
-    const prisma = { user: { findUnique: vi.fn().mockResolvedValue(user) } };
-    const service = new AuthService(prisma as never, {} as never, {} as never);
-
-    await expect(
-      service.loginPlatform({ email: user.email, password: "SenhaTenant@2026" }),
-    ).rejects.toMatchObject({ response: { code: "PLATFORM_ACCESS_DENIED" } });
-  });
+  it.each(["ADMIN", "USER"])(
+    "rejects %s identity without an active Root membership on the former platform login",
+    async (platformRole) => {
+      const user = {
+        id: "identity",
+        email: "identity@example.test",
+        passwordHash: await hash("Disposable@test", 4),
+        status: "ACTIVE",
+        platformRole,
+        memberships: [],
+      };
+      const prisma = {
+        user: { findUnique: vi.fn().mockResolvedValue(user) },
+        platformSetting: { findUnique: vi.fn().mockResolvedValue(null) },
+      };
+      const service = new AuthService(
+        prisma as never,
+        {} as never,
+        { get: () => undefined } as never,
+      );
+      await expect(
+        service.loginPlatform({ email: user.email, password: "Disposable@test" }),
+      ).rejects.toMatchObject({ response: { code: "CENTRAL_ROOT_MEMBERSHIP_REQUIRED" } });
+    },
+  );
 
   it("rejects platform-only identities on the tenant surface", async () => {
     const user = {
@@ -1253,7 +1254,13 @@ describe("AuthService session hydration", () => {
       const jwt = {
         signAsync: vi.fn().mockResolvedValueOnce("access").mockResolvedValueOnce("refresh"),
       };
-      const config = { get: vi.fn().mockReturnValue("test-secret-with-at-least-32-characters") };
+      const config = {
+        get: vi.fn((key: string) =>
+          ["JWT_SECRET", "JWT_REFRESH_SECRET"].includes(key)
+            ? "test-secret-with-at-least-32-characters"
+            : undefined,
+        ),
+      };
       const service = new AuthService(prisma as never, jwt as never, config as never);
 
       const result = await service.loginPortal({
@@ -1290,7 +1297,13 @@ describe("AuthService session hydration", () => {
         sid: "session-a",
       }),
     };
-    const config = { get: vi.fn().mockReturnValue("test-secret-with-at-least-32-characters") };
+    const config = {
+      get: vi.fn((key: string) =>
+        ["JWT_SECRET", "JWT_REFRESH_SECRET"].includes(key)
+          ? "test-secret-with-at-least-32-characters"
+          : undefined,
+      ),
+    };
     const service = new AuthService({} as never, jwt as never, config as never);
 
     await expect(service.refresh("crossed-refresh")).rejects.toThrow(

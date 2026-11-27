@@ -1,3 +1,4 @@
+import { unexpectedDependency } from "../../test-support/unexpected-dependency";
 import { describe, expect, it } from "vitest";
 import { ConversationsController } from "../conversations/conversations.controller";
 import { ContactActionsController } from "../conversations/contact-actions.controller";
@@ -14,7 +15,7 @@ function metadata(controller: object, method: string, key: string) {
 
 describe("chat permission alignment", () => {
   it("uses delete for disconnecting an instance", () => {
-    const controller = new MessagingConnectionsController({} as never);
+    const controller = new MessagingConnectionsController({} as never, {} as never);
     expect(metadata(controller, "logout", PERMISSIONS_KEY)).toEqual(["connections.delete"]);
   });
 
@@ -56,6 +57,9 @@ describe("chat permission alignment", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof CrmController>[6]>(
+        "CrmController.argument7",
+      ),
     );
     const contactActions = new ContactActionsController({} as never, {} as never);
     const leads = new LeadsController({} as never, {} as never);

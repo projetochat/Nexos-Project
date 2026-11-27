@@ -35,8 +35,11 @@ describe("authentication surface isolation", () => {
     expect(prisma.tenantMembership.findFirst).not.toHaveBeenCalled();
   });
 
-  it("rejects a tenant token at platform boundaries before database access", async () => {
-    const prisma = { user: { findFirst: vi.fn() } };
+  it("rejects a non-root tenant token at Central boundaries", async () => {
+    const prisma = {
+      user: { findFirst: vi.fn() },
+      platformSetting: { findMany: vi.fn().mockResolvedValue([]) },
+    };
     const guard = new PlatformAuthGuard(
       { getAllAndOverride: vi.fn().mockReturnValue(undefined) } as never,
       prisma as never,
@@ -52,7 +55,7 @@ describe("authentication surface isolation", () => {
           surface: "tenant",
         }),
       ),
-    ).rejects.toMatchObject({ response: { code: "PLATFORM_SURFACE_REQUIRED" } });
+    ).rejects.toMatchObject({ response: { code: "CENTRAL_ROOT_REQUIRED" } });
     expect(prisma.user.findFirst).not.toHaveBeenCalled();
   });
 });

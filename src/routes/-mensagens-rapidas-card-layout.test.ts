@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 const source = readFileSync(new URL("./mensagens-rapidas.tsx", import.meta.url), "utf8");
@@ -21,7 +21,7 @@ describe("cards de Mensagens Rápidas", () => {
     expect(source).toContain("{reply.messages!.length} mensagens");
     expect(source).toContain("Encerra conversa");
     for (const label of ["Visualizar", "Duplicar", "Editar", "Remover"]) {
-      expect(source).toContain(`aria-label="${label}"`);
+      expect(source).toContain(`ariaLabel="${label}"`);
     }
     expect(source).not.toContain("absolute right-4 top-4");
   });

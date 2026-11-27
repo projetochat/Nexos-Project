@@ -180,8 +180,8 @@ describe("dashboard component preferences", () => {
     });
   });
 
-  it("offers the ticket requester ranking as a native record grouping", () => {
-    expect(dashboardGroupingOptions("records")).toContainEqual({
+  it("omits the retired ticket requester grouping from native record choices", () => {
+    expect(dashboardGroupingOptions("records")).not.toContainEqual({
       value: "ticketRequesterContact",
       label: "Contatos que abriram chamados",
       section: "native",
@@ -211,11 +211,11 @@ const legacyNativeContactRanking = {
 
 describe("conversation contact ranking revision 5", () => {
   it("uses the stable native id for conversation contacts and exposes the new grouping", () => {
-    expect(DASHBOARD_NATIVE_REVISION).toBe(5);
+    expect(DASHBOARD_NATIVE_REVISION).toBe(6);
     expect(
       DEFAULT_DASHBOARD_COMPONENTS.find((item) => item.id === "ticketRequesterRanking"),
     ).toMatchObject({
-      title: "Top 10 contatos que mais abrem conversas",
+      title: "Ranking de Contatos",
       dataSource: "conversations",
       groupBy: "conversationContact",
     });
@@ -224,7 +224,7 @@ describe("conversation contact ranking revision 5", () => {
       label: "Contatos",
       section: "native",
     });
-    expect(dashboardGroupingOptions("records")).toContainEqual({
+    expect(dashboardGroupingOptions("records")).not.toContainEqual({
       value: "ticketRequesterContact",
       label: "Contatos que abriram chamados",
       section: "native",
@@ -255,7 +255,7 @@ describe("conversation contact ranking revision 5", () => {
       customTicketWidget,
       {
         ...customizedNative,
-        title: "Top 10 contatos que mais abrem conversas",
+        title: "Ranking de Contatos",
         dataSource: "conversations",
         groupBy: "conversationContact",
       },
@@ -333,7 +333,7 @@ describe("conversation contact ranking revision 5", () => {
       [
         {
           ...old,
-          title: "Top 10 contatos que mais abrem conversas",
+          title: "Ranking de Contatos",
           dataSource: "conversations",
           groupBy: "conversationContact",
           visualization: "table",
@@ -345,7 +345,7 @@ describe("conversation contact ranking revision 5", () => {
 });
 
 it.each([
-  ["Top 10 contatos que abriram chamados", "Top 10 contatos que mais abrem conversas"],
+  ["Top 10 contatos que abriram chamados", "Ranking de Contatos"],
   ["Meu ranking personalizado", "Meu ranking personalizado"],
 ])(
   "migrates the flat legacy ranking label %s without replacing custom presentation",

@@ -1,3 +1,26 @@
+import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
+import { FinancialDetailView } from "@/modules/financial-ledger/detail-view";
+import { FinancialWorkspace } from "@/modules/financial-ledger/workspace";
+import { RecordCard } from "@/components/trixus-library";
+import { SearchableSelect } from "@/components/searchable-select";
+import { PANEL_SECTION_GAP } from "@/components/trixus-library";
+import { PresentationToggleButton } from "@/components/trixus-library";
+import {
+  DataTable,
+  DataTableHead,
+  DataTableRow,
+  DataTableHeaderCell,
+  DataTableBody,
+  DataTableCell,
+} from "@/components/trixus-library";
+import { RefreshButton, RefreshContent, useManualRefresh } from "@/components/trixus-library";
+import { RecordActionsHeader } from "@/components/trixus-library";
+import { FilterGrid } from "@/components/trixus-library";
+import { ExportExcelButton } from "@/components/trixus-library";
+import { IndicatorCard } from "@/components/trixus-library";
+import { registrationSaveLabel } from "@/lib/registration-button";
+import { redirect as rootScreenRedirect } from "@tanstack/react-router";
+import { CentralAction } from "@/components/central-action";
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
@@ -19,18 +42,20 @@ import {
   Badge,
   Button,
   Card,
+  EmptyState,
   Field,
   Input,
   SearchInput,
   SectionHeader,
   Select,
   Textarea,
-} from "@/components/ui-kit";
-import { ConfirmDialog, Modal } from "@/components/modal";
+} from "@/components/trixus-library";
+import { ConfirmDialog, Modal } from "@/components/trixus-library";
 import { DashboardDateInput } from "@/components/dashboard-filters";
-import { ClearFiltersButton } from "@/components/clear-filters-button";
-import { GridPaginationFooter } from "@/components/grid-pagination-footer";
+import { ClearFiltersButton } from "@/components/trixus-library";
+import { GridPaginationFooter } from "@/components/trixus-library";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { invoiceMatchesDatePeriod, type InvoiceDateBasis } from "@/lib/invoice-date-filter";
 import { fmtDate } from "@/lib/format";
 import { DASHBOARD_PERIOD_OPTIONS, datesForOperationalPeriod } from "@/lib/operational-filters";
 import {
@@ -48,7 +73,14 @@ import {
 } from "@/lib/trixus-api";
 
 export const Route = createFileRoute("/admin/financeiro")({
-  head: () => ({ meta: [{ title: "Trixus" }] }),
+  beforeLoad: ({ search }) => {
+    throw rootScreenRedirect({
+      to: "/assinaturas/financeiro",
+      search: search as never,
+      replace: true,
+    });
+  },
+  head: () => ({ meta: [{ title: "Trixus | App" }] }),
   component: FinanceiroAdmin,
 });
 
@@ -68,18 +100,26 @@ type FinanceApi = typeof platformApi & {
   deleteInvoice: (id: string) => Promise<{ id: string; deleted: boolean }>;
 };
 
-function FinanceiroAdmin() {
+export function FinanceiroAdmin() {
+  return <FinancialWorkspace />;
+}
+
+function LegacyFinanceiroAdmin() {
+  const manualRefresh = useManualRefresh();
   const isMobile = useIsMobile();
   const [viewMode, setViewMode] = React.useState<"cards" | "list">("list");
   const viewModeTouched = React.useRef(false);
   const [q, setQ] = React.useState("");
   const [invoiceNumber, setInvoiceNumber] = React.useState("");
   const [status, setStatus] = React.useState("");
-  const [period, setPeriod] = React.useState<FinancePeriod>("all");
-  const [startDate, setStartDate] = React.useState("");
-  const [endDate, setEndDate] = React.useState("");
+  const [dateBasis, setDateBasis] = React.useState<InvoiceDateBasis>("issued");
+  const [period, setPeriod] = React.useState<FinancePeriod>("today");
+  const [startDate, setStartDate] = React.useState(() => datesForOperationalPeriod("today").start);
+  const [endDate, setEndDate] = React.useState(() => datesForOperationalPeriod("today").end);
   const [rows, setRows] = React.useState<PlatformInvoice[]>([]);
   const [error, setError] = React.useState<string | null>(null);
+  const [exportLoads, setExportLoads] = React.useState(0);
+  const [hasLoaded, setHasLoaded] = React.useState(false);
   const [subscriptions, setSubscriptions] = React.useState<PlatformSubscription[]>([]);
   const [creating, setCreating] = React.useState(false);
   const [viewing, setViewing] = React.useState<PlatformInvoice | null>(null);
@@ -96,9 +136,10 @@ function FinanceiroAdmin() {
     if (!viewModeTouched.current) setViewMode("list");
   }, [isMobile]);
 
-  const load = React.useCallback(() => {
+  const load = React.useCallback((propagate = false) => {
+    setExportLoads((n) => n + 1);
     setError(null);
-    Promise.all([
+    return Promise.all([
       platformApi.invoices({ pageSize: 100 }),
       platformApi.subscriptions({ pageSize: 100 }),
     ])
@@ -118,17 +159,21 @@ function FinanceiroAdmin() {
           ),
         );
       })
-      .catch((err) => setError((err as Error).message));
+      .catch((err) => {
+        setError((err as Error).message);
+        if (propagate) throw err;
+      })
+      .finally(() => {
+        setHasLoaded(true);
+        setExportLoads((n) => Math.max(0, n - 1));
+      });
   }, []);
 
   React.useEffect(() => void load(), [load]);
 
   const normalizedQuery = q.trim().toLowerCase();
   const filtered = rows.filter((row) => {
-    const dueAt = new Date(row.dueAt);
-    const matchesPeriod =
-      (!startDate || dueAt >= new Date(`${startDate}T00:00:00`)) &&
-      (!endDate || dueAt <= new Date(`${endDate}T23:59:59.999`));
+    const matchesPeriod = invoiceMatchesDatePeriod(row, dateBasis, startDate, endDate);
 
     return (
       (!normalizedQuery ||
@@ -151,20 +196,24 @@ function FinanceiroAdmin() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pagedRows = filtered.slice((page - 1) * pageSize, page * pageSize);
   const hasActiveFilters = Boolean(
-    q || invoiceNumber || status || period !== "all" || startDate || endDate,
+    q || invoiceNumber || status || dateBasis !== "issued" || period !== "today",
   );
 
   function clearFilters() {
     setQ("");
     setInvoiceNumber("");
     setStatus("");
-    setPeriod("all");
-    setStartDate("");
-    setEndDate("");
+    setDateBasis("issued");
+    setPeriod("today");
+    setStartDate(datesForOperationalPeriod("today").start);
+    setEndDate(datesForOperationalPeriod("today").end);
     setPage(1);
   }
 
-  React.useEffect(() => setPage(1), [q, invoiceNumber, status, startDate, endDate, pageSize]);
+  React.useEffect(
+    () => setPage(1),
+    [q, invoiceNumber, status, dateBasis, startDate, endDate, pageSize],
+  );
   React.useEffect(() => setPage((current) => Math.min(current, totalPages)), [totalPages]);
 
   const paginationFooter = (
@@ -181,28 +230,39 @@ function FinanceiroAdmin() {
   );
 
   return (
-    <AdminContainer className="max-w-[112rem]">
+    <AdminContainer>
       <SectionHeader
         title="Financeiro"
         subtitle="Gestão de faturas, pagamentos e recebimentos da plataforma."
         subtitleClassName="hidden md:block"
         actions={
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => {
-              setCreating(true);
-            }}
-          >
-            <Plus className="h-3.5 w-3.5" /> Nova Fatura
-          </Button>
+          <>
+            <CentralAction permission="platform.subscriptions.read">
+              <RefreshButton
+                refresh={manualRefresh}
+                fetching={exportLoads > 0}
+                onRefresh={() => load(true)}
+              />
+            </CentralAction>
+            <CentralAction permission="platform.subscriptions.create">
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setCreating(true);
+                }}
+              >
+                <Plus className="h-3.5 w-3.5" /> Nova Fatura
+              </Button>
+            </CentralAction>
+          </>
         }
       />
 
       <Card>
-        <div
-          className={`grid gap-4 md:grid-cols-2 ${
-            hasActiveFilters ? "xl:grid-cols-[repeat(7,minmax(0,1fr))_auto]" : "xl:grid-cols-7"
+        <FilterGrid
+          className={`grid gap-3 md:grid-cols-2 ${
+            hasActiveFilters ? "xl:grid-cols-[repeat(8,minmax(0,1fr))_auto]" : "xl:grid-cols-8"
           }`}
           data-platform-filter-grid
         >
@@ -235,6 +295,17 @@ function FinanceiroAdmin() {
                 <option value="RELEASED">Liberada</option>
               </Select>
             </Field>
+            <Field label="Filtrar por">
+              <Select
+                value={dateBasis}
+                onChange={(event) => setDateBasis(event.target.value as InvoiceDateBasis)}
+              >
+                <option value="issued">Data de emissão</option>
+                <option value="due">Data de vencimento</option>
+              </Select>
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3 md:contents">
             <Field label="Período">
               <Select
                 value={period}
@@ -251,7 +322,6 @@ function FinanceiroAdmin() {
                   }
                 }}
               >
-                <option value="all">Todos</option>
                 {DASHBOARD_PERIOD_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
@@ -283,194 +353,255 @@ function FinanceiroAdmin() {
               <ClearFiltersButton onClick={clearFilters} />
             </div>
           )}
-        </div>
+        </FilterGrid>
       </Card>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 xl:grid-cols-5">
-        <Metric label="Total de faturas" rows={metrics.total} icon={Receipt} tone="primary" />
-        <Metric label="Em aberto" rows={metrics.open} icon={Clock3} tone="info" />
-        <Metric label="Pagas" rows={metrics.paid} icon={CheckCircle2} tone="success" />
-        <Metric label="Vencidas" rows={metrics.overdue} icon={AlertTriangle} tone="warning" />
-        <Metric label="Canceladas" rows={metrics.void} icon={Ban} tone="destructive" />
-      </div>
-
-      <div className="mt-3 hidden justify-end gap-1 md:flex" aria-label="Visualização das faturas">
-        <Button
-          type="button"
-          variant={viewMode === "cards" ? "primary" : "secondary"}
-          size="icon"
-          aria-label="Visualizar faturas em cards"
-          aria-pressed={viewMode === "cards"}
-          onClick={() => {
-            viewModeTouched.current = true;
-            setViewMode("cards");
-          }}
-        >
-          <LayoutGrid className="h-4 w-4" />
-        </Button>
-        <Button
-          type="button"
-          variant={viewMode === "list" ? "primary" : "secondary"}
-          size="icon"
-          aria-label="Visualizar faturas em lista"
-          aria-pressed={viewMode === "list"}
-          onClick={() => {
-            viewModeTouched.current = true;
-            setViewMode("list");
-          }}
-        >
-          <List className="h-4 w-4" />
-        </Button>
-      </div>
-
-      {error && <div className="mt-4 text-sm text-destructive">{error}</div>}
-      <div data-platform-card-shell className={viewMode === "cards" ? "mt-4 space-y-3" : "hidden"}>
-        <div data-platform-mobile-list className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {pagedRows.map((row) => (
-            <article key={row.id} className="rounded-xl border border-border bg-surface-1 p-4">
-              <div className="flex items-start">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h2 className="truncate font-semibold">{invoiceClientName(row)}</h2>
-                      <p className="truncate font-mono text-xs text-muted-foreground">
-                        {row.number}
-                      </p>
-                    </div>
-                    <InvoiceStatus status={row.status} />
-                  </div>
-                  <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-y border-border/70 py-3 text-sm">
-                    <MobileInvoiceDetail
-                      label="Plano"
-                      value={row.subscription?.plan?.name ?? "Não informado"}
-                    />
-                    <MobileInvoiceDetail
-                      label="Vencimento"
-                      value={formatInvoiceDueDate(row.dueAt)}
-                    />
-                    <MobileInvoiceDetail
-                      label="Valor bruto"
-                      value={formatPlatformCurrency(row.subtotalCents)}
-                    />
-                    <MobileInvoiceDetail
-                      label="Desconto"
-                      value={formatPlatformCurrency(row.discountCents)}
-                    />
-                    <MobileInvoiceDetail
-                      label="Valor líquido"
-                      value={formatPlatformCurrency(row.totalCents)}
-                    />
-                    <MobileInvoiceDetail
-                      label="Valor pago"
-                      value={formatPlatformCurrency((row as FinanceInvoice).paidCents ?? 0)}
-                    />
-                  </dl>
-                  <InvoiceActions
-                    placement="card"
-                    row={row}
-                    onView={() => setViewing(row)}
-                    onEdit={() => setEditing(row)}
-                    onRemove={() => setRemoving(row)}
-                  />
-                </div>
-              </div>
-            </article>
-          ))}
-          {!filtered.length && (
-            <div className="py-10 text-center text-sm text-muted-foreground">
-              Nenhuma fatura encontrada.
-            </div>
-          )}
+      <RefreshContent refreshing={manualRefresh.refreshing}>
+        <div className="mt-3 grid grid-cols-2 gap-3 xl:grid-cols-5">
+          <Metric label="Total de faturas" rows={metrics.total} icon={Receipt} tone="primary" />
+          <Metric label="Em aberto" rows={metrics.open} icon={Clock3} tone="info" />
+          <Metric label="Pagas" rows={metrics.paid} icon={CheckCircle2} tone="success" />
+          <Metric label="Vencidas" rows={metrics.overdue} icon={AlertTriangle} tone="warning" />
+          <Metric label="Canceladas" rows={metrics.void} icon={Ban} tone="destructive" />
         </div>
+
         <div
-          className="overflow-hidden rounded-xl border border-border"
-          data-platform-card-pagination
+          data-listing-toolbar
+          className="mt-3 hidden justify-end gap-1 md:flex"
+          aria-label="Visualização das faturas"
         >
-          {paginationFooter}
+          <ExportExcelButton
+            fileName="financeiro"
+            headers={[
+              "Fatura",
+              "Cliente",
+              "Referência",
+              "Vencimento",
+              "Valor bruto",
+              "Desconto",
+              "Valor líquido",
+              "Situação",
+            ]}
+            rows={pagedRows.map((row) => [
+              row.number,
+              invoiceClientName(row),
+              row.reference,
+              formatInvoiceDueDate(row.dueAt),
+              formatPlatformCurrency(row.subtotalCents),
+              formatPlatformCurrency(row.discountCents),
+              formatPlatformCurrency(row.totalCents),
+              row.status,
+            ])}
+            disabled={exportLoads > 0 || Boolean(error)}
+          />
+          <PresentationToggleButton
+            mode="cards"
+            data-presentation-toggle
+            type="button"
+            variant={viewMode === "cards" ? "primary" : "secondary"}
+            size="icon"
+            aria-label="Visualizar faturas em cards"
+            aria-pressed={viewMode === "cards"}
+            onClick={() => {
+              viewModeTouched.current = true;
+              setViewMode("cards");
+            }}
+          />
+          <PresentationToggleButton
+            mode="list"
+            data-presentation-toggle
+            type="button"
+            variant={viewMode === "list" ? "primary" : "secondary"}
+            size="icon"
+            aria-label="Visualizar faturas em lista"
+            aria-pressed={viewMode === "list"}
+            onClick={() => {
+              viewModeTouched.current = true;
+              setViewMode("list");
+            }}
+          />
         </div>
-      </div>
-      <div data-platform-desktop-table className={viewMode === "list" ? "mt-4" : "hidden"}>
-        <Card className="overflow-hidden p-0" padding={false}>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1260px] table-fixed text-sm">
-              <colgroup>
-                <col className="w-[14%]" />
-                <col className="w-[13%]" />
-                <col className="w-[10%]" />
-                <col className="w-[10%]" />
-                <col className="w-[10%]" />
-                <col className="w-[10%]" />
-                <col className="w-[10%]" />
-                <col className="w-[12%]" />
-                <col className="w-[11%]" />
-              </colgroup>
-              <thead className="bg-surface-2">
-                <tr className="border-b border-border text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  <th className="px-4 py-3">Número</th>
-                  <th className="px-2 py-3">Cliente</th>
-                  <th className="px-2 py-3">Plano</th>
-                  <th className="px-2 py-3">Vencimento</th>
-                  <th className="px-2 py-3 text-right">Vlr. Bruto</th>
-                  <th className="px-2 py-3 text-right">Vlr. Líquido</th>
-                  <th className="whitespace-nowrap px-2 py-3 text-right">Vlr. Pago</th>
-                  <th className="whitespace-nowrap px-2 py-3 text-center">Status</th>
-                  <th className="px-2 py-3 text-center">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pagedRows.map((row) => (
-                  <tr key={row.id} className="border-b border-border/60 hover:bg-surface-1">
-                    <td className="truncate px-4 py-3 font-mono" title={row.number}>
-                      {row.number}
-                    </td>
-                    <td className="min-w-0 px-2 py-3">
-                      <div className="truncate font-medium" title={invoiceClientName(row)}>
-                        {invoiceClientName(row)}
-                      </div>
-                      <div className="truncate text-xs text-muted-foreground">
-                        {invoiceClientLocation(row)}
-                      </div>
-                    </td>
-                    <td className="truncate px-2 py-3 text-muted-foreground">
-                      {row.subscription?.plan?.name ?? "Não informado"}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-3">
-                      {formatInvoiceDueDate(row.dueAt)}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-3 text-right font-medium">
-                      {formatPlatformCurrency(row.subtotalCents)}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-3 text-right font-medium">
-                      {formatPlatformCurrency(row.totalCents)}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-3 text-right font-medium">
-                      {formatPlatformCurrency((row as FinanceInvoice).paidCents ?? 0)}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-3 text-center">
-                      <InvoiceStatus status={row.status} />
-                    </td>
-                    <td className="px-2 py-3 text-center">
-                      <InvoiceActions
-                        row={row}
-                        onView={() => setViewing(row)}
-                        onEdit={() => setEditing(row)}
-                        onRemove={() => setRemoving(row)}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!filtered.length && (
-              <div className="py-12 text-center text-sm text-muted-foreground">
-                Nenhuma fatura encontrada.
-              </div>
-            )}
-          </div>
-          {paginationFooter}
-        </Card>
-      </div>
 
+        {error && <div className="mt-3 text-sm text-destructive">{error}</div>}
+        {!filtered.length ? (
+          !hasLoaded || exportLoads > 0 ? (
+            <Card className={PANEL_SECTION_GAP}>
+              <p role="status">Carregando registros...</p>
+            </Card>
+          ) : !error ? (
+            <div className={PANEL_SECTION_GAP}>
+              <EmptyState
+                icon={<Receipt className="h-5 w-5" />}
+                title="Nenhuma fatura encontrada"
+                description="Ajuste os filtros para consultar as faturas."
+              />
+            </div>
+          ) : null
+        ) : (
+          <>
+            <div
+              data-platform-card-shell
+              className={viewMode === "cards" ? "mt-3 space-y-3" : "hidden"}
+            >
+              <div data-platform-mobile-list className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {pagedRows.map((row) => (
+                  <RecordCard
+                    surface={false}
+                    as="article"
+                    key={row.id}
+                    className="rounded-xl border border-border bg-surface-1 p-4"
+                  >
+                    <div className="flex items-start">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <h2 className="truncate font-semibold">{invoiceClientName(row)}</h2>
+                            <p className="truncate font-mono text-xs text-muted-foreground">
+                              {row.number}
+                            </p>
+                          </div>
+                          <InvoiceStatus status={row.status} />
+                        </div>
+                        <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 border-y border-border/70 py-3 text-sm">
+                          <MobileInvoiceDetail
+                            label="Plano"
+                            value={row.subscription?.plan?.name ?? "Não informado"}
+                          />
+                          <MobileInvoiceDetail
+                            label="Vencimento"
+                            value={formatInvoiceDueDate(row.dueAt)}
+                          />
+                          <MobileInvoiceDetail
+                            label="Valor bruto"
+                            value={formatPlatformCurrency(row.subtotalCents)}
+                          />
+                          <MobileInvoiceDetail
+                            label="Desconto"
+                            value={formatPlatformCurrency(row.discountCents)}
+                          />
+                          <MobileInvoiceDetail
+                            label="Valor líquido"
+                            value={formatPlatformCurrency(row.totalCents)}
+                          />
+                          <MobileInvoiceDetail
+                            label="Valor pago"
+                            value={formatPlatformCurrency((row as FinanceInvoice).paidCents ?? 0)}
+                          />
+                        </dl>
+                        <InvoiceActions
+                          placement="card"
+                          row={row}
+                          onView={() => setViewing(row)}
+                          onEdit={() => setEditing(row)}
+                          onRemove={() => setRemoving(row)}
+                        />
+                      </div>
+                    </div>
+                  </RecordCard>
+                ))}
+              </div>
+              <div
+                className="overflow-hidden rounded-xl border border-border"
+                data-platform-card-pagination
+              >
+                {paginationFooter}
+              </div>
+            </div>
+            <div data-platform-desktop-table className={viewMode === "list" ? "mt-3" : "hidden"}>
+              <Card className="overflow-hidden p-0" padding={false}>
+                <div className="overflow-x-auto">
+                  <DataTable className="w-full min-w-[1260px] table-fixed text-sm">
+                    <colgroup>
+                      <col className="w-[14%]" />
+                      <col className="w-[13%]" />
+                      <col className="w-[10%]" />
+                      <col className="w-[10%]" />
+                      <col className="w-[10%]" />
+                      <col className="w-[10%]" />
+                      <col className="w-[10%]" />
+                      <col className="w-[12%]" />
+                      <col className="w-[11%]" />
+                    </colgroup>
+                    <DataTableHead className="bg-surface-2">
+                      <DataTableRow className="border-b border-border text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        <DataTableHeaderCell className="px-4 py-3">Número</DataTableHeaderCell>
+                        <DataTableHeaderCell className="px-2 py-3">Cliente</DataTableHeaderCell>
+                        <DataTableHeaderCell className="px-2 py-3">Plano</DataTableHeaderCell>
+                        <DataTableHeaderCell className="px-2 py-3">Vencimento</DataTableHeaderCell>
+                        <DataTableHeaderCell className="px-2 py-3 text-right">
+                          Vlr. Bruto
+                        </DataTableHeaderCell>
+                        <DataTableHeaderCell className="px-2 py-3 text-right">
+                          Vlr. Líquido
+                        </DataTableHeaderCell>
+                        <DataTableHeaderCell className="whitespace-nowrap px-2 py-3 text-right">
+                          Vlr. Pago
+                        </DataTableHeaderCell>
+                        <DataTableHeaderCell className="whitespace-nowrap px-2 py-3 text-center">
+                          Status
+                        </DataTableHeaderCell>
+                        <RecordActionsHeader className="px-2 py-3 text-center">
+                          Ações
+                        </RecordActionsHeader>
+                      </DataTableRow>
+                    </DataTableHead>
+                    <DataTableBody>
+                      {pagedRows.map((row) => (
+                        <DataTableRow
+                          key={row.id}
+                          className="border-b border-border/60 hover:bg-surface-1"
+                        >
+                          <DataTableCell
+                            className="truncate px-4 py-3 font-mono"
+                            title={row.number}
+                          >
+                            {row.number}
+                          </DataTableCell>
+                          <DataTableCell className="min-w-0 px-2 py-3">
+                            <div className="truncate font-medium" title={invoiceClientName(row)}>
+                              {invoiceClientName(row)}
+                            </div>
+                            <div className="truncate text-xs text-muted-foreground">
+                              {invoiceClientLocation(row)}
+                            </div>
+                          </DataTableCell>
+                          <DataTableCell className="truncate px-2 py-3 text-muted-foreground">
+                            {row.subscription?.plan?.name ?? "Não informado"}
+                          </DataTableCell>
+                          <DataTableCell className="whitespace-nowrap px-2 py-3">
+                            {formatInvoiceDueDate(row.dueAt)}
+                          </DataTableCell>
+                          <DataTableCell className="whitespace-nowrap px-2 py-3 text-right font-medium">
+                            {formatPlatformCurrency(row.subtotalCents)}
+                          </DataTableCell>
+                          <DataTableCell className="whitespace-nowrap px-2 py-3 text-right font-medium">
+                            {formatPlatformCurrency(row.totalCents)}
+                          </DataTableCell>
+                          <DataTableCell className="whitespace-nowrap px-2 py-3 text-right font-medium">
+                            {formatPlatformCurrency((row as FinanceInvoice).paidCents ?? 0)}
+                          </DataTableCell>
+                          <DataTableCell className="whitespace-nowrap px-2 py-3 text-center">
+                            <InvoiceStatus status={row.status} />
+                          </DataTableCell>
+                          <DataTableCell className="px-2 py-3 text-center">
+                            <InvoiceActions
+                              row={row}
+                              onView={() => setViewing(row)}
+                              onEdit={() => setEditing(row)}
+                              onRemove={() => setRemoving(row)}
+                            />
+                          </DataTableCell>
+                        </DataTableRow>
+                      ))}
+                    </DataTableBody>
+                  </DataTable>
+                </div>
+                {paginationFooter}
+              </Card>
+            </div>
+          </>
+        )}
+      </RefreshContent>
       <InvoiceForm
         open={creating}
         initial={null}
@@ -506,7 +637,6 @@ function FinanceiroAdmin() {
           (platformApi as FinanceApi)
             .deleteInvoice(removing.id)
             .then(() => {
-              toast.success("Fatura excluída.");
               setRemoving(null);
               load();
             })
@@ -517,7 +647,7 @@ function FinanceiroAdmin() {
   );
 }
 
-function InvoiceForm({
+export function InvoiceForm({
   open,
   initial,
   subscriptions,
@@ -539,6 +669,8 @@ function InvoiceForm({
     });
     return [...unique.values()].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   }, [subscriptions]);
+  const [customerQuery, setCustomerQuery] = React.useState("");
+  const [planQuery, setPlanQuery] = React.useState("");
   const [tenantId, setTenantId] = React.useState("");
   const [subscriptionId, setSubscriptionId] = React.useState("");
   const [amount, setAmount] = React.useState("0,00");
@@ -560,6 +692,8 @@ function InvoiceForm({
   React.useEffect(() => {
     if (!open) return;
     setErrors({});
+    setCustomerQuery("");
+    setPlanQuery("");
     const first = initial?.subscription
       ? subscriptions.find((item) => item.id === initial.subscription?.id)
       : subscriptions[0];
@@ -604,6 +738,7 @@ function InvoiceForm({
   }, [dueAt, reference, referenceDate, subscriptionId, subtotalCents, tenantId]);
 
   function changeTenant(nextTenantId: string) {
+    setPlanQuery("");
     const firstSubscription = subscriptions.find((rawItem) => {
       const item = rawItem as unknown as FinanceSubscription;
       return (item.client?.id ?? item.tenant?.id) === nextTenantId;
@@ -684,11 +819,11 @@ function InvoiceForm({
     <Modal
       open={open}
       onClose={onClose}
-      title={initial ? "Editar Fatura" : "Nova Fatura"}
+      title={initial ? "Editar Fatura de Assinatura" : "Nova Fatura de Assinatura"}
       size="xl"
       footer={
         <>
-          <Button variant="ghost" size="sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Cancelar
           </Button>
           <Button
@@ -697,166 +832,186 @@ function InvoiceForm({
             disabled={saving}
             onClick={save}
           >
-            {saving ? "Salvando..." : initial ? "Salvar" : "Criar Fatura"}
+            {saving ? "Salvando..." : registrationSaveLabel(Boolean(initial))}
           </Button>
         </>
       }
     >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Cliente *">
-          <Select
-            disabled={Boolean(initial)}
-            value={tenantId}
-            onChange={(event) => changeTenant(event.target.value)}
-            className={requiredFieldClassName(Boolean(errors.tenantId))}
-            aria-invalid={Boolean(errors.tenantId)}
-          >
-            {!clients.length && <option value="">Nenhum cliente disponível</option>}
-            {clients.map((client) => (
-              <option key={client.id} value={client.id}>
-                {client.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Plano *">
-          <Select
-            disabled={Boolean(initial)}
-            value={subscriptionId}
-            onChange={(event) => setSubscriptionId(event.target.value)}
-            className={requiredFieldClassName(Boolean(errors.subscriptionId))}
-            aria-invalid={Boolean(errors.subscriptionId)}
-          >
-            {!availableSubscriptions.length && <option value="">Nenhum plano disponível</option>}
-            {availableSubscriptions.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.plan.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Data de vencimento *">
-          <div
-            aria-invalid={Boolean(errors.dueAt)}
-            className={`rounded-lg border ${errors.dueAt ? `${requiredFieldClassName(true)} [&_input]:!border-transparent` : "border-transparent"}`}
-          >
-            <DashboardDateInput value={dueAt} readOnly={false} onChange={setDueAt} />
+      <div className="financial-entry-form space-y-3">
+        <section className="space-y-3 border-b border-border pb-3">
+          <h3>Informações principais</h3>
+          <div className="grid grid-cols-2 gap-3">
+            <Field asLabel={false} label="Cliente *">
+              <SearchableSelect
+                label="Cliente"
+                value={tenantId}
+                query={customerQuery}
+                onQuery={setCustomerQuery}
+                options={clients.filter((item) => matchesInvoiceOption(item.name, customerQuery))}
+                selectedName={clients.find((item) => item.id === tenantId)?.name}
+                onChange={changeTenant}
+                disabled={Boolean(initial)}
+                placeholder="Buscar cliente..."
+                invalid={Boolean(errors.tenantId)}
+                className={requiredFieldClassName(Boolean(errors.tenantId))}
+              />
+            </Field>
+            <Field asLabel={false} label="Plano *">
+              <SearchableSelect
+                label="Plano"
+                value={subscriptionId}
+                query={planQuery}
+                onQuery={setPlanQuery}
+                options={availableSubscriptions
+                  .filter((item) => matchesInvoiceOption(item.plan.name, planQuery))
+                  .map((item) => ({ id: item.id, name: item.plan.name }))}
+                selectedName={
+                  availableSubscriptions.find((item) => item.id === subscriptionId)?.plan.name
+                }
+                onChange={setSubscriptionId}
+                disabled={Boolean(initial)}
+                placeholder="Buscar plano..."
+                invalid={Boolean(errors.subscriptionId)}
+                className={requiredFieldClassName(Boolean(errors.subscriptionId))}
+              />
+            </Field>
           </div>
-        </Field>
-        <Field label="Data de referência *">
-          <div
-            aria-invalid={Boolean(errors.referenceDate)}
-            className={`rounded-lg border ${errors.referenceDate ? `${requiredFieldClassName(true)} [&_input]:!border-transparent` : "border-transparent"}`}
-          >
-            <DashboardDateInput
-              value={referenceDate}
-              readOnly={false}
-              onChange={setReferenceDate}
-            />
+        </section>
+        <section className="space-y-3 border-b border-border pb-3">
+          <h3>Datas e referência</h3>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Data de vencimento *">
+              <div
+                aria-invalid={Boolean(errors.dueAt)}
+                className={`rounded-lg border ${errors.dueAt ? `${requiredFieldClassName(true)} [&_input]:!border-transparent` : "border-transparent"}`}
+              >
+                <DashboardDateInput value={dueAt} readOnly={false} onChange={setDueAt} />
+              </div>
+            </Field>
+            <Field label="Data de referência *">
+              <div
+                aria-invalid={Boolean(errors.referenceDate)}
+                className={`rounded-lg border ${errors.referenceDate ? `${requiredFieldClassName(true)} [&_input]:!border-transparent` : "border-transparent"}`}
+              >
+                <DashboardDateInput
+                  value={referenceDate}
+                  readOnly={false}
+                  onChange={setReferenceDate}
+                />
+              </div>
+            </Field>
+            <div className="col-span-2 sm:col-span-2">
+              <Field label="Referência *">
+                <Input
+                  value={reference}
+                  onChange={(event) => setReference(event.target.value)}
+                  placeholder="Ex.: 10/2026, SET/2026..."
+                  className={requiredFieldClassName(Boolean(errors.reference))}
+                  aria-invalid={Boolean(errors.reference)}
+                />
+              </Field>
+            </div>
           </div>
-        </Field>
-        <div className="sm:col-span-2">
-          <Field label="Referência *">
-            <Input
-              value={reference}
-              onChange={(event) => setReference(event.target.value)}
-              placeholder="Ex.: 10/2026, SET/2026..."
-              className={requiredFieldClassName(Boolean(errors.reference))}
-              aria-invalid={Boolean(errors.reference)}
+        </section>
+        <section className="space-y-3 border-b border-border pb-3">
+          <h3>Valores</h3>
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-6">
+            <Field label="Valor original (R$) *">
+              <CurrencyInput value={amount} onChange={setAmount} invalid={Boolean(errors.amount)} />
+            </Field>
+            <Field label="Tem cupom de desconto? *">
+              <Select
+                value={hasCoupon ? "yes" : "no"}
+                onChange={(event) => {
+                  const enabled = event.target.value === "yes";
+                  setHasCoupon(enabled);
+                  if (!enabled) setDiscount("0,00");
+                }}
+              >
+                <option value="no">Não</option>
+                <option value="yes">Sim</option>
+              </Select>
+            </Field>
+            <Field label="Desconto (R$)">
+              <CurrencyInput value={discount} onChange={setDiscount} disabled={!hasCoupon} />
+            </Field>
+            <Field label="Valor líquido (R$)">
+              <Input disabled value={formatPlatformCurrency(totalCents)} />
+            </Field>
+            <Field label="Valor pago (R$)">
+              <CurrencyInput value={paid} onChange={setPaid} />
+            </Field>
+            <Field label="Liberado">
+              <Toggle checked={released} onChange={setReleased} label={released ? "Sim" : "Não"} />
+            </Field>
+          </div>
+        </section>
+
+        <section>
+          <Field label="Observações">
+            <Textarea
+              rows={4}
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              placeholder="Informações adicionais sobre a fatura..."
             />
           </Field>
-        </div>
-      </div>
-
-      <div className="mt-6 border-t border-border pt-5">
-        <h3 className="text-base font-semibold">Valores</h3>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Informe o valor e o desconto para gerar a fatura.
-        </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
-          <Field label="Valor original (R$) *">
-            <CurrencyInput value={amount} onChange={setAmount} invalid={Boolean(errors.amount)} />
-          </Field>
-          <Field label="Tem cupom de desconto? *">
-            <Select
-              value={hasCoupon ? "yes" : "no"}
-              onChange={(event) => {
-                const enabled = event.target.value === "yes";
-                setHasCoupon(enabled);
-                if (!enabled) setDiscount("0,00");
-              }}
-            >
-              <option value="no">Não</option>
-              <option value="yes">Sim</option>
-            </Select>
-          </Field>
-          <Field label="Desconto (R$)">
-            <CurrencyInput value={discount} onChange={setDiscount} disabled={!hasCoupon} />
-          </Field>
-          <Field label="Valor líquido (R$)">
-            <Input disabled value={formatPlatformCurrency(totalCents)} />
-          </Field>
-          <Field label="Valor pago (R$)">
-            <CurrencyInput value={paid} onChange={setPaid} />
-          </Field>
-          <Field label="Liberado">
-            <Toggle checked={released} onChange={setReleased} label={released ? "Sim" : "Não"} />
-          </Field>
-        </div>
-      </div>
-
-      <div className="mt-5">
-        <Field label="Observações">
-          <Textarea
-            rows={4}
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-            placeholder="Informações adicionais sobre a fatura..."
-          />
-        </Field>
+        </section>
       </div>
     </Modal>
   );
 }
 
-function InvoiceView({
+export function InvoiceView({
   invoice,
   onClose,
 }: {
   invoice: PlatformInvoice | null;
   onClose: () => void;
 }) {
-  const financial = invoice as FinanceInvoice | null;
+  const [auditDetail, setAuditDetail] = React.useState<PlatformInvoice | null>(null);
+  React.useEffect(() => {
+    let active = true;
+    setAuditDetail(null);
+    if (invoice) void platformApi.invoice(invoice.id).then(detail => {
+      if (active) setAuditDetail(detail);
+    }).catch(() => { /* Keep supplied data; never infer audit authors. */ });
+    return () => { active = false; };
+  }, [invoice?.id]);
   return (
-    <Modal
-      open={Boolean(invoice)}
+    <FinancialDetailView
       onClose={onClose}
-      title="Visualizar Fatura"
-      size="lg"
-      footer={
-        <Button variant="secondary" onClick={onClose}>
-          Fechar
-        </Button>
+      value={
+        invoice
+          ? {
+              number: invoice.number,
+              audit: auditDetail?.id === invoice.id && auditDetail.audit ? auditDetail.audit : { createdAt: invoice.createdAt, updatedAt: invoice.updatedAt },
+              customer: invoiceClientName(invoice),
+              nature: "RECEIPT",
+              category: "Mensalidade",
+              currency: invoice.currency,
+              issuedAt: invoice.createdAt,
+              dueAt: invoice.dueAt,
+              competence: invoice.referenceDate?.slice(0, 7),
+              status: invoice.status,
+              subtotal: invoice.subtotalCents,
+              discount: invoice.discountCents,
+              total: invoice.totalCents,
+              paid: invoice.paidCents,
+              coupon: invoice.couponCode,
+              notes: invoice.notes,
+              subscription: invoice.subscription?.plan?.name ?? invoice.subscription?.id,
+              history: auditDetail?.id === invoice.id && auditDetail.history ? auditDetail.history.map(event => ({ id: event.id, label: ({ CREATED: "Criação", UPDATED: "Alteração", STATUS_CHANGED: "Status alterado", ATTACHMENT_ADDED: "Anexo incluído" } as Record<string,string>)[event.action] ?? event.action, at: event.createdAt, actor: event.actorName ?? undefined })) : [
+                ...(invoice.paidAt ? [{ id: "paid", label: "Paga", at: invoice.paidAt }] : []),
+                ...(invoice.releasedAt
+                  ? [{ id: "released", label: "Liberada", at: invoice.releasedAt }]
+                  : []),
+                { id: "created", label: "Criada", at: invoice.createdAt },
+              ].sort((a, b) => b.at.localeCompare(a.at)),
+            }
+          : null
       }
-    >
-      {invoice && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <ReadOnly label="Nº da Fatura" value={invoice.number} />
-          <ReadOnly label="Cliente" value={invoiceClientName(invoice)} />
-          <ReadOnly label="Plano" value={invoice.subscription?.plan?.name ?? "Não informado"} />
-          <ReadOnly label="Vencimento" value={formatInvoiceDueDate(invoice.dueAt)} />
-          <ReadOnly label="Valor bruto" value={formatPlatformCurrency(invoice.subtotalCents)} />
-          <ReadOnly label="Desconto" value={formatPlatformCurrency(invoice.discountCents)} />
-          <ReadOnly label="Valor líquido" value={formatPlatformCurrency(invoice.totalCents)} />
-          <ReadOnly label="Valor pago" value={formatPlatformCurrency(financial?.paidCents ?? 0)} />
-          <ReadOnly label="Liberado" value={financial?.released ? "Sim" : "Não"} />
-          <ReadOnly label="Status" value={invoiceStatusLabel(invoice.status)} />
-          <div className="sm:col-span-2">
-            <ReadOnly label="Observações" value={invoice.notes ?? "Não informadas"} />
-          </div>
-        </div>
-      )}
-    </Modal>
+    />
   );
 }
 
@@ -887,7 +1042,8 @@ function Toggle({
       className="flex min-h-10 w-full items-center gap-3 rounded-lg border border-border bg-surface-1 px-3 text-sm"
     >
       <span
-        className={`relative h-6 w-11 rounded-full transition ${checked ? "bg-primary" : "bg-muted"}`}
+        data-toggle-track
+                    className={`relative h-6 w-11 rounded-full transition ${checked ? "bg-primary" : "bg-muted"}`}
       >
         <span
           className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${checked ? "left-[22px]" : "left-0.5"}`}
@@ -944,22 +1100,27 @@ function InvoiceActions({
 }) {
   return (
     <div
+      data-record-actions
       className={
         placement === "card"
           ? "mt-3 flex justify-end gap-1.5"
           : "mt-3 flex min-w-max justify-end gap-1.5 md:mt-0 md:justify-center"
       }
-    >
+    ><RecordActionGroup>
       <InvoiceAction label="Visualizar" onClick={onView}>
         <Eye className="h-4 w-4" />
       </InvoiceAction>
-      <InvoiceAction label="Editar" onClick={onEdit}>
-        <Pencil className="h-4 w-4" />
-      </InvoiceAction>
-      <InvoiceAction label="Excluir" disabled={row.status === "VOID"} onClick={onRemove}>
-        <Trash2 className="h-4 w-4" />
-      </InvoiceAction>
-    </div>
+      <CentralAction permission="platform.subscriptions.update">
+        <InvoiceAction label="Editar" onClick={onEdit}>
+          <Pencil className="h-4 w-4" />
+        </InvoiceAction>
+      </CentralAction>
+      <CentralAction permission="platform.subscriptions.update">
+        <InvoiceAction label="Excluir" disabled={row.status === "VOID"} onClick={onRemove}>
+          <Trash2 className="h-4 w-4" />
+        </InvoiceAction>
+      </CentralAction>
+    </RecordActionGroup></div>
   );
 }
 
@@ -1016,16 +1177,13 @@ function Metric({
     destructive: "bg-destructive/10 text-destructive",
   } as const;
   return (
-    <Card className="flex min-h-28 flex-col">
-      <div className="w-full text-xs uppercase tracking-widest text-muted-foreground">{label}</div>
-      <div className="mt-auto flex items-center justify-between gap-3 pt-2">
-        <div className="font-mono text-2xl font-semibold">{rows.length}</div>
-        <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${tones[tone]}`}>
-          <Icon className="h-4 w-4" />
-        </span>
-      </div>
-      <div className="text-xs text-muted-foreground">{formatPlatformCurrency(total)}</div>
-    </Card>
+    <IndicatorCard
+      label={label}
+      value={rows.length}
+      subtitle={formatPlatformCurrency(total)}
+      icon={<Icon />}
+      iconClassName={tones[tone]}
+    />
   );
 }
 
@@ -1093,4 +1251,13 @@ function invoiceClientLocation(invoice: PlatformInvoice) {
   };
   const client = value.subscription?.client ?? value.tenant?.platformClient;
   return [client?.city, client?.state].filter(Boolean).join(" - ") || value.tenant?.slug || "";
+}
+
+function matchesInvoiceOption(name: string, query: string) {
+  const normalize = (value: string) =>
+    value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLocaleLowerCase("pt-BR");
+  return normalize(name).includes(normalize(query.trim()));
 }

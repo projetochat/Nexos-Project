@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 const platformDashboard = readFileSync(new URL("./admin.index.tsx", import.meta.url), "utf8");
@@ -12,14 +12,13 @@ const queues = readFileSync(new URL("./filas.tsx", import.meta.url), "utf8");
 
 describe("Layout dos cards de indicadores", () => {
   it.each([
-    ["Dashboard Platform", platformDashboard, "flex min-h-24 flex-col"],
-    ["Financeiro Platform", platformFinance, "flex min-h-28 flex-col"],
-    ["Assinaturas Platform", platformSubscriptions, "flex min-h-24 flex-col"],
-    ["BI", bi, "flex min-h-24 flex-col"],
-    ["Filas", queues, "flex min-h-20 flex-col"],
-  ])("reserva o título e alinha valor e ícone em %s", (_name, source, cardClass) => {
-    expect(source).toContain(cardClass);
-    expect(source).toContain("mt-auto flex items-center justify-between");
+    ["Dashboard Platform", platformDashboard],
+    ["Financeiro Platform", platformFinance],
+    ["Assinaturas Platform", platformSubscriptions],
+    ["BI", bi],
+    ["Filas", queues],
+  ])("usa o indicador compartilhado com título, valor e ícone em %s", (_name, source) => {
+    expect(source).toContain("<IndicatorCard");
   });
 
   it("usa cores semânticas nos ícones do Financeiro Platform", () => {

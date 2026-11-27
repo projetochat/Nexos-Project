@@ -1,0 +1,533 @@
+{
+  "schemaVersion": 1,
+  "service": "telemetry",
+  "activationApproved": false,
+  "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+  "scope": "Dedicated telemetry schema. Prepared connection metadata only, no external transport/credentials. Public references read-only; no SQL row isolation claim.",
+  "tables": [
+    {
+      "model": "AuthSession",
+      "table": "auth_sessions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "userId",
+          "tenantId",
+          "membershipId",
+          "impersonationSessionId",
+          "portalAccessId",
+          "parentSessionId",
+          "expiresAt",
+          "revokedAt"
+        ]
+      },
+      "reason": "Passive session, active membership, module license and tenant-scoped canonical reference reads. No business/credential write."
+    },
+    {
+      "model": "Customer",
+      "table": "customers",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "status",
+          "archivedAt"
+        ]
+      },
+      "reason": "Passive session, active membership, module license and tenant-scoped canonical reference reads. No business/credential write."
+    },
+    {
+      "model": "CustomerBranch",
+      "table": "customer_branches",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "name",
+          "city",
+          "state",
+          "status",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Passive session, active membership, module license and tenant-scoped canonical reference reads. No business/credential write."
+    },
+    {
+      "model": "CustomerDepartment",
+      "table": "customer_departments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "name",
+          "managerContactId",
+          "active",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Passive session, active membership, module license and tenant-scoped canonical reference reads. No business/credential write."
+    },
+    {
+      "model": "CustomerPortalAccess",
+      "table": "customer_portal_accesses",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "contactId",
+          "membershipId",
+          "login",
+          "accessProfile",
+          "branchId",
+          "departmentId",
+          "active",
+          "revokedAt",
+          "createdAt",
+          "updatedAt",
+          "userId"
+        ]
+      },
+      "reason": "Passive session, active membership, module license and tenant-scoped canonical reference reads. No business/credential write."
+    },
+    {
+      "model": "Department",
+      "table": "departments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "description",
+          "color",
+          "icon",
+          "active",
+          "inactivityClosureEnabled",
+          "inactivityTimeoutMinutes",
+          "inactivityClosureMessage",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Passive session, active membership, module license and tenant-scoped canonical reference reads. No business/credential write."
+    },
+    {
+      "model": "ImpersonationSession",
+      "table": "impersonation_sessions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "actorUserId",
+          "tenantId",
+          "impersonatedMembershipId",
+          "reason",
+          "status",
+          "expiresAt",
+          "handoffChallenge",
+          "handoffExpiresAt",
+          "handoffConsumedAt",
+          "stoppedAt",
+          "createdAt"
+        ]
+      },
+      "reason": "Passive session, active membership, module license and tenant-scoped canonical reference reads. No business/credential write."
+    },
+    {
+      "model": "Plan",
+      "table": "plans",
+      "grants": {
+        "SELECT": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "status",
+          "billingPeriod",
+          "priceCents",
+          "currency",
+          "trialDays",
+          "features",
+          "limits",
+          "createdAt",
+          "updatedAt",
+          "archivedAt",
+          "composition",
+          "version",
+          "effectiveAt"
+        ]
+      },
+      "reason": "Passive session, active membership, module license and tenant-scoped canonical reference reads. No business/credential write."
+    },
+    {
+      "model": "PlatformSetting",
+      "table": "platform_settings",
+      "grants": {
+        "SELECT": [
+          "key",
+          "value"
+        ]
+      },
+      "reason": "Passive session, active membership, module license and tenant-scoped canonical reference reads. No business/credential write."
+    },
+    {
+      "model": "ProductMembershipAccess",
+      "table": "product_membership_access",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "productId",
+          "membershipId",
+          "active"
+        ]
+      },
+      "reason": "Passive session, active membership, module license and tenant-scoped canonical reference reads. No business/credential write."
+    },
+    {
+      "model": "Role",
+      "table": "roles",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "key",
+          "name",
+          "description",
+          "metadata",
+          "system",
+          "active",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Passive session, active membership, module license and tenant-scoped canonical reference reads. No business/credential write."
+    },
+    {
+      "model": "RolePermission",
+      "table": "role_permissions",
+      "grants": {
+        "SELECT": [
+          "roleId",
+          "permissionId"
+        ]
+      },
+      "reason": "Passive session, active membership, module license and tenant-scoped canonical reference reads. No business/credential write."
+    },
+    {
+      "model": "Tenant",
+      "table": "tenants",
+      "grants": {
+        "SELECT": [
+          "id",
+          "name",
+          "slug",
+          "legalName",
+          "displayName",
+          "status",
+          "timezone",
+          "locale",
+          "document",
+          "billingEmail",
+          "technicalEmail",
+          "responsibleName",
+          "responsibleEmail",
+          "responsiblePhone",
+          "responsibleTitle",
+          "notes",
+          "maxUsers",
+          "maxConnections",
+          "featureOverrides",
+          "limitOverrides",
+          "authRevokedAt",
+          "activatedAt",
+          "suspendedAt",
+          "terminatedAt",
+          "suspensionReason",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Passive session, active membership, module license and tenant-scoped canonical reference reads. No business/credential write."
+    },
+    {
+      "model": "TenantMembership",
+      "table": "tenant_memberships",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "userId",
+          "roleId",
+          "presentation_name",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "last_access_at"
+        ]
+      },
+      "reason": "Passive session, active membership, module license and tenant-scoped canonical reference reads. No business/credential write."
+    },
+    {
+      "model": "TenantOnboarding",
+      "table": "tenant_onboarding_states",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "status"
+        ]
+      },
+      "reason": "Passive session, active membership, module license and tenant-scoped canonical reference reads. No business/credential write."
+    },
+    {
+      "model": "TenantSubscription",
+      "table": "tenant_subscriptions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "planId",
+          "clientId",
+          "status",
+          "startsAt",
+          "trialEndsAt",
+          "currentPeriodStart",
+          "currentPeriodEnd",
+          "cancelAtPeriodEnd",
+          "indefinite",
+          "monthlyValueCents",
+          "discountCents",
+          "couponCode",
+          "notes",
+          "cancelledAt",
+          "suspensionReason",
+          "limitsSnapshot",
+          "featuresSnapshot",
+          "compositionSnapshot",
+          "commercialSnapshot",
+          "planVersionId",
+          "revision",
+          "createdByUserId",
+          "createdAt",
+          "updatedAt",
+          "customerTenantId",
+          "customerId",
+          "creationRequestId",
+          "creationRequestHash"
+        ]
+      },
+      "reason": "Passive session, active membership, module license and tenant-scoped canonical reference reads. No business/credential write."
+    },
+    {
+      "model": "User",
+      "table": "users",
+      "grants": {
+        "SELECT": [
+          "id",
+          "email",
+          "avatar_url",
+          "keep_sidebar_collapsed",
+          "chat_bubble_color",
+          "chat_bubble_text_color",
+          "customer_bubble_color",
+          "customer_bubble_text_color",
+          "chat_background_color",
+          "chat_background_mode",
+          "status",
+          "platformRole",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Passive session, active membership, module license and tenant-scoped canonical reference reads. No business/credential write."
+    }
+  ],
+  "sqlTables": [
+    {
+      "schema": "trixus_telemetry",
+      "table": "events",
+      "grants": {
+        "SELECT": [
+          "tenant_id",
+          "event_key",
+          "integration_id",
+          "event_data",
+          "quarantine_reason"
+        ],
+        "INSERT": [
+          "tenant_id",
+          "event_key",
+          "integration_id",
+          "event_data"
+        ],
+        "UPDATE": [
+          "quarantine_reason"
+        ]
+      },
+      "logicalOwner": "telemetry"
+    },
+    {
+      "schema": "trixus_telemetry",
+      "table": "rules",
+      "grants": {
+        "SELECT": [
+          "tenant_id",
+          "integration_id",
+          "external_code",
+          "data"
+        ],
+        "INSERT": [
+          "tenant_id",
+          "integration_id",
+          "external_code",
+          "data"
+        ],
+        "UPDATE": [
+          "data"
+        ]
+      },
+      "logicalOwner": "telemetry"
+    },
+    {
+      "schema": "trixus_telemetry",
+      "table": "vehicle_bindings",
+      "grants": {
+        "SELECT": [
+          "tenant_id",
+          "integration_id",
+          "external_id",
+          "customer_id",
+          "data",
+          "photo",
+          "id"
+        ],
+        "INSERT": [
+          "tenant_id",
+          "integration_id",
+          "external_id",
+          "customer_id",
+          "data",
+          "photo",
+          "id"
+        ],
+        "UPDATE": [
+          "customer_id",
+          "data",
+          "photo"
+        ]
+      },
+      "logicalOwner": "telemetry"
+    },
+    {
+      "schema": "trixus_telemetry",
+      "table": "occurrences",
+      "grants": {
+        "SELECT": [
+          "tenant_id",
+          "id",
+          "event_key",
+          "version",
+          "data"
+        ],
+        "INSERT": [
+          "tenant_id",
+          "id",
+          "event_key",
+          "version",
+          "data"
+        ],
+        "UPDATE": [
+          "version",
+          "data"
+        ]
+      },
+      "logicalOwner": "telemetry"
+    },
+    {
+      "schema": "trixus_telemetry",
+      "table": "history",
+      "grants": {
+        "SELECT": [
+          "tenant_id",
+          "occurrence_id",
+          "id",
+          "data"
+        ],
+        "INSERT": [
+          "tenant_id",
+          "occurrence_id",
+          "id",
+          "data"
+        ]
+      },
+      "logicalOwner": "telemetry"
+    },
+    {
+      "schema": "trixus_telemetry",
+      "table": "integrations",
+      "grants": {
+        "SELECT": [
+          "tenant_id",
+          "id",
+          "data"
+        ],
+        "INSERT": [
+          "tenant_id",
+          "id",
+          "data"
+        ],
+        "UPDATE": [
+          "data"
+        ]
+      },
+      "logicalOwner": "telemetry"
+    },
+    {
+      "schema": "trixus_telemetry",
+      "table": "configuration_history",
+      "grants": {
+        "SELECT": [
+          "tenant_id",
+          "id",
+          "data"
+        ],
+        "INSERT": [
+          "tenant_id",
+          "id",
+          "data"
+        ]
+      },
+      "logicalOwner": "telemetry"
+    },
+    {
+      "schema": "trixus_telemetry",
+      "table": "dashboard_configurations",
+      "grants": {
+        "SELECT": [
+          "tenant_id",
+          "revision",
+          "components"
+        ],
+        "INSERT": [
+          "tenant_id",
+          "revision",
+          "components"
+        ],
+        "UPDATE": [
+          "revision",
+          "components"
+        ]
+      },
+      "logicalOwner": "telemetry"
+    }
+  ],
+  "sqlMigration": {
+    "file": "backend/prisma/migrations/20261113110000_telemetry_vehicle_identification/migration.sql",
+    "sha256": "8efc68d3907a5f78f288788f338e58f6f5f557f8b038769706166494064e8e04"
+  }
+}

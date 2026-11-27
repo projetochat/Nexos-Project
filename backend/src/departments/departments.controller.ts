@@ -1,3 +1,5 @@
+import { migrateConversationDepartment } from "../conversations/department-reference.participant";
+import { DirectoryDepartmentsService } from "./directory-departments.service";
 import {
   BadRequestException,
   Body,
@@ -77,6 +79,14 @@ export class DepartmentsController {
     @Optional() @Inject(MessagesService) private readonly messages?: MessagesService,
     @Optional() @Inject(RealtimePublisher) private readonly realtime?: RealtimePublisher,
   ) {}
+  private get directoryCatalog() {
+    return new DirectoryDepartmentsService(
+      this.prisma,
+      this.entitlements,
+      this.messages,
+      this.realtime,
+    );
+  }
 
   @Get()
   @RequirePermissions("departments.read")
@@ -84,40 +94,7 @@ export class DepartmentsController {
     @CurrentUser() current: AuthenticatedUser,
     @Query() query: ListDepartmentsQueryDto = {},
   ) {
-    const departments = await this.prisma.department.findMany({
-      where: {
-        tenantId: current.tenantId,
-        ...(query.status === "all" ? {} : { active: query.status === "inactive" ? false : true }),
-        ...(query.connectionId
-          ? {
-              connections: {
-                some: {
-                  tenantId: current.tenantId,
-                  connectionId: query.connectionId,
-                  connection: { providerType: "EVOLUTION", archivedAt: null },
-                },
-              },
-            }
-          : {}),
-      },
-      orderBy: { name: "asc" },
-      include: {
-        connections: {
-          where: { connection: { providerType: "EVOLUTION", archivedAt: null } },
-          select: { connectionId: true },
-        },
-        members: true,
-        conversations: {
-          where: { status: { not: ConversationStatus.FECHADA }, archivedAt: null },
-          select: { id: true },
-        },
-      },
-    });
-    return departments.map((department) => ({
-      ...this.serialize(department),
-      memberCount: department.members.length,
-      openConversationCount: department.conversations.length,
-    }));
+    return this.directoryCatalog.list(current, query);
   }
 
   @Get("chat-scope")
@@ -130,112 +107,25 @@ export class DepartmentsController {
     "tickets.read",
   )
   async listChatScope(@CurrentUser() current: AuthenticatedUser) {
-    const departments = await this.prisma.department.findMany({
-      where: {
-        tenantId: current.tenantId,
-        active: true,
-        ...departmentIdAccess(current),
-      },
-      orderBy: { name: "asc" },
-      include: {
-        connections: {
-          where: { connection: { providerType: "EVOLUTION", archivedAt: null } },
-          select: { connectionId: true },
-        },
-      },
-    });
-    const favoriteByConnection = new Map(
-      (current.chatScopes ?? []).map((scope) => [scope.connectionId, scope.favoriteDepartmentId]),
-    );
-    return departments.map((department) => {
-      const connectionIds = department.connections
-        .map((connection) => connection.connectionId)
-        .filter(
-          (connectionId) =>
-            current.roleKey === "tenant_admin" ||
-            (current.chatScopes ?? []).some(
-              (scope) =>
-                scope.connectionId === connectionId && scope.departmentIds.includes(department.id),
-            ),
-        );
-      return {
-        ...this.serialize(department),
-        connectionIds,
-        favoriteConnectionIds: connectionIds.filter(
-          (connectionId) => favoriteByConnection.get(connectionId) === department.id,
-        ),
-      };
-    });
+    return this.directoryCatalog.listChatScope(current);
   }
 
   @Get("connection-options")
   @RequireAnyPermission("departments.read", "departments.create", "departments.update")
   async connectionOptions(@CurrentUser() current: AuthenticatedUser) {
-    const connections = await this.prisma.messagingConnection.findMany({
-      where: { tenantId: current.tenantId, providerType: "EVOLUTION", archivedAt: null },
-      orderBy: { name: "asc" },
-      select: {
-        id: true,
-        name: true,
-        status: true,
-        serviceEnabled: true,
-        color: true,
-        logoUrl: true,
-      },
-    });
-    return connections.map((connection) => ({
-      ...connection,
-      status: connection.status.toLowerCase(),
-    }));
+    return this.directoryCatalog.connectionOptions(current);
   }
 
   @Get(":id")
   @RequirePermissions("departments.read")
   async findOne(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
-    const department = await this.findDepartmentOrThrow(id, current.tenantId);
-    return this.serialize(department);
+    return this.directoryCatalog.findOne(id, current);
   }
 
   @Get(":id/deactivation-preview")
   @RequirePermissions("departments.update")
   async deactivationPreview(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
-    const department = await this.findDepartmentOrThrow(id, current.tenantId);
-    const conversations = await this.prisma.conversation.groupBy({
-      by: ["connectionId"],
-      where: {
-        tenantId: current.tenantId,
-        departmentId: department.id,
-        status: { not: ConversationStatus.FECHADA },
-        archivedAt: null,
-      },
-      _count: { _all: true },
-    });
-    const groups = await Promise.all(
-      conversations.map(async (conversation) => ({
-        connectionId: conversation.connectionId,
-        count: conversation._count._all,
-        destinations: await this.prisma.department.findMany({
-          where: {
-            tenantId: current.tenantId,
-            active: true,
-            id: { not: department.id },
-            AND: [
-              departmentIdAccess(current),
-              ...(conversation.connectionId
-                ? [{ connections: { some: { connectionId: conversation.connectionId } } }]
-                : []),
-            ],
-          },
-          orderBy: { name: "asc" },
-          select: { id: true, name: true, color: true },
-        }),
-      })),
-    );
-    return {
-      departmentId: department.id,
-      openConversationCount: groups.reduce((total, group) => total + group.count, 0),
-      groups,
-    };
+    return this.directoryCatalog.deactivationPreview(id, current);
   }
 
   @Post(":id/deactivate")
@@ -245,72 +135,13 @@ export class DepartmentsController {
     @Body() dto: DeactivateDepartmentDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    return this.deactivateDepartment(id, dto.targets, current);
+    return this.directoryCatalog.deactivateWithMigration(id, dto, current);
   }
 
   @Post()
   @RequirePermissions("departments.create")
   async create(@Body() dto: CreateDepartmentDto, @CurrentUser() current: AuthenticatedUser) {
-    const name = await normalizeRegistrationText(
-      this.prisma,
-      current.tenantId,
-      "departments",
-      dto.name,
-    );
-    const inactivity = this.resolveInactivitySettings(dto);
-    await this.entitlements.assertTenantOperational(current.tenantId);
-    const department = await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(
-        Prisma.sql`SELECT id FROM "tenants" WHERE id = ${current.tenantId} FOR UPDATE`,
-      );
-      await this.assertConnections(tx, current.tenantId, dto.connectionIds ?? []);
-      const nameMatches = await this.findDepartmentsByNormalizedName(tx, current.tenantId, name);
-      const activeMatch = nameMatches.find((department) => department.active);
-      if (activeMatch) {
-        throw new BadRequestException("Já existe um departamento com este nome.");
-      }
-      const inactiveMatch = nameMatches[0];
-      if (inactiveMatch) {
-        await tx.departmentConnection.deleteMany({
-          where: { tenantId: current.tenantId, departmentId: inactiveMatch.id },
-        });
-        return tx.department.update({
-          where: { id: inactiveMatch.id },
-          data: {
-            name: nameMatches.length === 1 ? name : inactiveMatch.name,
-            description: dto.description?.trim() || null,
-            color: dto.color ?? "#3B82F6",
-            icon: dto.icon ?? "department",
-            active: dto.active ?? true,
-            ...inactivity,
-            connections: {
-              create: dto.connectionIds.map((connectionId) => ({
-                connectionId,
-              })),
-            },
-          },
-          include: { connections: { select: { connectionId: true } } },
-        });
-      }
-      return tx.department.create({
-        data: {
-          tenantId: current.tenantId,
-          name,
-          description: dto.description?.trim() || null,
-          color: dto.color ?? "#3B82F6",
-          icon: dto.icon ?? "department",
-          active: dto.active ?? true,
-          ...inactivity,
-          connections: {
-            create: (dto.connectionIds ?? []).map((connectionId) => ({
-              connectionId,
-            })),
-          },
-        },
-        include: { connections: { select: { connectionId: true } } },
-      });
-    });
-    return this.serialize(department);
+    return this.directoryCatalog.create(dto, current);
   }
 
   @Patch(":id")
@@ -320,54 +151,7 @@ export class DepartmentsController {
     @Body() dto: UpdateDepartmentDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    if (dto.active === false) {
-      throw new BadRequestException(
-        "Use o fluxo de inativação para validar e migrar as conversas abertas.",
-      );
-    }
-    const existing = await this.findDepartmentOrThrow(id, current.tenantId);
-    const name =
-      dto.name === undefined
-        ? undefined
-        : await normalizeRegistrationText(this.prisma, current.tenantId, "departments", dto.name);
-    const inactivity = this.resolveInactivitySettings(dto, existing);
-    const department = await this.prisma.$transaction(async (tx) => {
-      if (typeof (tx as Partial<Prisma.TransactionClient>).$queryRaw === "function") {
-        await tx.$queryRaw(
-          Prisma.sql`SELECT id FROM "departments" WHERE id = ${id} AND "tenantId" = ${current.tenantId} FOR UPDATE`,
-        );
-      }
-      if (name !== undefined) {
-        await this.ensureNameAvailable(tx, current.tenantId, name, existing.id);
-      }
-      if (dto.connectionIds !== undefined) {
-        await this.assertConnections(tx, current.tenantId, dto.connectionIds);
-        await tx.departmentConnection.deleteMany({
-          where: { tenantId: current.tenantId, departmentId: existing.id },
-        });
-      }
-      return tx.department.update({
-        where: { id },
-        data: {
-          name,
-          description: dto.description === undefined ? undefined : dto.description?.trim() || null,
-          color: dto.color,
-          icon: dto.icon,
-          active: dto.active,
-          ...inactivity,
-          connections:
-            dto.connectionIds === undefined
-              ? undefined
-              : {
-                  create: (dto.connectionIds ?? []).map((connectionId) => ({
-                    connectionId,
-                  })),
-                },
-        },
-        include: { connections: { select: { connectionId: true } } },
-      });
-    });
-    return this.serialize(department);
+    return this.directoryCatalog.update(id, dto, current);
   }
 
   @Delete(":id")
@@ -377,78 +161,13 @@ export class DepartmentsController {
     @Body() dto: ConfirmDeletionDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(
-        Prisma.sql`SELECT id FROM "departments" WHERE id = ${id} AND "tenantId" = ${current.tenantId} FOR UPDATE`,
-      );
-      await tx.$queryRaw(
-        Prisma.sql`SELECT id FROM "roles" WHERE "tenantId" = ${current.tenantId} FOR UPDATE`,
-      );
-      await tx.$queryRaw(
-        Prisma.sql`SELECT id FROM "user_invitations" WHERE "tenantId" = ${current.tenantId} FOR UPDATE`,
-      );
-      const state = await this.departmentDeletionState(tx, id, current.tenantId);
-      const impact = this.departmentDeletionImpact(state);
-      if (impact.snapshotToken !== dto.snapshotToken) return changedDeletion(impact);
-
-      await tx.departmentMembership.deleteMany({
-        where: { tenantId: current.tenantId, departmentId: id },
-      });
-      await tx.departmentConnection.deleteMany({
-        where: { tenantId: current.tenantId, departmentId: id },
-      });
-      await Promise.all([
-        tx.contact.updateMany({
-          where: { tenantId: current.tenantId, departmentId: id },
-          data: { departmentId: null },
-        }),
-        tx.conversation.updateMany({
-          where: { tenantId: current.tenantId, departmentId: id },
-          data: { departmentId: null },
-        }),
-        tx.ticket.updateMany({
-          where: { tenantId: current.tenantId, departmentId: id },
-          data: { departmentId: null },
-        }),
-        tx.lead.updateMany({
-          where: { tenantId: current.tenantId, departmentId: id },
-          data: { departmentId: null },
-        }),
-        tx.quickReply.updateMany({
-          where: { tenantId: current.tenantId, departmentId: id },
-          data: { departmentId: null },
-        }),
-        tx.automationRule.updateMany({
-          where: { tenantId: current.tenantId, departmentId: id },
-          data: { departmentId: null },
-        }),
-        tx.notification.updateMany({
-          where: { tenantId: current.tenantId, departmentId: id },
-          data: { departmentId: null },
-        }),
-      ]);
-      for (const role of state.roles) {
-        await tx.role.update({
-          where: { id: role.id },
-          data: { metadata: role.sanitizedMetadata as Prisma.InputJsonValue },
-        });
-      }
-      for (const invitation of state.invitations) {
-        await tx.userInvitation.update({
-          where: { id: invitation.id },
-          data: { departmentIds: invitation.departmentIds.filter((item) => item !== id) },
-        });
-      }
-      await tx.department.delete({ where: { id } });
-      return { status: "deleted" as const };
-    });
+    return this.directoryCatalog.remove(id, dto, current);
   }
 
   @Get(":id/deletion-preview")
   @RequirePermissions("departments.delete")
   async deletionPreview(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
-    const state = await this.departmentDeletionState(this.prisma, id, current.tenantId);
-    return this.departmentDeletionImpact(state);
+    return this.directoryCatalog.deletionPreview(id, current);
   }
 
   @Post(":id/members")
@@ -458,17 +177,7 @@ export class DepartmentsController {
     @Body() dto: AssignDepartmentMemberDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.findDepartmentOrThrow(id, current.tenantId);
-    const membership = await this.prisma.tenantMembership.findFirst({
-      where: { id: dto.membershipId, tenantId: current.tenantId, status: "ACTIVE" },
-    });
-    if (!membership) throw new BadRequestException("Membership inexistente para este tenant.");
-
-    return this.prisma.departmentMembership.upsert({
-      where: { departmentId_membershipId: { departmentId: id, membershipId: dto.membershipId } },
-      update: {},
-      create: { tenantId: current.tenantId, departmentId: id, membershipId: dto.membershipId },
-    });
+    return this.directoryCatalog.assignMember(id, dto, current);
   }
 
   @Delete(":id/members/:membershipId")
@@ -478,11 +187,7 @@ export class DepartmentsController {
     @Param("membershipId") membershipId: string,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.findDepartmentOrThrow(id, current.tenantId);
-    await this.prisma.departmentMembership.deleteMany({
-      where: { tenantId: current.tenantId, departmentId: id, membershipId },
-    });
-    return { ok: true };
+    return this.directoryCatalog.removeMember(id, membershipId, current);
   }
 
   private async departmentDeletionState(
@@ -517,7 +222,7 @@ export class DepartmentsController {
             select: {
               id: true,
               presentationName: true,
-              user: { select: { name: true, email: true } },
+              user: { select: { email: true } },
             },
           },
         },
@@ -609,7 +314,6 @@ export class DepartmentsController {
           id: item.membership.id,
           label:
             item.membership.presentationName ||
-            item.membership.user.name ||
             item.membership.user.email,
           description: item.membership.user.email,
         })),
@@ -923,10 +627,7 @@ export class DepartmentsController {
             }
           }
         }
-        await tx.conversation.update({
-          where: { id: conversation.id },
-          data: { departmentId: destination.id },
-        });
+        await migrateConversationDepartment(tx, conversation.id, destination.id);
         await messages.createSystemMessage(
           tx,
           conversation.id,

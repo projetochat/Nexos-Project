@@ -95,6 +95,11 @@ enum ContactCompanyRole {
   DIRETORIA
 }
 
+enum CustomFieldTable {
+  CONTACTS
+  CUSTOMERS
+}
+
 enum ContactCustomFieldType {
   TEXT
   NUMBER
@@ -305,6 +310,10 @@ enum CampaignStatus {
 
 enum CampaignMessageType {
   TEXT
+  IMAGE
+  AUDIO
+  DOCUMENT
+  VIDEO
 }
 
 enum CampaignAudienceType {
@@ -437,84 +446,92 @@ enum AiExecutionStatus {
 }
 
 model Tenant {
-  schedules                   Schedule[]
-  id                          String                          @id @default(uuid())
-  name                        String
-  slug                        String                          @unique
-  legalName                   String?
-  displayName                 String?
-  status                      TenantStatus                    @default(ACTIVE)
-  timezone                    String                          @default("America/Sao_Paulo")
-  locale                      String                          @default("pt-BR")
-  document                    String?
-  billingEmail                String?
-  technicalEmail              String?
-  responsibleName             String?
-  responsibleEmail            String?
-  responsiblePhone            String?
-  responsibleTitle            String?
-  notes                       String?
-  maxUsers                    Int?
-  maxConnections              Int?
-  featureOverrides            Json?
-  limitOverrides              Json?
-  authRevokedAt               DateTime?
-  activatedAt                 DateTime?
-  suspendedAt                 DateTime?
-  terminatedAt                DateTime?
-  suspensionReason            String?
-  createdAt                   DateTime                        @default(now())
-  updatedAt                   DateTime                        @updatedAt
-  users                       TenantMembership[]
-  departments                 Department[]
-  roles                       Role[]
-  customers                   Customer[]
-  customerBranches            CustomerBranch[]
-  customerDepartments         CustomerDepartment[]
-  contacts                    Contact[]
-  contactDepartments          ContactDepartment[]
-  contactProfiles             ContactProfile[]
-  contactCustomFields         ContactCustomField[]
-  tags                        Tag[]
-  quickReplies                QuickReply[]
-  conversations               Conversation[]
-  conversationParticipants    ConversationParticipant[]
-  messages                    Message[]
-  messageReactions            MessageReaction[]
-  messagingConnections        MessagingConnection[]
-  historyImports              MessagingHistoryImport[]
-  outboxEvents                OutboxEvent[]
-  conversationProtocolCounter ConversationProtocolCounter?
-  ticketProtocolCounter       TicketProtocolCounter?
-  tickets                     Ticket[]
-  ticketComments              TicketComment[]
-  ticketHistory               TicketHistory[]
-  ticketAttachments           TicketAttachment[]
-  ticketApprovals             TicketApproval[]
-  campaigns                   Campaign[]
-  campaignRecipients          CampaignRecipient[]
-  contactMessagingPreferences ContactMessagingPreference[]
-  subscriptions               TenantSubscription[]
-  invoices                    Invoice[]
-  usageSnapshots              TenantUsageSnapshot[]
-  auditLogs                   PlatformAuditLog[]
-  impersonationSessions       ImpersonationSession[]
-  authSessions                AuthSession[]
-  customerPortalAccesses      CustomerPortalAccess[]
-  invitations                 UserInvitation[]
-  leads                       Lead[]
-  notifications               Notification[]
-  automationRules             AutomationRule[]
-  platformClient              PlatformClient?
-  onboarding                  TenantOnboarding?
-  dashboardConfiguration      TenantDashboardConfiguration?
-  protocolConfigurations      TenantProtocolConfiguration[]
-  protocolSequenceCounters    ProtocolSequenceCounter[]
-  registrationCaseSettings    TenantRegistrationCaseSettings?
-  aiConnections               AiConnection[]
-  aiAgents                    AiAgent[]
-  aiAgentUsages               AiAgentUsage[]
-  aiExecutions                AiExecution[]
+  chatFilterConfiguration TenantChatFilterConfiguration?
+  commercialProducts           CommercialProduct[]
+  commercialPlans              CommercialPlan[]
+  commercialInvoiceCounters    CommercialInvoiceCounter[]
+  schedules                    Schedule[]
+  id                           String                          @id @default(uuid())
+  name                         String
+  slug                         String                          @unique
+  legalName                    String?
+  displayName                  String?
+  status                       TenantStatus                    @default(ACTIVE)
+  timezone                     String                          @default("America/Sao_Paulo")
+  locale                       String                          @default("pt-BR")
+  document                     String?
+  billingEmail                 String?
+  technicalEmail               String?
+  responsibleName              String?
+  responsibleEmail             String?
+  responsiblePhone             String?
+  responsibleTitle             String?
+  notes                        String?
+  maxUsers                     Int?
+  maxConnections               Int?
+  featureOverrides             Json?
+  limitOverrides               Json?
+  authRevokedAt                DateTime?
+  activatedAt                  DateTime?
+  suspendedAt                  DateTime?
+  terminatedAt                 DateTime?
+  suspensionReason             String?
+  createdAt                    DateTime                        @default(now())
+  updatedAt                    DateTime                        @updatedAt
+  users                        TenantMembership[]
+  departments                  Department[]
+  roles                        Role[]
+  customers                    Customer[]
+  customerBranches             CustomerBranch[]
+  customerDepartments          CustomerDepartment[]
+  contacts                     Contact[]
+  contactDepartments           ContactDepartment[]
+  contactProfiles              ContactProfile[]
+  contactCustomFields          ContactCustomField[]
+  tags                         Tag[]
+  quickReplies                 QuickReply[]
+  conversations                Conversation[]
+  conversationParticipants     ConversationParticipant[]
+  messages                     Message[]
+  messageReactions             MessageReaction[]
+  productConnectionAccess      ProductConnectionAccess[]
+  messagingConnections         MessagingConnection[]
+  historyImports               MessagingHistoryImport[]
+  outboxEvents                 OutboxEvent[]
+  conversationProtocolCounter  ConversationProtocolCounter?
+  ticketProtocolCounter        TicketProtocolCounter?
+  tickets                      Ticket[]
+  ticketComments               TicketComment[]
+  ticketHistory                TicketHistory[]
+  ticketAttachments            TicketAttachment[]
+  ticketApprovals              TicketApproval[]
+  campaigns                    Campaign[]
+  campaignRecipients           CampaignRecipient[]
+  contactMessagingPreferences  ContactMessagingPreference[]
+  subscriptions                TenantSubscription[]
+  invoices                     Invoice[]
+  usageSnapshots               TenantUsageSnapshot[]
+  auditLogs                    PlatformAuditLog[]
+  impersonationSessions        ImpersonationSession[]
+  authSessions                 AuthSession[]
+  customerPortalAccesses       CustomerPortalAccess[]
+  invitations                  UserInvitation[]
+  leads                        Lead[]
+  notifications                Notification[]
+  automationRules              AutomationRule[]
+  customerCommercialProfile    CustomerCommercialProfile?
+  onboarding                   TenantOnboarding?
+  dashboardConfiguration       TenantDashboardConfiguration?
+  menuConfiguration TenantMenuConfiguration?
+  subscriptionDashboardConfiguration SubscriptionDashboardConfiguration?
+  ticketDashboardConfiguration TicketDashboardConfiguration?
+  protocolConfigurations       TenantProtocolConfiguration[]
+  protocolSequenceCounters     ProtocolSequenceCounter[]
+  registrationCaseSettings     TenantRegistrationCaseSettings?
+  aiConnections                AiConnection[]
+  aiAgents                     AiAgent[]
+  aiAgentUsages                AiAgentUsage[]
+  aiExecutions                 AiExecution[]
 
   @@index([status])
   @@map("tenants")
@@ -637,6 +654,7 @@ model TenantRegistrationCaseSettings {
 }
 
 model TenantProtocolConfiguration {
+  yearDigits    Int            @default(4)
   tenantId      String
   module        ProtocolModule
   format        ProtocolFormat
@@ -660,6 +678,24 @@ model ProtocolSequenceCounter {
 
   @@id([tenantId, module, periodKey])
   @@map("protocol_sequence_counters")
+}
+
+model SubscriptionDashboardConfiguration {
+ tenantId String @id
+ revision Int @default(1)
+ configuration Json?
+ updatedAt DateTime @updatedAt
+ tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade)
+ @@map("subscription_dashboard_configurations")
+}
+
+model TenantMenuConfiguration {
+  tenantId String @id
+  revision Int @default(1)
+  configuration Json?
+  updatedAt DateTime @updatedAt
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  @@map("tenant_menu_configurations")
 }
 
 model TenantDashboardConfiguration {
@@ -687,31 +723,27 @@ model TenantOnboarding {
   @@map("tenant_onboarding_states")
 }
 
-model PlatformClient {
-  id               String               @id @default(uuid())
-  name             String
-  document         String?              @unique
+model CustomerCommercialProfile {
+  id               String @id @default(uuid())
+  customerTenantId String
+  customerId       String
   responsibleName  String
   responsibleEmail String
-  city             String
-  state            String
-  country          String               @default("Brasil")
-  cityId           String?              @map("city_id")
-  registeredAt     DateTime             @default(now())
+  registeredAt     DateTime @default(now())
   status           PlatformClientStatus @default(ACTIVE)
-  notes            String?
-  tenantId         String?              @unique
-  createdAt        DateTime             @default(now())
-  updatedAt        DateTime             @updatedAt
-  tenant           Tenant?              @relation(fields: [tenantId], references: [id], onDelete: SetNull)
-  cityReference    City?                @relation(fields: [cityId], references: [id], onDelete: SetNull)
+  tenantId         String? @unique
+  legacyLinkId     String? @unique
+  linkedByUserId   String
+  linkedAt         DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  tenant           Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  customer         Customer @relation(fields: [customerTenantId, customerId], references: [tenantId, id], onDelete: Restrict)
   subscriptions    TenantSubscription[]
-
-  @@index([name])
-  @@index([city, state])
-  @@index([cityId])
+  @@unique([customerTenantId, customerId])
+  @@unique([id, customerTenantId, customerId])
   @@index([status])
-  @@map("platform_clients")
+  @@map("customer_commercial_profiles")
 }
 
 model Country {
@@ -763,7 +795,6 @@ model City {
   country         Country                 @relation(fields: [countryId], references: [id], onDelete: Restrict)
   division        AdministrativeDivision? @relation(fields: [divisionId], references: [id], onDelete: Restrict)
   customers       Customer[]
-  platformClients PlatformClient[]
 
   @@index([countryId, divisionId, active, normalizedName])
   @@index([normalizedName])
@@ -786,7 +817,6 @@ model LocationCatalogVersion {
 model User {
   id                      String                 @id @default(uuid())
   email                   String                 @unique
-  name                    String
   avatarUrl               String?                @map("avatar_url")
   keepSidebarCollapsed    Boolean                @default(false) @map("keep_sidebar_collapsed")
   chatBubbleColor         String?                @map("chat_bubble_color")
@@ -814,6 +844,53 @@ model User {
   @@map("users")
 }
 
+enum CatalogProductStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum CatalogItemKind {
+  USERS
+  CONNECTIONS
+  TENANT_LICENSE
+}
+
+model CatalogProduct {
+  registrationNumber Int @unique
+  id               String                    @id @default(uuid())
+  name             String
+  description      String
+  icon             String                    @default("Package")
+  status           CatalogProductStatus      @default(ACTIVE)
+  moduleKey        String?
+  revision         Int                       @default(1)
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
+  archivedAt       DateTime?
+  membershipAccess ProductMembershipAccess[]
+  connectionAccess ProductConnectionAccess[]
+  items            CatalogProductItem[]
+
+  @@index([status])
+  @@map("catalog_products")
+}
+
+model CatalogProductItem {
+  id         String          @id @default(uuid())
+  productId  String
+  name       String
+  icon       String          @default("Layers3")
+  kind       CatalogItemKind
+  position   Int             @default(0)
+  archivedAt DateTime?
+  product    CatalogProduct  @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([productId, id])
+  @@index([productId, archivedAt])
+  @@map("catalog_product_items")
+}
+
 model Plan {
   id              String                @id @default(uuid())
   code            String                @unique
@@ -829,6 +906,10 @@ model Plan {
   createdAt       DateTime              @default(now())
   updatedAt       DateTime              @updatedAt
   archivedAt      DateTime?
+  composition     Json?
+  version         Int                   @default(0)
+  effectiveAt     DateTime?
+  versions        PlanVersion[]
   subscriptions   TenantSubscription[]
   historyPrevious SubscriptionHistory[] @relation("PreviousPlan")
   historyNext     SubscriptionHistory[] @relation("NextPlan")
@@ -838,34 +919,46 @@ model Plan {
 }
 
 model TenantSubscription {
-  id                 String                @id @default(uuid())
-  tenantId           String?
-  planId             String
-  clientId           String?
-  status             SubscriptionStatus    @default(ACTIVE)
-  startsAt           DateTime              @default(now())
-  trialEndsAt        DateTime?
-  currentPeriodStart DateTime              @default(now())
-  currentPeriodEnd   DateTime
-  cancelAtPeriodEnd  Boolean               @default(false)
-  indefinite         Boolean               @default(false)
-  monthlyValueCents  Int?
-  discountCents      Int                   @default(0)
-  couponCode         String?
-  notes              String?
-  cancelledAt        DateTime?
-  suspensionReason   String?
-  limitsSnapshot     Json
-  featuresSnapshot   Json
-  createdByUserId    String?
-  createdAt          DateTime              @default(now())
-  updatedAt          DateTime              @updatedAt
-  tenant             Tenant?               @relation(fields: [tenantId], references: [id], onDelete: SetNull)
-  plan               Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict)
-  client             PlatformClient?       @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  createdByUser      User?                 @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
-  history            SubscriptionHistory[]
-  invoices           Invoice[]
+  financialEntries FinancialEntry[]
+  id                  String                 @id @default(uuid())
+  tenantId            String?
+  planId              String
+  clientId            String?
+  customerTenantId    String?
+  customerId          String?
+  creationRequestId   String? @unique
+  creationRequestHash String?
+  status              SubscriptionStatus     @default(ACTIVE)
+  startsAt            DateTime               @default(now())
+  trialEndsAt         DateTime?
+  currentPeriodStart  DateTime               @default(now())
+  currentPeriodEnd    DateTime
+  cancelAtPeriodEnd   Boolean                @default(false)
+  indefinite          Boolean                @default(false)
+  monthlyValueCents   Int?
+  discountCents       Int                    @default(0)
+  couponCode          String?
+  notes               String?
+  cancelledAt         DateTime?
+  suspensionReason    String?
+  limitsSnapshot      Json
+  featuresSnapshot    Json
+  compositionSnapshot Json?
+  commercialSnapshot  Json?
+  planVersionId       String?
+  revision            Int                    @default(0)
+  planVersion         PlanVersion?           @relation(fields: [planVersionId], references: [id], onDelete: Restrict)
+  revisions           SubscriptionRevision[]
+  createdByUserId     String?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  tenant              Tenant?                @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  plan                Plan                   @relation(fields: [planId], references: [id], onDelete: Restrict)
+  client              CustomerCommercialProfile? @relation(fields: [clientId, customerTenantId, customerId], references: [id, customerTenantId, customerId], onDelete: Restrict)
+  customer            Customer? @relation(fields: [customerTenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  createdByUser       User?                  @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  history             SubscriptionHistory[]
+  invoices            Invoice[]
 
   @@index([tenantId, status])
   @@index([planId, status])
@@ -920,6 +1013,8 @@ model Invoice {
   updatedAt         DateTime           @updatedAt
   tenant            Tenant?            @relation(fields: [tenantId], references: [id], onDelete: SetNull)
   subscription      TenantSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  financialDetails Json?
 
   @@index([tenantId, status])
   @@index([dueAt, status])
@@ -1009,40 +1104,50 @@ model PlatformAuditLog {
 }
 
 model TenantMembership {
-  id                       String                 @id @default(uuid())
+  routingHistory ConversationRoutingHistory[]
+  preferredContactRules ContactRoutingPreference[] @relation("ContactRoutingPreferred")
+  vacationPlan MembershipVacationPlan? @relation("VacationPlanOwner")
+  vacationSubstitutions MembershipVacationPlan[] @relation("VacationPlanSubstitute")
+  routingParticipants DepartmentRoutingParticipant[]
+  routingCursors DepartmentRoutingPolicy[] @relation("DepartmentRoutingCursor")
+  preferredRoutingSnapshots ConversationRoutingState[] @relation("ConversationRoutingPreferred")
+  substituteRoutingSnapshots ConversationRoutingState[] @relation("ConversationRoutingSubstitute")
+  id                       String                    @id @default(uuid())
   tenantId                 String
   userId                   String
   roleId                   String
-  presentationName         String?                @map("presentation_name")
-  status                   MembershipStatus       @default(ACTIVE)
-  createdAt                DateTime               @default(now())
-  updatedAt                DateTime               @updatedAt
-  tenant                   Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user                     User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role                     Role                   @relation(fields: [tenantId, roleId], references: [tenantId, id])
+  presentationName         String?                   @map("presentation_name")
+  lastAccessAt             DateTime?                 @map("last_access_at") @db.Timestamptz(3)
+  status                   MembershipStatus          @default(ACTIVE)
+  createdAt                DateTime                  @default(now())
+  updatedAt                DateTime                  @updatedAt
+  tenant                   Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user                     User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role                     Role                      @relation(fields: [tenantId, roleId], references: [tenantId, id])
   departments              DepartmentMembership[]
   conversations            Conversation[]
   messages                 Message[]
   messageReactions         MessageReaction[]
   quickReplies             QuickReply[]
-  assignedTickets          Ticket[]               @relation("TicketAssignee")
-  createdTickets           Ticket[]               @relation("TicketCreator")
-  closedTickets            Ticket[]               @relation("TicketCloser")
+  assignedTickets          Ticket[]                  @relation("TicketAssignee")
+  createdTickets           Ticket[]                  @relation("TicketCreator")
+  closedTickets            Ticket[]                  @relation("TicketCloser")
   ticketComments           TicketComment[]
   ticketHistory            TicketHistory[]
   ticketAttachments        TicketAttachment[]
-  requestedTicketApprovals TicketApproval[]       @relation("TicketApprovalRequester")
-  decidedTicketApprovals   TicketApproval[]       @relation("TicketApprovalDecider")
-  assignedTicketApprovals  TicketApproval[]       @relation("TicketApprovalAssignee")
-  portalContacts           Contact[]              @relation("ContactPortalMembership")
-  customerPortalAccesses   CustomerPortalAccess[] @relation("CustomerPortalMembership")
-  createdCampaigns         Campaign[]             @relation("CampaignCreator")
-  cancelledCampaigns       Campaign[]             @relation("CampaignCanceller")
-  sentInvitations          UserInvitation[]       @relation("InvitationSender")
-  assignedLeads            Lead[]                 @relation("LeadAssignee")
+  requestedTicketApprovals TicketApproval[]          @relation("TicketApprovalRequester")
+  decidedTicketApprovals   TicketApproval[]          @relation("TicketApprovalDecider")
+  assignedTicketApprovals  TicketApproval[]          @relation("TicketApprovalAssignee")
+  portalContacts           Contact[]                 @relation("ContactPortalMembership")
+  customerPortalAccesses   CustomerPortalAccess[]    @relation("CustomerPortalMembership")
+  createdCampaigns         Campaign[]                @relation("CampaignCreator")
+  cancelledCampaigns       Campaign[]                @relation("CampaignCanceller")
+  sentInvitations          UserInvitation[]          @relation("InvitationSender")
+  assignedLeads            Lead[]                    @relation("LeadAssignee")
   notifications            Notification[]
-  automationRules          AutomationRule[]       @relation("AutomationCreator")
+  automationRules          AutomationRule[]          @relation("AutomationCreator")
   authSessions             AuthSession[]
+  productAccess            ProductMembershipAccess[]
 
   @@unique([tenantId, userId])
   @@unique([tenantId, id])
@@ -1059,6 +1164,7 @@ model AuthSession {
   membershipId           String?
   impersonationSessionId String?
   portalAccessId         String?
+  parentSessionId        String?
   expiresAt              DateTime
   revokedAt              DateTime?
   createdAt              DateTime              @default(now())
@@ -1069,6 +1175,10 @@ model AuthSession {
   impersonationSession   ImpersonationSession? @relation(fields: [impersonationSessionId], references: [id], onDelete: Cascade)
   portalAccess           CustomerPortalAccess? @relation(fields: [portalAccessId], references: [id], onDelete: Cascade)
 
+  parentSession   AuthSession?  @relation("DerivedOperationalSessions", fields: [parentSessionId], references: [id], onDelete: Cascade)
+  derivedSessions AuthSession[] @relation("DerivedOperationalSessions")
+
+  @@index([parentSessionId])
   @@index([userId, revokedAt, expiresAt])
   @@index([tenantId, membershipId, revokedAt, expiresAt])
   @@index([impersonationSessionId])
@@ -1079,6 +1189,7 @@ model AuthSession {
 }
 
 model Department {
+  routingPolicy DepartmentRoutingPolicy?
   id                       String                 @id @default(uuid())
   tenantId                 String
   name                     String
@@ -1183,6 +1294,9 @@ model RolePermission {
 }
 
 model Customer {
+  registrationNumber Int
+  financialEntries FinancialEntry[]
+  commercialContracts    CommercialContract[]
   id                     String                 @id @default(uuid())
   tenantId               String
   name                   String
@@ -1191,6 +1305,8 @@ model Customer {
   notes                  String?
   responsibleContactName String?
   color                  String                 @default("#3B82F6")
+  isCustomer             Boolean            @default(true)
+  isSupplier             Boolean            @default(false)
   personType             CustomerPersonType     @default(LEGAL)
   status                 CustomerStatus         @default(ACTIVE)
   legalName              String?
@@ -1217,7 +1333,11 @@ model Customer {
   branches               CustomerBranch[]
   customerDepartments    CustomerDepartment[]
   portalAccesses         CustomerPortalAccess[]
+  commercialProfile      CustomerCommercialProfile?
+  platformSubscriptions  TenantSubscription[]
+  customFieldValues CustomerCustomFieldValue[]
 
+  @@unique([tenantId, registrationNumber])
   @@unique([tenantId, id])
   @@index([tenantId, name])
   @@index([tenantId, archivedAt])
@@ -1278,6 +1398,7 @@ model CustomerDepartment {
 }
 
 model Contact {
+  routingPreference ContactRoutingPreference?
   id                         String                       @id @default(uuid())
   tenantId                   String
   customerId                 String?
@@ -1413,6 +1534,7 @@ model ContactProfile {
 model ContactCustomField {
   id             String                    @id @default(uuid())
   tenantId       String
+  table          CustomFieldTable          @default(CONTACTS)
   label          String
   normalizedName String
   variableKey    String
@@ -1429,11 +1551,29 @@ model ContactCustomField {
   updatedAt      DateTime                  @updatedAt
   tenant         Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   values         ContactCustomFieldValue[]
+  customerValues CustomerCustomFieldValue[]
 
-  @@unique([tenantId, normalizedName])
-  @@unique([tenantId, variableKey])
+  @@unique([tenantId, table, normalizedName])
+  @@unique([tenantId, table, variableKey])
+  @@unique([tenantId, id, table])
   @@index([tenantId, archivedAt, position])
   @@map("contact_custom_fields")
+}
+
+model CustomerCustomFieldValue {
+  id String @id @default(uuid())
+  tenantId String
+  customerId String
+  fieldId String
+  fieldTable CustomFieldTable @default(CUSTOMERS) @map("field_table")
+  value String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  customer Customer @relation(fields:[tenantId,customerId],references:[tenantId,id],onDelete:Cascade)
+  field ContactCustomField @relation(fields:[tenantId,fieldId,fieldTable],references:[tenantId,id,table],onDelete:Cascade)
+  @@unique([customerId,fieldId])
+  @@index([tenantId,fieldId])
+  @@map("customer_custom_field_values")
 }
 
 model ContactCustomFieldValue {
@@ -1499,6 +1639,7 @@ model ConversationProtocolCounter {
 }
 
 model Conversation {
+  routingState ConversationRoutingState?
   id                             String                    @id @default(uuid())
   tenantId                       String
   contactId                      String
@@ -1735,6 +1876,7 @@ model MessagingConnection {
   departments               DepartmentConnection[]
   conversations             Conversation[]
   messages                  Message[]
+  productAccess             ProductConnectionAccess[]
   campaigns                 Campaign[]
 
   @@unique([tenantId, id])
@@ -2167,6 +2309,7 @@ model Campaign {
   cancelledByMembership   TenantMembership?     @relation("CampaignCanceller", fields: [cancelledByMembershipId], references: [id], onDelete: SetNull)
   recipients              CampaignRecipient[]
   messages                Message[]
+  attachmentRecord        CampaignAttachment?
 
   @@unique([tenantId, id])
   @@index([tenantId, status])
@@ -2174,6 +2317,18 @@ model Campaign {
   @@index([tenantId, createdAt])
   @@index([tenantId, connectionId])
   @@map("campaigns")
+}
+
+model CampaignAttachment {
+  campaignId String   @id
+  tenantId   String
+  payload    Json
+  snapshot   Json?
+  campaign   Campaign @relation(fields: [tenantId, campaignId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, campaignId])
+  @@index([tenantId])
+  @@map("campaign_attachments")
 }
 
 model CampaignRecipient {
@@ -2239,4 +2394,771 @@ model Schedule {
   @@index([executionStatus, nextAttemptAt])
   @@index([tenantId, messageId])
   @@map("schedules")
+}
+
+// Machine-to-machine login volumetry; source provenance is separate from display names.
+model LoginMetricBinding {
+  sourceId          String   @map("source_id")
+  localTenantId     String   @map("local_tenant_id")
+  tenantKey         String   @map("tenant_key")
+  canonicalTenantId String   @map("canonical_tenant_id")
+  environment       String
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([sourceId, localTenantId])
+  @@index([canonicalTenantId])
+  @@map("login_metric_bindings")
+}
+
+model LoginMetricEvent {
+  sourceId          String   @map("source_id")
+  eventId           String   @map("event_id")
+  localTenantId     String   @map("local_tenant_id")
+  canonicalTenantId String   @map("canonical_tenant_id")
+  environment       String
+  occurredAt        DateTime @map("occurred_at") @db.Timestamptz(3)
+  receivedAt        DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@id([sourceId, eventId])
+  @@index([canonicalTenantId, occurredAt])
+  @@map("login_metric_events")
+}
+
+model LoginMetricNonce {
+  sourceId  String   @map("source_id")
+  nonce     String
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@id([sourceId, nonce])
+  @@index([expiresAt])
+  @@map("login_metric_nonces")
+}
+
+model LoginMetricSourceState {
+  sourceId      String   @id @map("source_id")
+  environment   String
+  lastContactAt DateTime @map("last_contact_at") @db.Timestamptz(3)
+  observedAt    DateTime @map("observed_at") @db.Timestamptz(3)
+  pending       Int
+
+  @@map("login_metric_source_states")
+}
+
+model TaskDefinition {
+  id                    String           @id
+  tenantId              String
+  title                 String
+  description           String
+  type                  String
+  assignedMembershipId  String?
+  createdByMembershipId String?
+  priority              String
+  status                String
+  payload               Json
+  nextDueAt             DateTime?
+  version               Int              @default(1)
+  legacyOrigin          String?
+  archivedAt            DateTime?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+  occurrences           TaskOccurrence[]
+  history               TaskHistory[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status, nextDueAt])
+  @@map("task_definitions")
+}
+
+model TaskOccurrence {
+  id          String         @id
+  tenantId    String
+  taskId      String
+  dueAt       DateTime
+  status      String         @default("pending")
+  lastError   String?
+  snapshot    Json
+  completedAt DateTime?
+  createdAt   DateTime       @default(now())
+  task        TaskDefinition @relation(fields: [tenantId, taskId], references: [tenantId, id], onDelete: Restrict)
+  deliveries  TaskDelivery[]
+
+  @@unique([tenantId, taskId, id])
+  @@unique([taskId, dueAt])
+  @@unique([tenantId, id])
+  @@index([tenantId, dueAt, status])
+  @@map("task_occurrences")
+}
+
+model TaskDelivery {
+  id             String         @id
+  tenantId       String
+  occurrenceId   String
+  channel        String
+  destination    String
+  status         String         @default("pending")
+  payload        Json
+  availableAt    DateTime
+  attempts       Int            @default(0)
+  claimedAt      DateTime?
+  messageId      String?
+  notificationId String?
+  lastError      String?
+  sentAt         DateTime?
+  dismissedAt    DateTime?
+  createdAt      DateTime       @default(now())
+  occurrence     TaskOccurrence @relation(fields: [tenantId, occurrenceId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([occurrenceId, channel, destination])
+  @@index([tenantId, status, availableAt])
+  @@map("task_deliveries")
+}
+
+model TaskSmtpAccount {
+  id             String    @id
+  tenantId       String
+  host           String
+  port           Int
+  secure         Boolean
+  email          String
+  fromName       String
+  credential     Json
+  active         Boolean   @default(true)
+  lastVerifiedAt DateTime?
+  archivedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([tenantId, id])
+  @@index([tenantId, archivedAt])
+  @@map("task_smtp_accounts")
+}
+
+model TaskSettings {
+  tenantId  String   @id
+  payload   Json
+  updatedAt DateTime @updatedAt
+
+  @@map("task_settings")
+}
+
+model TaskHistory {
+  id           String         @id
+  tenantId     String
+  taskId       String
+  occurrenceId String?
+  action       String
+  membershipId String?
+  payload      Json
+  createdAt    DateTime       @default(now())
+  task         TaskDefinition @relation(fields: [tenantId, taskId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, taskId, createdAt])
+  @@map("task_history")
+}
+
+model PlanVersion {
+  id            String               @id @default(uuid())
+  planId        String
+  number        Int
+  snapshot      Json
+  actorUserId   String?
+  createdAt     DateTime             @default(now())
+  plan          Plan                 @relation(fields: [planId], references: [id], onDelete: Restrict)
+  subscriptions TenantSubscription[]
+
+  @@unique([planId, number])
+  @@map("plan_versions")
+}
+
+model SubscriptionRevision {
+  id             String             @id @default(uuid())
+  subscriptionId String
+  number         Int
+  snapshot       Json
+  actorUserId    String?
+  reason         String
+  createdAt      DateTime           @default(now())
+  subscription   TenantSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+
+  @@unique([subscriptionId, number])
+  @@map("subscription_revisions")
+}
+
+
+model ProductConnectionAccess {
+  tenantId        String
+  productId       String
+  connectionId    String
+  active          Boolean             @default(true)
+  createdByUserId String
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product         CatalogProduct      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  connection      MessagingConnection @relation(fields: [tenantId, connectionId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, productId, connectionId])
+  @@index([tenantId, productId, active])
+  @@map("product_connection_access")
+}
+
+model ProductMembershipAccess {
+  tenantId        String
+  productId       String
+  membershipId    String
+  active          Boolean          @default(true)
+  createdByUserId String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  product         CatalogProduct   @relation(fields: [productId], references: [id], onDelete: Restrict)
+  membership      TenantMembership @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, productId, membershipId])
+  @@index([tenantId, productId, active])
+  @@map("product_membership_access")
+}
+
+// Operational commerce belongs to the selling tenant; never provisions tenants.
+model CommercialProduct {
+  id            String    @id @default(uuid())
+  ownerTenantId String
+  code          String
+  name          String
+  description   String
+  icon          String    @default("Package")
+  status        String    @default("ACTIVE")
+  items         Json
+  revision      Int       @default(1)
+  archivedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  owner         Tenant    @relation(fields: [ownerTenantId], references: [id], onDelete: Restrict)
+
+  @@unique([ownerTenantId, id])
+  @@unique([ownerTenantId, code])
+  @@index([ownerTenantId, archivedAt, name])
+  @@map("commercial_products")
+}
+
+model CommercialPlan {
+  id            String                  @id @default(uuid())
+  ownerTenantId String
+  code          String
+  name          String
+  status        String                  @default("ACTIVE")
+  currency      String                  @default("BRL")
+  priceCents    Int
+  composition   Json
+  revision      Int                     @default(1)
+  version       Int                     @default(1)
+  archivedAt    DateTime?
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+  owner         Tenant                  @relation(fields: [ownerTenantId], references: [id], onDelete: Restrict)
+  versions      CommercialPlanVersion[]
+  contracts     CommercialContract[]
+
+  @@unique([ownerTenantId, id])
+  @@unique([ownerTenantId, code])
+  @@index([ownerTenantId, archivedAt, name])
+  @@map("commercial_plans")
+}
+
+model CommercialPlanVersion {
+  id            String               @id @default(uuid())
+  ownerTenantId String
+  planId        String
+  number        Int
+  snapshot      Json
+  actorUserId   String
+  createdAt     DateTime             @default(now())
+  plan          CommercialPlan       @relation(fields: [ownerTenantId, planId], references: [ownerTenantId, id], onDelete: Restrict)
+  contracts     CommercialContract[]
+
+  @@unique([ownerTenantId, planId, id])
+  @@unique([ownerTenantId, planId, number])
+  @@map("commercial_plan_versions")
+}
+
+model CommercialContract {
+  id                  String                      @id @default(uuid())
+  ownerTenantId       String
+  customerId          String
+  planId              String
+  planVersionId       String
+  code                String
+  status              String                      @default("ACTIVE")
+  currency            String                      @default("BRL")
+  amountCents         Int
+  discountCents       Int                         @default(0)
+  startsAt            DateTime
+  endsAt              DateTime?
+  cancelledAt         DateTime?
+  compositionSnapshot Json
+  commercialSnapshot  Json
+  revision            Int                         @default(1)
+  createdAt           DateTime                    @default(now())
+  updatedAt           DateTime                    @updatedAt
+  customer            Customer                    @relation(fields: [ownerTenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  plan                CommercialPlan              @relation(fields: [ownerTenantId, planId], references: [ownerTenantId, id], onDelete: Restrict)
+  planVersion         CommercialPlanVersion       @relation(fields: [ownerTenantId, planId, planVersionId], references: [ownerTenantId, planId, id], onDelete: Restrict)
+  history             CommercialContractHistory[]
+  invoices            CommercialInvoice[]
+
+  @@unique([ownerTenantId, id])
+  @@unique([ownerTenantId, code])
+  @@index([ownerTenantId, customerId, status])
+  @@map("commercial_contracts")
+}
+
+model CommercialContractHistory {
+  invoices      CommercialInvoice[]
+  id            String              @id @default(uuid())
+  ownerTenantId String
+  contractId    String
+  number        Int
+  action        String
+  reason        String
+  snapshot      Json
+  actorUserId   String
+  createdAt     DateTime            @default(now())
+  contract      CommercialContract  @relation(fields: [ownerTenantId, contractId], references: [ownerTenantId, id], onDelete: Restrict)
+
+  @@unique([ownerTenantId, contractId, number])
+  @@map("commercial_contract_history")
+}
+
+model CommercialInvoice {
+  contractRevision   Int
+  commercialSnapshot Json
+  contractVersion    CommercialContractHistory  @relation(fields: [ownerTenantId, contractId, contractRevision], references: [ownerTenantId, contractId, number], onDelete: Restrict)
+  id                 String                     @id @default(uuid())
+  ownerTenantId      String
+  contractId         String
+  number             String
+  status             String                     @default("OPEN")
+  currency           String                     @default("BRL")
+  totalCents         Int
+  paidCents          Int                        @default(0)
+  dueAt              DateTime
+  referenceAt        DateTime
+  revision           Int                        @default(1)
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  contract           CommercialContract         @relation(fields: [ownerTenantId, contractId], references: [ownerTenantId, id], onDelete: Restrict)
+  history            CommercialInvoiceHistory[]
+
+  @@unique([ownerTenantId, id])
+  @@unique([ownerTenantId, number])
+  @@index([ownerTenantId, status, dueAt])
+  @@map("commercial_invoices")
+}
+
+model CommercialInvoiceHistory {
+  id            String            @id @default(uuid())
+  ownerTenantId String
+  invoiceId     String
+  number        Int
+  action        String
+  reason        String
+  snapshot      Json
+  actorUserId   String
+  createdAt     DateTime          @default(now())
+  invoice       CommercialInvoice @relation(fields: [ownerTenantId, invoiceId], references: [ownerTenantId, id], onDelete: Restrict)
+
+  @@unique([ownerTenantId, invoiceId, number])
+  @@map("commercial_invoice_history")
+}
+
+model CommercialInvoiceCounter {
+  ownerTenantId String
+  year          Int
+  lastNumber    Int
+  owner         Tenant @relation(fields: [ownerTenantId], references: [id], onDelete: Restrict)
+
+  @@id([ownerTenantId, year])
+  @@map("commercial_invoice_counters")
+}
+
+model CommercialOperation {
+  id            String   @id @default(uuid())
+  ownerTenantId String
+  operation     String
+  key           String
+  fingerprint   String
+  entityId      String
+  createdAt     DateTime @default(now())
+
+  @@unique([ownerTenantId, operation, key])
+  @@map("commercial_operations")
+}
+
+model CommercialAudit {
+  id            String   @id @default(uuid())
+  ownerTenantId String
+  actorUserId   String
+  action        String
+  entityId      String
+  previous      Json?
+  next          Json
+  reason        String
+  createdAt     DateTime @default(now())
+
+  @@index([ownerTenantId, entityId, createdAt])
+  @@map("commercial_audit_logs")
+}
+
+// Additive operational control. Expiration never authorizes an automatic takeover.
+model ProcessorOwnership {
+  lane               String    @id
+  ownerId            String
+  epoch              BigInt
+  sqlRole            String
+  compatibleVersions String[]
+  state              String    @default("READY")
+  holderId           String?
+  runningVersion     String?
+  leaseUntil         DateTime?
+  heartbeatAt        DateTime?
+  updatedAt          DateTime  @default(now())
+
+  @@map("processor_ownership")
+}
+
+model ProcessorEventDelivery {
+  id              String    @id
+  tenantId        String
+  eventId         String
+  subscriber      String
+  aggregateKey    String
+  sequence        BigInt
+  version         Int
+  checksum        String
+  status          String    @default("PENDING")
+  attempts        Int       @default(0)
+  availableAt     DateTime  @default(now())
+  processingToken String?
+  processingUntil DateTime?
+  lastErrorCode   String?
+  acknowledgedAt  DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now())
+
+  @@unique([tenantId, subscriber, eventId])
+  @@index([subscriber, status, availableAt], map: "processor_event_delivery_poll")
+  @@index([tenantId, subscriber, aggregateKey, sequence], map: "processor_event_delivery_order")
+  @@map("processor_event_deliveries")
+}
+
+model ProcessorInboxReceipt {
+  tenantId   String
+  subscriber String
+  eventId    String
+  checksum   String
+  appliedAt  DateTime @default(now())
+
+  @@id([tenantId, subscriber, eventId])
+  @@map("processor_inbox_receipts")
+}
+
+model ProcessorAggregateCursor {
+  tenantId     String
+  subscriber   String
+  aggregateKey String
+  sequence     BigInt @default(0)
+
+  @@id([tenantId, subscriber, aggregateKey])
+  @@map("processor_aggregate_cursors")
+}
+
+model ProcessorOwnershipTransition {
+  id            String   @id
+  lane          String
+  epoch         BigInt
+  operatorRole  String
+  receiptSha256 String
+  retiredRoles  String[]
+  before        Json
+  after         Json
+  createdAt     DateTime @default(now())
+
+  @@unique([lane, epoch])
+  @@map("processor_ownership_transitions")
+}
+
+model ReleaseExecutionGuard {
+  executorRole String?
+  id           String    @id
+  holderId     String?
+  state        String    @default("READY")
+  startedAt    DateTime?
+  finishedAt   DateTime?
+
+  @@map("release_execution_guard")
+}
+
+model ProcessorSubscriberCheckpoint {
+  subscriber      String    @id
+  state           String
+  receiptSha256   String
+  sourceCount     BigInt
+  cursorCreatedAt DateTime?
+  cursorId        String?
+  completedAt     DateTime?
+
+  @@map("processor_subscriber_checkpoints")
+}
+
+model TicketDashboardConfiguration {
+  tenantId      String   @id
+  revision      Int      @default(1)
+  configuration Json
+  updatedAt     DateTime @updatedAt
+  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  components Json?
+  @@map("ticket_dashboard_configurations")
+
+}
+
+model TenantChatFilterConfiguration {
+  tenantId String @id
+  revision Int @default(1)
+  configuration Json?
+  updatedAt DateTime @updatedAt
+  tenant Tenant @relation(fields: [tenantId],references: [id],onDelete: Cascade)
+
+  @@map("tenant_chat_filter_configurations")
+}
+
+// Control ledger. Subscription invoices remain their own immutable commercial origin.
+model FinancialCatalog {
+  categories FinancialEntry[] @relation("FinancialCategory")
+  costCenters FinancialEntry[] @relation("FinancialCostCenter")
+  paymentMethods FinancialEntry[] @relation("FinancialPaymentMethod")
+  id String @id @default(uuid())
+  ownerTenantId String
+  kind String
+  name String
+  icon String @default("Receipt")
+  nature String?
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  @@unique([ownerTenantId, id])
+  @@unique([ownerTenantId, kind, name])
+  @@index([ownerTenantId, kind])
+  @@map("financial_catalogs")
+}
+
+model FinancialEntry {
+  id String @id @default(uuid())
+  ownerTenantId String
+  requestId String
+  requestFingerprint String
+  number String @unique
+  documentNumber String?
+  nature String
+  customerId String
+  customerNameSnapshot String
+  categoryId String
+  categorySnapshot String
+  costCenterId String
+  costCenterSnapshot String
+  paymentMethodId String
+  paymentMethodSnapshot String
+  subscriptionId String?
+  currency String @default("BRL")
+  issuedAt DateTime
+  dueAt DateTime
+  competence String
+  recurring Boolean @default(false)
+  subtotalCents Int
+  discountCents Int @default(0)
+  interestCents Int @default(0)
+  fineCents Int @default(0)
+  totalCents Int
+  status String @default("OPEN")
+  notes String?
+  revision Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  customer Customer @relation(fields: [ownerTenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  category FinancialCatalog @relation("FinancialCategory", fields: [ownerTenantId, categoryId], references: [ownerTenantId, id], onDelete: Restrict)
+  costCenter FinancialCatalog @relation("FinancialCostCenter", fields: [ownerTenantId, costCenterId], references: [ownerTenantId, id], onDelete: Restrict)
+  paymentMethod FinancialCatalog @relation("FinancialPaymentMethod", fields: [ownerTenantId, paymentMethodId], references: [ownerTenantId, id], onDelete: Restrict)
+  subscription TenantSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  history FinancialEntryHistory[]
+  attachments FinancialAttachment[]
+  @@unique([ownerTenantId, requestId])
+  @@unique([ownerTenantId, id])
+  @@index([ownerTenantId, issuedAt])
+  @@map("financial_entries")
+}
+
+model FinancialEntryHistory {
+  id String @id @default(uuid())
+  ownerTenantId String
+  entryId String
+  actorUserId String
+  action String
+  snapshot Json
+  createdAt DateTime @default(now())
+  entry FinancialEntry @relation(fields: [ownerTenantId, entryId], references: [ownerTenantId, id], onDelete: Cascade)
+  @@index([ownerTenantId, entryId, createdAt])
+  @@map("financial_entry_history")
+}
+
+model FinancialAttachment {
+  id String @id @default(uuid())
+  ownerTenantId String
+  entryId String
+  originalName String
+  mimeType String
+  sizeBytes Int
+  checksum String
+  content Bytes
+  createdAt DateTime @default(now())
+  entry FinancialEntry @relation(fields: [ownerTenantId, entryId], references: [ownerTenantId, id], onDelete: Cascade)
+  @@unique([ownerTenantId, entryId, checksum, originalName])
+  @@index([ownerTenantId, entryId])
+  @@map("financial_attachments")
+}
+
+model InvoiceFinancialAttachment {
+  id String @id @default(uuid())
+  ownerTenantId String
+  invoiceId String
+  originalName String
+  mimeType String
+  sizeBytes Int
+  checksum String
+  content Bytes
+  createdAt DateTime @default(now())
+  @@unique([ownerTenantId, invoiceId, checksum, originalName])
+  @@index([ownerTenantId, invoiceId])
+  @@map("invoice_financial_attachments")
+}
+model InvoiceFinancialHistory {
+  id String @id @default(uuid())
+  ownerTenantId String
+  invoiceId String
+  actorUserId String
+  action String
+  snapshot Json
+  createdAt DateTime @default(now())
+  @@index([ownerTenantId, invoiceId, createdAt])
+  @@map("invoice_financial_history")
+}
+
+// Read-only registration identities; counters have separate service ownership.
+model CustomerRegistrationSequence {
+  scope String @id
+  currentNumber Int
+
+  @@map("customer_registration_sequences")
+}
+
+model ProductRegistrationSequence {
+  scope String @id
+  currentNumber Int
+
+  @@map("product_registration_sequences")
+}
+
+
+// Configuration and snapshots belong to one operational tenant, never to a shared Role.
+model DepartmentRoutingPolicy {
+  tenantId String
+  departmentId String
+  mode String @default("free")
+  onlineOnly Boolean @default(false)
+  cursorMembershipId String?
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  department Department @relation(fields:[tenantId,departmentId],references:[tenantId,id],onDelete:Cascade)
+  cursor TenantMembership? @relation("DepartmentRoutingCursor",fields:[tenantId,cursorMembershipId],references:[tenantId,id],onDelete:Restrict)
+  participants DepartmentRoutingParticipant[]
+  @@id([tenantId,departmentId])
+  @@map("department_routing_policies")
+}
+model DepartmentRoutingParticipant {
+  tenantId String
+  departmentId String
+  membershipId String
+  position Int
+  policy DepartmentRoutingPolicy @relation(fields:[tenantId,departmentId],references:[tenantId,departmentId],onDelete:Cascade)
+  membership TenantMembership @relation(fields:[tenantId,membershipId],references:[tenantId,id],onDelete:Restrict)
+  @@id([tenantId,departmentId,membershipId])
+  @@unique([tenantId,departmentId,position])
+  @@map("department_routing_participants")
+}
+model ContactRoutingPreference {
+  tenantId String
+  contactId String
+  preferredMembershipId String?
+  allowVacationSubstitution Boolean @default(false)
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  contact Contact @relation(fields:[tenantId,contactId],references:[tenantId,id],onDelete:Cascade)
+  preferred TenantMembership? @relation("ContactRoutingPreferred",fields:[tenantId,preferredMembershipId],references:[tenantId,id],onDelete:Restrict)
+  @@id([tenantId,contactId])
+  @@index([tenantId,preferredMembershipId])
+  @@map("contact_routing_preferences")
+}
+model MembershipVacationPlan {
+  tenantId String
+  membershipId String
+  enabled Boolean @default(false)
+  startsAt DateTime @db.Timestamptz(3)
+  endsAt DateTime @db.Timestamptz(3)
+  substituteMembershipId String?
+  redirectNewConversations Boolean @default(true)
+  preservePreferredSignature Boolean @default(true)
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  membership TenantMembership @relation("VacationPlanOwner",fields:[tenantId,membershipId],references:[tenantId,id],onDelete:Restrict)
+  substitute TenantMembership? @relation("VacationPlanSubstitute",fields:[tenantId,substituteMembershipId],references:[tenantId,id],onDelete:Restrict)
+  @@id([tenantId,membershipId])
+  @@index([tenantId,substituteMembershipId])
+  @@map("membership_vacation_plans")
+}
+model ConversationRoutingState {
+  tenantId String
+  conversationId String
+  preferredMembershipId String?
+  substituteMembershipId String?
+  reason String
+  preservePreferredSignature Boolean @default(false)
+  coverageStartedAt DateTime? @db.Timestamptz(3)
+  coverageEndsAt DateTime? @db.Timestamptz(3)
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  conversation Conversation @relation(fields:[tenantId,conversationId],references:[tenantId,id],onDelete:Cascade)
+  preferred TenantMembership? @relation("ConversationRoutingPreferred",fields:[tenantId,preferredMembershipId],references:[tenantId,id],onDelete:Restrict)
+  substitute TenantMembership? @relation("ConversationRoutingSubstitute",fields:[tenantId,substituteMembershipId],references:[tenantId,id],onDelete:Restrict)
+  @@id([tenantId,conversationId])
+  @@index([tenantId,preferredMembershipId])
+  @@index([tenantId,substituteMembershipId])
+  @@map("conversation_routing_states")
+}
+
+model ConversationRoutingHistory {
+  id String @id @default(uuid())
+  tenantId String
+  actorMembershipId String?
+  source String @default("user")
+  targetType String
+  targetId String
+  action String
+  before Json?
+  after Json?
+  reason String?
+  createdAt DateTime @default(now())
+  actor TenantMembership? @relation(fields:[tenantId,actorMembershipId],references:[tenantId,id],onDelete:Restrict)
+  @@index([tenantId,targetType,targetId,createdAt])
+  @@map("conversation_routing_history")
 }

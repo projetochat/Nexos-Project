@@ -1,3 +1,5 @@
+import { isRegisteredRootTenant } from "../auth/root-tenant-registry";
+import { CENTRAL_ACCESS, isCentralPermission } from "../auth/central-permissions";
 import { chatModulePermissionAllowed } from "../auth/module-permissions";
 import { RealtimeService } from "../realtime/realtime.service";
 import {
@@ -46,8 +48,13 @@ export class RolesController {
 
   @Get("permissions")
   @RequirePermissions("roles.read")
-  listPermissions() {
-    return PERMISSIONS.map((id) => ({ id }));
+  async listPermissions(@CurrentUser() current: AuthenticatedUser) {
+    const root =
+      !current.portalAccessId &&
+      !current.impersonationSessionId &&
+      !current.parentSessionId &&
+      (await isRegisteredRootTenant(this.prisma, current.tenantId));
+    return PERMISSIONS.filter((id) => root || !isCentralPermission(id)).map((id) => ({ id }));
   }
 
   @Get("roles")
@@ -146,6 +153,7 @@ export class RolesController {
   async create(@Body() dto: CreateRoleDto, @CurrentUser() current: AuthenticatedUser) {
     const permissionIds = normalizePermissionIds(dto.permissionIds);
     this.assertPermissions(permissionIds);
+    await this.assertCentralPermissionScope(permissionIds, current);
     this.assertPermissionDependencies(permissionIds);
     this.assertCanGrantPermissions(permissionIds, current);
     await this.assertMetadataScope(dto.metadata, current);
@@ -218,6 +226,7 @@ export class RolesController {
     }
     if (permissionIds) {
       this.assertPermissions(permissionIds);
+      await this.assertCentralPermissionScope(permissionIds, current);
       this.assertPermissionDependencies(permissionIds);
     }
     if (permissionIds) {
@@ -228,6 +237,12 @@ export class RolesController {
       );
     }
     await this.assertMetadataScope(dto.metadata, current, existing.metadata);
+    if (dto.active !== undefined && dto.active !== existing.active) {
+      this.assertCanGrantPermissions(
+        existing.permissions.map((p) => p.permissionId).filter(isCentralPermission),
+        current,
+      );
+    }
     const authorizationChanged =
       permissionIds !== undefined ||
       dto.metadata !== undefined ||
@@ -236,6 +251,25 @@ export class RolesController {
       await tx.$queryRaw(
         Prisma.sql`SELECT id FROM "tenants" WHERE id = ${current.tenantId} FOR UPDATE`,
       );
+      if (await isRegisteredRootTenant(tx, current.tenantId)) {
+        const latest = await tx.role.findFirst({
+          where: { id, tenantId: current.tenantId },
+          include: { permissions: { select: { permissionId: true } } },
+        });
+        if (!latest) throw new NotFoundException("Role não encontrada.");
+        if (permissionIds)
+          this.assertCanGrantPermissions(
+            permissionIds,
+            current,
+            latest.permissions.map((p) => p.permissionId),
+          );
+        if (dto.active !== undefined && dto.active !== latest.active)
+          this.assertCanGrantPermissions(
+            latest.permissions.map((p) => p.permissionId).filter(isCentralPermission),
+            current,
+          );
+      }
+
       if (permissionIds) {
         await this.assertEnabledModulePermissions(
           permissionIds,
@@ -405,7 +439,7 @@ export class RolesController {
         where: { tenantId, roleId: id },
         orderBy: { createdAt: "asc" },
         take: 11,
-        select: { id: true, presentationName: true, user: { select: { name: true, email: true } } },
+        select: { id: true, presentationName: true, user: { select: { email: true } } },
       }),
       db.userInvitation.findMany({
         where: { tenantId, roleId: id },
@@ -445,7 +479,7 @@ export class RolesController {
             : "Nenhum atendente será afetado.",
           items: memberships.slice(0, 10).map((item) => ({
             id: item.id,
-            label: item.presentationName || item.user.name || item.user.email,
+            label: item.presentationName || item.user.email,
             description: item.user.email,
           })),
           hasMore: memberCount > 10,
@@ -474,6 +508,19 @@ export class RolesController {
     return role;
   }
 
+  private async assertCentralPermissionScope(permissionIds: string[], current: AuthenticatedUser) {
+    if (!permissionIds.some(isCentralPermission)) return;
+    if (
+      current.portalAccessId ||
+      current.impersonationSessionId ||
+      current.parentSessionId ||
+      !(await isRegisteredRootTenant(this.prisma, current.tenantId))
+    )
+      throw new ForbiddenException("Central é exclusiva da raiz Trixus.");
+    if (!permissionIds.includes(CENTRAL_ACCESS))
+      throw new BadRequestException("Ative o acesso à Central antes de liberar suas ações.");
+  }
+
   private assertPermissions(permissionIds: string[]) {
     const invalid = permissionIds.find((permissionId) => !isPermissionKey(permissionId));
     if (invalid) throw new BadRequestException(`Permission invalida: ${invalid}`);
@@ -484,6 +531,18 @@ export class RolesController {
     current: AuthenticatedUser,
     existingPermissionIds: string[] = [],
   ) {
+    const changedCentral = [
+      ...permissionIds.filter((id) => !existingPermissionIds.includes(id)),
+      ...existingPermissionIds.filter((id) => !permissionIds.includes(id)),
+    ].filter(isCentralPermission);
+    if (
+      changedCentral.some(
+        (id) => !(current.permissions as readonly string[] | undefined)?.includes(id),
+      )
+    )
+      throw new ForbiddenException(
+        "Você não pode alterar uma permissão da Central que não possui.",
+      );
     if (current.roleKey === "tenant_admin") return;
     const granted = new Set<string>(
       normalizePermissionIds(current.assignedPermissionIds ?? current.permissions ?? []),
@@ -789,7 +848,7 @@ export class RolesController {
     }
     const disabledModule = (
       [
-        ["campaigns", features.campaigns, "Campanhas"],
+        ["campaigns", features.chat, "Campanhas do Chat"],
         ["tickets", features.tickets, "Chamados"],
       ] as const
     ).find(
@@ -885,6 +944,7 @@ const PERMISSION_DEPENDENCIES: Record<string, readonly string[]> = {
     "chat.agent_name.show",
     "chat.conversations.view_all_active",
     "chat.bulk_actions.execute",
+    "conversations.export",
   ],
   "leads.read": [],
   "connections.read": ["connections.create", "connections.update", "connections.delete"],

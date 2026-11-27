@@ -1,3 +1,4 @@
+import { resolve as resolveTestPath } from "node:path";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
@@ -27,9 +28,9 @@ describe("independent leads.read permission", () => {
 
   it("uses an idempotent migration that copies the former conversations.read grants", () => {
     const sql = readFileSync(
-      new URL(
+      resolveTestPath(
+        __dirname,
         "../../prisma/migrations/20261021120000_independent_leads_read_permission/migration.sql",
-        import.meta.url,
       ),
       "utf8",
     );

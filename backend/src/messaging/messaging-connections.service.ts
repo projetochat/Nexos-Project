@@ -1,9 +1,22 @@
+import {
+  detachCampaignMessages,
+  deleteConnectionCampaignRecipients,
+  deleteConnectionCampaigns,
+} from "../campaigns/contact-reference.participant";
+import { detachTicketReferencesForMessagingRemoval } from "../tickets/contact-reference.participant";
+import {
+  deleteConnectionNotifications,
+  deleteConnectionSchedules,
+} from "../tasks/connection-reference.participant";
+import { removeConnectionFromRoleMetadata } from "../auth/provisioning/connection-reference.participant";
+import { removeConnectionFromContacts } from "../directory/connection-reference.participant";
 import { validateServiceHours } from "./dto/service-hours.dto";
 import { connectionReference } from "./connection-reference";
 import { connectionIdAccess } from "../auth/connection-access";
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   Logger,
@@ -13,6 +26,7 @@ import {
 } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import {
+  AiExecutionStatus,
   CampaignRecipientStatus,
   CampaignStatus,
   MessagingHistoryImportKind,
@@ -40,7 +54,7 @@ import {
 import { CreateEvolutionConnectionDto } from "./dto/create-evolution-connection.dto";
 import { UpdateMessagingConnectionDto } from "./dto/update-messaging-connection.dto";
 import { MessagingErrorCode, MessagingProviderError } from "./messaging.contracts";
-import { MessagingHistoryImportService } from "./messaging-history-import.service";
+import { MessagingHistoryImportProducer } from "./messaging-history-import.producer";
 import {
   MessagingMediaStorageService,
   resolveMessageType,
@@ -51,8 +65,8 @@ export const CONNECTION_OWNER_MISMATCH = "OWNER_PHONE_MISMATCH";
 import type { QuickReplyAttachmentDto } from "../quick-replies/dto/quick-reply-message.dto";
 import {
   MESSAGING_MEDIA_CLEANUP_REQUESTED,
-  MessagingMediaCleanupService,
-} from "./messaging-media-cleanup.service";
+  MessagingMediaCleanupProcessor,
+} from "./messaging-media-cleanup.processor";
 
 const IDEMPOTENT_EVOLUTION_TRANSACTION_OPTIONS = {
   maxWait: 10_000,
@@ -83,8 +97,8 @@ export class MessagingConnectionsService {
     private readonly entitlements?: PlanEntitlementService,
     @Optional() @Inject(RealtimePublisher) private readonly realtime?: RealtimePublisher,
     @Optional()
-    @Inject(MessagingHistoryImportService)
-    private readonly historyImport?: MessagingHistoryImportService,
+    @Inject(MessagingHistoryImportProducer)
+    private readonly historyImport?: MessagingHistoryImportProducer,
     @Optional()
     @Inject(EvolutionQrCodeStore)
     private readonly qrCodes?: EvolutionQrCodeStore,
@@ -92,8 +106,8 @@ export class MessagingConnectionsService {
     @Inject(MessagingMediaStorageService)
     private readonly mediaStorage?: MessagingMediaStorageService,
     @Optional()
-    @Inject(MessagingMediaCleanupService)
-    private readonly mediaCleanup?: MessagingMediaCleanupService,
+    @Inject(MessagingMediaCleanupProcessor)
+    private readonly mediaCleanup?: MessagingMediaCleanupProcessor,
     @Optional()
     @Inject(TransactionalEmailService)
     private readonly email?: TransactionalEmailService,
@@ -103,7 +117,7 @@ export class MessagingConnectionsService {
     const connections = await this.prisma.messagingConnection.findMany({
       where: {
         tenantId: current.tenantId,
-        providerType: MessagingProviderType.EVOLUTION,
+        providerType: {in:[MessagingProviderType.EVOLUTION,MessagingProviderType.META_CLOUD]},
         archivedAt: null,
       },
       orderBy: [{ providerType: "asc" }, { createdAt: "asc" }],
@@ -111,13 +125,13 @@ export class MessagingConnectionsService {
     return connections.map((connection) => this.serialize(connection));
   }
 
-  async listChatScope(current: AuthenticatedUser) {
+  async listChatScope(current: AuthenticatedUser, historical = false) {
     const connections = await this.prisma.messagingConnection.findMany({
       where: {
         tenantId: current.tenantId,
         ...connectionIdAccess(current),
-        providerType: MessagingProviderType.EVOLUTION,
-        archivedAt: null,
+        providerType: {in:[MessagingProviderType.EVOLUTION,MessagingProviderType.META_CLOUD]},
+        ...(historical ? {} : {archivedAt: null}),
       },
       orderBy: [{ providerType: "asc" }, { createdAt: "asc" }],
     });
@@ -1106,6 +1120,7 @@ export class MessagingConnectionsService {
         connection.tenantId,
         connection.id,
         connection.externalReference,
+        current.membershipId,
         legacyRemoved,
       ),
     );
@@ -1157,6 +1172,11 @@ export class MessagingConnectionsService {
     connectionId: string,
   ) {
     const state = await this.loadConnectionPurgeState(db, tenantId, connectionId);
+    if (state.activeAiExecutionCount > 0) {
+      throw new ConflictException(
+        "Existem análises de IA em processamento. Aguarde a conclusão antes de excluir a instância.",
+      );
+    }
     if (
       state.activeCampaignCount > 0 ||
       state.activeRecipientCount > 0 ||
@@ -1223,6 +1243,14 @@ export class MessagingConnectionsService {
         where: { tenantId, connectionId, status: MessagingHistoryImportStatus.RUNNING },
       }),
     ]);
+    const conversationIds = conversations.map((item) => item.id);
+    const aiExecutions = conversationIds.length
+      ? await db.aiExecution.findMany({
+          where: { tenantId, conversationId: { in: conversationIds } },
+          orderBy: { id: "asc" },
+          select: { id: true, conversationId: true, status: true },
+        })
+      : [];
     const conversationMessages = conversations.flatMap((item) => item.messages);
     const messages = [
       ...new Map(
@@ -1238,6 +1266,7 @@ export class MessagingConnectionsService {
       ...campaigns.map((item) => item.id),
       ...recipientIds,
       ...schedules.map((item) => item.id),
+      ...aiExecutions.map((item) => item.id),
     ];
     const processingOutboxCount = aggregateIds.length
       ? await db.outboxEvent.count({
@@ -1249,8 +1278,12 @@ export class MessagingConnectionsService {
         })
       : 0;
     return {
-      conversationIds: conversations.map((item) => item.id),
+      conversationIds,
       messageIds: messages.map((item) => item.id),
+      aiExecutionIds: aiExecutions.map((item) => item.id),
+      activeAiExecutionCount: aiExecutions.filter(
+        (item) => item.status === AiExecutionStatus.PENDING,
+      ).length,
       campaignIds: campaigns.map((item) => item.id),
       recipientIds,
       scheduleIds: schedules.map((item) => item.id),
@@ -1297,20 +1330,29 @@ export class MessagingConnectionsService {
     tenantId: string,
     connectionId: string,
     externalReference: string | null,
+    actorMembershipId: string,
     legacyRemoved: boolean,
   ) {
     const state = await this.assertConnectionPurgeAvailable(tx, tenantId, connectionId);
     if (state.messageIds.length) {
-      await tx.campaignRecipient.updateMany({
-        where: { tenantId, messageId: { in: state.messageIds } },
-        data: { messageId: null },
-      });
+      await detachCampaignMessages(tx, tenantId, state.messageIds);
     }
-    if (state.conversationIds.length) {
-      await tx.ticket.updateMany({
-        where: { tenantId, conversationId: { in: state.conversationIds } },
-        data: { conversationId: null },
+    await detachTicketReferencesForMessagingRemoval(tx, {
+      tenantId,
+      conversationIds: state.conversationIds,
+      aiExecutionIds: state.aiExecutionIds,
+      actorMembershipId,
+      connectionId,
+    });
+    if (state.aiExecutionIds.length) {
+      const deletedAiExecutions = await tx.aiExecution.deleteMany({
+        where: { tenantId, id: { in: state.aiExecutionIds } },
       });
+      if (deletedAiExecutions.count !== state.aiExecutionIds.length) {
+        throw new ConflictException(
+          "As análises de IA mudaram durante a exclusão. Atualize a tela e tente novamente.",
+        );
+      }
     }
     if (state.aggregateIds.length) {
       await tx.outboxEvent.deleteMany({
@@ -1337,22 +1379,18 @@ export class MessagingConnectionsService {
     });
     const deletedMessages = await tx.message.deleteMany({ where: { tenantId, connectionId } });
     const deletedRecipients = state.campaignIds.length
-      ? await tx.campaignRecipient.deleteMany({
-          where: { tenantId, campaignId: { in: state.campaignIds } },
-        })
+      ? await deleteConnectionCampaignRecipients(tx, tenantId, state.campaignIds)
       : { count: 0 };
-    const deletedCampaigns = await tx.campaign.deleteMany({ where: { tenantId, connectionId } });
-    const deletedNotifications = await tx.notification.deleteMany({
-      where: { tenantId, connectionId },
-    });
-    const deletedSchedules = await tx.schedule.deleteMany({ where: { tenantId, connectionId } });
-    const unlinkedContacts = await this.removeConnectionFromContacts(
+    const deletedCampaigns = await deleteConnectionCampaigns(tx, tenantId, connectionId);
+    const deletedNotifications = await deleteConnectionNotifications(tx, tenantId, connectionId);
+    const deletedSchedules = await deleteConnectionSchedules(tx, tenantId, connectionId);
+    const unlinkedContacts = await removeConnectionFromContacts(
       tx,
       tenantId,
       connectionId,
       externalReference,
     );
-    await this.removeConnectionFromRoleMetadata(tx, tenantId, connectionId);
+    await removeConnectionFromRoleMetadata(tx, tenantId, connectionId);
     const deletedConnection = await tx.messagingConnection.deleteMany({
       where: {
         tenantId,
@@ -1373,6 +1411,7 @@ export class MessagingConnectionsService {
       counts: {
         deletedConversationCount: deletedConversations.count,
         deletedMessageCount: state.messageIds.length + deletedMessages.count,
+        deletedAiExecutionCount: state.aiExecutionIds.length,
         deletedCampaignCount: deletedCampaigns.count,
         deletedCampaignRecipientCount: deletedRecipients.count,
         deletedNotificationCount: deletedNotifications.count,
@@ -1380,70 +1419,6 @@ export class MessagingConnectionsService {
         unlinkedContactCount: unlinkedContacts,
       },
     };
-  }
-
-  private async removeConnectionFromContacts(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    connectionId: string,
-    externalReference: string | null,
-  ) {
-    const references = [...new Set([connectionId, externalReference].filter(Boolean))] as string[];
-    const contacts = await tx.contact.findMany({
-      where: {
-        tenantId,
-        OR: [{ instanceIds: { hasSome: references } }, { instance: { in: references } }],
-      },
-      select: { id: true, instance: true, instanceIds: true },
-    });
-    for (const contact of contacts) {
-      const instanceIds = contact.instanceIds.filter((item) => !references.includes(item));
-      const instance =
-        contact.instance && references.includes(contact.instance)
-          ? (instanceIds[0] ?? null)
-          : contact.instance;
-      await tx.contact.update({
-        where: { id: contact.id },
-        data: { instance, instanceIds },
-      });
-    }
-    return contacts.length;
-  }
-
-  private async removeConnectionFromRoleMetadata(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    connectionId: string,
-  ) {
-    const roles = await tx.role.findMany({
-      where: { tenantId },
-      select: { id: true, metadata: true },
-    });
-    for (const role of roles) {
-      if (!role.metadata || typeof role.metadata !== "object" || Array.isArray(role.metadata))
-        continue;
-      const metadata = { ...(role.metadata as Prisma.JsonObject) };
-      let changed = false;
-      if (Array.isArray(metadata.connectionIds)) {
-        const connectionIds = metadata.connectionIds.filter((item) => item !== connectionId);
-        changed ||= connectionIds.length !== metadata.connectionIds.length;
-        metadata.connectionIds = connectionIds;
-      }
-      if (Array.isArray(metadata.chatScopes)) {
-        const chatScopes = metadata.chatScopes.filter(
-          (item) =>
-            !item ||
-            typeof item !== "object" ||
-            Array.isArray(item) ||
-            (item as Prisma.JsonObject).connectionId !== connectionId,
-        );
-        changed ||= chatScopes.length !== metadata.chatScopes.length;
-        metadata.chatScopes = chatScopes;
-      }
-      if (changed) {
-        await tx.role.update({ where: { id: role.id }, data: { metadata } });
-      }
-    }
   }
 
   private async cleanupConnectionMedia(eventId: string | null, keys: string[]) {
@@ -1729,7 +1704,7 @@ export class MessagingConnectionsService {
           user: { status: "ACTIVE" },
         },
         orderBy: { createdAt: "asc" },
-        select: { user: { select: { email: true, name: true } } },
+        select: { presentationName: true, user: { select: { email: true } } },
       });
       const recipient = administrator?.user.email?.trim();
       if (!administrator || !recipient) {
@@ -1743,7 +1718,7 @@ export class MessagingConnectionsService {
       }
       await this.email.sendDisconnectedInstanceAlert({
         to: recipient,
-        administratorName: administrator.user.name,
+        administratorName: administrator.presentationName?.trim() || recipient,
         instanceName: connection.name,
         phone: connection.ownerPhoneNormalized,
         disconnectedAt: connection.updatedAt,
@@ -1859,6 +1834,59 @@ export class MessagingConnectionsService {
       });
       return undefined;
     }
+  }
+
+  async previewMigration(sourceId:string,destinationId:string,current:AuthenticatedUser) {
+    try { return await this.prisma.$transaction(async tx => {
+      const sources=await tx.messagingConnection.count({where:{tenantId:current.tenantId,id:{in:[sourceId,destinationId]},...connectionIdAccess(current)}});
+      if(sourceId===destinationId || sources!==2) throw new BadRequestException("Selecione duas instâncias disponíveis no seu acesso.");
+      const rows=await tx.$queryRaw<Array<{result:unknown}>>(Prisma.sql`SELECT public.plan_connection_migration(${current.tenantId},${current.membershipId},${sourceId},${destinationId}) AS result`);
+      return rows[0].result;
+    },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable}); } catch(error) { this.rethrowMigrationError(error); }
+  }
+
+  async applyMigration(sourceId:string,token:string,current:AuthenticatedUser,deleteSource=false) {
+    if(deleteSource&&!current.permissions?.includes("connections.delete")) throw new ForbiddenException("Seu perfil não permite excluir instâncias.");
+    let result: {migrated:true;counts:Record<string,number>;sourceName?:string;destinationName?:string};
+    try { result=await this.prisma.$transaction(async tx => {
+      const rows=await tx.$queryRaw<Array<{result:unknown}>>(Prisma.sql`SELECT public.apply_connection_migration(${current.tenantId},${current.membershipId},${sourceId},${token}) AS result`);
+      return rows[0].result as typeof result;
+    },{maxWait:5000,timeout:60000,isolationLevel:Prisma.TransactionIsolationLevel.Serializable}); } catch(error) { this.rethrowMigrationError(error); }
+    if(!deleteSource)return result;
+
+    // A completed receipt can be replayed after the original request lost its response.
+    const source=await this.prisma.messagingConnection.findFirst({where:{tenantId:current.tenantId,id:sourceId},select:{id:true}});
+    if(!source)return {...result,sourceDeleted:true};
+
+    // Never let the follow-up purge remove data that the migration did not move.
+    const [conversations,messages,campaigns,campaignRecipients,schedules,notifications,imports]=await Promise.all([
+      this.prisma.conversation.count({where:{tenantId:current.tenantId,connectionId:sourceId}}),
+      this.prisma.message.count({where:{tenantId:current.tenantId,connectionId:sourceId}}),
+      this.prisma.campaign.count({where:{tenantId:current.tenantId,connectionId:sourceId}}),
+      this.prisma.campaignRecipient.count({where:{tenantId:current.tenantId,campaign:{connectionId:sourceId}}}),
+      this.prisma.schedule.count({where:{tenantId:current.tenantId,connectionId:sourceId}}),
+      this.prisma.notification.count({where:{tenantId:current.tenantId,connectionId:sourceId}}),
+      this.prisma.messagingHistoryImport.count({where:{tenantId:current.tenantId,connectionId:sourceId}}),
+    ]);
+    const remaining={conversations,messages,campaigns,campaignRecipients,schedules,notifications,imports};
+    if(Object.values(remaining).some(count=>count>0))return {...result,sourceDeleted:false,sourceDeletionError:"A migração terminou, mas ainda há registros vinculados à origem. Eles foram preservados; confira a migração antes de excluir."};
+
+    try {
+      await this.remove(sourceId,current);
+      return {...result,sourceDeleted:true};
+    } catch(error) {
+      const reason=error instanceof Error?error.message:"falha não identificada";
+      this.logger.warn({event:"messaging.connection.migration_source_delete_failed",tenantId:current.tenantId,sourceId,reason:sanitizeEnsureError(error)});
+      return {...result,sourceDeleted:false,sourceDeletionError:`A migração terminou, mas a exclusão da origem falhou: ${reason}`};
+    }
+  }
+
+  private rethrowMigrationError(error:unknown):never {
+    const metadata=(error as {meta?:{code?:string;message?:string}})?.meta;
+    if(metadata?.code==="P0001") throw new ConflictException(metadata.message?.replace(/^ERROR:\s*/,"").split("\n")[0] || "Os vínculos mudaram. Confira novamente antes de migrar.");
+    if(metadata?.code==="42501") throw new BadRequestException("Seu acesso não permite migrar essas instâncias.");
+    if((error as {code?:string})?.code==="P2034" || metadata?.code==="23505" || metadata?.code==="40001" || metadata?.code==="40P01") throw new ConflictException("Foi encontrado um conflito de registros. Nenhuma alteração foi aplicada; confira novamente.");
+    throw error;
   }
 
   private async findTenantConnection(id: string, tenantId: string) {

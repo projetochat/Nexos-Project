@@ -1,11 +1,12 @@
+import { resolve as resolveTestPath } from "node:path";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PERMISSIONS } from "./permissions.constants";
 
 const migration = readFileSync(
-  new URL(
+  resolveTestPath(
+    __dirname,
     "../../prisma/migrations/20261002230000_contact_edit_controls_tag_usage/migration.sql",
-    import.meta.url,
   ),
   "utf8",
 );

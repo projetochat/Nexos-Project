@@ -1,3 +1,4 @@
+import { unexpectedDependency } from "../../test-support/unexpected-dependency";
 import { describe, expect, it, vi } from "vitest";
 import { ConversationType, MessagingConnectionStatus } from "../generated/prisma";
 import { PERMISSIONS_KEY } from "../auth/permissions.decorator";
@@ -46,6 +47,7 @@ const baseGroup = {
     normalizedPhone: "group:120363@g.us",
     avatarUrl: null,
   },
+  participants: [],
   connection: {
     id: "connection-a",
     name: "Instância A",
@@ -87,7 +89,14 @@ describe("GroupsController", () => {
         participantNamesUpdated: 0,
       }),
     };
-    const controller = new GroupsController({} as never, {} as never, groupsSync as never);
+    const controller = new GroupsController(
+      {} as never,
+      {} as never,
+      groupsSync as never,
+      unexpectedDependency<ConstructorParameters<typeof GroupsController>[3]>(
+        "GroupsController.argument4",
+      ),
+    );
 
     const result = await controller.sync({ connectionId: "connection-a" }, current as never);
 
@@ -103,7 +112,14 @@ describe("GroupsController", () => {
     const groupsSync = {
       sync: vi.fn().mockResolvedValue({ synced: 0, participants: 0 }),
     };
-    const controller = new GroupsController({} as never, {} as never, groupsSync as never);
+    const controller = new GroupsController(
+      {} as never,
+      {} as never,
+      groupsSync as never,
+      unexpectedDependency<ConstructorParameters<typeof GroupsController>[3]>(
+        "GroupsController.argument4",
+      ),
+    );
 
     await controller.sync({ connectionId: "connection-a" }, {
       ...current,
@@ -121,7 +137,14 @@ describe("GroupsController", () => {
 
   it("rejects synchronization for an instance outside the profile", async () => {
     const groupsSync = { sync: vi.fn() };
-    const controller = new GroupsController({} as never, {} as never, groupsSync as never);
+    const controller = new GroupsController(
+      {} as never,
+      {} as never,
+      groupsSync as never,
+      unexpectedDependency<ConstructorParameters<typeof GroupsController>[3]>(
+        "GroupsController.argument4",
+      ),
+    );
 
     await expect(
       controller.sync({ connectionId: "connection-b" }, {
@@ -139,7 +162,14 @@ describe("GroupsController", () => {
         findFirst: vi.fn().mockResolvedValue({ id: "department-preferred" }),
       },
     };
-    const controller = new GroupsController(prisma as never, {} as never, {} as never);
+    const controller = new GroupsController(
+      prisma as never,
+      {} as never,
+      {} as never,
+      unexpectedDependency<ConstructorParameters<typeof GroupsController>[3]>(
+        "GroupsController.argument4",
+      ),
+    );
 
     const departmentId = await controller["resolveGroupDepartmentId"]("connection-a", {
       ...current,
@@ -173,7 +203,14 @@ describe("GroupsController", () => {
         findFirst: vi.fn().mockResolvedValue(null),
       },
     };
-    const controller = new GroupsController(prisma as never, {} as never, {} as never);
+    const controller = new GroupsController(
+      prisma as never,
+      {} as never,
+      {} as never,
+      unexpectedDependency<ConstructorParameters<typeof GroupsController>[3]>(
+        "GroupsController.argument4",
+      ),
+    );
 
     await expect(
       controller["resolveGroupDepartmentId"]("connection-a", {
@@ -210,7 +247,14 @@ describe("GroupsController", () => {
         ]),
       },
     };
-    const controller = new GroupsController(prisma as never, {} as never, {} as never);
+    const controller = new GroupsController(
+      prisma as never,
+      {} as never,
+      {} as never,
+      unexpectedDependency<ConstructorParameters<typeof GroupsController>[3]>(
+        "GroupsController.argument4",
+      ),
+    );
 
     const result = await controller.instanceOptions({
       ...current,
@@ -256,7 +300,14 @@ describe("GroupsController", () => {
       },
       $transaction: vi.fn().mockResolvedValue([[summary], 1]),
     };
-    const controller = new GroupsController(prisma as never, {} as never, {} as never);
+    const controller = new GroupsController(
+      prisma as never,
+      {} as never,
+      {} as never,
+      unexpectedDependency<ConstructorParameters<typeof GroupsController>[3]>(
+        "GroupsController.argument4",
+      ),
+    );
 
     const result = await controller.listSummary({ page: "1", pageSize: "12" }, current as never);
 
@@ -271,8 +322,11 @@ describe("GroupsController", () => {
               externalReference: true,
               status: true,
               color: true,
+              ownerExternalId:true,
+              ownerPhoneNormalized:true,
             },
           },
+          participants:{where:{active:true,OR:[{isAdmin:true},{isSuperAdmin:true}]},select:{active:true,externalParticipantId:true,lid:true,phone:true,isAdmin:true,isSuperAdmin:true}},
           _count: { select: { participants: { where: { active: true } } } },
         },
       }),
@@ -299,7 +353,14 @@ describe("GroupsController", () => {
       },
       $transaction: vi.fn().mockResolvedValue([[first, duplicate], 2]),
     };
-    const controller = new GroupsController(prisma as never, {} as never, {} as never);
+    const controller = new GroupsController(
+      prisma as never,
+      {} as never,
+      {} as never,
+      unexpectedDependency<ConstructorParameters<typeof GroupsController>[3]>(
+        "GroupsController.argument4",
+      ),
+    );
 
     const result = await controller.listSummary({ page: "1", pageSize: "12" }, current as never);
 
@@ -323,7 +384,14 @@ describe("GroupsController", () => {
       },
       $transaction: vi.fn().mockResolvedValue([[first, sameGroupOtherInstance], 2]),
     };
-    const controller = new GroupsController(prisma as never, {} as never, {} as never);
+    const controller = new GroupsController(
+      prisma as never,
+      {} as never,
+      {} as never,
+      unexpectedDependency<ConstructorParameters<typeof GroupsController>[3]>(
+        "GroupsController.argument4",
+      ),
+    );
 
     const result = await controller.listSummary({ page: "1", pageSize: "12" }, current as never);
 
@@ -339,7 +407,14 @@ describe("GroupsController", () => {
       },
       $transaction: vi.fn().mockResolvedValue([[], 0]),
     };
-    const controller = new GroupsController(prisma as never, {} as never, {} as never);
+    const controller = new GroupsController(
+      prisma as never,
+      {} as never,
+      {} as never,
+      unexpectedDependency<ConstructorParameters<typeof GroupsController>[3]>(
+        "GroupsController.argument4",
+      ),
+    );
 
     await controller.list({}, {
       ...current,
@@ -383,7 +458,14 @@ describe("GroupsController", () => {
         findFirst: vi.fn().mockResolvedValue(baseGroup),
       },
     };
-    const controller = new GroupsController(prisma as never, {} as never, {} as never);
+    const controller = new GroupsController(
+      prisma as never,
+      {} as never,
+      {} as never,
+      unexpectedDependency<ConstructorParameters<typeof GroupsController>[3]>(
+        "GroupsController.argument4",
+      ),
+    );
 
     await controller["resolveManagedGroup"]("group-a", {
       ...current,
@@ -424,7 +506,14 @@ describe("GroupsController", () => {
 
   it("does not resolve a group outside the profile scope", async () => {
     const prisma = { conversation: { findFirst: vi.fn().mockResolvedValue(null) } };
-    const controller = new GroupsController(prisma as never, {} as never, {} as never);
+    const controller = new GroupsController(
+      prisma as never,
+      {} as never,
+      {} as never,
+      unexpectedDependency<ConstructorParameters<typeof GroupsController>[3]>(
+        "GroupsController.argument4",
+      ),
+    );
 
     await expect(
       controller.detail("group-b", {
@@ -470,7 +559,14 @@ describe("GroupsController", () => {
       },
       $transaction: vi.fn().mockResolvedValue([[group], 1]),
     };
-    const controller = new GroupsController(prisma as never, {} as never, {} as never);
+    const controller = new GroupsController(
+      prisma as never,
+      {} as never,
+      {} as never,
+      unexpectedDependency<ConstructorParameters<typeof GroupsController>[3]>(
+        "GroupsController.argument4",
+      ),
+    );
 
     const result = await controller.list({ page: "1", pageSize: "12" }, current as never);
 
@@ -508,7 +604,14 @@ describe("GroupsController", () => {
         findFirst: vi.fn().mockResolvedValue(group),
       },
     };
-    const controller = new GroupsController(prisma as never, {} as never, {} as never);
+    const controller = new GroupsController(
+      prisma as never,
+      {} as never,
+      {} as never,
+      unexpectedDependency<ConstructorParameters<typeof GroupsController>[3]>(
+        "GroupsController.argument4",
+      ),
+    );
 
     const result = await controller.detail("group-a", current as never);
 
@@ -543,7 +646,14 @@ describe("GroupsController", () => {
       ],
     };
     const prisma = { conversation: { findFirst: vi.fn().mockResolvedValue(group) } };
-    const controller = new GroupsController(prisma as never, {} as never, {} as never);
+    const controller = new GroupsController(
+      prisma as never,
+      {} as never,
+      {} as never,
+      unexpectedDependency<ConstructorParameters<typeof GroupsController>[3]>(
+        "GroupsController.argument4",
+      ),
+    );
 
     const result = await controller.detail("group-a", current as never);
 
@@ -573,7 +683,14 @@ describe("GroupsController", () => {
     };
     const prisma = { conversation: { findFirst: vi.fn().mockResolvedValue(group) } };
     const evolution = { updateGroupParticipants: vi.fn(), updateGroupSubject: vi.fn() };
-    const controller = new GroupsController(prisma as never, evolution as never, {} as never);
+    const controller = new GroupsController(
+      prisma as never,
+      evolution as never,
+      {} as never,
+      unexpectedDependency<ConstructorParameters<typeof GroupsController>[3]>(
+        "GroupsController.argument4",
+      ),
+    );
 
     await expect(
       controller.updateAdmins(
@@ -618,7 +735,14 @@ describe("GroupsController", () => {
       },
     };
     const evolution = { updateGroupParticipants: vi.fn() };
-    const controller = new GroupsController(prisma as never, evolution as never, {} as never);
+    const controller = new GroupsController(
+      prisma as never,
+      evolution as never,
+      {} as never,
+      unexpectedDependency<ConstructorParameters<typeof GroupsController>[3]>(
+        "GroupsController.argument4",
+      ),
+    );
 
     await expect(
       controller.updateAdmins(
@@ -661,11 +785,31 @@ describe("GroupsController", () => {
       ],
     };
     const prisma = { conversation: { findFirst: vi.fn().mockResolvedValue(group) } };
-    const controller = new GroupsController(prisma as never, {} as never, {} as never);
+    const controller = new GroupsController(
+      prisma as never,
+      {} as never,
+      {} as never,
+      unexpectedDependency<ConstructorParameters<typeof GroupsController>[3]>(
+        "GroupsController.argument4",
+      ),
+    );
 
     const result = await controller.detail("group-a", current as never);
 
     expect(result.canManageParticipants).toBe(false);
     expect(result.participants[0]).toMatchObject({ isCurrentInstance: true });
   });
+});
+
+it.each([
+ {name:'own admin',externalParticipantId:'5562992728679@s.whatsapp.net',phone:null,active:true,isAdmin:true,isSuperAdmin:false,expected:true},
+ {name:'own superadmin',externalParticipantId:'5562992728679@s.whatsapp.net',phone:null,active:true,isAdmin:false,isSuperAdmin:true,expected:true},
+ {name:'other administrator',externalParticipantId:'5511999999999@s.whatsapp.net',phone:null,active:true,isAdmin:true,isSuperAdmin:false,expected:false},
+ {name:'own ordinary member',externalParticipantId:'5562992728679@s.whatsapp.net',phone:null,active:true,isAdmin:false,isSuperAdmin:false,expected:false},
+ {name:'inactive own admin',externalParticipantId:'5562992728679@s.whatsapp.net',phone:null,active:false,isAdmin:true,isSuperAdmin:false,expected:false},
+])('summary reports real instance administrator status: $name',async({expected,name,...participant})=>{
+ const summary={...baseGroup,participants:[{...participant,lid:null}],_count:{participants:1015}};
+ const prisma={conversation:{findMany:vi.fn().mockResolvedValue([summary]),count:vi.fn().mockResolvedValue(1)},$transaction:vi.fn().mockResolvedValue([[summary],1])};
+ const controller=new GroupsController(prisma as never,{} as never,{} as never,{} as never);const result=await controller.listSummary({page:'1',pageSize:'12'},current as never);
+ expect(result.items[0].canManageParticipants).toBe(expected);expect(result.items[0].participantsCount).toBe(1015);expect(result.items[0]).not.toHaveProperty('participants');expect(result.items[0].connection).not.toHaveProperty('ownerExternalId');expect(result.items[0].connection).not.toHaveProperty('ownerPhoneNormalized');
 });

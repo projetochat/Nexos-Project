@@ -21,7 +21,7 @@ import {
 import { MessagingInboundService } from "../messaging-inbound.service";
 import { MessagingReactionService } from "../messaging-reaction.service";
 import { MessagingStatusService } from "../messaging-status.service";
-import { MessagingServicePauseService } from "../messaging-service-pause.service";
+import { MessagingRetentionProducer } from "../messaging-retention.producer";
 import { MessagingServicePausedError, withMessagingServiceEnabled } from "../service-availability";
 import { PrismaService } from "../../prisma/prisma.service";
 
@@ -45,8 +45,8 @@ export class EvolutionWebhookController {
     @Inject(PrismaService)
     private readonly prisma: PrismaService,
     @Optional()
-    @Inject(MessagingServicePauseService)
-    private readonly pause?: MessagingServicePauseService,
+    @Inject(MessagingRetentionProducer)
+    private readonly pause?: MessagingRetentionProducer,
   ) {}
 
   @Post()

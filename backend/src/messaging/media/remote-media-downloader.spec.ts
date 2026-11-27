@@ -134,7 +134,7 @@ describe("remote media downloader", () => {
 
   it("applies one overall deadline even when DNS resolution stalls", async () => {
     const deps: RemoteMediaDependencies = {
-      lookup: vi.fn(() => new Promise(() => undefined)),
+      lookup: vi.fn(() => new Promise<Array<{ address: string; family: number }>>(() => undefined)),
       request: vi.fn(),
     };
     await expect(
@@ -156,7 +156,7 @@ describe("remote media downloader", () => {
         headers: {},
         body: (async function* () {
           yield Buffer.from("a");
-          await new Promise(() => undefined);
+          await new Promise<Array<{ address: string; family: number }>>(() => undefined);
         })(),
         dispose,
       }),

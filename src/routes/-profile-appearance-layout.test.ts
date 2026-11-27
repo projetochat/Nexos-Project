@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 const profile = readFileSync(new URL("./perfil.tsx", import.meta.url), "utf8");

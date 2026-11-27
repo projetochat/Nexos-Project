@@ -339,8 +339,9 @@ function prismaMock() {
 }
 
 function contact(
-  overrides: Partial<Omit<ReturnType<typeof baseContact>, "avatarUrl">> & {
+  overrides: Partial<Omit<ReturnType<typeof baseContact>, "avatarUrl" | "remoteJid">> & {
     avatarUrl?: string | null;
+    remoteJid?: string | null;
   } = {},
 ) {
   return { ...baseContact(), ...overrides };

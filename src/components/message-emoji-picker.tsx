@@ -1,65 +1,7 @@
+import { EmojiLibrary } from "./emoji-library";
 import * as React from "react";
 import { Button } from "@/components/ui-kit";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-
-const MESSAGE_EMOJIS = [
-  "😀",
-  "😃",
-  "😄",
-  "😁",
-  "😊",
-  "🙂",
-  "😉",
-  "😍",
-  "🥰",
-  "😘",
-  "😎",
-  "🤓",
-  "🤔",
-  "😮",
-  "😢",
-  "😭",
-  "😡",
-  "🤗",
-  "👍",
-  "👎",
-  "👏",
-  "🙌",
-  "🙏",
-  "👋",
-  "🤝",
-  "💪",
-  "👀",
-  "❤️",
-  "💙",
-  "💚",
-  "💛",
-  "🧡",
-  "💜",
-  "🤍",
-  "🔥",
-  "✨",
-  "⭐",
-  "💯",
-  "✅",
-  "❌",
-  "🎉",
-  "🎊",
-  "🎂",
-  "🎁",
-  "🚀",
-  "💡",
-  "📌",
-  "📞",
-  "📱",
-  "💬",
-  "📩",
-  "📅",
-  "⏰",
-  "☕",
-  "🌹",
-  "🌟",
-];
 
 export function MessageEmojiPicker({
   disabled,
@@ -82,7 +24,7 @@ export function MessageEmojiPicker({
           aria-label="Inserir emoji"
           title="Inserir emoji"
         >
-          <FaceSlightlySmilingPlus className="h-3.5 w-3.5" />
+          <SmilePlus className="h-3.5 w-3.5" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -91,32 +33,15 @@ export function MessageEmojiPicker({
         side="top"
         align="start"
         sideOffset={6}
-        className="z-[260] w-72 max-w-[calc(100vw-1rem)] p-2"
+        className="z-[260] w-[352px] max-w-[calc(100vw-1rem)] p-2"
       >
-        <p className="px-1 pb-2 text-xs font-medium text-muted-foreground">Emojis</p>
-        <div className="grid max-h-56 grid-cols-8 gap-1 overflow-y-auto">
-          {MESSAGE_EMOJIS.map((emoji) => (
-            <button
-              key={emoji}
-              type="button"
-              aria-label={`Inserir emoji ${emoji}`}
-              title={emoji}
-              onClick={() => {
-                onSelect(emoji);
-                setOpen(false);
-              }}
-              className="flex h-8 items-center justify-center rounded text-lg transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              {emoji}
-            </button>
-          ))}
-        </div>
+        <EmojiLibrary disabled={disabled} onSelect={emoji=>{onSelect(emoji);setOpen(false);}}/>
       </PopoverContent>
     </Popover>
   );
 }
 
-function FaceSlightlySmilingPlus({ className }: { className?: string }) {
+function SmilePlus({ className }: { className?: string }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"

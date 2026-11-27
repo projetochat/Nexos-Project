@@ -1,5 +1,6 @@
 import {
   Body,
+  GoneException,
   Controller,
   Delete,
   Get,
@@ -16,9 +17,9 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PlatformAuthGuard } from "./platform-auth.guard";
-import { RequirePlatformPermissions } from "./platform-auth.decorator";
+import { AllowPlatformSettingsSectionRead, RequirePlatformPermissions } from "./platform-auth.decorator";
 import { PlatformService } from "./platform.service";
-import { PlanEntitlementService } from "./plan-entitlement.service";
+export { TenantEntitlementsController } from "../control/tenant-entitlements.controller";
 import { PlatformExceptionFilter } from "./platform-exception.filter";
 import {
   CancelSubscriptionDto,
@@ -27,6 +28,7 @@ import {
   CreateInvoiceDto,
   CreatePlanDto,
   CreateSubscriptionDto,
+  CreateCustomerSubscriptionDto,
   InvoiceStatusDto,
   UpdateInvoiceDto,
   PlatformListQueryDto,
@@ -49,6 +51,11 @@ import {
 export class PlatformController {
   constructor(@Inject(PlatformService) private readonly platform: PlatformService) {}
 
+  @Get("capabilities")
+  capabilities(@CurrentUser() current: AuthenticatedUser) {
+    return { permissions: current.platformPermissions ?? [] };
+  }
+
   @Patch("me/password")
   changeOwnPassword(
     @Body() dto: ChangePlatformPasswordDto,
@@ -58,19 +65,19 @@ export class PlatformController {
   }
 
   @Get("dashboard")
-  @RequirePlatformPermissions("platform.tenants.read")
+  @RequirePlatformPermissions("platform.dashboard.read")
   dashboard(@Query() query: PlatformDashboardQueryDto) {
     return this.platform.dashboard(query);
   }
 
   @Get("dashboard/configuration")
-  @RequirePlatformPermissions("platform.tenants.read")
+  @RequirePlatformPermissions("platform.dashboard.read")
   dashboardConfiguration(@CurrentUser() current: AuthenticatedUser) {
     return this.platform.dashboardConfiguration(current);
   }
 
   @Put("dashboard/configuration")
-  @RequirePlatformPermissions("platform.settings.update")
+  @RequirePlatformPermissions("platform.dashboard.read", "platform.dashboard.configure")
   updateDashboardConfiguration(
     @Body() dto: UpdatePlatformDashboardConfigurationDto,
     @CurrentUser() current: AuthenticatedUser,
@@ -79,12 +86,21 @@ export class PlatformController {
   }
 
   @Get("health")
+  @AllowPlatformSettingsSectionRead()
   @RequirePlatformPermissions("platform.system.health.read")
   health() {
     return this.platform.health();
   }
 
+  @Get("settings/licenses")
+  @RequirePlatformPermissions("platform.settings.update")
+  async settingsLicenses(@Query() query: PlatformListQueryDto) {
+    const page=await this.platform.listTenants(query);
+    return {...page,items:page.items.map(({id,name,slug,status,plan,subscriptionStatus,connections})=>({id,name,slug,status,plan:plan?{name:plan.name}:null,subscriptionStatus,connections}))};
+  }
+
   @Get("settings")
+  @AllowPlatformSettingsSectionRead()
   @RequirePlatformPermissions("platform.settings.read")
   settings() {
     return this.platform.settings();
@@ -102,13 +118,13 @@ export class PlatformController {
   @Get("clients")
   @RequirePlatformPermissions("platform.tenants.read")
   clients(@Query() query: PlatformListQueryDto) {
-    return this.platform.listClients(query);
+    throw new GoneException("Use o cadastro único em /cadastros/clientes.");
   }
 
   @Post("clients")
   @RequirePlatformPermissions("platform.tenants.create")
   createClient(@Body() dto: CreatePlatformClientDto, @CurrentUser() current: AuthenticatedUser) {
-    return this.platform.createClient(dto, current);
+    throw new GoneException("Cadastre o cliente em /cadastros/clientes e selecione-o na assinatura.");
   }
 
   @Patch("clients/:id")
@@ -118,19 +134,19 @@ export class PlatformController {
     @Body() dto: UpdatePlatformClientDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    return this.platform.updateClient(id, dto, current);
+    throw new GoneException("Use Clientes e seu perfil comercial protegido.");
   }
 
   @Delete("clients/:id")
   @RequirePlatformPermissions("platform.tenants.terminate")
   deleteClient(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
-    return this.platform.deleteClient(id, current);
+    throw new GoneException("Não existe cadastro paralelo. Use /cadastros/clientes.");
   }
 
   @Post("clients/:id/cancel")
   @RequirePlatformPermissions("platform.tenants.terminate")
   cancelClient(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
-    return this.platform.cancelClient(id, current);
+    throw new GoneException("Use o perfil comercial do cliente cadastrado em Clientes.");
   }
 
   @Get("tenants")
@@ -247,6 +263,28 @@ export class PlatformController {
     return this.platform.subscriptionDetail(id);
   }
 
+  @Get("customers/commercial-profiles")
+  @RequirePlatformPermissions("platform.tenants.read")
+  commercialProfiles(@Query() query:PlatformListQueryDto,@CurrentUser() current:AuthenticatedUser){return this.platform.listClients(query,current);}
+  @Get("customers/:customerId/commercial-profile")
+  @RequirePlatformPermissions("platform.tenants.read")
+  commercialProfile(@Param("customerId") customerId:string,@CurrentUser() current:AuthenticatedUser){return this.platform.customerCommercialProfile(customerId,current);}
+  @Patch("customers/:customerId/commercial-profile")
+  @RequirePlatformPermissions("platform.tenants.update")
+  updateCommercialProfile(@Param("customerId") customerId:string,@Body() dto:UpdatePlatformClientDto,@CurrentUser() current:AuthenticatedUser){return this.platform.updateCustomerCommercialProfile(customerId,dto,current);}
+
+  @Get("customers/options")
+  @RequirePlatformPermissions("platform.subscriptions.read")
+  customerOptions(@Query() query:PlatformListQueryDto,@CurrentUser() current:AuthenticatedUser){
+    return this.platform.clientCustomerOptions(query,current);
+  }
+
+  @Post("customers/:customerId/subscriptions")
+  @RequirePlatformPermissions("platform.subscriptions.create")
+  createCustomerSubscription(@Param("customerId") customerId:string,@Body() dto:CreateCustomerSubscriptionDto,@CurrentUser() current:AuthenticatedUser){
+    return this.platform.createCustomerSubscription(customerId,dto,current);
+  }
+
   @Post("clients/:clientId/subscriptions")
   @RequirePlatformPermissions("platform.subscriptions.create")
   createClientSubscription(
@@ -254,7 +292,7 @@ export class PlatformController {
     @Body() dto: CreateSubscriptionDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    return this.platform.createClientSubscription(clientId, dto, current);
+    throw new GoneException("Selecione o cliente Geral no fluxo de Assinaturas.");
   }
 
   @Patch("subscriptions/:id")
@@ -265,6 +303,12 @@ export class PlatformController {
     @CurrentUser() current: AuthenticatedUser,
   ) {
     return this.platform.updateSubscription(id, dto, current);
+  }
+
+  @Delete("subscriptions/:id")
+  @RequirePlatformPermissions("platform.subscriptions.delete")
+  deleteSubscription(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
+    return this.platform.deleteSubscription(id, current);
   }
 
   @Post("subscriptions/:id/cancel")
@@ -350,12 +394,14 @@ export class PlatformController {
   }
 
   @Get("audit-logs")
+  @AllowPlatformSettingsSectionRead()
   @RequirePlatformPermissions("platform.audit.read")
   audit(@Query() query: PlatformListQueryDto) {
     return this.platform.listAudit(query);
   }
 
   @Get("audit-logs/:id")
+  @AllowPlatformSettingsSectionRead()
   @RequirePlatformPermissions("platform.audit.read")
   auditLog(@Param("id") id: string) {
     return this.platform.auditDetail(id);
@@ -389,23 +435,5 @@ export class PlatformController {
   @RequirePlatformPermissions("platform.impersonation.start")
   currentImpersonation(@CurrentUser() current: AuthenticatedUser) {
     return this.platform.currentImpersonation(current);
-  }
-}
-
-@Controller("tenant")
-@UseGuards(JwtAuthGuard)
-export class TenantEntitlementsController {
-  constructor(
-    @Inject(PlanEntitlementService) private readonly entitlements: PlanEntitlementService,
-  ) {}
-
-  @Get("entitlements")
-  async current(@CurrentUser() current: AuthenticatedUser) {
-    const effective = await this.entitlements.getEntitlements(current.tenantId);
-    return {
-      tenantId: current.tenantId,
-      features: effective.features,
-      limits: effective.limits,
-    };
   }
 }

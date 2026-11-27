@@ -75,6 +75,8 @@ describe("DeletionConfirmDialog", () => {
       onConfirm?: () => Promise<{ status: "deleted" }>;
       onOpenChange?: (open: boolean) => void;
       showRecordDetails?: boolean;
+      deferInitialOpen?: boolean;
+      dependencyOrder?: readonly string[];
     } = {},
   ) {
     const loadImpact = options.loadImpact ?? vi.fn().mockResolvedValue(impact);
@@ -87,6 +89,8 @@ describe("DeletionConfirmDialog", () => {
           open
           resourceKey="test:record-42"
           showRecordDetails={options.showRecordDetails}
+          deferInitialOpen={options.deferInitialOpen}
+          dependencyOrder={options.dependencyOrder}
           onOpenChange={onOpenChange}
           loadImpact={loadImpact}
           onConfirm={onConfirm}
@@ -96,6 +100,86 @@ describe("DeletionConfirmDialog", () => {
     await React.act(async () => Promise.resolve());
     return { loadImpact, onConfirm, onOpenChange };
   }
+
+  it("opens only the complete confirmation when initial impact is deferred", async () => {
+    let finish!: (value: DeletionImpactPreview) => void;
+    const loadImpact = vi.fn(() => new Promise<DeletionImpactPreview>(resolve => { finish = resolve; }));
+    const { onConfirm } = await renderDialog(baseImpact, { loadImpact, deferInitialOpen: true });
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(document.body.textContent).not.toContain("Confirmar exclusão");
+    await React.act(() => finish(baseImpact));
+    expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
+    expect(document.body.textContent).toContain(baseImpact.title);
+    expect(document.body.textContent).not.toContain("Carregando dependências");
+    expect(loadImpact).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("removes the deferred dialog on cancel without flashing a generic closing confirmation", async () => {
+    const loadImpact = vi.fn().mockResolvedValue(baseImpact);
+    function Controlled() {
+      const [open, setOpen] = React.useState(true);
+      return <DeletionConfirmDialog open={open} deferInitialOpen resourceKey="contact:test" onOpenChange={setOpen}
+        loadImpact={loadImpact} onConfirm={vi.fn()} />;
+    }
+    await React.act(() => root.render(<Controlled />));
+    await React.act(async () => Promise.resolve());
+    expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
+    await React.act(() => [...document.querySelectorAll('button')].find(button => button.textContent === "Cancelar")!.click());
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(document.body.textContent).not.toContain("Confirmar exclusão");
+  });
+
+  it("keeps retry and cancellation available if deferred impact fails", async () => {
+    await renderDialog(baseImpact, { deferInitialOpen: true, loadImpact: vi.fn().mockRejectedValue(new Error("offline")) });
+    expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
+    expect(document.body.textContent).toContain("Não foi possível carregar os dados");
+    expect(document.body.textContent).toContain("Tentar novamente");
+    expect([...document.querySelectorAll('button')].find(button => button.textContent === "Excluir")?.disabled).toBe(true);
+    expect([...document.querySelectorAll('button')].find(button => button.textContent === "Cancelar")?.disabled).toBe(false);
+  });
+
+  it("uses the matching History and Chat module icons for contact dependencies", async () => {
+    await renderDialog({ ...baseImpact, dependencies: [
+      { ...baseImpact.dependencies[0], id: "history", label: "Históricos de conversas" },
+      { ...baseImpact.dependencies[1], id: "activeConversation", label: "Conversa ativa" },
+    ] });
+    const history = [...document.querySelectorAll('li')].find(row => row.textContent?.includes("Históricos de conversas"))!;
+    const chat = [...document.querySelectorAll('li')].find(row => row.textContent?.includes("Conversa ativa"))!;
+    expect(history.querySelector('svg.lucide-history')).not.toBeNull();
+    expect(chat.querySelector('svg.lucide-messages-square')).not.toBeNull();
+  });
+
+  it("orders active conversations before history without changing backend dependencies or counts", async () => {
+    const dependencies = [
+      { ...baseImpact.dependencies[0], id: "conversation-history", label: "Históricos de conversas", count: 7 },
+      { ...baseImpact.dependencies[1], id: "active-conversations", label: "Conversa ativa", count: 2 },
+    ];
+    await renderDialog({ ...baseImpact, dependencies }, { dependencyOrder: ["active-conversations", "conversation-history"] });
+    const rows = [...document.querySelectorAll('li')].filter(row => row.textContent?.includes("Conversa ativa") || row.textContent?.includes("Históricos de conversas"));
+    expect(rows[0].textContent).toContain("Conversa ativa");
+    expect(rows[0].textContent).toContain("2");
+    expect(rows[1].textContent).toContain("Históricos de conversas");
+    expect(rows[1].textContent).toContain("7");
+    expect(dependencies.map(item => item.id)).toEqual(["conversation-history", "active-conversations"]);
+  });
+
+  it("closes after one confirmed deletion without rendering another warning", async () => {
+    const loadImpact = vi.fn().mockResolvedValue(baseImpact);
+    const onConfirm = vi.fn().mockResolvedValue({ status: "deleted" });
+    function Controlled() {
+      const [open, setOpen] = React.useState(true);
+      return <DeletionConfirmDialog open={open} resourceKey="contact:test" onOpenChange={setOpen}
+        loadImpact={loadImpact} onConfirm={onConfirm} />;
+    }
+    await React.act(() => root.render(<Controlled />));
+    await React.act(async () => Promise.resolve());
+    await React.act(async () => [...document.querySelectorAll('button')].find(button => button.textContent === "Excluir")!.click());
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(loadImpact).toHaveBeenCalledTimes(2);
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(document.body.textContent).not.toContain("Confirmar exclusão");
+  });
 
   it("closes when the user clicks outside the warning modal", async () => {
     const onOpenChange = vi.fn();
@@ -175,12 +259,12 @@ describe("DeletionConfirmDialog", () => {
     expect(close.className).toContain("rounded-lg");
     expect(close.className).toContain("p-0");
     expect(close.className).toContain("border-border");
-    expect(close.className).toContain("bg-surface-2");
+    expect(close.className).toContain("bg-control");
     expect(close.className).toContain("hover:bg-surface-3");
     const cancel = findButton("Cancelar")!;
     const confirm = findButton("Excluir")!;
     for (const action of [cancel, confirm]) {
-      expect(action.className).toContain("h-8");
+      expect(action.className).toContain("min-h-8");
       expect(action.className).toContain("rounded-lg");
       expect(action.className).toContain("min-w-20");
     }

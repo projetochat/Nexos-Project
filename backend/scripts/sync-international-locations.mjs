@@ -455,7 +455,6 @@ try {
   else if (includeIbge) await importIbge();
   if (includeBackfill) {
     await backfillLegacyModel("customer");
-    await backfillLegacyModel("platformClient");
   }
   console.log("Sincronização concluída.");
 } finally {

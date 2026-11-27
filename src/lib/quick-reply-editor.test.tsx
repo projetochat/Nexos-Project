@@ -11,8 +11,14 @@ vi.mock("@/lib/trixus-api", () => ({
   crmApi: { listContactCustomFields: async () => [] },
 }));
 vi.mock("@/components/app-shell", () => ({ AppShell: () => null }));
+// Editor tests exercise cursor insertion and callback wiring, independently of the
+// vendor picker's lazy custom-element/layout lifecycle (not provided by jsdom).
+vi.mock("@/components/emoji-library", () => ({
+  EmojiLibrary: ({onSelect, disabled}: {onSelect: (emoji: string) => void; disabled?: boolean}) =>
+    <button type="button" aria-label="Inserir emoji 😊" disabled={disabled} onClick={() => onSelect("😊")}>😊</button>,
+}));
 vi.mock("@/lib/perms", () => ({ useChatPerms: () => ({}) }));
-import { QuickReplyEditor } from "../routes/mensagens-rapidas";
+import { QuickReplyEditor } from "../routes/chat.mensagens-rapidas";
 
 const initial = {
   id: "reply",
@@ -55,7 +61,7 @@ describe("quick reply editor", () => {
 
     expect(shortcut.value).toBe("status2026");
     expect(document.body.textContent).toContain("Somente letras, números e hífen");
-    await click(button("Salvar"));
+    await click(button("Salvar alterações"));
     expect(api.update).toHaveBeenCalledWith(
       "reply",
       expect.objectContaining({ shortcut: "status2026" }),
@@ -113,8 +119,8 @@ describe("quick reply editor", () => {
     expect(
       document.querySelector('[aria-label*="Nome do contato"]')?.getAttribute("aria-label"),
     ).toContain("Nome do contato");
-    await click(button("{{contato}}"));
-    expect(texts()).toEqual(["", "{{contato}}"]);
+    await click(button("{{contato.nome}}"));
+    expect(texts()).toEqual(["", "{{contato.nome}}"]);
   });
 
   it("inserts an emoji at the cursor of the selected message before the variables button", async () => {
@@ -217,7 +223,7 @@ describe("quick reply editor", () => {
     expect(document.querySelector('[aria-label="Anexar arquivo à mensagem 1"]')).not.toBeNull();
     await click(document.querySelectorAll('[aria-label="Selecionar gravação de áudio"]')[0]);
     expect(document.querySelector('[aria-label="Gravar áudio"]')).not.toBeNull();
-    await click(button("Salvar"));
+    await click(button("Salvar alterações"));
     expect(api.update).toHaveBeenCalledWith(
       "reply",
       expect.objectContaining({

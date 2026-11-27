@@ -1,0 +1,1154 @@
+{
+  "schemaVersion": 1,
+  "service": "tickets-experimental",
+  "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+  "activationApproved": false,
+  "scope": "Prepared current 33 Tickets/Portal routes and authorization/realtime/storage dependencies; no activation or SQL row isolation",
+  "residualAuthorityAcknowledgementRequired": true,
+  "tables": [
+    {
+      "model": "AiExecution",
+      "table": "ai_executions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "agentId",
+          "conversationId",
+          "functionality",
+          "status",
+          "result_json"
+        ]
+      },
+      "reason": "Current Tickets/Portal composition dependency; no SQL tenant isolation"
+    },
+    {
+      "model": "AuthSession",
+      "table": "auth_sessions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "userId",
+          "tenantId",
+          "membershipId",
+          "impersonationSessionId",
+          "portalAccessId",
+          "parentSessionId",
+          "expiresAt",
+          "revokedAt"
+        ],
+        "UPDATE": [
+          "revokedAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Validate/revoke bound sessions; revocation authority is a real cross-domain residual; no session INSERT/DELETE"
+    },
+    {
+      "model": "Campaign",
+      "table": "campaigns",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "createdAt"
+        ]
+      },
+      "reason": "Existing usage count emits SELECT id in a subquery; no campaign payload or write authority"
+    },
+    {
+      "model": "CampaignRecipient",
+      "table": "campaign_recipients",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "createdAt"
+        ]
+      },
+      "reason": "Existing usage count emits SELECT id in a subquery; no campaign payload or write authority"
+    },
+    {
+      "model": "Contact",
+      "table": "contacts",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "departmentId",
+          "contactDepartmentId",
+          "contactProfileId",
+          "name",
+          "phone",
+          "normalizedPhone",
+          "email",
+          "avatarUrl",
+          "departmentName",
+          "companyRole",
+          "instance",
+          "instanceIds",
+          "customerBranchId",
+          "customerDepartmentId",
+          "customerAccessProfile",
+          "active",
+          "portalMembershipId",
+          "portal_login",
+          "portalAccessActive",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Existing unprojected include/read in shared authorization, realtime or ticket relation lookup; enumerated scalar SELECT only, no domain write authority"
+    },
+    {
+      "model": "Conversation",
+      "table": "conversations",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "contactId",
+          "departmentId",
+          "assignedMembershipId",
+          "assignedMembershipNameSnapshot",
+          "connectionId",
+          "status",
+          "protocol",
+          "isGroup",
+          "conversationType",
+          "externalChatId",
+          "externalGroupId",
+          "groupName",
+          "groupImageUrl",
+          "groupSubjectUpdatedAt",
+          "groupMetadataJson",
+          "unreadCount",
+          "lastMessagePreview",
+          "lastMessageAt",
+          "inboxArchivedAt",
+          "archivedAt",
+          "closedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "contactId",
+          "assignedMembershipId",
+          "connectionId",
+          "status",
+          "protocol",
+          "isGroup",
+          "conversationType",
+          "unreadCount",
+          "lastMessagePreview",
+          "lastMessageAt",
+          "closedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Authorized Chat context reads and current technical Portal notification conversation INSERT; no Chat module grant, no UPDATE/DELETE"
+    },
+    {
+      "model": "Customer",
+      "table": "customers",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "email",
+          "phone",
+          "notes",
+          "responsibleContactName",
+          "color",
+          "personType",
+          "status",
+          "legalName",
+          "document",
+          "addressFullEnabled",
+          "postalCode",
+          "street",
+          "addressNumber",
+          "addressWithoutNumber",
+          "complement",
+          "neighborhood",
+          "city",
+          "state",
+          "country",
+          "city_id",
+          "archivedAt",
+          "createdAt",
+          "updatedAt",
+          "registrationNumber"
+        ]
+      },
+      "reason": "Existing unprojected include/read in shared authorization, realtime or ticket relation lookup; enumerated scalar SELECT only, no domain write authority"
+    },
+    {
+      "model": "CustomerBranch",
+      "table": "customer_branches",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "name",
+          "city",
+          "state",
+          "status",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Existing unprojected include/read in shared authorization, realtime or ticket relation lookup; enumerated scalar SELECT only, no domain write authority"
+    },
+    {
+      "model": "CustomerDepartment",
+      "table": "customer_departments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "name",
+          "managerContactId",
+          "active",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Existing unprojected include/read in shared authorization, realtime or ticket relation lookup; enumerated scalar SELECT only, no domain write authority"
+    },
+    {
+      "model": "CustomerPortalAccess",
+      "table": "customer_portal_accesses",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "contactId",
+          "membershipId",
+          "login",
+          "accessProfile",
+          "branchId",
+          "departmentId",
+          "active",
+          "revokedAt",
+          "createdAt",
+          "updatedAt",
+          "userId"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "contactId",
+          "membershipId",
+          "login",
+          "accessProfile",
+          "branchId",
+          "departmentId",
+          "active",
+          "revokedAt",
+          "createdAt",
+          "updatedAt",
+          "userId"
+        ],
+        "UPDATE": [
+          "membershipId",
+          "login",
+          "accessProfile",
+          "branchId",
+          "departmentId",
+          "active",
+          "revokedAt",
+          "updatedAt",
+          "userId"
+        ]
+      },
+      "reason": "Current Tickets/Portal composition dependency; no SQL tenant isolation"
+    },
+    {
+      "model": "Department",
+      "table": "departments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "description",
+          "color",
+          "icon",
+          "active",
+          "inactivityClosureEnabled",
+          "inactivityTimeoutMinutes",
+          "inactivityClosureMessage",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Existing unprojected include/read in shared authorization, realtime or ticket relation lookup; enumerated scalar SELECT only, no domain write authority"
+    },
+    {
+      "model": "DepartmentMembership",
+      "table": "department_memberships",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "departmentId",
+          "membershipId"
+        ]
+      },
+      "reason": "Realtime membership projection includes primary id and composite relation keys; actual Prisma SQL captured in disposable proof"
+    },
+    {
+      "model": "ImpersonationSession",
+      "table": "impersonation_sessions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "actorUserId",
+          "tenantId",
+          "impersonatedMembershipId",
+          "reason",
+          "status",
+          "expiresAt",
+          "handoffCodeHash",
+          "handoffChallenge",
+          "handoffExpiresAt",
+          "handoffConsumedAt",
+          "stoppedAt",
+          "createdAt"
+        ]
+      },
+      "reason": "Existing unprojected include/read in shared authorization, realtime or ticket relation lookup; enumerated scalar SELECT only, no domain write authority"
+    },
+    {
+      "model": "Message",
+      "table": "messages",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "conversationId",
+          "mediaStorageKey",
+          "mediaMimeType",
+          "mediaFileName",
+          "mediaChecksum",
+          "createdAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "conversationId",
+          "connectionId",
+          "direction",
+          "type",
+          "status",
+          "authorMembershipId",
+          "content",
+          "clientMessageId",
+          "queuedAt",
+          "sendAttempts",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Authorized attachment imports and current technical invitation messages; no UPDATE/DELETE; INSERT is a real residual not SQL limited to invitation messages"
+    },
+    {
+      "model": "MessagingConnection",
+      "table": "messaging_connections",
+      "grants": {
+        "SELECT": [
+          "serviceEnabled",
+          "id",
+          "tenantId",
+          "name",
+          "providerType",
+          "status",
+          "externalReference",
+          "archivedAt"
+        ]
+      },
+      "reason": "Current Tickets/Portal composition dependency; no SQL tenant isolation"
+    },
+    {
+      "model": "OutboxEvent",
+      "table": "outbox_events",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "type",
+          "aggregateId",
+          "payload",
+          "status",
+          "attempts",
+          "processingAt",
+          "processedAt",
+          "lastError",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "type",
+          "aggregateId",
+          "payload",
+          "status",
+          "attempts",
+          "processedAt",
+          "createdAt",
+          "updatedAt",
+          "processingAt"
+        ],
+        "UPDATE": [
+          "status",
+          "attempts",
+          "processingAt",
+          "processedAt",
+          "lastError",
+          "updatedAt",
+          "payload"
+        ]
+      },
+      "reason": "Durable receipts, staging, cleanup and technical notification intents; SQL does not restrict event type/tenant; no DELETE; payload UPDATE stores provider receipt for the frozen encrypted email intent; processingAt INSERT reserves the initiating request email lease atomically"
+    },
+    {
+      "model": "Plan",
+      "table": "plans",
+      "grants": {
+        "SELECT": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "status",
+          "billingPeriod",
+          "priceCents",
+          "currency",
+          "trialDays",
+          "features",
+          "limits",
+          "createdAt",
+          "updatedAt",
+          "archivedAt",
+          "composition",
+          "version",
+          "effectiveAt"
+        ]
+      },
+      "reason": "Existing unprojected include/read in shared authorization, realtime or ticket relation lookup; enumerated scalar SELECT only, no domain write authority"
+    },
+    {
+      "model": "PlatformSetting",
+      "table": "platform_settings",
+      "grants": {
+        "SELECT": [
+          "key",
+          "value"
+        ]
+      },
+      "reason": "Current Tickets/Portal composition dependency; no SQL tenant isolation"
+    },
+    {
+      "model": "ProcessorAggregateCursor",
+      "table": "processor_aggregate_cursors",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "subscriber",
+          "aggregateKey",
+          "sequence"
+        ],
+        "INSERT": [
+          "tenantId",
+          "subscriber",
+          "aggregateKey",
+          "sequence"
+        ],
+        "UPDATE": [
+          "sequence"
+        ]
+      },
+      "reason": "Prepared realtime producer orders its persisted intents; residual cross-tenant cursor authority without RLS"
+    },
+    {
+      "model": "ProcessorEventDelivery",
+      "table": "processor_event_deliveries",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "subscriber",
+          "eventId",
+          "checksum",
+          "aggregateKey",
+          "version"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "eventId",
+          "subscriber",
+          "aggregateKey",
+          "sequence",
+          "version",
+          "checksum"
+        ]
+      },
+      "reason": "Prepared realtime producer enqueues delivery only; no claim/status update, receipt, ownership or migration control authority"
+    },
+    {
+      "model": "ProcessorSubscriberCheckpoint",
+      "table": "processor_subscriber_checkpoints",
+      "grants": {
+        "SELECT": [
+          "subscriber",
+          "state"
+        ]
+      },
+      "reason": "Prepared realtime producer checks the release checkpoint; no checkpoint mutation"
+    },
+    {
+      "model": "ProductMembershipAccess",
+      "table": "product_membership_access",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "productId",
+          "membershipId",
+          "active"
+        ]
+      },
+      "reason": "Current Tickets/Portal composition dependency; no SQL tenant isolation"
+    },
+    {
+      "model": "ProtocolSequenceCounter",
+      "table": "protocol_sequence_counters",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "module",
+          "periodKey",
+          "lastNumber",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "tenantId",
+          "module",
+          "periodKey",
+          "lastNumber",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "lastNumber",
+          "updatedAt"
+        ]
+      },
+      "reason": "Current Tickets/Portal composition dependency; no SQL tenant isolation"
+    },
+    {
+      "model": "Role",
+      "table": "roles",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "key",
+          "name",
+          "description",
+          "metadata",
+          "system",
+          "active",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "key",
+          "name",
+          "description",
+          "system",
+          "active",
+          "createdAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "active",
+          "updatedAt"
+        ]
+      },
+      "reason": "Current Portal profile normalization; SQL does not limit INSERT/UPDATE to customer_portal"
+    },
+    {
+      "model": "RolePermission",
+      "table": "role_permissions",
+      "grants": {
+        "SELECT": [
+          "roleId",
+          "permissionId"
+        ],
+        "INSERT": [
+          "roleId",
+          "permissionId"
+        ]
+      },
+      "reason": "Current Portal profile normalization; residual global role-permission DELETE authority",
+      "tableGrants": [
+        "DELETE"
+      ]
+    },
+    {
+      "model": "Tenant",
+      "table": "tenants",
+      "grants": {
+        "SELECT": [
+          "id",
+          "name",
+          "slug",
+          "legalName",
+          "displayName",
+          "status",
+          "timezone",
+          "locale",
+          "document",
+          "billingEmail",
+          "technicalEmail",
+          "responsibleName",
+          "responsibleEmail",
+          "responsiblePhone",
+          "responsibleTitle",
+          "notes",
+          "maxUsers",
+          "maxConnections",
+          "featureOverrides",
+          "limitOverrides",
+          "authRevokedAt",
+          "activatedAt",
+          "suspendedAt",
+          "terminatedAt",
+          "suspensionReason",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Existing unprojected include/read in shared authorization, realtime or ticket relation lookup; enumerated scalar SELECT only, no domain write authority"
+    },
+    {
+      "model": "TenantMembership",
+      "table": "tenant_memberships",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "userId",
+          "roleId",
+          "presentation_name",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "last_access_at"
+        ]
+      },
+      "reason": "Existing unprojected include/read in shared authorization, realtime or ticket relation lookup; enumerated scalar SELECT only, no domain write authority"
+    },
+    {
+      "model": "TenantOnboarding",
+      "table": "tenant_onboarding_states",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "status"
+        ]
+      },
+      "reason": "Current Tickets/Portal composition dependency; no SQL tenant isolation"
+    },
+    {
+      "model": "TenantProtocolConfiguration",
+      "table": "tenant_protocol_configurations",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "module",
+          "format",
+          "digits",
+          "reset",
+          "customPattern",
+          "updatedAt",
+          "yearDigits"
+        ]
+      },
+      "reason": "Current Tickets/Portal composition dependency; no SQL tenant isolation"
+    },
+    {
+      "model": "TenantRegistrationCaseSettings",
+      "table": "tenant_registration_case_settings",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "ticket_titles"
+        ]
+      },
+      "reason": "Current Tickets/Portal composition dependency; no SQL tenant isolation"
+    },
+    {
+      "model": "TenantSubscription",
+      "table": "tenant_subscriptions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "planId",
+          "clientId",
+          "status",
+          "startsAt",
+          "trialEndsAt",
+          "currentPeriodStart",
+          "currentPeriodEnd",
+          "cancelAtPeriodEnd",
+          "indefinite",
+          "monthlyValueCents",
+          "discountCents",
+          "couponCode",
+          "notes",
+          "cancelledAt",
+          "suspensionReason",
+          "limitsSnapshot",
+          "featuresSnapshot",
+          "compositionSnapshot",
+          "commercialSnapshot",
+          "planVersionId",
+          "revision",
+          "createdByUserId",
+          "createdAt",
+          "updatedAt",
+          "customerTenantId",
+          "customerId",
+          "creationRequestId",
+          "creationRequestHash"
+        ]
+      },
+      "reason": "Existing unprojected include/read in shared authorization, realtime or ticket relation lookup; enumerated scalar SELECT only, no domain write authority"
+    },
+    {
+      "model": "Ticket",
+      "table": "tickets",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "number",
+          "protocol",
+          "title",
+          "descriptionText",
+          "descriptionHtmlSanitized",
+          "status",
+          "priority",
+          "category",
+          "requesterUserId",
+          "requesterContactId",
+          "customerId",
+          "customerDepartmentId",
+          "originBranchId",
+          "conversationId",
+          "aiExecutionId",
+          "aiAssisted",
+          "departmentId",
+          "assignedMembershipId",
+          "createdByMembershipId",
+          "createdByNameSnapshot",
+          "closedByMembershipId",
+          "createdAt",
+          "updatedAt",
+          "closedAt",
+          "startedAt",
+          "approvedAt",
+          "solvedAt",
+          "validatedAt",
+          "substatus",
+          "archivedAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "number",
+          "protocol",
+          "title",
+          "descriptionText",
+          "descriptionHtmlSanitized",
+          "status",
+          "priority",
+          "category",
+          "requesterUserId",
+          "requesterContactId",
+          "customerId",
+          "customerDepartmentId",
+          "originBranchId",
+          "conversationId",
+          "aiExecutionId",
+          "aiAssisted",
+          "departmentId",
+          "assignedMembershipId",
+          "createdByMembershipId",
+          "createdAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "title",
+          "descriptionText",
+          "descriptionHtmlSanitized",
+          "status",
+          "priority",
+          "category",
+          "departmentId",
+          "assignedMembershipId",
+          "closedByMembershipId",
+          "updatedAt",
+          "closedAt",
+          "startedAt",
+          "approvedAt",
+          "solvedAt",
+          "validatedAt",
+          "substatus"
+        ]
+      },
+      "reason": "Owned ticket record and D-003 atomic history/workflow/attachment lifecycle; hard deletion remains real authority",
+      "tableGrants": [
+        "DELETE"
+      ]
+    },
+    {
+      "model": "TicketApproval",
+      "table": "ticket_approvals",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "ticketId",
+          "kind",
+          "status",
+          "requestedByMembershipId",
+          "requestedByNameSnapshot",
+          "approverMembershipId",
+          "approverContactId",
+          "requestCommentId",
+          "decisionCommentId",
+          "requestedAt",
+          "decidedAt",
+          "decidedByMembershipId"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "ticketId",
+          "kind",
+          "status",
+          "requestedByMembershipId",
+          "approverMembershipId",
+          "approverContactId",
+          "requestCommentId",
+          "requestedAt"
+        ],
+        "UPDATE": [
+          "status",
+          "decisionCommentId",
+          "decidedAt",
+          "decidedByMembershipId"
+        ]
+      },
+      "reason": "Owned ticket record and D-003 atomic history/workflow/attachment lifecycle; hard deletion remains real authority",
+      "tableGrants": [
+        "DELETE"
+      ]
+    },
+    {
+      "model": "TicketAttachment",
+      "table": "ticket_attachments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "ticketId",
+          "commentId",
+          "uploadedByMembershipId",
+          "uploadedByNameSnapshot",
+          "storageProvider",
+          "objectKey",
+          "originalNameSanitized",
+          "mimeType",
+          "sizeBytes",
+          "checksum",
+          "status",
+          "scanStatus",
+          "createdAt",
+          "deletedAt",
+          "sourceMessageId"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "ticketId",
+          "commentId",
+          "uploadedByMembershipId",
+          "storageProvider",
+          "objectKey",
+          "originalNameSanitized",
+          "mimeType",
+          "sizeBytes",
+          "checksum",
+          "status",
+          "scanStatus",
+          "createdAt",
+          "sourceMessageId"
+        ],
+        "UPDATE": [
+          "status",
+          "scanStatus",
+          "deletedAt"
+        ]
+      },
+      "reason": "Owned ticket record and D-003 atomic history/workflow/attachment lifecycle; hard deletion remains real authority",
+      "tableGrants": [
+        "DELETE"
+      ]
+    },
+    {
+      "model": "TicketComment",
+      "table": "ticket_comments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "ticketId",
+          "authorMembershipId",
+          "authorNameSnapshot",
+          "bodyText",
+          "bodyHtmlSanitized",
+          "internal",
+          "dialogType",
+          "editedAt",
+          "createdAt",
+          "updatedAt",
+          "archivedAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "ticketId",
+          "authorMembershipId",
+          "bodyText",
+          "bodyHtmlSanitized",
+          "internal",
+          "dialogType",
+          "createdAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "bodyText",
+          "bodyHtmlSanitized",
+          "editedAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Owned ticket record and D-003 atomic history/workflow/attachment lifecycle; hard deletion remains real authority",
+      "tableGrants": [
+        "DELETE"
+      ]
+    },
+    {
+      "model": "TicketHistory",
+      "table": "ticket_history",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "ticketId",
+          "actorMembershipId",
+          "event",
+          "fromValue",
+          "toValue",
+          "metadata",
+          "createdAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "ticketId",
+          "actorMembershipId",
+          "event",
+          "fromValue",
+          "toValue",
+          "metadata",
+          "createdAt"
+        ]
+      },
+      "reason": "Owned ticket record and D-003 atomic history/workflow/attachment lifecycle; hard deletion remains real authority",
+      "tableGrants": [
+        "DELETE"
+      ]
+    },
+    {
+      "model": "TicketProtocolCounter",
+      "table": "ticket_protocol_counters",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "lastNumber",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "tenantId",
+          "lastNumber",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "lastNumber",
+          "updatedAt"
+        ]
+      },
+      "reason": "Current Tickets/Portal composition dependency; no SQL tenant isolation"
+    },
+    {
+      "model": "User",
+      "table": "users",
+      "grants": {
+        "SELECT": [
+          "id",
+          "email",
+          "avatar_url",
+          "keep_sidebar_collapsed",
+          "chat_bubble_color",
+          "chat_bubble_text_color",
+          "customer_bubble_color",
+          "customer_bubble_text_color",
+          "chat_background_color",
+          "chat_background_mode",
+          "passwordHash",
+          "status",
+          "platformRole",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Existing unprojected include/read in shared authorization, realtime or ticket relation lookup; enumerated scalar SELECT only, no domain write authority"
+    },
+    {
+      "model": "UserInvitation",
+      "table": "user_invitations",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "email",
+          "roleId",
+          "departmentIds",
+          "tokenHash",
+          "status",
+          "expiresAt",
+          "invitedByMembershipId",
+          "contactId",
+          "portalAccessId",
+          "acceptedAt",
+          "revokedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "email",
+          "roleId",
+          "departmentIds",
+          "tokenHash",
+          "status",
+          "expiresAt",
+          "invitedByMembershipId",
+          "contactId",
+          "portalAccessId",
+          "createdAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "status",
+          "revokedAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Portal invitation issuance/revocation; no acceptance or global identity credential writes"
+    },
+    {
+      "model": "TicketDashboardConfiguration",
+      "table": "ticket_dashboard_configurations",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "revision",
+          "configuration",
+          "updatedAt",
+          "components"
+        ],
+        "INSERT": [
+          "tenantId",
+          "revision",
+          "configuration",
+          "updatedAt",
+          "components"
+        ],
+        "UPDATE": [
+          "tenantId",
+          "revision",
+          "configuration",
+          "updatedAt",
+          "components"
+        ]
+      },
+      "reason": "Tenant-scoped dashboard widget configuration, owned only by Tickets; no role grants or cross-module configuration writes."
+    },
+    {
+      "model": "ConversationProtocolCounter",
+      "table": "conversation_protocol_counters",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "lastNumber"
+        ]
+      },
+      "reason": "2026-11-13 read-only legacy CHAT GLOBAL baseline for Portal WhatsApp protocol allocation; no legacy mutations."
+    },
+    {
+      "model": "ConversationRoutingState",
+      "table": "conversation_routing_states",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "conversationId",
+          "reason",
+          "substituteMembershipId",
+          "preferredMembershipId",
+          "coverageEndsAt"
+        ]
+      },
+      "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
+    }
+  ],
+  "residuals": [
+    "Enumerated SELECT includes users.passwordHash due to current Realtime membership include; PII is readable across tenants by this credential, app isolation remains mandatory",
+    "Role/profile permission mutation and session revocation remain cross-domain authority",
+    "Technical conversations/messages INSERT and shared outbox writes are not SQL limited to notification types",
+    "Hard deletion of owned ticket records and global role_permissions DELETE are real capabilities",
+    "No commercial writes, customer/tenant/user credential writes, session insertion/deletion, schema ownership or migration authority",
+    "Current Prisma client has protocolSequenceCounter; legacy conversationProtocolCounter fallback is not granted"
+  ]
+}

@@ -1,3 +1,4 @@
+import { workPeriodError } from "./work-schedule";
 import type { ApiMessagingConnection } from "./trixus-api";
 
 export function canEditInstance(connection: ApiMessagingConnection) {
@@ -56,6 +57,7 @@ export function serviceHoursError(
       if (!time.test(period.start) || !time.test(period.end))
         return `Informe horários válidos em ${row.day}`;
       if (period.end === period.start) return "Hora inicial e final devem ser diferentes.";
+      if (period.end < period.start) return workPeriodError(period);
     }
   }
   return "";

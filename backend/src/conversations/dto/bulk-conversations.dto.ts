@@ -42,6 +42,11 @@ export class BulkConversationSelectionDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(16384)
+  contactFilters?: string;
+
+  @IsOptional()
+  @IsString()
   q?: string;
 
   @IsOptional()

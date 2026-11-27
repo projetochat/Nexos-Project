@@ -6,6 +6,8 @@ import { expect, it, vi } from "vitest";
 import { MessageReactionPicker } from "./message-reaction-picker";
 import { MessageStatusIcon } from "./message-status-icon";
 
+vi.mock("./emoji-library",()=>({EmojiLibrary:({onSelect,disabled}:any)=><button type="button" disabled={disabled} aria-label="Reagir com 👍" onClick={()=>onSelect("👍")}>👍</button>}));
+
 it("opens the emoji selector, submits a reaction and supports removal", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   const host = document.createElement("div");

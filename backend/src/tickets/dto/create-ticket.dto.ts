@@ -2,6 +2,7 @@ import { IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from "class-
 import { TicketCategory, TicketPriority } from "../../generated/prisma";
 
 export class CreateTicketDto {
+  @IsOptional() @IsUUID() idempotencyKey?: string;
   @IsString() @MinLength(3) @MaxLength(180) title!: string;
   @IsString() @MinLength(1) @MaxLength(15_000_000) descriptionHtml!: string;
   @IsOptional() @IsIn(Object.values(TicketPriority)) priority?: TicketPriority;

@@ -1,11 +1,12 @@
+import { assertSessionResultOwner } from "@/lib/session-result-ownership";
 import * as React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Alert, Card, LogoMark } from "@/components/ui-kit";
+import { Alert, Card, LogoMark } from "@/components/trixus-library";
 import { exchangeImpersonationHandoff } from "@/lib/trixus-api";
 import { tenantHomeForPermissions, useSession } from "@/lib/session";
 
 export const Route = createFileRoute("/impersonation/callback")({
-  head: () => ({ meta: [{ title: "Acesso seguro | Trixus" }] }),
+  head: () => ({ meta: [{ title: "Trixus | App" }] }),
   component: ImpersonationCallbackPage,
 });
 
@@ -27,6 +28,7 @@ function ImpersonationCallbackPage() {
     }
     exchangeImpersonationHandoff(code, verifier)
       .then(({ user, impersonation }) => {
+        assertSessionResultOwner(user);
         useSession.setState({
           user,
           impersonating: {
@@ -54,9 +56,9 @@ function ImpersonationCallbackPage() {
         <div className="flex justify-center">
           <LogoMark size={40} />
         </div>
-        <h1 className="mt-4 text-lg font-semibold">Acesso seguro ao tenant</h1>
+        <h1 className="mt-3 text-lg font-semibold">Acesso seguro ao tenant</h1>
         {error ? (
-          <div className="mt-4 text-left">
+          <div className="mt-3 text-left">
             <Alert tone="destructive" title="Acesso não concluído">
               {error}
             </Alert>

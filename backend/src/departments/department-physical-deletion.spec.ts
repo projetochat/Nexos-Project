@@ -1,3 +1,4 @@
+import { unexpectedDependency } from "../../test-support/unexpected-dependency";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -200,6 +201,9 @@ describe("department physical deletion", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof TicketsService>[6]>(
+        "TicketsService.argument7",
+      ),
     );
 
     await expect(service.update("ticket-a", { title: "Novo" }, current)).rejects.toThrow(
@@ -217,7 +221,7 @@ describe("department physical deletion", () => {
       "utf8",
     );
     const frontend = readFileSync(
-      resolve(__dirname, "../../../src/routes/departamentos.tsx"),
+      resolve(__dirname, "../../../src/modules/directory/departments.tsx"),
       "utf8",
     );
 

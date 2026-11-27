@@ -1,0 +1,780 @@
+{
+  "schemaVersion": 1,
+  "service": "directory-catalog",
+  "prismaSchemaSha256": "a7c8c39597eee9074ad672bcab1763896faeccf43cbda547e6b4a535d77a5557",
+  "scope": "experimental registry and 14 contact catalogue routes; not complete contacts",
+  "tables": [
+    {
+      "model": "Customer",
+      "table": "customers",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "email",
+          "phone",
+          "notes",
+          "responsibleContactName",
+          "color",
+          "personType",
+          "status",
+          "legalName",
+          "document",
+          "addressFullEnabled",
+          "postalCode",
+          "street",
+          "addressNumber",
+          "addressWithoutNumber",
+          "complement",
+          "neighborhood",
+          "city",
+          "state",
+          "country",
+          "city_id",
+          "archivedAt",
+          "createdAt",
+          "updatedAt",
+          "registrationNumber"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "name",
+          "email",
+          "phone",
+          "notes",
+          "responsibleContactName",
+          "color",
+          "personType",
+          "status",
+          "legalName",
+          "document",
+          "addressFullEnabled",
+          "postalCode",
+          "street",
+          "addressNumber",
+          "addressWithoutNumber",
+          "complement",
+          "neighborhood",
+          "city",
+          "state",
+          "country",
+          "city_id",
+          "archivedAt",
+          "createdAt",
+          "updatedAt",
+          "registrationNumber"
+        ],
+        "UPDATE": [
+          "name",
+          "personType",
+          "status",
+          "email",
+          "phone",
+          "notes",
+          "responsibleContactName",
+          "color",
+          "legalName",
+          "document",
+          "addressFullEnabled",
+          "postalCode",
+          "street",
+          "addressNumber",
+          "addressWithoutNumber",
+          "complement",
+          "neighborhood",
+          "city_id",
+          "city",
+          "state",
+          "country",
+          "archivedAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "registry owner"
+    },
+    {
+      "model": "CustomerBranch",
+      "table": "customer_branches",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "name",
+          "city",
+          "state",
+          "status",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "name",
+          "city",
+          "state",
+          "status",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "name",
+          "city",
+          "state",
+          "status",
+          "archivedAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "registry owner"
+    },
+    {
+      "model": "CustomerDepartment",
+      "table": "customer_departments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "name",
+          "managerContactId",
+          "active",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "name",
+          "managerContactId",
+          "active",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "name",
+          "managerContactId",
+          "active",
+          "archivedAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "registry owner"
+    },
+    {
+      "model": "City",
+      "table": "cities",
+      "grants": {
+        "SELECT": [
+          "id",
+          "name",
+          "normalized_name",
+          "dedupe_key",
+          "country_id",
+          "division_id",
+          "ibge_code",
+          "geonames_id",
+          "latitude",
+          "longitude",
+          "active",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "reason": "geographic resolution"
+    },
+    {
+      "model": "Country",
+      "table": "countries",
+      "grants": {
+        "SELECT": [
+          "id",
+          "code",
+          "name",
+          "geonames_id",
+          "active",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "reason": "geographic resolution"
+    },
+    {
+      "model": "AdministrativeDivision",
+      "table": "administrative_divisions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "country_id",
+          "code",
+          "name",
+          "geonames_id",
+          "active",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "reason": "geographic resolution"
+    },
+    {
+      "model": "TenantMembership",
+      "table": "tenant_memberships",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "userId",
+          "roleId",
+          "presentation_name",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "last_access_at"
+        ]
+      },
+      "reason": "current authorization/entitlements including legacy fallback"
+    },
+    {
+      "model": "Tenant",
+      "table": "tenants",
+      "grants": {
+        "SELECT": [
+          "id",
+          "name",
+          "slug",
+          "legalName",
+          "displayName",
+          "status",
+          "timezone",
+          "locale",
+          "document",
+          "billingEmail",
+          "technicalEmail",
+          "responsibleName",
+          "responsibleEmail",
+          "responsiblePhone",
+          "responsibleTitle",
+          "notes",
+          "maxUsers",
+          "maxConnections",
+          "featureOverrides",
+          "limitOverrides",
+          "authRevokedAt",
+          "activatedAt",
+          "suspendedAt",
+          "terminatedAt",
+          "suspensionReason",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "current authorization/entitlements including legacy fallback"
+    },
+    {
+      "model": "Role",
+      "table": "roles",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "key",
+          "name",
+          "description",
+          "metadata",
+          "system",
+          "active",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "current authorization/entitlements including legacy fallback"
+    },
+    {
+      "model": "ImpersonationSession",
+      "table": "impersonation_sessions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "actorUserId",
+          "tenantId",
+          "impersonatedMembershipId",
+          "reason",
+          "status",
+          "expiresAt",
+          "handoffCodeHash",
+          "handoffChallenge",
+          "handoffExpiresAt",
+          "handoffConsumedAt",
+          "stoppedAt",
+          "createdAt"
+        ]
+      },
+      "reason": "current authorization/entitlements including legacy fallback"
+    },
+    {
+      "model": "TenantSubscription",
+      "table": "tenant_subscriptions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "planId",
+          "clientId",
+          "status",
+          "startsAt",
+          "trialEndsAt",
+          "currentPeriodStart",
+          "currentPeriodEnd",
+          "cancelAtPeriodEnd",
+          "indefinite",
+          "monthlyValueCents",
+          "discountCents",
+          "couponCode",
+          "notes",
+          "cancelledAt",
+          "suspensionReason",
+          "limitsSnapshot",
+          "featuresSnapshot",
+          "compositionSnapshot",
+          "commercialSnapshot",
+          "planVersionId",
+          "revision",
+          "createdByUserId",
+          "createdAt",
+          "updatedAt",
+          "customerTenantId",
+          "customerId",
+          "creationRequestId",
+          "creationRequestHash"
+        ]
+      },
+      "reason": "current authorization/entitlements including legacy fallback"
+    },
+    {
+      "model": "Plan",
+      "table": "plans",
+      "grants": {
+        "SELECT": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "status",
+          "billingPeriod",
+          "priceCents",
+          "currency",
+          "trialDays",
+          "features",
+          "limits",
+          "createdAt",
+          "updatedAt",
+          "archivedAt",
+          "composition",
+          "version",
+          "effectiveAt"
+        ]
+      },
+      "reason": "current authorization/entitlements including legacy fallback"
+    },
+    {
+      "model": "Contact",
+      "table": "contacts",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "customerDepartmentId",
+          "name",
+          "active",
+          "archivedAt",
+          "contactDepartmentId",
+          "contactProfileId"
+        ],
+        "UPDATE": [
+          "customerId",
+          "customerDepartmentId",
+          "updatedAt",
+          "contactDepartmentId",
+          "contactProfileId"
+        ]
+      },
+      "reason": "atomic contact unlinking and authorization"
+    },
+    {
+      "model": "TenantRegistrationCaseSettings",
+      "table": "tenant_registration_case_settings",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "contact_companies",
+          "contact_departments",
+          "contact_profiles"
+        ]
+      },
+      "reason": "current authorization/entitlements including legacy fallback"
+    },
+    {
+      "model": "TenantOnboarding",
+      "table": "tenant_onboarding_states",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "status"
+        ]
+      },
+      "reason": "current authorization/entitlements including legacy fallback"
+    },
+    {
+      "model": "AuthSession",
+      "table": "auth_sessions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "userId",
+          "tenantId",
+          "membershipId",
+          "portalAccessId",
+          "impersonationSessionId",
+          "parentSessionId",
+          "revokedAt",
+          "expiresAt"
+        ]
+      },
+      "reason": "current authorization/entitlements including legacy fallback"
+    },
+    {
+      "model": "User",
+      "table": "users",
+      "grants": {
+        "SELECT": [
+          "id",
+          "status",
+          "platformRole"
+        ]
+      },
+      "reason": "current authorization/entitlements including legacy fallback"
+    },
+    {
+      "model": "RolePermission",
+      "table": "role_permissions",
+      "grants": {
+        "SELECT": [
+          "roleId",
+          "permissionId"
+        ]
+      },
+      "reason": "current authorization/entitlements including legacy fallback"
+    },
+    {
+      "model": "CustomerPortalAccess",
+      "table": "customer_portal_accesses",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "membershipId",
+          "active",
+          "contactId",
+          "customerId",
+          "branchId",
+          "departmentId",
+          "accessProfile"
+        ]
+      },
+      "reason": "current authorization/entitlements including legacy fallback"
+    },
+    {
+      "model": "PlatformSetting",
+      "table": "platform_settings",
+      "grants": {
+        "SELECT": [
+          "key",
+          "value"
+        ]
+      },
+      "reason": "current authorization/entitlements including legacy fallback"
+    },
+    {
+      "model": "ProductMembershipAccess",
+      "table": "product_membership_access",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "membershipId",
+          "productId",
+          "active"
+        ]
+      },
+      "reason": "current authorization/entitlements including legacy fallback"
+    },
+    {
+      "model": "ContactDepartment",
+      "table": "contact_departments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "normalizedName",
+          "description",
+          "color",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "name",
+          "normalizedName",
+          "description",
+          "color",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "name",
+          "normalizedName",
+          "description",
+          "color",
+          "archivedAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "contact catalogue owner, unchanged native Prisma projections"
+    },
+    {
+      "model": "ContactProfile",
+      "table": "contact_profiles",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "normalizedName",
+          "description",
+          "color",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "name",
+          "normalizedName",
+          "description",
+          "color",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "name",
+          "normalizedName",
+          "description",
+          "color",
+          "archivedAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "contact catalogue owner, unchanged native Prisma projections"
+    },
+    {
+      "model": "ContactCustomField",
+      "table": "contact_custom_fields",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "label",
+          "normalizedName",
+          "variableKey",
+          "type",
+          "required",
+          "mask",
+          "note",
+          "tab_name",
+          "group_name",
+          "options",
+          "position",
+          "archivedAt",
+          "createdAt",
+          "updatedAt",
+          "table"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "label",
+          "normalizedName",
+          "variableKey",
+          "type",
+          "required",
+          "mask",
+          "note",
+          "tab_name",
+          "group_name",
+          "options",
+          "position",
+          "archivedAt",
+          "createdAt",
+          "updatedAt",
+          "table"
+        ],
+        "UPDATE": [
+          "label",
+          "normalizedName",
+          "type",
+          "required",
+          "mask",
+          "note",
+          "tab_name",
+          "group_name",
+          "options",
+          "position",
+          "updatedAt",
+          "table"
+        ]
+      },
+      "reason": "contact catalogue owner, unchanged native Prisma projections",
+      "tableGrants": [
+        "DELETE"
+      ]
+    },
+    {
+      "model": "ContactCustomFieldValue",
+      "table": "contact_custom_field_values",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "fieldId",
+          "contactId",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "tableGrants": [
+        "DELETE"
+      ],
+      "reason": "preview IDs and atomic value deletion; no value content read or write"
+    },
+    {
+      "model": "QuickReply",
+      "table": "quick_replies",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "archivedAt",
+          "title",
+          "content",
+          "messages",
+          "updatedAt"
+        ]
+      },
+      "reason": "active textual reference protection before physical custom field deletion; cross-domain read"
+    },
+    {
+      "model": "Campaign",
+      "table": "campaigns",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "archivedAt",
+          "name",
+          "messageText",
+          "updatedAt"
+        ]
+      },
+      "reason": "active textual reference protection before physical custom field deletion; cross-domain read"
+    },
+    {
+      "model": "AutomationRule",
+      "table": "automation_rules",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "archivedAt",
+          "name",
+          "matchText",
+          "responseText",
+          "updatedAt"
+        ]
+      },
+      "reason": "active textual reference protection before physical custom field deletion; cross-domain read"
+    },
+    {
+      "model": "Schedule",
+      "table": "schedules",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "payload",
+          "updatedAt"
+        ]
+      },
+      "reason": "active textual reference protection before physical custom field deletion; cross-domain read"
+    },
+    {
+      "model": "CustomerCustomFieldValue",
+      "table": "customer_custom_field_values",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "fieldId",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "shared customer custom values; tenant/customer/target-table composite foreign keys",
+      "tableGrants": [
+        "DELETE"
+      ]
+    },
+    {
+      "model": "CustomerRegistrationSequence",
+      "table": "customer_registration_sequences",
+      "grants": {
+        "SELECT": [
+          "scope",
+          "currentNumber"
+        ],
+        "INSERT": [
+          "scope",
+          "currentNumber"
+        ],
+        "UPDATE": [
+          "currentNumber"
+        ]
+      },
+      "reason": "Domain-owned transactional registration allocation only; no DELETE, no cross-domain counter access."
+    }
+  ],
+  "limitations": [
+    "No SQL isolation between tenants; application scope remains required.",
+    "Shared authorization tables include cross-domain read dependencies.",
+    "Some Prisma default projections require all current scalar columns.",
+    "No current database configuration or role changes are authorized by this manifest.",
+    "Whole-table DELETE on field definitions and values is intentional authority; no SQL tenant isolation.",
+    "Active content reference checks read cross-domain template text; no template editing authority.",
+    "Not a complete contact/tag/internal-department runtime profile; no activation."
+  ],
+  "activationApproved": false
+}

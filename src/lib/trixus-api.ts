@@ -1,3 +1,21 @@
+import { readConversationRoutingResponse } from "./conversation-routing-response";
+import type {DashboardComponentConfig} from "./dashboard-components";
+import type {MenuLayout} from "./menu-layout";
+import { publicSetting } from "@/lib/public-runtime-config";
+import { adoptLocalSessionStorage, assertTabSessionStorage } from "./cross-tab-session-boundary";
+import { assertSessionResultOwner, recordSessionResultOwner } from "./session-result-ownership";
+import { configureUnifiedSessionTransport } from "./unified-session-transport";
+import {
+  clearUnifiedSessionRuntime,
+  captureUnifiedSessionRequestGuard,
+  shouldRouteUnifiedOperationalRequest,
+  requestUnifiedOperationalContext,
+  fetchUnifiedOperationalContext,
+  getUnifiedOperationalAccessToken,
+  refreshUnifiedOperationalAccessToken,
+  isUnifiedOperationalContextActive,
+} from "./unified-session-runtime";
+import type { CatalogProduct, CatalogProductInput } from "./product-catalog-api";
 import { scheduleWritePayload, type ApiSchedule } from "./schedule-types";
 import type { Role, SessionUser } from "@/lib/session";
 import {
@@ -13,7 +31,44 @@ const REFRESH_KEY = "trixus.api.refreshToken";
 const TENANT_KEY = "trixus.api.tenant";
 const IMPERSONATION_KEY = "trixus.api.impersonation";
 const HANDOFF_IMPERSONATION_KEY = "trixus.api.handoffImpersonation";
-let refreshPromise: Promise<boolean> | null = null;
+type CentralRefreshOwner = {
+  generation: number;
+  refreshToken: string | null;
+  tenant: string | null;
+};
+let centralSessionGeneration = 0;
+type CentralRefreshResult = { refreshed: boolean; owner: CentralRefreshOwner };
+let refreshPromise: { owner: CentralRefreshOwner; promise: Promise<CentralRefreshResult> } | null =
+  null;
+function centralRefreshOwner(): CentralRefreshOwner {
+  return {
+    generation: centralSessionGeneration,
+    refreshToken: localStorage.getItem(REFRESH_KEY),
+    tenant: localStorage.getItem(TENANT_KEY),
+  };
+}
+function sameRefreshOwner(expected: CentralRefreshOwner, current = centralRefreshOwner()) {
+  return (
+    expected.generation === current.generation &&
+    expected.refreshToken === current.refreshToken &&
+    expected.tenant === current.tenant
+  );
+}
+function invalidateCentralRefresh() {
+  centralSessionGeneration += 1;
+  refreshPromise = null;
+}
+let authenticationAttempt = 0;
+/** A later authentication intent or another stored session owns all subsequent writes. */
+function beginSessionAuthenticationAttempt() {
+  assertTabSessionStorage();
+  const attempt = ++authenticationAttempt;
+  const owner = centralRefreshOwner();
+  return () => {
+    if (attempt !== authenticationAttempt || !sameRefreshOwner(owner))
+      throw new DOMException(undefined, "AbortError");
+  };
+}
 let sessionAlreadyCleared = false;
 
 type ApiRoleKey = "tenant_admin" | "supervisor" | "agent" | string;
@@ -47,6 +102,7 @@ type LoginResponse = {
     id: string;
     role: string;
     roleId: string;
+    lastAccessAt?: string | null;
   };
   portalAccess?: {
     id: string;
@@ -197,7 +253,17 @@ export type ApiRole = {
   permissionIds: string[];
 };
 
+export type ApiVacationDraft = {
+  enabled: boolean; startsAt: string | null; endsAt: string | null; substituteMembershipId: string | null;
+  redirectNewConversations: boolean; preservePreferredSignature: boolean; version: number;
+};
+export type ApiVacationConfiguration = ApiVacationDraft & {timezone:string;members:Array<{id:string;name:string}>};
+export type ApiContactRoutingDraft = {preferredMembershipId:string|null;allowVacationSubstitution:boolean;version:number};
+export type ApiContactRoutingConfiguration = ApiContactRoutingDraft & {members:Array<{id:string;name:string}>};
+
 export type ApiUserMembership = {
+  vacationEnabled?: boolean;
+  lastAccessAt?: string | null;
   id: string;
   status: "ACTIVE" | "DISABLED" | "INVITED";
   presentationName?: string | null;
@@ -261,6 +327,10 @@ export type ApiCity = {
 };
 
 export type ApiCustomer = {
+  registrationNumber?: number;
+  isCustomer?: boolean;
+  isSupplier?: boolean;
+  customFields?: Record<string, string | boolean>;
   id: string;
   tenantId: string;
   nome: string;
@@ -348,7 +418,10 @@ export type ApiContactCatalog = {
   active?: boolean;
 };
 
+export type ApiCustomFieldTable = "CONTACTS" | "CUSTOMERS";
 export type ApiContactCustomField = {
+  table?: ApiCustomFieldTable;
+  qualifiedVariableKey?: string;
   id: string;
   tenantId: string;
   label: string;
@@ -411,7 +484,7 @@ export type ApiContact = {
   nivel_gerencia: "Colaborador" | "Supervisor" | "Gerente" | "Diretoria" | null;
   instancia: string | null;
   instanceIds: string[];
-  customer: Pick<ApiCustomer, "id" | "nome" | "cor"> | null;
+  customer: (Pick<ApiCustomer, "id" | "nome" | "cor"> & Pick<ApiContact,"customFields"|"customFieldValues">) | null;
   tags: ApiTag[];
   customFields?: Record<string, string>;
   customFieldValues?: Array<{
@@ -445,10 +518,12 @@ export type ApiCustomerPortalUser = {
 
 export type ApiCustomerPortalTicketContext = {
   customer: { id: string; name: string };
-  department: { id: string; name: string };
+  department: { id: string; name: string } | null;
   contact: { id: string; name: string };
   branch: { id: string; name: string };
-  serviceDepartment: { id: string; name: string };
+  serviceDepartment: { id: string; name: string } | null;
+  accessProfile?: "FULL_ACCESS";
+  departments?: { id: string; name: string }[];
 };
 
 export type ApiGroupContactPickerItem = Pick<
@@ -588,7 +663,7 @@ export type ApiWhatsappGroup = {
 
 export type ApiWhatsappGroupSummary = Omit<
   ApiWhatsappGroup,
-  "participants" | "canManageParticipants"
+  "participants"
 >;
 
 export type QuickReplyAttachment = {
@@ -641,6 +716,9 @@ export type ApiMessage = {
       title?: string | null;
       options: Array<{ title: string; description?: string | null }>;
     }>;
+  } | {
+    kind: "quick-reply";
+    options: Array<{ text: string }>;
   } | null;
   forwarded?: boolean;
   sticker?: boolean;
@@ -754,6 +832,7 @@ export type ApiLead = {
 
 export type ApiNotification = {
   id: string;
+  priority?: "low" | "medium" | "high";
   kind: string;
   status: "unread" | "read" | "archived";
   title: string;
@@ -857,11 +936,8 @@ export type ApiCompanyProfile = {
   document: string | null;
   timezone: string;
   locale: string;
-  accessEmail: string | null;
   responsibleName: string | null;
-  presentationName: string | null;
-  administratorAvatarUrl: string | null;
-  canManageAdministratorCredentials: boolean;
+  canManageCompanySettings: boolean;
 };
 
 export type ApiFinancialPayment = {
@@ -951,6 +1027,21 @@ export type ApiTicketComment = {
 export type ApiTicketSummary = {
   total: number;
   counts: Record<ApiTicketStatus, number>;
+};
+
+export type ApiTicketDashboardConfiguration = {
+  components?:DashboardComponentConfig[]|null;
+  revision: number;
+  widgets: Record<string, boolean>;
+  canConfigure: boolean;
+};
+export type ApiTicketDashboard = {
+  drillDownSupported?: boolean;
+  summary: ApiTicketSummary;
+  categories: Array<ApiTicketSummary & { category: ApiTicketCategory }>;
+  recent: {
+    items: Array<Pick<ApiTicket, "id" | "protocol" | "title" | "department" | "createdAt">>;
+  };
 };
 
 export type ApiCustomerPortalDashboard = {
@@ -1120,7 +1211,8 @@ export type ApiCampaign = {
   name: string;
   description: string | null;
   status: ApiCampaignStatus;
-  messageType: "TEXT";
+  messageType: "TEXT" | "IMAGE" | "AUDIO" | "VIDEO" | "DOCUMENT";
+  attachment?: QuickReplyAttachment | null;
   messageText: string;
   connectionId: string;
   connection: Pick<ApiMessagingConnection, "id" | "name" | "providerType" | "status"> | null;
@@ -1204,6 +1296,9 @@ export type ApiOperationalKpi = {
 };
 
 export type ApiOperationsChartItem = {
+  id?: string;
+  cliente?: string | null;
+  departamento?: string | null;
   nome: string;
   cor?: string;
   total: number;
@@ -1246,10 +1341,15 @@ export type ApiDashboardConfiguration = {
 };
 
 export type ApiProtocolSettings = {
+  nextSequence?: number;
+  sequencePeriodKey?: string;
+  sequenceState?: string;
+  sequenceAdvanceUnavailableReason?: string;
+  yearDigits?: 2 | 4;
   module: "CHAT" | "TICKET";
   format: "YEAR_SEQUENCE" | "YEAR_MONTH_SEQUENCE" | "SEQUENCE" | "DATE_SEQUENCE" | "CUSTOM";
   digits: number;
-  reset: "YEARLY" | "MONTHLY" | "NEVER";
+  reset: "YEARLY" | "MONTHLY" | "NEVER" | "DAILY";
   customPattern: string | null;
   preview: string;
   confirmationRequired?: boolean;
@@ -1324,6 +1424,8 @@ type ListCustomersParams = ListParams & {
 };
 
 type ListContactsParams = ListParams & {
+  status?:"all"|"active"|"inactive";
+  contactFilters?:string;
   linked?: "all" | "linked" | "unlinked";
   instance?: string;
   priorityInstance?: string;
@@ -1331,10 +1433,14 @@ type ListContactsParams = ListParams & {
   customerDepartmentId?: string;
   customerId?: string;
   tagId?: string;
-  sortBy?: "name" | "customer" | "instance";
+  sortBy?: "name" | "customer" | "instance" | "phone" | "email" | "profile" | "active" | "createdAt" | "updatedAt";
+  sortDirection?: "asc" | "desc";
 };
 
 type CustomerPayload = {
+  isCustomer?: boolean;
+  isSupplier?: boolean;
+  customFields?: Record<string, string | boolean>;
   name: string;
   email?: string | null;
   phone?: string | null;
@@ -1359,6 +1465,7 @@ type CustomerPayload = {
 };
 
 type ContactPayload = {
+  routing?: ApiContactRoutingDraft;
   name: string;
   phone: string;
   linkExistingToCustomer?: boolean;
@@ -1383,6 +1490,7 @@ type ContactPayload = {
 };
 
 type ListConversationsParams = ListParams & {
+  contactFilters?: string;
   tab?: "ativas" | "standby" | "fila" | "leads";
   source?: "todos" | "privado" | "grupos" | "humano" | "bots";
   onlyUnread?: boolean;
@@ -1414,7 +1522,10 @@ const roleMap: Record<string, Role> = {
 };
 
 export function trixusApiBaseUrl() {
-  return import.meta.env.VITE_TRIXUS_API_URL || "http://localhost:3001/api";
+  return (
+    publicSetting("VITE_TRIXUS_API_URL", import.meta.env.VITE_TRIXUS_API_URL) ||
+    "http://localhost:3001/api"
+  );
 }
 
 export function trixusRealtimeBaseUrl() {
@@ -1422,16 +1533,19 @@ export function trixusRealtimeBaseUrl() {
 }
 
 export function getTrixusAccessToken() {
+  if (isUnifiedOperationalContextActive()) return getUnifiedOperationalAccessToken();
   return localStorage.getItem(ACCESS_KEY);
 }
 
 export async function ensureTrixusAccessToken() {
+  if (isUnifiedOperationalContextActive()) return getUnifiedOperationalAccessToken();
   const token = getTrixusAccessToken();
   if (token) return token;
   return (await refreshAccessToken()) ? getTrixusAccessToken() : null;
 }
 
 export async function refreshTrixusAccessToken() {
+  if (isUnifiedOperationalContextActive()) return refreshUnifiedOperationalAccessToken();
   return (await refreshAccessToken()) ? getTrixusAccessToken() : null;
 }
 
@@ -1441,58 +1555,74 @@ export async function loginWithTrixusApi(
   tenantSlug?: string,
   surface?: AppSurface,
 ) {
-  const body: { email: string; password: string; tenantSlug?: string } = { email, password };
-  if (tenantSlug) body.tenantSlug = tenantSlug;
-  const response = await fetchTrixus(loginEndpointForSurface(surface), {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) throw await authErrorFromResponse(response);
+  const assertAttempt = beginSessionAuthenticationAttempt();
+  try {
+    const body: { email: string; password: string; tenantSlug?: string } = { email, password };
+    if (tenantSlug) body.tenantSlug = tenantSlug;
+    const response = await fetchTrixus(loginEndpointForSurface(surface), {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    assertAttempt();
+    if (!response.ok) throw await authErrorFromResponse(response);
 
-  const data = (await response.json()) as
-    | LoginResponse
-    | RequiredPasswordChange
-    | TenantSelectionRequired;
-  if ("passwordChangeRequired" in data || "tenantSelectionRequired" in data) return data;
-  if (data.user.roleKey === "customer_portal") {
-    throw new TrixusApiError(
-      "Seu usuário não possui acesso ao Trixus.",
-      403,
-      "INTERNAL_ACCESS_DENIED",
-    );
+    const data = (await response.json()) as
+      | LoginResponse
+      | RequiredPasswordChange
+      | TenantSelectionRequired;
+    assertAttempt();
+    if ("passwordChangeRequired" in data || "tenantSelectionRequired" in data) return data;
+    if (data.user.roleKey === "customer_portal") {
+      throw new TrixusApiError(
+        "Seu usuário não possui acesso ao Trixus.",
+        403,
+        "INTERNAL_ACCESS_DENIED",
+      );
+    }
+    storeTrixusSession(data);
+    return loginResponseToSessionUser(data);
+  } catch (error) {
+    assertAttempt();
+    throw error;
   }
-  storeTrixusSession(data);
-  return loginResponseToSessionUser(data);
 }
 
 export async function loginCustomerPortalWithTrixusApi(login: string, password: string) {
-  const response = await fetchTrixus("/auth/portal/login", {
-    method: "POST",
-    body: JSON.stringify({ login, password }),
-  });
-  if (!response.ok) {
-    const status = response.status;
-    const error = await authErrorFromResponse(response);
-    if (status === 401) {
+  const assertAttempt = beginSessionAuthenticationAttempt();
+  try {
+    const response = await fetchTrixus("/auth/portal/login", {
+      method: "POST",
+      body: JSON.stringify({ login, password }),
+    });
+    assertAttempt();
+    if (!response.ok) {
+      const status = response.status;
+      const error = await authErrorFromResponse(response);
+      if (status === 401) {
+        throw new TrixusApiError(
+          "Usuário, e-mail ou senha inválidos.",
+          status,
+          "INVALID_CREDENTIALS",
+        );
+      }
+      throw error;
+    }
+    const data = (await response.json()) as LoginResponse | TenantSelectionRequired;
+    assertAttempt();
+    if ("tenantSelectionRequired" in data) return data;
+    if (data.user.roleKey !== "customer_portal") {
       throw new TrixusApiError(
-        "Usuário, e-mail ou senha inválidos.",
-        status,
-        "INVALID_CREDENTIALS",
+        "Seu usuário não possui acesso ao Portal do Cliente.",
+        403,
+        "PORTAL_ACCESS_DENIED",
       );
     }
+    storeTrixusSession(data);
+    return loginResponseToSessionUser(data);
+  } catch (error) {
+    assertAttempt();
     throw error;
   }
-  const data = (await response.json()) as LoginResponse | TenantSelectionRequired;
-  if ("tenantSelectionRequired" in data) return data;
-  if (data.user.roleKey !== "customer_portal") {
-    throw new TrixusApiError(
-      "Seu usuário não possui acesso ao Portal do Cliente.",
-      403,
-      "PORTAL_ACCESS_DENIED",
-    );
-  }
-  storeTrixusSession(data);
-  return loginResponseToSessionUser(data);
 }
 
 export async function completeRequiredPasswordChangeWithTrixusApi(input: {
@@ -1500,15 +1630,23 @@ export async function completeRequiredPasswordChangeWithTrixusApi(input: {
   newPassword: string;
   confirmPassword: string;
 }) {
-  const response = await fetchTrixus("/auth/password/required-change", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
-  if (!response.ok) throw await authErrorFromResponse(response);
-  const data = (await response.json()) as LoginResponse | TenantSelectionRequired;
-  if ("tenantSelectionRequired" in data) return data;
-  storeTrixusSession(data);
-  return loginResponseToSessionUser(data);
+  const assertAttempt = beginSessionAuthenticationAttempt();
+  try {
+    const response = await fetchTrixus("/auth/password/required-change", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    assertAttempt();
+    if (!response.ok) throw await authErrorFromResponse(response, "session");
+    const data = (await response.json()) as LoginResponse | TenantSelectionRequired;
+    assertAttempt();
+    if ("tenantSelectionRequired" in data) return data;
+    storeTrixusSession(data);
+    return loginResponseToSessionUser(data);
+  } catch (error) {
+    assertAttempt();
+    throw error;
+  }
 }
 
 export async function selectTenantWithTrixusApi(input: {
@@ -1516,43 +1654,59 @@ export async function selectTenantWithTrixusApi(input: {
   selectionId?: string;
   tenantId?: string;
 }) {
-  const response = await fetchTrixus("/auth/tenant/select", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
-  if (!response.ok) throw await authErrorFromResponse(response);
-  const data = (await response.json()) as LoginResponse | RequiredPasswordChange;
-  if ("passwordChangeRequired" in data) return data;
-  if (data.user.roleKey === "customer_portal") {
-    throw new TrixusApiError(
-      "Este acesso deve ser realizado pelo Portal do Cliente.",
-      403,
-      "AUTH_CHANNEL_MISMATCH",
-    );
+  const assertAttempt = beginSessionAuthenticationAttempt();
+  try {
+    const response = await fetchTrixus("/auth/tenant/select", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    assertAttempt();
+    if (!response.ok) throw await authErrorFromResponse(response, "session");
+    const data = (await response.json()) as LoginResponse | RequiredPasswordChange;
+    assertAttempt();
+    if ("passwordChangeRequired" in data) return data;
+    if (data.user.roleKey === "customer_portal") {
+      throw new TrixusApiError(
+        "Este acesso deve ser realizado pelo Portal do Cliente.",
+        403,
+        "AUTH_CHANNEL_MISMATCH",
+      );
+    }
+    storeTrixusSession(data);
+    return loginResponseToSessionUser(data);
+  } catch (error) {
+    assertAttempt();
+    throw error;
   }
-  storeTrixusSession(data);
-  return loginResponseToSessionUser(data);
 }
 
 export async function selectCustomerPortalWithTrixusApi(input: {
   selectionToken: string;
   selectionId: string;
 }) {
-  const response = await fetchTrixus("/auth/portal/select", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
-  if (!response.ok) throw await authErrorFromResponse(response);
-  const data = (await response.json()) as LoginResponse;
-  if (data.user.roleKey !== "customer_portal") {
-    throw new TrixusApiError(
-      "Seu usuário não possui acesso ao Portal do Cliente.",
-      403,
-      "PORTAL_ACCESS_DENIED",
-    );
+  const assertAttempt = beginSessionAuthenticationAttempt();
+  try {
+    const response = await fetchTrixus("/auth/portal/select", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    assertAttempt();
+    if (!response.ok) throw await authErrorFromResponse(response, "session");
+    const data = (await response.json()) as LoginResponse;
+    assertAttempt();
+    if (data.user.roleKey !== "customer_portal") {
+      throw new TrixusApiError(
+        "Seu usuário não possui acesso ao Portal do Cliente.",
+        403,
+        "PORTAL_ACCESS_DENIED",
+      );
+    }
+    storeTrixusSession(data);
+    return loginResponseToSessionUser(data);
+  } catch (error) {
+    assertAttempt();
+    throw error;
   }
-  storeTrixusSession(data);
-  return loginResponseToSessionUser(data);
 }
 
 export async function acceptTenantInvitationWithTrixusApi(input: {
@@ -1560,15 +1714,23 @@ export async function acceptTenantInvitationWithTrixusApi(input: {
   password: string;
   name?: string;
 }) {
-  const response = await fetchTrixus("/auth/invitations/accept", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
-  if (!response.ok) throw await authErrorFromResponse(response);
+  const assertAttempt = beginSessionAuthenticationAttempt();
+  try {
+    const response = await fetchTrixus("/auth/invitations/accept", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    assertAttempt();
+    if (!response.ok) throw await authErrorFromResponse(response, "invitation");
 
-  const data = (await response.json()) as LoginResponse;
-  storeTrixusSession(data);
-  return loginResponseToSessionUser(data);
+    const data = (await response.json()) as LoginResponse;
+    assertAttempt();
+    storeTrixusSession(data);
+    return loginResponseToSessionUser(data);
+  } catch (error) {
+    assertAttempt();
+    throw error;
+  }
 }
 
 export type ApiInvitationPreview = {
@@ -1591,9 +1753,11 @@ export function invitationPreviewWithTrixusApi(token: string) {
 }
 
 export async function hydrateWithTrixusApi() {
-  const data = await apiRequest<MeResponse>("/auth/me");
+  const owner = centralRefreshOwner();
+  const data = await centralApiRequest<MeResponse>("/auth/me");
+  if (!sameRefreshOwner(owner)) throw new DOMException(undefined, "AbortError");
   const role = roleMap[data.user.roleKey] ?? "operator";
-  return {
+  return rememberSessionResult({
     id: data.user.id,
     roleId: data.user.roleId,
     nome: data.user.name,
@@ -1602,6 +1766,7 @@ export async function hydrateWithTrixusApi() {
     roleKey: data.user.roleKey,
     empresaId: data.tenant.id,
     empresaNome: data.tenant.name,
+    lastAccessAt: data.membership.lastAccessAt ?? null,
     avatarUrl: data.user.avatarUrl ?? undefined,
     keepSidebarCollapsed: data.user.keepSidebarCollapsed ?? false,
     chatBubbleColor: data.user.chatBubbleColor ?? undefined,
@@ -1613,47 +1778,126 @@ export async function hydrateWithTrixusApi() {
     portalAccessId: data.portalAccess?.id,
     portalAccessProfile: data.portalAccess?.accessProfile,
     permissions: effectiveSessionPermissions(role, data.permissions),
-  } satisfies SessionUser;
+  } satisfies SessionUser);
 }
 
 async function hydrateWithPlatformToken(stored: StoredImpersonation) {
+  invalidateCentralRefresh();
   localStorage.setItem(ACCESS_KEY, stored.actorAccessToken);
   localStorage.setItem(REFRESH_KEY, stored.actorRefreshToken);
   localStorage.setItem(
     TENANT_KEY,
-    JSON.stringify({ id: "platform", slug: "platform", name: "Trixus Platform" }),
+    JSON.stringify(
+      stored.actorTenant ?? { id: "platform", slug: "platform", name: "Trixus Platform" },
+    ),
   );
-  return {
-    id: "platform",
-    nome: "Platform",
-    email: "",
-    role: "super_admin",
-    empresaId: "platform",
-    empresaNome: "Trixus Platform",
-    keepSidebarCollapsed: false,
-    permissions: [],
-  } satisfies SessionUser;
+  adoptLocalSessionStorage();
+  return hydrateWithTrixusApi();
 }
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  let response = await fetchTrixus(path, init, true);
-  if (response.status === 401 && canRefresh(path)) {
-    const refreshed = await refreshAccessToken();
-    if (refreshed) {
-      response = await fetchTrixus(path, init, true);
-      if (response.status === 401 && !sessionAlreadyCleared) {
-        clearTrixusApiSession();
-      }
-    }
+  if (shouldRouteUnifiedOperationalRequest(path)) {
+    return requestUnifiedOperationalContext<T>(path, init);
   }
-  if (!response.ok) {
-    throw await readError(response);
-  }
-  if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  return centralApiRequest<T>(path, init);
 }
 
-async function fetchTrixus(path: string, init: RequestInit = {}, attachAuthorization = false) {
+function assertCentralRequestOwner(owner: CentralRefreshOwner) {
+  if (!sameRefreshOwner(owner)) throw new DOMException(undefined, "AbortError");
+}
+
+export async function centralApiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let owner = centralRefreshOwner();
+  try {
+    let response = await fetchTrixus(path, init, true, "central");
+    assertCentralRequestOwner(owner);
+    if (response.status === 401 && canRefresh(path)) {
+      const result = await refreshCentralToken();
+      // A definitive rejection may have cleared this request's own session.
+      owner = result.owner;
+      assertCentralRequestOwner(owner);
+      if (result.refreshed) {
+        response = await fetchTrixus(path, init, true, "central");
+        assertCentralRequestOwner(owner);
+        if (response.status === 401 && !sessionAlreadyCleared) {
+          clearTrixusApiSession();
+          owner = centralRefreshOwner();
+        }
+      }
+    }
+    if (!response.ok) {
+      const error = await readError(response);
+      assertCentralRequestOwner(owner);
+      throw error;
+    }
+    if (response.status === 204) return undefined as T;
+    const data = (await response.json()) as T;
+    assertCentralRequestOwner(owner);
+    return data;
+  } catch (error) {
+    assertCentralRequestOwner(owner);
+    throw error;
+  }
+}
+
+/** Keep the chosen context through upload/download and through body consumption. */
+async function contextualResponse<T>(
+  path: string,
+  init: RequestInit,
+  decode: (response: Response) => Promise<T>,
+): Promise<T> {
+  const operational = shouldRouteUnifiedOperationalRequest(path);
+  let assertContext = captureUnifiedSessionRequestGuard();
+  let owner = centralRefreshOwner();
+  const assertOwner = () => {
+    assertContext();
+    assertCentralRequestOwner(owner);
+  };
+  try {
+    // The operational coordinator owns its refresh; never fall back to central credentials.
+    let response = operational
+      ? await fetchUnifiedOperationalContext(path, init)
+      : await fetchTrixus(path, init, true, "central");
+    assertOwner();
+    if (!operational && response.status === 401 && canRefresh(path)) {
+      const result = await refreshCentralToken();
+      owner = result.owner;
+      assertOwner();
+      if (result.refreshed) {
+        response = await fetchTrixus(path, init, true, "central");
+        assertOwner();
+        if (response.status === 401 && !sessionAlreadyCleared) {
+          // The owner was checked after retry; only this still-current session is cleared.
+          clearTrixusApiSession();
+          owner = centralRefreshOwner();
+          assertContext = captureUnifiedSessionRequestGuard();
+        }
+      }
+    }
+    if (!response.ok) {
+      const error = await readError(response);
+      assertOwner();
+      throw error;
+    }
+    const data = await decode(response);
+    assertOwner();
+    return data;
+  } catch (error) {
+    assertOwner();
+    throw error;
+  }
+}
+
+async function fetchTrixus(
+  path: string,
+  init: RequestInit = {},
+  attachAuthorization = false,
+  context: "auto" | "central" = "auto",
+) {
+  if (attachAuthorization || path === "/auth/refresh") assertTabSessionStorage();
+  if (attachAuthorization && context === "auto" && shouldRouteUnifiedOperationalRequest(path)) {
+    return fetchUnifiedOperationalContext(path, init);
+  }
   const headers = new Headers(init.headers);
   if (!headers.has("Content-Type") && (typeof init.body === "string" || init.body == null)) {
     headers.set("Content-Type", "application/json");
@@ -1665,7 +1909,9 @@ async function fetchTrixus(path: string, init: RequestInit = {}, attachAuthoriza
       ...init,
       headers,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") throw error;
+    if (error instanceof Error && error.name === "TimeoutError") throw new TrixusApiError("A conexão demorou mais que o esperado. Tente novamente em instantes.", 0, "TIMEOUT");
     throw new TrixusApiError(
       "Não foi possível conectar ao sistema. Verifique sua internet e tente novamente.",
       0,
@@ -1684,7 +1930,11 @@ export async function healthCheck() {
   }
 }
 
+export type ApiTenantMenu={revision:number;configuration:MenuLayout|null;canConfigure:boolean};
 export const organizationApi = {
+  userCapabilities: () => apiRequest<{capabilities:{canAssignAdministratorProfile?:boolean;canEditAdministratorEmail?:boolean}}>("/me"),
+  menu:()=>apiRequest<ApiTenantMenu>("/company/menu"),
+  updateMenu:(configuration:MenuLayout|null,expectedRevision:number)=>apiRequest<ApiTenantMenu>("/company/menu",{method:"PATCH",body:JSON.stringify({configuration,expectedRevision})}),
   entitlements: () => apiRequest<TenantEntitlements>("/tenant/entitlements"),
   getCompany: () => apiRequest<ApiCompanyProfile>("/company"),
   updateCompany: (data: { timezone: string }) =>
@@ -1709,6 +1959,15 @@ export const organizationApi = {
     params: { connectionId?: string; status?: "active" | "inactive" | "all" } = {},
   ) => apiRequest<ApiDepartment[]>(`/departments${queryString(params)}`),
   listChatDepartments: () => apiRequest<ApiDepartment[]>("/departments/chat-scope"),
+  departmentRouting: (id: string) => apiRequest<{
+    mode: "free" | "sequential" | "availability" | "manual";
+    onlineOnly: boolean; participantIds: string[]; version: number;
+    cursorMembershipId: string | null; members: Array<{ id: string; name: string }>;
+  }>(`/departments/${id}/routing`),
+  updateDepartmentRouting: (id: string, data: {
+    mode: "free" | "sequential" | "availability" | "manual";
+    onlineOnly: boolean; participantIds: string[]; version: number;
+  }) => apiRequest<{ version: number }>(`/departments/${id}/routing`, { method: "PATCH", body: JSON.stringify(data) }),
   departmentConnectionOptions: () =>
     apiRequest<
       Array<
@@ -1719,6 +1978,7 @@ export const organizationApi = {
       >
     >("/departments/connection-options"),
   createDepartment: (data: {
+    routing?: {mode:"free"|"sequential"|"availability"|"manual";onlineOnly:boolean;participantIds:string[];version:number};
     name: string;
     description?: string | null;
     color?: string;
@@ -1817,6 +2077,7 @@ export const organizationApi = {
     }),
 
   listUsers: () => apiRequest<ApiUserMembership[]>("/users"),
+  userVacation: (id:string) => apiRequest<ApiVacationConfiguration>(`/users/${id}/vacation`),
   createUser: (data: {
     email: string;
     name: string;
@@ -1829,6 +2090,7 @@ export const organizationApi = {
   updateUser: (
     id: string,
     data: {
+      vacation?: ApiVacationDraft;
       email?: string;
       name?: string;
       password?: string;
@@ -1873,7 +2135,11 @@ export const organizationApi = {
     }),
   protocolSettings: () => apiRequest<ApiProtocolSettings[]>("/company/protocols"),
   updateProtocolSettings: (
-    data: Omit<ApiProtocolSettings, "preview" | "confirmationRequired" | "message"> & {
+    data: Omit<ApiProtocolSettings, "preview" | "confirmationRequired" | "message" | "nextSequence" | "sequencePeriodKey" | "sequenceState" | "sequenceAdvanceUnavailableReason"> & {
+      nextSequence?: number;
+      confirmSequenceAdvance?: boolean;
+      expectedPeriodKey?: string;
+      expectedSequenceState?: string;
       confirmChange?: boolean;
     },
   ) =>
@@ -1881,20 +2147,7 @@ export const organizationApi = {
       method: "PATCH",
       body: JSON.stringify(data),
     }),
-  updateAdministratorCredentials: (data: {
-    currentPassword?: string;
-    newPassword?: string;
-    confirmPassword?: string;
-    presentationName?: string;
-    avatarUrl?: string | null;
-  }) =>
-    apiRequest<{ ok: true; presentationName?: string | null; avatarUrl?: string | null }>(
-      "/company/administrator-credentials",
-      {
-        method: "PATCH",
-        body: JSON.stringify(data),
-      },
-    ),
+
 };
 
 export const onboardingApi = {
@@ -1933,6 +2186,7 @@ export const locationApi = {
 };
 
 export const crmApi = {
+  contactRouting: (id:string) => apiRequest<ApiContactRoutingConfiguration>(`/crm/contacts/${id}/routing`),
   listCustomers: (params: ListCustomersParams = {}) =>
     apiRequest<PaginatedResponse<ApiCustomer>>(`/crm/customers${queryString(params)}`),
   getCustomer: (id: string) => apiRequest<ApiCustomer>(`/crm/customers/${id}`),
@@ -2144,8 +2398,10 @@ export const crmApi = {
     }),
   deleteContactProfile: (id: string) =>
     apiRequest<ApiContactCatalog>(`/crm/contact-profiles/${id}`, { method: "DELETE" }),
-  listContactCustomFields: () => apiRequest<ApiContactCustomField[]>("/crm/contact-custom-fields"),
+  customFieldCreationAccess: () => apiRequest<{ customerFieldsAllowed: boolean }>("/crm/contact-custom-fields/creation-access"),
+  listContactCustomFields: (table?: ApiCustomFieldTable | "ALL" | { queryKey: readonly unknown[] }) => apiRequest<ApiContactCustomField[]>(`/crm/contact-custom-fields${typeof table === "string" ? `?table=${encodeURIComponent(table)}` : ""}`),
   createContactCustomField: (data: {
+    table?: ApiCustomFieldTable;
     label: string;
     type: ApiContactCustomField["type"];
     required?: boolean;
@@ -2163,6 +2419,7 @@ export const crmApi = {
   updateContactCustomField: (
     id: string,
     data: Partial<{
+      table: ApiCustomFieldTable;
       label: string;
       type: ApiContactCustomField["type"];
       required: boolean;
@@ -2316,6 +2573,7 @@ export type BulkConversationResult = {
 };
 
 export type BulkConversationSelection = {
+  contactFilters?: string;
   action?: "start" | "transfer" | "close";
   tab?: "ativas" | "standby" | "fila" | "leads";
   tabs?: Array<"ativas" | "standby" | "fila" | "leads">;
@@ -2326,7 +2584,17 @@ export type BulkConversationSelection = {
   instances?: string[];
 };
 
+export type ApiConversationRouting = {
+  reason: string;
+  preferredMembershipId: string;
+  preferredName: string | null;
+  substituteMembershipId: string | null;
+  substituteName: string | null;
+  preservePreferredSignature: boolean;
+  coverageEndsAt: string | null;
+};
 export const conversationApi = {
+  routing: (id: string) => contextualResponse<ApiConversationRouting | null>(`/conversations/${id}/routing`, {}, readConversationRoutingResponse),
   unreadTotal: () => apiRequest<{ unreadCount: number }>("/conversations/unread-total"),
   bulkClose: (selection: BulkConversationSelection) =>
     apiRequest<BulkConversationResult & { closed: number }>("/conversations/bulk-close", {
@@ -2341,6 +2609,7 @@ export const conversationApi = {
   bulkOptions: (selection: BulkConversationSelection) =>
     apiRequest<{
       counts: ConversationCounts;
+      departmentRequired?:boolean;
       departments: Array<{ id: string; name: string }>;
       agents: Array<{ id: string; name: string }>;
     }>("/conversations/bulk-options", {
@@ -2380,6 +2649,7 @@ export const conversationApi = {
       departmentId?: string | null;
       self?: boolean;
       unassign?: boolean;
+      interventionReason?: string;
     },
   ) =>
     apiRequest<ApiConversation>(`/conversations/${id}/assignee`, {
@@ -2424,9 +2694,10 @@ export const notificationApi = {
   markRead: (id: string) =>
     apiRequest<{ ok: true }>(`/notifications/${id}/read`, { method: "PATCH" }),
   target: (id: string) =>
-    apiRequest<{ conversationId: string; destination: "inbox" | "history" }>(
-      `/notifications/${id}/target`,
-    ),
+    apiRequest<
+      | { conversationId: string; destination: "inbox" | "history" }
+      | { taskId: string; destination: "tasks" }
+    >(`/notifications/${id}/target`),
   markAllRead: () =>
     apiRequest<{ ok: true; updated: number }>("/notifications/read-all", { method: "POST" }),
 };
@@ -2519,20 +2790,11 @@ export const messageApi = {
     if (options.caption) headers["X-Caption"] = encodeURIComponent(options.caption);
     if (options.durationMs) headers["X-Duration-Ms"] = String(options.durationMs);
     if (options.quotedMessageId) headers["X-Quoted-Message-Id"] = options.quotedMessageId;
-    let response = await fetchTrixus(
+    return contextualResponse(
       `/conversations/${conversationId}/messages/media`,
       { method: "POST", headers, body: file },
-      true,
+      (response) => response.json() as Promise<ApiMessage>,
     );
-    if (response.status === 401 && (await refreshAccessToken())) {
-      response = await fetchTrixus(
-        `/conversations/${conversationId}/messages/media`,
-        { method: "POST", headers, body: file },
-        true,
-      );
-    }
-    if (!response.ok) throw await readError(response);
-    return response.json() as Promise<ApiMessage>;
   },
   react: (conversationId: string, messageId: string, emoji: string | null) =>
     apiRequest(`/conversations/${conversationId}/messages/${messageId}/reactions`, {
@@ -2550,20 +2812,11 @@ export const messageApi = {
     }),
   downloadMedia: async (conversationId: string, messageId: string, inline = false) => {
     const suffix = inline ? "inline" : "download";
-    let response = await fetchTrixus(
+    return contextualResponse(
       `/conversations/${conversationId}/messages/${messageId}/media/${suffix}`,
       {},
-      true,
+      (response) => response.blob(),
     );
-    if (response.status === 401 && (await refreshAccessToken())) {
-      response = await fetchTrixus(
-        `/conversations/${conversationId}/messages/${messageId}/media/${suffix}`,
-        {},
-        true,
-      );
-    }
-    if (!response.ok) throw await readError(response);
-    return response.blob();
   },
 };
 
@@ -2574,6 +2827,8 @@ export const operationsApi = {
     apiRequest<ApiDashboardComponentData>(
       `/operations/dashboard/component-data${queryString(params)}`,
     ),
+  dashboardDrillDown: (params: Partial<OperationalFilters> & { groupBy: string; segment: string; page?: number }) =>
+    apiRequest<PaginatedResponse<ApiConversation>>(`/operations/dashboard/component-data${queryString(params)}`),
   dashboardConfiguration: () =>
     apiRequest<ApiDashboardConfiguration>("/operations/dashboard/configuration"),
   updateDashboardConfiguration: (configuration: unknown) =>
@@ -2581,7 +2836,7 @@ export const operationsApi = {
       method: "PUT",
       body: JSON.stringify({ configuration }),
     }),
-  history: (params: Partial<OperationalFilters> & { page?: number; pageSize?: number } = {}) =>
+  history: (params: Partial<OperationalFilters> & { page?: number; pageSize?: number;contactFilters?:string } = {}) =>
     apiRequest<
       PaginatedResponse<ApiConversation> & {
         closedByOptions: Array<{ membershipId: string; name: string }>;
@@ -2596,28 +2851,24 @@ export const operationsApi = {
   exportAttendance: async (
     params: Partial<OperationalFilters> & { format?: "csv" | "xlsx" | "pdf" } = {},
   ) => {
-    let response = await fetchTrixus(
+    return contextualResponse(
       `/operations/reports/attendance/export${queryString(params)}`,
       {},
-      true,
+      (response) => response.blob(),
     );
-    if (response.status === 401 && (await refreshAccessToken())) {
-      response = await fetchTrixus(
-        `/operations/reports/attendance/export${queryString(params)}`,
-        {},
-        true,
-      );
-    }
-    if (!response.ok) throw await readError(response);
-    return response.blob();
   },
   queues: (params: Partial<OperationalFilters> = {}) =>
     apiRequest<{ items: ApiOperationalQueue[] }>(`/operations/queues${queryString(params)}`),
 };
 
+export type ConnectionMigrationPreview = {token:string;expiresAt:string;sourceName:string;destinationName:string;counts:Record<string,number>;blockedReasons:string[]};
+export type ConnectionMigrationResult = {migrated:true;counts:Record<string,number>;sourceDeleted?:boolean;sourceDeletionError?:string};
 export const connectionsApi = {
+  previewMigration:(id:string,destinationId:string)=>apiRequest<ConnectionMigrationPreview>(`/messaging/connections/${id}/migration/preview`,{method:"POST",body:JSON.stringify({destinationId})}),
+  migrate:(id:string,token:string,options:{deleteSource?:boolean}={})=>apiRequest<ConnectionMigrationResult>(`/messaging/connections/${id}/migration`,{method:"POST",body:JSON.stringify({token,...options})}),
   list: () => apiRequest<ApiMessagingConnection[]>("/messaging/connections"),
   listChatScope: () => apiRequest<ApiMessagingConnection[]>("/messaging/connections/chat-scope"),
+  listHistoricalScope: () => apiRequest<ApiMessagingConnection[]>("/messaging/connections/chat-scope?historical=true"),
   createEvolution: (data: {
     name: string;
     idempotencyKey?: string;
@@ -2796,6 +3047,23 @@ export const aiApi = {
 };
 
 export const ticketApi = {
+  dashboardDetails: (params: {createdFrom?: string; createdTo?: string; category?: ApiTicketCategory; customerId?: string; originBranchId?: string; departmentId?: string; drillGroup: string; drillSegment: string; page?: number}) =>
+    apiRequest<{items: ApiTicket[]; total: number; page: number; pageSize: number; hasNext: boolean}>(`/tickets/dashboard${queryString(params)}`),
+
+  dashboard: (params: { createdFrom?: string; createdTo?: string; category?: ApiTicketCategory; customerId?: string; originBranchId?: string; departmentId?: string } = {}) =>
+    apiRequest<ApiTicketDashboard>(`/tickets/dashboard${queryString(params)}`),
+  dashboardConfiguration: () =>
+    apiRequest<ApiTicketDashboardConfiguration>("/tickets/dashboard/configuration"),
+  saveDashboardConfiguration: (widgets: Record<string, boolean>, expectedRevision: number, components?:DashboardComponentConfig[]) =>
+    apiRequest<ApiTicketDashboardConfiguration>("/tickets/dashboard/configuration", {
+      method: "PUT",
+      body: JSON.stringify({ widgets, expectedRevision, ...(components?{components}:{}) }),
+    }),
+
+  createCommandResult: (key: string) =>
+    apiRequest<{ status: "pending" | "unavailable" } | { status: "committed"; ticket: ApiTicket }>(
+      `/tickets/create-commands/${encodeURIComponent(key)}`,
+    ),
   portalCreateContext: () =>
     apiRequest<ApiCustomerPortalTicketContext>("/tickets/portal/create-context"),
   listCustomerPortalUsers: (customerId: string) =>
@@ -2900,8 +3168,13 @@ export const ticketApi = {
     }),
   list: (
     params: {
+      createdFrom?: string;
+      createdTo?: string;
+      originBranchId?: string;
+      customerDepartmentId?: string;
       search?: string;
       status?: ApiTicketStatus;
+      category?: ApiTicketCategory;
       priority?: ApiTicketPriority;
       departmentId?: string;
       assignedMembershipId?: string;
@@ -2911,10 +3184,15 @@ export const ticketApi = {
       page?: number;
       pageSize?: number;
       sort?: string;
+      sortDirection?: "asc" | "desc";
     } = {},
   ) => apiRequest<PaginatedResponse<ApiTicket>>(`/tickets${queryString(params)}`),
   summary: (
     params: {
+      createdFrom?: string;
+      createdTo?: string;
+      originBranchId?: string;
+      customerDepartmentId?: string;
       search?: string;
       status?: ApiTicketStatus;
       priority?: ApiTicketPriority;
@@ -2934,6 +3212,7 @@ export const ticketApi = {
   ) => apiRequest<ApiCustomerPortalDashboard>(`/tickets/portal/dashboard${queryString(params)}`),
   get: (id: string) => apiRequest<ApiTicket>(`/tickets/${id}`),
   create: (data: {
+    idempotencyKey?: string;
     title: string;
     descriptionHtml: string;
     priority?: ApiTicketPriority;
@@ -3045,56 +3324,39 @@ export const ticketApi = {
       "X-File-Size": String(file.size),
       ...(commentId ? { "X-Comment-Id": commentId } : {}),
     };
-    let response = await fetchTrixus(
+    return contextualResponse(
       `/tickets/${id}/attachments`,
-      {
-        method: "POST",
-        headers: uploadHeaders,
-        body: file,
-      },
-      true,
+      { method: "POST", headers: uploadHeaders, body: file },
+      (response) => response.json() as Promise<ApiTicketAttachment>,
     );
-    if (response.status === 401 && (await refreshAccessToken())) {
-      response = await fetchTrixus(
-        `/tickets/${id}/attachments`,
-        {
-          method: "POST",
-          headers: uploadHeaders,
-          body: file,
-        },
-        true,
-      );
-    }
-    if (!response.ok) throw await readError(response);
-    return response.json() as Promise<ApiTicketAttachment>;
   },
   deleteAttachment: (id: string, attachmentId: string) =>
     apiRequest<ApiTicketAttachment>(`/tickets/${id}/attachments/${attachmentId}`, {
       method: "DELETE",
     }),
   download: async (id: string, attachmentId: string) => {
-    let response = await fetchTrixus(
+    return contextualResponse(
       `/tickets/${id}/attachments/${attachmentId}/download`,
       {},
-      true,
+      (response) => response.blob(),
     );
-    if (response.status === 401 && (await refreshAccessToken())) {
-      response = await fetchTrixus(`/tickets/${id}/attachments/${attachmentId}/download`, {}, true);
-    }
-    if (!response.ok) throw await readError(response);
-    return response.blob();
   },
   preview: async (id: string, attachmentId: string) => {
-    let response = await fetchTrixus(`/tickets/${id}/attachments/${attachmentId}/inline`, {}, true);
-    if (response.status === 401 && (await refreshAccessToken())) {
-      response = await fetchTrixus(`/tickets/${id}/attachments/${attachmentId}/inline`, {}, true);
-    }
-    if (!response.ok) throw await readError(response);
-    return response.blob();
+    return contextualResponse(`/tickets/${id}/attachments/${attachmentId}/inline`, {}, (response) =>
+      response.blob(),
+    );
   },
 };
 
+export const telemetryMediaApi = {
+  vehiclePhoto:(id:string,signal?:AbortSignal)=>contextualResponse(`/telemetry/resources/vehicles?photo=${encodeURIComponent(id)}`,{signal},response=>response.blob()),
+};
+
 export const campaignApi = {
+  capabilities: () =>
+    apiRequest<{ attachmentsEnabled: boolean; maxAttachmentBytes: number; types: string[] }>(
+      "/campaigns/capabilities",
+    ),
   list: (
     params: {
       search?: string;
@@ -3109,6 +3371,7 @@ export const campaignApi = {
     name: string;
     description?: string | null;
     messageText: string;
+    attachment?: QuickReplyAttachment | null;
     connectionId: string;
     audience: ApiCampaignAudience;
     timezone?: string;
@@ -3119,6 +3382,7 @@ export const campaignApi = {
       name: string;
       description: string | null;
       messageText: string;
+      attachment: QuickReplyAttachment | null;
       connectionId: string;
       audience: ApiCampaignAudience;
       timezone: string;
@@ -3132,7 +3396,11 @@ export const campaignApi = {
       body: JSON.stringify({ snapshotToken }),
       signal,
     }),
-  preview: (data: { messageText: string; audience: ApiCampaignAudience }) =>
+  preview: (data: {
+    messageText: string;
+    audience: ApiCampaignAudience;
+    attachment?: QuickReplyAttachment | null;
+  }) =>
     apiRequest<ApiCampaignPreview>("/campaigns/audience-preview", {
       method: "POST",
       body: JSON.stringify(data),
@@ -3219,16 +3487,40 @@ export type TenantEntitlements = {
 
 export type PlatformTenantConfiguration = {
   tenantId: string;
-  modules: { chat: boolean; campaigns: boolean; tickets: boolean };
+  modules: { chat: boolean; campaigns: boolean; tickets: boolean;telemetry?:boolean };
   lockedModules: Array<"chat" | "campaigns" | "tickets">;
   limits: Record<string, number>;
   overrides: {
-    modules: Partial<{ chat: boolean; campaigns: boolean; tickets: boolean }>;
+    modules: Partial<{ chat: boolean; campaigns: boolean; tickets: boolean;telemetry:boolean }>;
     limits: Record<string, number | null>;
   };
 };
 
+export type PlatformClientOperationalLink = {
+  tenantId: string;
+  platformClientId: string;
+  link: null | {
+    id: string;
+    customerId: string;
+    customer: { id: string; name: string; status: string; archivedAt: string | null };
+    createdAt: string;
+  };
+  options: Array<{ id: string; name: string; document: string | null; personType: string }>;
+};
+export type PlatformRootCustomerOption = {
+  commercialProfile?: {id:string;customerTenantId:string;status:string;responsibleName:string;responsibleEmail:string} | null;
+  id: string;
+  name: string;
+  document: string | null;
+  responsibleContactName: string | null;
+  email: string | null;
+  city: string | null;
+  state: string | null;
+  rootCustomerLink: { platformClientId: string; tenantId: string } | null;
+};
 export type PlatformClient = {
+  phone?: string | null;
+  rootCustomerLink?: { customerId: string; tenantId: string } | null;
   id: string;
   name: string;
   document: string | null;
@@ -3249,17 +3541,11 @@ export type PlatformClient = {
 };
 
 export type PlatformClientPayload = {
-  name: string;
-  document: string;
+  customerId: string;
   responsibleName: string;
   responsibleEmail: string;
-  cityId?: string | null;
-  city: string;
-  state: string;
-  country: string;
   registeredAt?: string;
   status?: "ACTIVE" | "SUSPENDED" | "CANCELLED" | "PROSPECTING";
-  notes?: string;
 };
 
 export type PlatformTenantDetail = PlatformTenant & {
@@ -3280,12 +3566,37 @@ export type PlatformTenantDetail = PlatformTenant & {
     terminatedAt: string | null;
     suspensionReason: string | null;
     subscriptions: PlatformSubscription[];
-    users: ApiUserMembership[];
+    users: Array<Omit<ApiUserMembership, "user"> & {
+      user: Omit<ApiUserMembership["user"], "name">;
+    }>;
     departments: ApiDepartment[];
     messagingConnections: ApiMessagingConnection[];
     invoices: PlatformInvoice[];
     auditLogs: PlatformAuditLog[];
   };
+};
+
+export type PlatformPlanComposition = {
+  productId: string;
+  productName: string;
+  description: string;
+  icon: string;
+  moduleKey?: string | null;
+  totalCents: number;
+  items: Array<{
+    itemId: string;
+    itemName: string;
+    icon: string;
+    kind: "USERS" | "CONNECTIONS" | "TENANT_LICENSE";
+    quantity: number;
+    referencePriceCents: number;
+    totalCents: number;
+  }>;
+};
+
+export type PlatformPlanCompositionInput = {
+  productId: string;
+  items: Array<{ itemId: string; quantity: number; referencePriceCents: number }>;
 };
 
 export type PlatformPlan = {
@@ -3300,10 +3611,30 @@ export type PlatformPlan = {
   trialDays: number;
   features: Record<string, boolean>;
   limits: Record<string, number>;
+  composition?: PlatformPlanComposition[];
+  effectiveAt?: string | null;
+  version?: number;
   _count?: { subscriptions: number };
 };
 
+export type PlatformCommercialSnapshot = {
+  planId: string;
+  code: string;
+  name: string;
+  description: string | null;
+  billingPeriod: string;
+  priceCents: number | null;
+  currency: string;
+  trialDays: number;
+  effectiveAt: string | null;
+  composition: PlatformPlanComposition[] | null;
+};
 export type PlatformSubscription = {
+  financialActivationAllowed?: boolean;
+  compositionSnapshot?: PlatformPlanComposition[] | null;
+  commercialSnapshot?: PlatformCommercialSnapshot | null;
+  planVersionId?: string | null;
+  revision?: number;
   id: string;
   tenant: {
     id: string;
@@ -3325,6 +3656,8 @@ export type PlatformSubscription = {
   client?: {
     id: string;
     name: string;
+    document?: string | null;
+    phone?: string | null;
     responsibleName: string;
     responsibleEmail: string;
     city: string;
@@ -3362,6 +3695,14 @@ export type PlatformSubscriptionDetail = Omit<
   limitsSnapshot: Record<string, number>;
   featuresSnapshot: Record<string, boolean>;
   updatedAt: string;
+  revisions?: Array<{
+    id: string;
+    number: number;
+    actorUserId: string | null;
+    reason: string;
+    createdAt: string;
+    snapshot: Record<string, unknown>;
+  }>;
   history: Array<{
     id: string;
     previousPlanId: string | null;
@@ -3396,6 +3737,7 @@ export type PlatformSubscriptionDetail = Omit<
 };
 
 export type PlatformInvoice = {
+  financialDetails?: Record<string, unknown> | null;
   id: string;
   number: string;
   status: string;
@@ -3413,6 +3755,9 @@ export type PlatformInvoice = {
   releasedAt: string | null;
   paidAt: string | null;
   createdAt: string;
+  updatedAt?: string;
+  history?: Array<{ id: string; action: string; createdAt: string; actorName?: string | null }>;
+  audit?: { createdAt: string; updatedAt?: string; createdBy?: string | null; updatedBy?: string | null };
   tenant: {
     id: string;
     name: string;
@@ -3465,6 +3810,14 @@ export type PlatformHealth = {
   timestamp: string;
 };
 
+export type PlatformRootTenantRegistry = {
+  tenantId: string | null;
+  source: "environment" | "registry" | "unconfigured";
+  locked: boolean;
+  canUpdate: boolean;
+  options: Array<{ id: string; name: string; slug: string }>;
+};
+
 export type PlatformSettings = {
   defaultTrialDays: number;
   defaultSubscriptionPeriodDays: number;
@@ -3487,6 +3840,7 @@ export type StoredImpersonation = {
   actorAccessToken: string;
   actorRefreshToken: string;
   actorUser: SessionUser;
+  actorTenant?: { id: string; slug: string; name: string };
 };
 
 export type StoredHandoffImpersonation = {
@@ -3513,6 +3867,20 @@ type ExchangedImpersonationHandoff = LoginResponse & {
 };
 
 export const platformApi = {
+  capabilities: () => apiRequest<{ permissions: string[] }>("/platform/capabilities"),
+  products: () => apiRequest<CatalogProduct[]>("/platform/products"),
+  createProduct: (data: CatalogProductInput) =>
+    apiRequest<CatalogProduct>("/platform/products", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  updateProduct: (id: string, data: CatalogProductInput) =>
+    apiRequest<CatalogProduct>(`/platform/products/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  archiveProduct: (id: string) =>
+    apiRequest<{ id: string; archived: true }>(`/platform/products/${id}`, { method: "DELETE" }),
   changeOwnPassword: (data: {
     currentPassword: string;
     newPassword: string;
@@ -3524,6 +3892,12 @@ export const platformApi = {
     }),
   dashboard: () => apiRequest<PlatformDashboard>("/platform/dashboard"),
   health: () => apiRequest<PlatformHealth>("/platform/health"),
+  rootTenant: () => apiRequest<PlatformRootTenantRegistry>("/platform/root-tenant"),
+  updateRootTenant: (data: { tenantId: string; confirmRootTenantId: string }) =>
+    apiRequest<PlatformRootTenantRegistry>("/platform/root-tenant", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
   settings: () => apiRequest<PlatformSettings>("/platform/settings"),
   updateSettings: (data: PlatformSettings) =>
     apiRequest<PlatformSettings>("/platform/settings", {
@@ -3531,21 +3905,13 @@ export const platformApi = {
       body: JSON.stringify(data),
     }),
   clients: (params: ListParams & { status?: string; city?: string; state?: string } = {}) =>
-    apiRequest<PaginatedResponse<PlatformClient>>(`/platform/clients${queryString(params)}`),
-  createClient: (data: PlatformClientPayload) =>
-    apiRequest<PlatformClient>("/platform/clients", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-  updateClient: (id: string, data: Partial<PlatformClientPayload>) =>
-    apiRequest<PlatformClient>(`/platform/clients/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(data),
-    }),
-  deleteClient: (id: string) =>
-    apiRequest<{ id: string; deleted: true }>(`/platform/clients/${id}`, { method: "DELETE" }),
-  cancelClient: (id: string) =>
-    apiRequest<PlatformClient>(`/platform/clients/${id}/cancel`, { method: "POST" }),
+    apiRequest<PaginatedResponse<PlatformClient>>(`/platform/customers/commercial-profiles${queryString(params)}`),
+  subscriptionCustomerOptions: (params: {q?:string;page?:number;pageSize?:number}={}) =>
+    apiRequest<PaginatedResponse<PlatformRootCustomerOption>>(`/platform/customers/options${queryString(params)}`),
+  deleteSubscription: (id:string) => apiRequest<{id:string;deleted:true}>(`/platform/subscriptions/${id}`, {method:"DELETE"}),
+  createCustomerSubscription: (customerId:string,data:{responsibleName?:string;responsibleEmail?:string;requestId:string;planId:string;billingPeriod?:"MONTHLY"|"YEARLY";tenantSlug?:string;startsAt?:string;currentPeriodEnd?:string;indefinite?:boolean;monthlyValueCents?:number;discountCents?:number;notes?:string}) =>
+    apiRequest<PlatformSubscription>(`/platform/customers/${encodeURIComponent(customerId)}/subscriptions`,{method:"POST",body:JSON.stringify(data)}),
+  settingsLicenses:(params:ListParams={})=>apiRequest<PaginatedResponse<Pick<PlatformTenant,"id"|"name"|"slug"|"status"|"subscriptionStatus"|"connections">&{plan:{name:string}|null}>>(`/platform/settings/licenses${queryString(params)}`),
   tenants: (
     params: ListParams & {
       status?: string;
@@ -3561,7 +3927,7 @@ export const platformApi = {
   updateTenantConfiguration: (
     id: string,
     data: {
-      modules?: { chat?: boolean; campaigns?: boolean; tickets?: boolean };
+      modules?: { chat?: boolean; campaigns?: boolean; tickets?: boolean;telemetry?:boolean };
       limits?: Record<string, number | null>;
     },
   ) =>
@@ -3647,6 +4013,8 @@ export const platformApi = {
     status?: "ACTIVE" | "SUSPENDED" | "INACTIVE";
     billingPeriod?: "MONTHLY" | "YEARLY" | "MANUAL";
     priceCents?: number;
+    composition?: PlatformPlanCompositionInput[];
+    effectiveAt?: string;
     trialDays?: number;
     features: Record<string, boolean>;
     limits: Record<string, number>;
@@ -3658,6 +4026,10 @@ export const platformApi = {
       description?: string;
       status?: "ACTIVE" | "SUSPENDED" | "INACTIVE";
       trialDays?: number;
+      billingPeriod?: "MONTHLY" | "YEARLY" | "MANUAL";
+      priceCents?: number;
+      composition?: PlatformPlanCompositionInput[];
+      effectiveAt?: string;
       features?: Record<string, boolean>;
       limits?: Record<string, number>;
     },
@@ -3676,7 +4048,7 @@ export const platformApi = {
     apiRequest<PlatformPlan>(`/platform/plans/${id}/activate`, { method: "POST" }),
   deletePlan: (id: string) =>
     apiRequest<{ id: string; deleted: true }>(`/platform/plans/${id}`, { method: "DELETE" }),
-  subscriptions: (params: ListParams = {}) =>
+  subscriptions: (params: ListParams & {tenantId?:string;planId?:string} = {}) =>
     apiRequest<PaginatedResponse<PlatformSubscription>>(
       `/platform/subscriptions${queryString(params)}`,
     ),
@@ -3700,28 +4072,11 @@ export const platformApi = {
       method: "POST",
       body: JSON.stringify(data),
     }),
-  createClientSubscription: (
-    clientId: string,
-    data: {
-      planId: string;
-      startsAt?: string;
-      currentPeriodEnd?: string;
-      indefinite?: boolean;
-      monthlyValueCents?: number;
-      discountCents?: number;
-      couponCode?: string;
-      notes?: string;
-      reason?: string;
-    },
-  ) =>
-    apiRequest<PlatformSubscription>(`/platform/clients/${clientId}/subscriptions`, {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
   updateSubscription: (
     id: string,
     data: {
       planId?: string;
+      confirmContractChange?: boolean;
       status?: "TRIALING" | "ACTIVE" | "PAST_DUE" | "SUSPENDED" | "EXPIRED";
       reason?: string;
       monthlyValueCents?: number;
@@ -3805,10 +4160,12 @@ export const platformApi = {
     apiRequest<PaginatedResponse<PlatformAuditLog>>(`/platform/audit-logs${queryString(params)}`),
   auditLog: (id: string) => apiRequest<PlatformAuditLog>(`/platform/audit-logs/${id}`),
   startImpersonation: (data: { tenantId: string; membershipId: string; reason: string }) =>
-    apiRequest<PlatformImpersonation>("/platform/impersonation/start", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
+    guardIdentityResponse(() =>
+      apiRequest<PlatformImpersonation>("/platform/impersonation/start", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    ),
   startImpersonationHandoff: (data: {
     tenantId: string;
     membershipId: string;
@@ -3838,11 +4195,14 @@ export async function createImpersonationHandoff(input: {
   membershipId: string;
   reason: string;
 }) {
+  const assertOwner = captureIdentityCompletionGuard();
   const verifierBytes = crypto.getRandomValues(new Uint8Array(32));
   const verifier = bytesToBase64Url(verifierBytes);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  assertOwner();
   const codeChallenge = bytesToBase64Url(new Uint8Array(digest));
   const handoff = await platformApi.startImpersonationHandoff({ ...input, codeChallenge });
+  assertOwner();
   const callbackOrigin =
     currentAppSurface() === "unified" && typeof window !== "undefined"
       ? window.location.origin
@@ -3854,22 +4214,30 @@ export async function createImpersonationHandoff(input: {
 }
 
 export async function exchangeImpersonationHandoff(code: string, codeVerifier: string) {
-  const response = await fetchTrixus("/auth/impersonation/exchange", {
-    method: "POST",
-    body: JSON.stringify({ code, codeVerifier }),
-  });
-  if (!response.ok) throw await readError(response);
-  const data = (await response.json()) as ExchangedImpersonationHandoff;
-  storeTrixusSession(data);
-  const stored: StoredHandoffImpersonation = {
-    id: data.impersonation.id,
-    tenant: data.impersonation.tenant,
-    membershipId: data.membership.id,
-    expiresAt: data.impersonation.expiresAt,
-    actorUser: data.impersonation.actorUser,
-  };
-  localStorage.setItem(HANDOFF_IMPERSONATION_KEY, JSON.stringify(stored));
-  return { user: loginResponseToSessionUser(data), impersonation: stored };
+  const assertAttempt = beginSessionAuthenticationAttempt();
+  try {
+    const response = await fetchTrixus("/auth/impersonation/exchange", {
+      method: "POST",
+      body: JSON.stringify({ code, codeVerifier }),
+    });
+    assertAttempt();
+    if (!response.ok) throw await readError(response);
+    const data = (await response.json()) as ExchangedImpersonationHandoff;
+    assertAttempt();
+    storeTrixusSession(data);
+    const stored: StoredHandoffImpersonation = {
+      id: data.impersonation.id,
+      tenant: data.impersonation.tenant,
+      membershipId: data.membership.id,
+      expiresAt: data.impersonation.expiresAt,
+      actorUser: data.impersonation.actorUser,
+    };
+    localStorage.setItem(HANDOFF_IMPERSONATION_KEY, JSON.stringify(stored));
+    return { user: loginResponseToSessionUser(data), impersonation: stored };
+  } catch (error) {
+    assertAttempt();
+    throw error;
+  }
 }
 
 export function readStoredHandoffImpersonation(options: { includeExpired?: boolean } = {}) {
@@ -3888,18 +4256,24 @@ export function readStoredHandoffImpersonation(options: { includeExpired?: boole
 }
 
 export async function stopHandoffImpersonation() {
+  assertTabSessionStorage();
+  const owner = centralRefreshOwner();
+  const attempt = ++authenticationAttempt;
   const stored = readStoredHandoffImpersonation({ includeExpired: true });
   try {
     if (localStorage.getItem(ACCESS_KEY)) {
       await apiRequest<{ id: string }>("/auth/impersonation/stop", { method: "POST" });
     }
   } finally {
-    clearTrixusApiSession();
+    if (attempt === authenticationAttempt && sameRefreshOwner(owner)) clearTrixusApiSession();
   }
   return stored;
 }
 
 export function activatePlatformImpersonation(data: PlatformImpersonation, actorUser: SessionUser) {
+  assertTabSessionStorage();
+  assertSessionResultOwner(data);
+  assertSessionResultOwner(actorUser);
   const actorAccessToken = localStorage.getItem(ACCESS_KEY);
   const actorRefreshToken = localStorage.getItem(REFRESH_KEY);
   if (!actorAccessToken || !actorRefreshToken) {
@@ -3913,6 +4287,7 @@ export function activatePlatformImpersonation(data: PlatformImpersonation, actor
     actorAccessToken,
     actorRefreshToken,
     actorUser,
+    actorTenant: JSON.parse(localStorage.getItem(TENANT_KEY) ?? "null") ?? undefined,
   };
   localStorage.setItem(IMPERSONATION_KEY, JSON.stringify(stored));
   storeTrixusSession(data.tokens);
@@ -3938,27 +4313,39 @@ export function readStoredPlatformImpersonation(options: { includeExpired?: bool
 }
 
 export async function stopStoredPlatformImpersonation() {
+  assertTabSessionStorage();
   const stored = readStoredPlatformImpersonation({ includeExpired: true });
   if (!stored) return null;
   restorePlatformTokens(stored);
+  const owner = centralRefreshOwner(),
+    attempt = authenticationAttempt;
   try {
     await platformApi.stopImpersonation(stored.id);
   } finally {
-    localStorage.removeItem(IMPERSONATION_KEY);
+    if (attempt === authenticationAttempt && sameRefreshOwner(owner))
+      localStorage.removeItem(IMPERSONATION_KEY);
   }
-  return stored.actorUser;
+  if (attempt !== authenticationAttempt || !sameRefreshOwner(owner))
+    throw new DOMException(undefined, "AbortError");
+  return rememberSessionResult(stored.actorUser);
 }
 
 export function clearTrixusApiSession() {
+  invalidateCentralRefresh();
+  clearUnifiedSessionRuntime();
   sessionAlreadyCleared = true;
   localStorage.removeItem(ACCESS_KEY);
   localStorage.removeItem(REFRESH_KEY);
   localStorage.removeItem(TENANT_KEY);
   localStorage.removeItem(IMPERSONATION_KEY);
   localStorage.removeItem(HANDOFF_IMPERSONATION_KEY);
+  adoptLocalSessionStorage();
 }
 
 export async function logoutFromTrixusApi() {
+  assertTabSessionStorage();
+  const attempt = ++authenticationAttempt;
+  let owner = centralRefreshOwner();
   const handoffImpersonation = readStoredHandoffImpersonation({ includeExpired: true });
   const storedImpersonation = readStoredPlatformImpersonation({ includeExpired: true });
   try {
@@ -3971,15 +4358,16 @@ export async function logoutFromTrixusApi() {
       return;
     } else if (storedImpersonation) {
       restorePlatformTokens(storedImpersonation);
+      owner = centralRefreshOwner();
       try {
         await platformApi.stopImpersonation(storedImpersonation.id);
       } catch {
         // Local logout must still clear tokens even if the server-side stop was already applied.
       }
     }
-    await fetchTrixus("/auth/logout", { method: "POST" }, true);
+    await fetchTrixus("/auth/logout", { method: "POST" }, true, "central");
   } finally {
-    clearTrixusApiSession();
+    if (attempt === authenticationAttempt && sameRefreshOwner(owner)) clearTrixusApiSession();
   }
 }
 
@@ -4022,21 +4410,15 @@ export function apiErrorMessageWithRequestId(error: unknown) {
     : message;
 }
 
-async function authErrorFromResponse(response: Response) {
-  try {
-    const data = (await response.json()) as { code?: string; message?: string | string[] };
-    const candidate = Array.isArray(data.message) ? data.message.join(", ") : data.message;
-    return new Error(
-      authMessageFromStatus(response.status, data.code) ??
-        (isHelpfulApiMessage(candidate) ? candidate : null) ??
-        "Não foi possível concluir a autenticação. Tente novamente em alguns instantes.",
-    );
-  } catch {
-    return new Error(
-      authMessageFromStatus(response.status) ??
-        "Não foi possível concluir a autenticação. Tente novamente em alguns instantes.",
-    );
-  }
+async function authErrorFromResponse(response: Response, context: "credentials"|"session"|"invitation" = "credentials") {
+ let data: {code?:string;message?:string|string[]} = {};
+ try { const parsed = await response.json(); if(parsed && typeof parsed === "object" && !Array.isArray(parsed)) data = parsed; } catch { /* Status still identifies the failure. */ }
+ const candidate=Array.isArray(data.message)?data.message.join(", "):data.message;
+ const expired=response.status===401&&context!=="credentials";
+ const code=expired?(context==="invitation"?"INVITATION_INVALID":"AUTH_SESSION_EXPIRED"):(data.code??(response.status===401?"INVALID_CREDENTIALS":undefined));
+ const message=expired?(context==="invitation"?"Este convite é inválido ou expirou. Solicite um novo convite.":"Sua solicitação de acesso expirou. Inicie novamente."):
+   authMessageFromStatus(response.status,data.code)??(isHelpfulApiMessage(candidate)?candidate:null)??"Não foi possível concluir a autenticação. Tente novamente em alguns instantes.";
+ return new TrixusApiError(message,response.status,code);
 }
 
 function trixusMessageFromCode(code?: string) {
@@ -4109,53 +4491,80 @@ function isHelpfulApiMessage(message: unknown): message is string {
 }
 
 async function refreshAccessToken() {
-  if (refreshPromise) return refreshPromise;
-  refreshPromise = refreshAccessTokenOnce().finally(() => {
-    refreshPromise = null;
-  });
-  return refreshPromise;
+  return (await refreshCentralToken()).refreshed;
 }
 
-async function refreshAccessTokenOnce() {
-  const refreshToken = localStorage.getItem(REFRESH_KEY);
-  if (!refreshToken) return false;
+async function refreshCentralToken() {
+  const owner = centralRefreshOwner();
+  if (refreshPromise && sameRefreshOwner(refreshPromise.owner, owner))
+    return refreshPromise.promise;
+  const pending = { owner, promise: Promise.resolve({ refreshed: false, owner }) };
+  pending.promise = refreshAccessTokenOnce(owner).finally(() => {
+    if (refreshPromise === pending) refreshPromise = null;
+  });
+  refreshPromise = pending;
+  return pending.promise;
+}
+
+async function refreshAccessTokenOnce(owner: CentralRefreshOwner): Promise<CentralRefreshResult> {
+  const rejected = { refreshed: false, owner };
+  const refreshToken = owner.refreshToken;
+  if (!refreshToken) return rejected;
   try {
     const response = await fetchTrixus("/auth/refresh", {
       method: "POST",
       body: JSON.stringify({ refreshToken }),
     });
+    if (!sameRefreshOwner(owner)) return rejected;
     if (!response.ok) {
       clearTrixusApiSession();
-      return false;
+      return { refreshed: false, owner: centralRefreshOwner() };
     }
     const data = (await response.json()) as { accessToken: string };
+    if (!sameRefreshOwner(owner)) return rejected;
     localStorage.setItem(ACCESS_KEY, data.accessToken);
     sessionAlreadyCleared = false;
-    return true;
+    return { refreshed: true, owner };
   } catch {
-    return false;
+    return rejected;
   }
 }
 
 function storeTrixusSession(data: LoginResponse) {
+  invalidateCentralRefresh();
+  clearUnifiedSessionRuntime();
   sessionAlreadyCleared = false;
   localStorage.setItem(ACCESS_KEY, data.accessToken);
   localStorage.setItem(REFRESH_KEY, data.refreshToken);
   localStorage.setItem(TENANT_KEY, JSON.stringify(data.tenant));
+  adoptLocalSessionStorage();
 }
 
 function restorePlatformTokens(stored: StoredImpersonation) {
+  invalidateCentralRefresh();
   localStorage.setItem(ACCESS_KEY, stored.actorAccessToken);
   localStorage.setItem(REFRESH_KEY, stored.actorRefreshToken);
   localStorage.setItem(
     TENANT_KEY,
-    JSON.stringify({ id: "platform", slug: "platform", name: "Trixus Platform" }),
+    JSON.stringify(
+      stored.actorTenant ?? { id: "platform", slug: "platform", name: "Trixus Platform" },
+    ),
+  );
+  adoptLocalSessionStorage();
+}
+
+function rememberSessionResult<T extends SessionUser>(user: T): T {
+  const owner = centralRefreshOwner(),
+    attempt = authenticationAttempt;
+  return recordSessionResultOwner(
+    user,
+    () => attempt === authenticationAttempt && sameRefreshOwner(owner),
   );
 }
 
 function loginResponseToSessionUser(data: LoginResponse): SessionUser {
   const role = roleMap[data.user.roleKey] ?? "operator";
-  return {
+  return rememberSessionResult({
     id: data.user.id,
     roleId: data.user.roleId,
     nome: data.user.name,
@@ -4164,6 +4573,7 @@ function loginResponseToSessionUser(data: LoginResponse): SessionUser {
     roleKey: data.user.roleKey,
     empresaId: data.tenant.id,
     empresaNome: data.tenant.name,
+    lastAccessAt: data.membership.lastAccessAt ?? null,
     avatarUrl: data.user.avatarUrl ?? undefined,
     keepSidebarCollapsed: data.user.keepSidebarCollapsed ?? false,
     chatBubbleColor: data.user.chatBubbleColor ?? undefined,
@@ -4175,7 +4585,7 @@ function loginResponseToSessionUser(data: LoginResponse): SessionUser {
     portalAccessId: data.portalAccess?.id,
     portalAccessProfile: data.portalAccess?.accessProfile,
     permissions: effectiveSessionPermissions(role, data.permissions),
-  };
+  });
 }
 
 function canRefresh(path: string) {
@@ -4213,3 +4623,49 @@ export const schedulesApi = {
       signal,
     }),
 };
+
+configureUnifiedSessionTransport({
+  centralRequest: centralApiRequest,
+  apiBaseUrl: trixusApiBaseUrl,
+  fetch: (...args) => fetch(...args),
+  logoutPlatform: logoutFromTrixusApi,
+});
+
+/** External tab boundary: discard old work/cache without deleting the newly selected credentials. */
+export function invalidateExternalTrixusSession() {
+  authenticationAttempt += 1;
+  invalidateCentralRefresh();
+  clearUnifiedSessionRuntime();
+}
+
+function captureIdentityCompletionGuard() {
+  assertTabSessionStorage();
+  const owner = centralRefreshOwner(),
+    attempt = authenticationAttempt;
+  const assertContext = captureUnifiedSessionRequestGuard();
+  return () => {
+    assertTabSessionStorage();
+    assertContext();
+    if (!sameRefreshOwner(owner) || attempt !== authenticationAttempt)
+      throw new DOMException(undefined, "AbortError");
+  };
+}
+async function guardIdentityResponse<T extends object>(work: () => Promise<T>): Promise<T> {
+  const assertOwner = captureIdentityCompletionGuard();
+  try {
+    const result = await work();
+    assertOwner();
+    return recordSessionResultOwner(result, () => {
+      assertOwner();
+      return true;
+    });
+  } catch (error) {
+    assertOwner();
+    throw error;
+  }
+}
+
+/** Authenticated download retaining the active tenant/session owner. */
+export function downloadFinancialAttachment(entryId: string, attachmentId: string) {
+ return contextualResponse(`/platform/financial-ledger/entries/${encodeURIComponent(entryId)}/attachments/${encodeURIComponent(attachmentId)}`,{},response=>response.blob());
+}

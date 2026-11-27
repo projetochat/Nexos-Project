@@ -6,10 +6,17 @@ import {
   IsString,
   MaxLength,
   MinLength,
+  ValidateNested,
 } from "class-validator";
+import { Type } from "class-transformer";
+import { UpdateMembershipVacationDto } from "./update-membership-vacation.dto";
 import { MembershipStatus, UserStatus } from "../../generated/prisma";
 
 export class UpdateUserDto {
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => UpdateMembershipVacationDto)
+  vacation?: UpdateMembershipVacationDto;
   @IsOptional()
   @IsEmail()
   email?: string;

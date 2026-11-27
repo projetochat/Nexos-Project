@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, ServiceUnavailableException } from "@nestjs/common";
 import { MessageStatus } from "../generated/prisma";
 import type { RealtimeServerEvent } from "./realtime-events";
 import { RealtimeService } from "./realtime.service";
@@ -7,6 +7,14 @@ import type { ConversationQueueTab } from "../conversations/conversation-queue-s
 @Injectable()
 export class RealtimePublisher {
   constructor(@Inject(RealtimeService) private readonly realtime: RealtimeService) {}
+
+  async assertTransportAvailable() {
+    if (
+      !this.realtime.isPublishingAvailable() ||
+      (this.realtime.config.redisAdapterEnabled && !(await this.realtime.sharedAdapterReadiness()))
+    )
+      throw new ServiceUnavailableException({ code: "DIRECTORY_EVENT_TRANSPORT_UNAVAILABLE" });
+  }
 
   publishMessageCreated(input: {
     tenantId: string;

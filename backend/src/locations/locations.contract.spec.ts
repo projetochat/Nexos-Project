@@ -10,26 +10,17 @@ import { CreatePlatformClientDto } from "../platform/platform.dto";
 const validCityId = "550e8400-e29b-41d4-a716-446655440000";
 
 describe("international locations contract", () => {
-  it("accepts a Platform client with cityId and derives the legacy address server-side", async () => {
+  it("Central selects a General customer and does not require a second address", async () => {
     const dto = plainToInstance(CreatePlatformClientDto, {
-      cityId: validCityId,
-      name: "Cliente",
-      document: "12345678000199",
+      customerId: validCityId,
       responsibleName: "Responsável",
       responsibleEmail: "responsavel@example.com",
     });
     await expect(validate(dto)).resolves.toEqual([]);
   });
-
-  it("keeps legacy city and state mandatory when Platform does not send cityId", async () => {
-    const dto = plainToInstance(CreatePlatformClientDto, {
-      name: "Cliente",
-      document: "12345678000199",
-      responsibleName: "Responsável",
-      responsibleEmail: "responsavel@example.com",
-    });
-    const fields = (await validate(dto)).map((error) => error.property);
-    expect(fields).toEqual(expect.arrayContaining(["city", "state"]));
+  it("General customer keeps canonical cityId validation", async () => {
+    const dto = plainToInstance(CreateCustomerDto, { name: "Cliente", cityId: validCityId });
+    await expect(validate(dto)).resolves.toEqual([]);
   });
 
   it("validates cityId format in the tenant customer contract", async () => {

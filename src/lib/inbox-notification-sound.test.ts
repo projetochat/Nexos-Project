@@ -16,6 +16,16 @@ import {
 describe("isInboundConversationUpdate", () => {
   beforeEach(() => window.localStorage.clear());
 
+  it("Todos switches queue and tag alerts together without changing another user", () => {
+    setInboxTagNotificationSoundEnabled("other", true);
+    applyInboxNotificationSoundPreference("user-a", false);
+    expect(inboxTagNotificationSoundEnabled("user-a")).toBe(false);
+    expect(inboxTagNotificationSoundEnabled("other")).toBe(true);
+    applyInboxNotificationSoundPreference("user-a", true);
+    expect(inboxTagNotificationSoundEnabled("user-a")).toBe(true);
+    expect(inboxNotificationQueues("user-a")).toEqual(NOTIFICATION_QUEUES.map(({id})=>id));
+  });
+
   it("identifies only conversation updates caused by received messages", () => {
     expect(
       isInboundConversationUpdate({

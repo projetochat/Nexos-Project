@@ -1,3 +1,6 @@
+import { SHELL_COLUMN_CLASS, SHELL_SCROLL_CONTENT_CLASS } from "./trixus-library/shell-layout";
+import {navigationOriginState,pageNavigationOrigin} from "@/lib/page-navigation-origin";
+import {PAGE_WIDTH_CLASS,PAGE_VERTICAL_CLASS} from "@/lib/page-layout";
 import * as React from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
@@ -45,21 +48,25 @@ type NavItem = {
 
 const negocioNav: NavItem[] = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/admin/empresas", label: "Clientes", icon: Building2 },
-  { to: "/admin/planos", label: "Planos", icon: Package },
-  { to: "/admin/assinaturas", label: "Assinaturas", icon: CreditCard },
-  { to: "/admin/financeiro", label: "Financeiro", icon: Receipt },
-  { to: "/admin/tenants", label: "Tenant", icon: Layers3 },
+  { to: "/cadastros/clientes", label: "Clientes", icon: Building2 },
+  { to: "/cadastros/assinaturas-produtos", label: "Produtos", icon: Package },
+  { to: "/assinaturas/planos", label: "Planos", icon: Package },
+  { to: "/assinaturas", label: "Assinaturas", icon: CreditCard },
+  { to: "/assinaturas/financeiro", label: "Financeiro", icon: Receipt },
+  { to: "/assinaturas/tenants", label: "Tenant", icon: Layers3 },
+
 ];
 
 const seguranca: NavItem[] = [
-  { to: "/admin/configuracoes", label: "Configurações", icon: Settings },
+  { to: "/assinaturas/configuracoes", label: "Configurações", icon: Settings },
 ];
 
 const LABELS: Record<string, string> = {
   admin: "Trixus Admin",
   empresas: "Clientes",
   tenants: "Tenant",
+  "controle-tenants": "Controle de Tenants",
+  produtos: "Produtos",
   planos: "Planos",
   assinaturas: "Assinaturas",
   financeiro: "Financeiro",
@@ -116,14 +123,16 @@ function NavLink({
   collapsed: boolean;
   onNavigate?: () => void;
 }) {
+  const origin=useRouterState({select:s=>pageNavigationOrigin(s.location.state)});
   const Icon = item.icon;
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   return (
     <Link
       to={item.to}
-      activeOptions={{ exact: item.to === "/admin" }}
+      state={navigationOriginState("sidebar")}
+      activeOptions={{ exact: true }}
       onClick={(event) => {
-        if (isCurrentAdminNavRoute(pathname, item.to)) event.preventDefault();
+        if (isCurrentAdminNavRoute(pathname, item.to) && origin === "sidebar") event.preventDefault();
         onNavigate?.();
       }}
       title={collapsed ? item.label : undefined}
@@ -366,7 +375,7 @@ function ChangePlatformPasswordModal({
         </>
       }
     >
-      <form id="platform-password-form" className="space-y-4" onSubmit={submit} noValidate>
+      <form id="platform-password-form" className="space-y-3" onSubmit={submit} noValidate>
         <Field label="Senha atual *">
           <PlatformPasswordInput
             id="platform-current-password"
@@ -461,6 +470,7 @@ function ThemeModeMenuItem() {
       <span className="flex-1 text-left">{isDark ? "Modo Claro" : "Modo Escuro"}</span>
       <span
         aria-hidden="true"
+        data-toggle-track
         className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${isDark ? "bg-primary" : "bg-muted"}`}
       >
         <span
@@ -624,12 +634,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="flex h-dvh overflow-hidden bg-background text-foreground">
       <TopProgress active={isNavigating} />
       <Sidebar collapsed={collapsed} />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className={SHELL_COLUMN_CLASS}>
         <OfflineBanner />
         <Topbar onToggleSidebar={toggle} onOpenMobileNav={() => setMobileNavOpen(true)} />
         <main
           key={pathname}
-          className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain animate-fade-in-soft"
+          className={SHELL_SCROLL_CONTENT_CLASS}
         >
           {children}
         </main>
@@ -648,7 +658,7 @@ export function AdminContainer({
 }) {
   return (
     <div
-      className={`mx-auto w-full max-w-[96rem] px-3 py-6 sm:px-4 md:px-6 md:py-8 lg:px-8 xl:px-10 2xl:px-12 ${className}`}
+      className={`${PAGE_WIDTH_CLASS} ${PAGE_VERTICAL_CLASS} ${className}`}
     >
       {children}
     </div>

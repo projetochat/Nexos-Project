@@ -1,14 +1,16 @@
+import { resolve as resolveTestPath } from "node:path";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const source = (relative: string) => readFileSync(new URL(relative, import.meta.url), "utf8");
+const source = (relative: string) => readFileSync(resolveTestPath(__dirname, relative), "utf8");
 
 describe("registration uppercase write integration", () => {
   it.each([
     ["contacts", "../crm/crm.controller.ts"],
-    ["contactCompanies", "../crm/crm.controller.ts"],
-    ["contactDepartments", "../crm/crm.controller.ts"],
-    ["contactProfiles", "../crm/crm.controller.ts"],
+    ["contactCompanies", "../crm/customer-registry.service.ts"],
+    ["contactDepartments", "../crm/customer-registry.service.ts"],
+    ["contactDepartments", "../crm/contact-catalog.service.ts"],
+    ["contactProfiles", "../crm/contact-catalog.service.ts"],
     ["attendants", "../users/users.controller.ts"],
     ["accessProfiles", "../roles/roles.controller.ts"],
     ["departments", "../departments/departments.controller.ts"],

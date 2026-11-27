@@ -6,7 +6,7 @@ export const Route = createFileRoute("/portal-cliente_/chamados")({
   validateSearch: validateTicketSearch,
   head: () => ({
     meta: [
-      { title: "Portal do Cliente | Trixus" },
+      { title: "Trixus | App" },
       { name: "description", content: "Acompanhe seus chamados no Portal do Cliente." },
     ],
   }),

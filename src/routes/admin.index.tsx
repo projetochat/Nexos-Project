@@ -1,5 +1,11 @@
+import { DashboardGrid } from "@/components/trixus-library/dashboard-grid";
+import { PlatformDashboardDrill } from "@/components/platform-dashboard-drill";
+import { CircleCheck, Timer, Pause, Wifi, DollarSign } from "lucide-react";
+import {RefreshButton,RefreshLoading,RefreshContent,useManualRefresh} from "@/components/trixus-library";
+import { IndicatorCard } from "@/components/trixus-library";
+import { DashboardSettingsButton } from "@/components/module-dashboard-settings";
 import * as React from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
@@ -8,7 +14,6 @@ import {
   MessageSquareText,
   Phone,
   RefreshCw,
-  Settings,
   ShieldAlert,
   Users,
 } from "lucide-react";
@@ -23,7 +28,7 @@ import {
 } from "@/components/dashboard-component-renderer";
 import { MessageTrafficWidget } from "@/components/message-traffic-widget";
 import { PlatformClientVolumetryTable } from "@/components/platform-client-volumetry-table";
-import { Badge, Button, Card, SectionHeader } from "@/components/ui-kit";
+import { Badge, Button, Card, SectionHeader } from "@/components/trixus-library";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   dashboardColumnClass,
@@ -45,7 +50,10 @@ import { TrixusApiError } from "@/lib/trixus-api";
 
 export const Route = createFileRoute("/admin/")({
   validateSearch: (search: Record<string, unknown>) => normalizePlatformDashboardSearch(search),
-  head: () => ({ meta: [{ title: "Trixus" }] }),
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: "/dashboard-admin", search, replace: true });
+  },
+  head: () => ({ meta: [{ title: "Trixus | App" }] }),
   component: AdminDashboard,
 });
 
@@ -115,14 +123,31 @@ export const DEFAULT_PLATFORM_DASHBOARD_COMPONENTS: DashboardComponentConfig[] =
 const PLATFORM_NATIVE_IDS = new Set(DEFAULT_PLATFORM_DASHBOARD_COMPONENTS.map((item) => item.id));
 
 function AdminDashboard() {
-  const isMobile = useIsMobile();
-  const queryClient = useQueryClient();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  return (
+    <CentralDashboard
+      search={search}
+      onSearch={(search) => void navigate({ search, replace: true })}
+    />
+  );
+}
+
+export function CentralDashboard({
+  navigation,
+  search,
+  onSearch,
+}: {
+  navigation?: React.ReactNode;
+  search: ReturnType<typeof normalizePlatformDashboardSearch>;
+  onSearch: (search: ReturnType<typeof normalizePlatformDashboardSearch>) => void;
+}) {
+  const isMobile = useIsMobile();
+  const queryClient = useQueryClient();
   const filters = React.useMemo(() => platformDashboardFiltersFromSearch(search), [search]);
   const [editingDashboard, setEditingDashboard] = React.useState(false);
-  const [refreshing, setRefreshing] = React.useState(false);
-  const refreshInFlight = React.useRef(false);
+  const manualRefresh=useManualRefresh("Não foi possível atualizar o dashboard. Tente novamente.");
+  const refreshing=manualRefresh.refreshing;
   const [dashboardComponents, setDashboardComponents] = React.useState(() =>
     cloneComponents(DEFAULT_PLATFORM_DASHBOARD_COMPONENTS),
   );
@@ -197,20 +222,6 @@ function AdminDashboard() {
     [persistConfiguration],
   );
 
-  const refreshDashboard = async () => {
-    if (refreshInFlight.current) return;
-    refreshInFlight.current = true;
-    setRefreshing(true);
-    try {
-      await dashboardQuery.refetch({ throwOnError: true });
-    } catch {
-      toast.error("Não foi possível atualizar o dashboard. Tente novamente.");
-    } finally {
-      refreshInFlight.current = false;
-      setRefreshing(false);
-    }
-  };
-
   const data = dashboardQuery.data;
   const visibleComponents = dashboardComponents.filter((item) => item.visible);
   const canUpdateDashboard = configurationQuery.data?.canUpdate ?? false;
@@ -219,76 +230,60 @@ function AdminDashboard() {
   return (
     <AdminContainer className="max-w-none">
       <SectionHeader
-        title="Plano de controle SaaS"
+        title="Dashboards"
+        unwrapTitle
         actions={
           <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={refreshing || dashboardQuery.isFetching}
-              onClick={() => void refreshDashboard()}
-            >
-              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-              {refreshing ? "Atualizando..." : "Atualizar"}
-            </Button>
+            <RefreshButton refresh={manualRefresh} fetching={dashboardQuery.isFetching} onRefresh={()=>dashboardQuery.refetch({throwOnError:true})}/>
             {canUpdateDashboard && (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="max-sm:!w-9 max-sm:!px-0"
-                title="Config. Dashboard"
-                aria-label="Config. Dashboard"
-                onClick={() => setEditingDashboard(true)}
-              >
-                <Settings className="h-4 w-4" />
-                <span className="hidden sm:inline">Config. Dashboard</span>
-              </Button>
+              <DashboardSettingsButton onClick={() => setEditingDashboard(true)} />
             )}
           </div>
         }
       />
 
+      {navigation}
       <PlatformDashboardFiltersBar
         value={filters}
         clients={data?.filters.clients ?? []}
         tenants={data?.filters.tenants ?? []}
         onChange={(patch) => {
-          void navigate({
-            search: platformDashboardSearchFromFilters({ ...filters, ...patch }),
-            replace: true,
-          });
+          onSearch(platformDashboardSearchFromFilters({ ...filters, ...patch }));
         }}
-        onClear={() => void navigate({ search: {}, replace: true })}
+        onClear={() => onSearch({})}
       />
 
       {dashboardQuery.error && (
-        <Card className="mb-4 border-destructive/40 text-sm text-destructive">
+        <Card className="mb-3 border-destructive/40 text-sm text-destructive">
           {(dashboardQuery.error as Error).message}
         </Card>
       )}
 
+      <RefreshContent refreshing={refreshing}>
       {dashboardQuery.isLoading || !data ? (
         <DashboardSkeleton components={visibleComponents} />
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+        <DashboardGrid >
           {visibleComponents.map((config) => (
-            <div key={config.id} className={dashboardColumnClass(config.columns)}>
+            <div key={config.id} className={dashboardColumnClass(config.columns)} data-dashboard-columns={config.columns} data-dashboard-visualization={config.visualization}>
               <DashboardMaximizeFrame title={config.title}>
-                <PlatformDashboardComponent config={config} data={data} isMobile={isMobile} />
+                <PlatformDashboardComponent config={config} data={data} isMobile={isMobile} filters={filters} />
               </DashboardMaximizeFrame>
             </div>
           ))}
           {visibleComponents.length === 0 && (
-            <Card className="md:col-span-4">
+            <Card className="col-span-full">
               <p className="py-8 text-center text-sm text-muted-foreground">
                 Nenhum componente visível. Use “Config. Dashboard” para configurar a tela.
               </p>
             </Card>
           )}
-        </div>
+        </DashboardGrid>
       )}
 
+      </RefreshContent>
       <DashboardEditorModal
+        title="Config. Dashboard - Admin"
         open={editingDashboard}
         components={dashboardComponents}
         customFields={[]}
@@ -313,14 +308,24 @@ function AdminDashboard() {
   );
 }
 
-function PlatformDashboardComponent({
+function PlatformDashboardComponent(props:{config:DashboardComponentConfig;data:PlatformDashboardResponse;isMobile:boolean;filters?:import("@/lib/platform-dashboard-api").PlatformDashboardFilters}) {
+  return <PlatformDashboardDrill config={props.config} data={props.data} filters={props.filters}>{handlers=><PlatformDashboardBody {...props} {...handlers}/>}</PlatformDashboardDrill>;
+}
+
+function PlatformDashboardBody({
   config,
   data,
   isMobile,
+  onDrillDown,
+  onMetricSelect,
+  onSubscriptionSelect,
 }: {
   config: DashboardComponentConfig;
   data: PlatformDashboardResponse;
   isMobile: boolean;
+  onDrillDown?: React.ComponentProps<typeof DashboardComponentRenderer>["onDrillDown"];
+  onMetricSelect?: React.ComponentProps<typeof PlatformClientVolumetryTable>["onMetricSelect"];
+  onSubscriptionSelect?: (planId:string,name:string)=>void;
 }) {
   if (
     config.dataSource === "records" &&
@@ -333,6 +338,8 @@ function PlatformDashboardComponent({
         title={config.title}
         rows={data.clientVolumetry.rows}
         totals={data.clientVolumetry.totals}
+        loginAggregation={data.clientVolumetry.loginAggregation}
+        onMetricSelect={onMetricSelect}
       />
     );
   }
@@ -366,7 +373,7 @@ function PlatformDashboardComponent({
     config.visualization === "table" &&
     config.valueMode === "count"
   )
-    return <SubscriptionsCard title={config.title} data={data} />;
+    return <SubscriptionsCard title={config.title} data={data} onSelect={onSubscriptionSelect} />;
   if (
     config.dataSource === "records" &&
     config.groupBy === "operation" &&
@@ -382,6 +389,7 @@ function PlatformDashboardComponent({
       columns={config.columns}
       valueMode={config.valueMode}
       data={resolvePlatformData(config, data)}
+      onDrillDown={onDrillDown}
       preserveAllItems={config.groupBy === "clientVolume" || config.groupBy === "clientPercentage"}
     />
   );
@@ -391,7 +399,8 @@ function PlatformDashboardComponent({
       : config.groupBy === "clientVolume"
         ? data.charts.messageVolumeByClient.length
         : 0;
-  if (clientCount <= 4) return chart;
+  if (clientCount <= 4 || (config.visualization !== "columns" && config.visualization !== "bars"))
+    return chart;
   return (
     <div className="overflow-x-auto pb-1" aria-label={`${config.title}: todos os clientes`}>
       <div style={{ minWidth: Math.max(640, clientCount * 112) }}>{chart}</div>
@@ -402,40 +411,33 @@ function PlatformDashboardComponent({
 function PlatformKpis({ title, data }: { title: string; data: PlatformDashboardResponse }) {
   return (
     <section aria-label={title}>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div data-card-grid className="grid grid-cols-2 gap-3 sm:gap-3 md:grid-cols-4 xl:grid-cols-5">
         <Kpi
           label="Tenants ativos"
           value={data.kpis.activeTenants}
-          icon={Building2}
+          icon={CircleCheck}
           tone="success"
         />
-        <Kpi label="Tenants trial" value={data.kpis.trialTenants} icon={Activity} tone="info" />
+        <Kpi label="Tenants trial" value={data.kpis.trialTenants} icon={Timer} tone="warning" />
         <Kpi
           label="Suspensos"
           value={data.kpis.suspendedTenants}
-          icon={ShieldAlert}
-          tone="warning"
+          icon={Pause}
+          tone="destructive"
         />
-        <Kpi label="Usuários ativos" value={data.kpis.activeUsers} icon={Users} />
-        <Kpi label="Instâncias" value={data.kpis.activeInstances} icon={Phone} />
-        <Kpi
-          label="Mensagens no período"
-          value={data.kpis.messagesThisPeriod}
-          icon={MessageSquareText}
-        />
-        <Kpi label="Campanhas no período" value={data.kpis.campaignsThisPeriod} icon={Activity} />
+        <Kpi label="Instâncias" value={data.kpis.activeInstances} icon={Wifi} tone="info" />
         <Kpi
           label="Faturas abertas"
           value={data.kpis.openInvoices}
-          icon={CreditCard}
-          tone="warning"
+          icon={DollarSign}
+          tone="success"
         />
       </div>
     </section>
   );
 }
 
-function SubscriptionsCard({ title, data }: { title: string; data: PlatformDashboardResponse }) {
+function SubscriptionsCard({ title, data, onSelect }: { title: string; data: PlatformDashboardResponse; onSelect?: (planId:string,name:string)=>void }) {
   return (
     <Card className="h-full">
       <h3 className="text-sm font-semibold">{title}</h3>
@@ -443,7 +445,7 @@ function SubscriptionsCard({ title, data }: { title: string; data: PlatformDashb
         {data.subscriptionsByPlan.map((plan) => (
           <div key={plan.planId} className="flex items-center justify-between gap-3 py-2 text-sm">
             <div className="min-w-0">
-              <div className="truncate font-medium">{plan.name}</div>
+              <div className="truncate font-medium">{onSelect && plan.subscriptions>0 ? <button type="button" className="text-left hover:text-primary" onClick={()=>onSelect(plan.planId,plan.name)}>{plan.name}</button> : plan.name}</div>
               <div className="truncate text-xs text-muted-foreground">{plan.code}</div>
             </div>
             <Badge tone="brand">{plan.subscriptions} assinaturas</Badge>
@@ -463,12 +465,12 @@ function OperationCard({ title, data }: { title: string; data: PlatformDashboard
   return (
     <Card className="h-full">
       <h3 className="text-sm font-semibold">{title}</h3>
-      <div className="mt-4 space-y-3 text-sm">
+      <div className="mt-3 space-y-3 text-sm">
         <Row label="Tickets abertos" value={data.operation.openTickets} />
         <Row label="Faturas abertas" value={data.operation.openInvoices} />
         <Row label="Faturas vencidas" value={data.operation.overdueInvoices} />
       </div>
-      <Link to="/admin/tenants" className="mt-5 inline-flex text-sm text-primary">
+      <Link to="/assinaturas/tenants" className="mt-5 inline-flex text-sm text-primary">
         Ver tenants
       </Link>
     </Card>
@@ -477,17 +479,17 @@ function OperationCard({ title, data }: { title: string; data: PlatformDashboard
 
 function DashboardSkeleton({ components }: { components: DashboardComponentConfig[] }) {
   return (
-    <div role="status" aria-busy="true" className="grid grid-cols-1 gap-4 md:grid-cols-4">
+    <DashboardGrid role="status" aria-busy="true" >
       <span className="sr-only">Carregando dados da plataforma...</span>
       {components.map((item) => (
         <Card
           key={item.id}
           className={`${dashboardColumnClass(item.columns)} h-64 animate-pulse bg-surface-2`}
-        >
+         data-dashboard-columns={item.columns} data-dashboard-visualization={item.visualization}>
           <div className="h-full rounded bg-surface-3" />
         </Card>
       ))}
-    </div>
+    </DashboardGrid>
   );
 }
 
@@ -500,32 +502,23 @@ function Kpi({
   label: string;
   value: number;
   icon: React.ComponentType<{ className?: string }>;
-  tone?: "default" | "success" | "warning" | "info";
+  tone?: "default" | "success" | "warning" | "info" | "destructive";
 }) {
   const tones = {
+    destructive: "bg-destructive/15 text-destructive",
     default: "bg-surface-2 text-foreground",
     success: "bg-success/15 text-success",
     warning: "bg-warning/15 text-warning",
     info: "bg-info/15 text-info",
   };
   return (
-    <Card className="flex min-h-24 flex-col">
-      <div className="w-full text-xs font-medium uppercase tracking-widest text-muted-foreground">
-        {label}
-      </div>
-      <div className="mt-auto flex items-center justify-between gap-3 pt-2">
-        <div className="font-mono text-2xl font-semibold">{value.toLocaleString("pt-BR")}</div>
-        <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${tones[tone]}`}>
-          <Icon className="h-4 w-4" />
-        </div>
-      </div>
-    </Card>
+    <IndicatorCard label={label} value={value.toLocaleString("pt-BR")} icon={<Icon />} iconClassName={tones[tone]} />
   );
 }
 
 function Row({ label, value }: { label: string; value: number }) {
   return (
-    <div className="flex items-center justify-between gap-4">
+    <div className="flex items-center justify-between gap-3">
       <span className="text-muted-foreground">{label}</span>
       <span className="font-mono">{value.toLocaleString("pt-BR")}</span>
     </div>
@@ -543,21 +536,20 @@ export function resolvePlatformData(
       { nome: "Tenants ativos", total: data.kpis.activeTenants },
       { nome: "Tenants trial", total: data.kpis.trialTenants },
       { nome: "Suspensos", total: data.kpis.suspendedTenants },
-      { nome: "Usuários ativos", total: data.kpis.activeUsers },
       { nome: "Instâncias", total: data.kpis.activeInstances },
-      { nome: "Mensagens", total: data.kpis.messagesThisPeriod },
-      { nome: "Campanhas", total: data.kpis.campaignsThisPeriod },
       { nome: "Faturas abertas", total: data.kpis.openInvoices },
     ];
   if (config.groupBy === "hour")
     return data.charts.messagesByHour.map((item) => ({ nome: item.hora, total: item.total }));
   if (config.groupBy === "clientVolume")
     return data.charts.messageVolumeByClient.map((item) => ({
+      id: item.clientId ?? "__without_client__",
       nome: item.clientName,
       total: item.total,
     }));
   if (config.groupBy === "clientPercentage")
     return data.charts.messagePercentageByClient.map((item) => ({
+      id: item.clientId ?? "__without_client__",
       nome: item.clientName,
       total: item.total,
     }));
@@ -577,7 +569,7 @@ export function resolvePlatformData(
         item.campaigns,
     }));
   if (config.groupBy === "subscriptions")
-    return data.subscriptionsByPlan.map((item) => ({ nome: item.name, total: item.subscriptions }));
+    return data.subscriptionsByPlan.map((item) => ({ id:item.planId, nome: item.name, total: item.subscriptions }));
   if (config.groupBy === "operation")
     return [
       { nome: "Tickets abertos", total: data.operation.openTickets },

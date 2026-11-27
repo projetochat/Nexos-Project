@@ -18,6 +18,7 @@ type ContactAdditionalFieldSource = {
   value: string | null;
   field: {
     tenantId: string;
+    table?: "CONTACTS" | "CUSTOMERS";
     label: string;
     variableKey: string;
     type: string;
@@ -30,7 +31,7 @@ export function projectContactAdditionalFields(
   ownerTenantId: string,
   values: ContactAdditionalFieldSource[],
   current: Pick<AuthenticatedUser, "roleKey" | "permissions">,
-  options?: { serializeType?: (type: string) => string },
+  options?: { serializeType?: (type: string) => string; table?:"CONTACTS"|"CUSTOMERS" },
 ) {
   if (!canReadContactAdditionalFields(current)) {
     return {};
@@ -40,12 +41,14 @@ export function projectContactAdditionalFields(
     (item) =>
       item.tenantId === ownerTenantId &&
       item.field.tenantId === ownerTenantId &&
+      (item.field.table??"CONTACTS") === (options?.table??"CONTACTS") &&
       item.field.archivedAt == null,
   );
   const customFieldValues = allowedValues.map((item) => ({
     fieldId: item.fieldId,
     label: item.field.label,
     variableKey: item.field.variableKey,
+    qualifiedVariableKey: `${(item.field.table ?? "CONTACTS") === "CUSTOMERS" ? "cliente" : "contato"}.${item.field.variableKey}`,
     type: options?.serializeType?.(item.field.type) ?? item.field.type,
     mask: item.field.mask,
     value: sanitizeContactCustomFieldValueForOutput(item.field, item.value),

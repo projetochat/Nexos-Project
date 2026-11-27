@@ -1,0 +1,42 @@
+[
+  {
+    "file": "src/routes/admin.assinaturas.tsx",
+    "controls": 2
+  },
+  {
+    "file": "src/routes/admin.financeiro.tsx",
+    "controls": 2
+  },
+  {
+    "file": "src/routes/admin.produtos.tsx",
+    "controls": 2
+  },
+  {
+    "file": "src/routes/admin.tenants.tsx",
+    "controls": 2
+  },
+  {
+    "file": "src/routes/atendentes.tsx",
+    "controls": 2
+  },
+  {
+    "file": "src/routes/chat.agendamentos.tsx",
+    "controls": 2
+  },
+  {
+    "file": "src/modules/directory/contacts.tsx",
+    "controls": 2
+  },
+  {
+    "file": "src/modules/directory/customers.tsx",
+    "controls": 2
+  },
+  {
+    "file": "src/modules/telemetry/resources.tsx",
+    "controls": 2
+  },
+  {
+    "file": "src/modules/tickets/page.tsx",
+    "controls": 2
+  }
+]

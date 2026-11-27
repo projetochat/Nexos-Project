@@ -54,14 +54,22 @@ vi.mock("@tanstack/react-router", async (original) => ({
     </a>
   ),
 }));
-vi.mock("./inbox.index", () => ({
+vi.mock("@/modules/chat/inbox", () => ({
   InboxLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("./contatos", () => ({ ContactFormModal: () => null, contactPayload: vi.fn() }));
-vi.mock("./chamados", () => ({ TicketEditor: () => null }));
+vi.mock("@/modules/tickets/page", () => ({ TicketEditor: () => null }));
 vi.mock("@/components/schedule-message-modal", () => ({ ScheduleMessageModal: () => null }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-vi.mock("@/lib/session", () => ({
+vi.mock("@/lib/unified-session-runtime", async (original) => {
+  const actual = await original<typeof import("@/lib/unified-session-runtime")>();
+  return {
+    ...actual,
+    moduleSessionQueryKey: () => ["trixus-module", "chat", "fixture-user", "fixture-tenant", 0],
+  };
+});
+vi.mock("@/lib/session", async (original) => ({
+  ...(await original<typeof import("@/lib/session")>()),
   useSession: (selector: (value: unknown) => unknown) => selector({ user: state.user }),
 }));
 vi.mock("@/lib/trixus-api", async (original) => {
@@ -70,6 +78,7 @@ vi.mock("@/lib/trixus-api", async (original) => {
     ...actual,
     conversationApi: {
       ...actual.conversationApi,
+      routing: vi.fn(async () => null),
       get: state.get,
       list: state.list,
       assign: state.assign,
@@ -89,7 +98,7 @@ vi.mock("@/lib/trixus-api", async (original) => {
     quickReplyApi: { ...actual.quickReplyApi, list: vi.fn(async () => []) },
   };
 });
-import { Route } from "./inbox.$conversationId";
+import { Route } from "./chat.$conversationId";
 const ConversationPage = (Route as unknown as { options: { component: React.ComponentType } })
   .options.component;
 const linkedDepartment = {

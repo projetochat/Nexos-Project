@@ -1,9 +1,12 @@
+import {redirect as settingsRedirect} from '@tanstack/react-router';
+import {settingsDestination} from '@/lib/settings-route-context';
+import {ModuleSettingsTabs} from "@/components/module-settings-tabs";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Plug } from "lucide-react";
-import { Card, Badge, Button } from "@/components/ui-kit";
+import { Card, Badge, Button } from "@/components/trixus-library";
 
-export const Route = createFileRoute("/configuracoes/integracoes")({
-  component: IntegracoesSettings,
+export const Route = createFileRoute("/configuracoes/integracoes")({beforeLoad:()=>{throw settingsRedirect({...settingsDestination("chat","channels"),replace:true});},
+  component: () => <ModuleSettingsTabs module="chat" active="channels"/>,
 });
 
 const INTEGRATIONS = [
@@ -51,7 +54,7 @@ const INTEGRATIONS = [
   },
 ] as const;
 
-function IntegracoesSettings() {
+export function IntegracoesSettings() {
   const navigate = useNavigate();
 
   return (
@@ -71,14 +74,14 @@ function IntegracoesSettings() {
             </div>
             <Badge tone={i.tone as never}>{i.status}</Badge>
           </div>
-          <p className="mt-4 text-sm font-semibold">{i.name}</p>
+          <p className="mt-3 text-sm font-semibold">{i.name}</p>
           <p className="mt-1 text-xs text-muted-foreground">{i.desc}</p>
-          <div className="mt-4 border-t border-border pt-3">
+          <div className="mt-3 border-t border-border pt-3">
             <Button
               variant="secondary"
               size="sm"
               disabled={!i.available}
-              onClick={() => i.available && void navigate({ to: "/instancias" })}
+              onClick={() => i.available && void navigate({ to: "/chat/instancias" })}
             >
               {i.available ? "Gerenciar" : "Em breve"}
             </Button>

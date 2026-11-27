@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 const source = (relativePath: string) =>
@@ -13,11 +13,11 @@ describe("padrão compartilhado de campos obrigatórios", () => {
     expect(content).toContain("requiredFieldClassName(requiredErrors.tabName)");
   });
 
-  it("agrega credenciais obrigatórias da empresa e do perfil", () => {
+  it("mantém credenciais no perfil e não as reintroduz em Empresa", () => {
     const company = source("../routes/configuracoes.empresa.tsx");
     const profile = source("../routes/perfil.tsx");
-    expect(company).toContain('showRequiredFieldsToast(["Senha atual"])');
-    expect(company).toContain("requiredFieldClassName(requiredErrors.presentationName)");
+    expect(company).not.toContain("Credenciais do Usuário Administrador");
+    expect(company).not.toContain("currentPassword");
     expect(profile).toContain("setRequiredPasswordErrors(nextRequiredErrors)");
     expect(profile).toContain('...(nextRequiredErrors.confirmPassword ? ["Confirmar senha"] : [])');
   });

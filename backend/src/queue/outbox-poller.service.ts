@@ -13,7 +13,8 @@ import { RedisConnectionFactory } from "./messaging-outbound.queue";
 export class OutboxPollerService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(OutboxPollerService.name);
   private timer: NodeJS.Timeout | null = null;
-  private running = false;
+  private running: Promise<void> | null = null;
+  private stopping = false;
 
   constructor(
     @Inject(ConfigService)
@@ -35,11 +36,19 @@ export class OutboxPollerService implements OnApplicationBootstrap, OnModuleDest
   async onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    this.stopping = true;
+    await this.running;
   }
 
-  private async tick() {
-    if (this.running) return;
-    this.running = true;
+  private tick() {
+    if (this.stopping || this.running) return this.running;
+    this.running = this.runTick().finally(() => {
+      this.running = null;
+    });
+    return this.running;
+  }
+
+  private async runTick() {
     try {
       await this.dispatcher.dispatchPending();
     } catch (error) {
@@ -47,8 +56,6 @@ export class OutboxPollerService implements OnApplicationBootstrap, OnModuleDest
         event: "outbox.poller.failed",
         error: error instanceof Error ? error.message : "Outbox poller failed.",
       });
-    } finally {
-      this.running = false;
     }
   }
 

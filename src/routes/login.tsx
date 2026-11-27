@@ -1,3 +1,5 @@
+import { authenticationErrorMessage } from "@/lib/auth-error-message";
+import { publicAssetUrl } from "@/lib/public-runtime-config";
 import * as React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
@@ -13,8 +15,8 @@ import {
   UsersRound,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Modal } from "@/components/modal";
-import { Button, Field, Input } from "@/components/ui-kit";
+import { Modal } from "@/components/trixus-library";
+import { Button, Field, Input } from "@/components/trixus-library";
 import {
   acceptTenantInvitation,
   completeRequiredPasswordChange,
@@ -33,7 +35,7 @@ import {
 import { currentAppSurface } from "@/lib/app-surface";
 
 export const Route = createFileRoute("/login")({
-  head: () => ({ meta: [{ title: "Trixus" }] }),
+  head: () => ({ meta: [{ title: "Trixus | App" }] }),
   component: LoginPage,
 });
 
@@ -100,7 +102,7 @@ function LoginPage() {
     setError(null);
     setLoading(true);
     try {
-      const authenticationChallenge = await signIn(email, password);
+      const authenticationChallenge = await signIn(email.toLocaleLowerCase("en-US"), password);
       if (authenticationChallenge && "passwordChangeRequired" in authenticationChallenge) {
         setRequiredPasswordChange(authenticationChallenge);
         setPassword("");
@@ -118,7 +120,6 @@ function LoginPage() {
     } catch (err) {
       const message = normalizeLoginError(err);
       setError(message);
-      toast.error(message);
       requestAnimationFrame(() => errorRef.current?.focus());
     } finally {
       setLoading(false);
@@ -147,9 +148,8 @@ function LoginPage() {
       toast.success(`Bem-vindo(a), ${sessionUser?.nome ?? ""}`);
       navigate({ to: currentRoleHome(sessionUser?.role) as never });
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Não foi possível selecionar a Tenant.";
+      const message = authenticationErrorMessage(err, "Não foi possível selecionar a Tenant.");
       setTenantSelectionError(message);
-      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -193,9 +193,8 @@ function LoginPage() {
       const sessionUser = useSession.getState().user;
       navigate({ to: currentRoleHome(sessionUser?.role) as never });
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Não foi possível alterar a senha.";
+      const message = authenticationErrorMessage(err, "Não foi possível alterar a senha.");
       setPasswordChangeError(message);
-      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -226,7 +225,6 @@ function LoginPage() {
     } catch (err) {
       const message = normalizeInvitationError(err);
       setError(message);
-      toast.error(message);
       requestAnimationFrame(() => errorRef.current?.focus());
     } finally {
       setLoading(false);
@@ -256,7 +254,11 @@ function LoginPage() {
       <main className="relative flex min-h-dvh items-center justify-center overflow-x-hidden bg-white px-4 py-8 text-[#071535] sm:px-6">
         <section className="relative w-full max-w-[690px] rounded-2xl border border-slate-200/90 bg-white/95 px-5 py-7 shadow-[0_22px_64px_rgba(15,42,90,0.14)] backdrop-blur sm:px-9 sm:py-9">
           <div className="flex items-center justify-center gap-3" aria-label="Trixus">
-            <img src="/trixus-logo.png" alt="" className="h-10 w-10 object-contain" />
+            <img
+              src={publicAssetUrl("/trixus-logo.png")}
+              alt=""
+              className="h-10 w-10 object-contain"
+            />
             <span className="text-2xl font-bold tracking-tight text-[#071535]">Trixus</span>
           </div>
 
@@ -288,7 +290,7 @@ function LoginPage() {
             </div>
           ) : null}
 
-          <form onSubmit={handleInvitation} className="mt-6 space-y-4">
+          <form data-native-validation-only onSubmit={handleInvitation} className="mt-6 space-y-3">
             <div>
               <label htmlFor="portal-password" className="mb-1.5 block text-sm font-semibold">
                 Criar senha
@@ -383,7 +385,7 @@ function LoginPage() {
             </button>
           </form>
 
-          <p className="mt-4 text-center text-sm text-slate-500">
+          <p className="mt-3 text-center text-sm text-slate-500">
             Após ativar, você poderá abrir e acompanhar seus chamados.
           </p>
         </section>
@@ -395,12 +397,12 @@ function LoginPage() {
     <div className="relative min-h-dvh overflow-x-hidden bg-[#f8fbff] text-[#071535]">
       <div
         className="pointer-events-none absolute inset-0 hidden bg-cover bg-center lg:block"
-        style={{ backgroundImage: "url('/login-desktop-background.png')" }}
+        style={{ backgroundImage: `url('${publicAssetUrl("/login-desktop-background.png")}')` }}
       />
       <div className="pointer-events-none absolute inset-0 hidden bg-white/10 lg:block" />
       <div
         className="pointer-events-none absolute inset-0 bg-cover bg-center lg:hidden"
-        style={{ backgroundImage: "url('/login-mobile-background.png')" }}
+        style={{ backgroundImage: `url('${publicAssetUrl("/login-mobile-background.png")}')` }}
         aria-hidden="true"
       />
       <div className="pointer-events-none absolute inset-0 bg-white/20 lg:hidden" />
@@ -408,7 +410,7 @@ function LoginPage() {
       <div className="relative mx-auto grid min-h-dvh w-full max-w-[1320px] grid-rows-[minmax(13rem,32dvh)_1fr] items-center gap-6 px-4 py-5 sm:grid-rows-[minmax(15rem,34dvh)_1fr] sm:py-8 lg:grid-cols-[minmax(0,1fr)_minmax(380px,0.8fr)] lg:grid-rows-none lg:px-10 lg:py-8 xl:gap-14">
         <div className="hidden lg:block" aria-hidden="true" />
 
-        <div className="row-start-2 mx-auto mt-4 w-full max-w-[420px] self-start lg:col-start-2 lg:row-auto lg:mt-0 lg:max-w-[460px] lg:self-center">
+        <div className="row-start-2 mx-auto mt-3 w-full max-w-[420px] self-start lg:col-start-2 lg:row-auto lg:mt-0 lg:max-w-[460px] lg:self-center">
           <div className="login-bank-gothic rounded-2xl border border-slate-200/90 bg-white/90 p-5 shadow-[0_18px_52px_rgba(15,42,90,0.13)] backdrop-blur sm:p-7 lg:rounded-[1.5rem] lg:p-8">
             {surfaceLabel && !invite && (
               <span className="inline-flex rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-700">
@@ -448,9 +450,9 @@ function LoginPage() {
               </div>
             )}
 
-            <form
+            <form data-native-validation-only
               onSubmit={invite ? handleInvitation : handleLogin}
-              className="mt-6 space-y-4 sm:mt-7"
+              className="mt-6 space-y-3 sm:mt-7"
             >
               {invite && !invitationPreview?.contact ? (
                 <div>
@@ -481,7 +483,10 @@ function LoginPage() {
                     id="email"
                     type="email"
                     value={email}
-                    onChange={(event) => setEmail(event.target.value.toLocaleLowerCase("en-US"))}
+                    onChange={(event) => setEmail(event.target.value)}
+                    onBlur={(event) => setEmail(event.target.value.toLocaleLowerCase("en-US"))}
+                    autoCapitalize="none"
+                    spellCheck={false}
                     placeholder="email@exemplo.com"
                     autoComplete="email"
                     aria-invalid={Boolean(error)}
@@ -594,7 +599,7 @@ function LoginPage() {
         closeOnBackdrop={false}
         initialFocus="#required-new-password"
       >
-        <form onSubmit={handleRequiredPasswordChange} className="space-y-4">
+        <form data-native-validation-only onSubmit={handleRequiredPasswordChange} className="space-y-3">
           <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-muted-foreground">
             <div className="flex items-center gap-2 font-medium text-foreground">
               <LockKeyhole className="h-4 w-4 text-primary" /> Troca obrigatória
@@ -675,7 +680,7 @@ function LoginPage() {
         dismissible={false}
         closeOnBackdrop={false}
       >
-        <form onSubmit={handleTenantSelection} className="space-y-4">
+        <form data-native-validation-only onSubmit={handleTenantSelection} className="space-y-3">
           <div className="space-y-2">
             {(tenantSelection?.destinations?.length
               ? tenantSelection.destinations
@@ -759,24 +764,7 @@ function LoginPage() {
 }
 
 function normalizeLoginError(error: unknown) {
-  const message = error instanceof Error ? error.message.trim() : "";
-  if (
-    error instanceof TypeError ||
-    /não foi possível conectar ao sistema|network error|failed to fetch/i.test(message)
-  ) {
-    return "Não foi possível conectar ao sistema. Verifique suas credenciais e tente novamente.";
-  }
-  if (/e-mail ou senha inválidos/i.test(message))
-    return "E-mail ou senha incorretos. Tente novamente.";
-  if (/muitas tentativas/i.test(message))
-    return "Muitas tentativas de acesso. Aguarde alguns minutos antes de tentar novamente.";
-  if (/organização.*inativa/i.test(message))
-    return "Sua organização está inativa. Entre em contato com o administrador.";
-  if (/nenhuma organização ativa/i.test(message))
-    return "Seu usuário não possui acesso a uma organização ativa.";
-  return (
-    message || "Não foi possível concluir o acesso agora. Tente novamente em alguns instantes."
-  );
+  return authenticationErrorMessage(error);
 }
 
 function normalizeInvitationError(error: unknown) {

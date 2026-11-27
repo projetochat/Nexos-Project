@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { TENANT_ADMIN_PERMISSIONS } from "@/lib/access-permissions";
 
 describe("catálogo do Perfil de Acesso", () => {
@@ -38,10 +38,10 @@ describe("catálogo do Perfil de Acesso", () => {
     }
   });
 
-  it("apresenta a nova permissão de saída de grupos com rótulo legível", () => {
-    const source = readFileSync(new URL("./configuracoes.permissoes.tsx", import.meta.url), "utf8");
-
-    expect(source).toContain('leave: "Sair"');
+  it("preserva a saída de grupos no Perfil de Acesso após remover a tela duplicada", () => {
+    const source = readFileSync(new URL("./perfis.tsx", import.meta.url), "utf8");
+    expect(source).toContain('"groups.leave"');
+    expect(source).toContain("Sair");
   });
 
   it("posiciona Ver leads imediatamente antes de Executa ações em massa", () => {

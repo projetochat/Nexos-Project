@@ -1,4 +1,3 @@
-import { assertConversationStartedForMedia } from "./conversation-media-access";
 import {
   BadRequestException,
   ConflictException,
@@ -45,7 +44,6 @@ export class MessageMediaRecoveryService {
           };
           const conversation = await tx.conversation.findFirst({ where: visibleWhere });
           if (!conversation) throw new NotFoundException("Conversa não encontrada.");
-          assertConversationStartedForMedia(conversation.protocol);
           const original = await tx.message.findFirst({
             where: { id: messageId, tenantId: current.tenantId, conversationId },
           });
@@ -82,7 +80,6 @@ export class MessageMediaRecoveryService {
           const currentConversation = await tx.conversation.findFirst({ where: visibleWhere });
           if (!message || !currentConversation)
             throw new NotFoundException("Mensagem não encontrada.");
-          assertConversationStartedForMedia(currentConversation.protocol);
           if (
             message.direction !== MessageDirection.INBOUND ||
             message.type !== MessageType.DOCUMENT ||

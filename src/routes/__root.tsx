@@ -1,4 +1,7 @@
-import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AuthenticatedWorkspaceWarmup } from "@/components/authenticated-workspace-warmup";
+import { tenantModules, useTenantEntitlements } from "@/hooks/use-tenant-entitlements";
+import { conversationApi } from "@/lib/trixus-api";
+import { useQuery, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
@@ -16,23 +19,27 @@ import { FAVICON_HREF } from "../lib/favicon";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ThemeProvider } from "../components/theme-provider";
 import { appTitleWithUnreadConversations, surfaceRedirect } from "../lib/app-surface";
-import { useSession } from "@/lib/session";
+import {
+  usePresentedSession as useSession,
+  useUnifiedSessionRuntime,
+  unifiedSessionCacheScope,
+  onUnifiedSessionContextBoundary,
+  captureUnifiedSessionRequestGuard,
+} from "@/lib/unified-session-runtime";
 import {
   clearAuthorizationCache,
   clearStaleConversationAuthorizationCache,
   conversationAuthorizationScope,
 } from "@/lib/conversation-query-authorization";
-import { disconnectRealtime } from "@/lib/realtime/client";
-import { onRealtimeEvent } from "@/lib/realtime/client";
-import { conversationApi } from "@/lib/trixus-api";
+import { onRealtimeEvent, disconnectRealtime } from "@/lib/realtime/client";
 
 function NotFoundComponent() {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Página não encontrada</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h2 className="mt-3 text-xl font-semibold text-foreground">Página não encontrada</h2>
+        <p data-screen-subtitle="description" className="mt-2 text-sm text-muted-foreground">
           A página que você procura não existe ou foi movida.
         </p>
         <div className="mt-6">
@@ -61,12 +68,16 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
           Esta página não carregou
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p data-screen-subtitle="description" className="mt-2 text-sm text-muted-foreground">
           Algo deu errado. Tente recarregar ou voltar ao início.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
+              if ("requiresUiDocumentReload" in error && error.requiresUiDocumentReload === true) {
+                window.location.reload();
+                return;
+              }
               router.invalidate();
               reset();
             }}
@@ -146,19 +157,17 @@ function RootShell({ children }: { children: ReactNode }) {
 function SessionHydrator() {
   useEffect(() => {
     let cancelled = false;
-    import("@/lib/session").then(({ hydrateSession }) => {
-      if (!cancelled) hydrateSession();
-    });
-    function syncLogout(event: StorageEvent) {
-      if (event.key !== "trixus.session.logoutAt") return;
-      import("@/lib/session").then(({ useSession }) => {
-        useSession.setState({ user: null, impersonating: null, hydrated: true });
-      });
-    }
-    window.addEventListener("storage", syncLogout);
+    let stopSync: (() => void) | undefined;
+    Promise.all([import("@/lib/session"), import("@/lib/cross-tab-session-sync")]).then(
+      ([{ hydrateSession }, { startCrossTabSessionSync }]) => {
+        if (cancelled) return;
+        stopSync = startCrossTabSessionSync();
+        void hydrateSession();
+      },
+    );
     return () => {
       cancelled = true;
-      window.removeEventListener("storage", syncLogout);
+      stopSync?.();
     };
   }, []);
   return null;
@@ -166,6 +175,18 @@ function SessionHydrator() {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useUnifiedSessionRuntime();
+  const contextKey = unifiedSessionCacheScope()?.join(":") ?? "anonymous";
+  useEffect(
+    () =>
+      onUnifiedSessionContextBoundary(() => {
+        disconnectRealtime();
+        void queryClient.cancelQueries();
+        queryClient.clear();
+      }),
+    [queryClient],
+  );
+  useEffect(() => () => disconnectRealtime(), [contextKey]);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -174,7 +195,7 @@ function RootComponent() {
           <SessionHydrator />
           <BrowserTitleController />
           <SessionAuthorizationBoundary queryClient={queryClient} />
-          <Outlet />
+          <AuthenticatedWorkspaceWarmup><Outlet key={contextKey} /></AuthenticatedWorkspaceWarmup>
           <Toaster
             position="top-right"
             richColors
@@ -192,32 +213,40 @@ function RootComponent() {
 }
 
 function BrowserTitleController() {
-  const queryClient = useQueryClient();
+  const user = useSession(state => state.user);
+  const entitlements = useTenantEntitlements(!!user && user.roleKey !== "customer_portal");
+  const modules = tenantModules(entitlements.data?.features, !!entitlements.data && !entitlements.isError);
+  const enabled = !!user && user.roleKey !== "customer_portal" && modules.chat && !!user.permissions?.includes("conversations.read");
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const user = useSession((state) => state.user);
-  const canReadConversations = !!user?.permissions?.includes("conversations.read");
-  const unreadConversations = useQuery({
-    queryKey: ["trixus", "conversations", "browser-title-unread"],
-    queryFn: () => conversationApi.unreadTotal(),
-    enabled: canReadConversations,
-    refetchInterval: canReadConversations ? 30_000 : false,
+  const unread = useQuery({
+    queryKey: ["trixus", "browser-title-unread", conversationAuthorizationScope(user)],
+    queryFn: async () => {
+      const assertCurrent = captureUnifiedSessionRequestGuard();
+      const result = await conversationApi.unreadTotal();
+      assertCurrent();
+      return result;
+    },
+    enabled,
+    refetchInterval: enabled ? 30000 : false,
+    retry: false,
   });
-
   useEffect(() => {
-    if (!canReadConversations) return;
-    return onRealtimeEvent((event) => {
-      if (event.event.startsWith("message.") || event.event.startsWith("conversation.")) {
-        void queryClient.invalidateQueries({
-          queryKey: ["trixus", "conversations", "browser-title-unread"],
-        });
-      }
+    if (!enabled) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = onRealtimeEvent(() => {
+      if (timer) return;
+      timer = setTimeout(() => { timer = undefined; void unread.refetch(); }, 200);
     });
-  }, [canReadConversations, queryClient]);
-
+    return () => { unsubscribe(); if (timer) clearTimeout(timer); };
+  }, [enabled, unread.refetch]);
+  const title = appTitleWithUnreadConversations(enabled ? unread.data?.unreadCount ?? 0 : 0);
   useEffect(() => {
-    document.title = appTitleWithUnreadConversations(unreadConversations.data?.unreadCount ?? 0);
-  }, [pathname, unreadConversations.data?.unreadCount]);
-
+    const apply = () => { if (document.title !== title) document.title = title; };
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, [pathname, title]);
   return null;
 }
 

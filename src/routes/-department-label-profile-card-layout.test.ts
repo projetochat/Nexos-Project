@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 const departments = readFileSync(new URL("./departamentos.tsx", import.meta.url), "utf8");
@@ -11,10 +11,14 @@ describe("cards de Departamentos e Etiquetas", () => {
   it.each([
     ["Departamentos", departments],
     ["Etiquetas", labels],
-  ])("segue o padrão do Perfil de Acesso em %s", (_name, source) => {
+  ])("segue o padrão do Perfil de Acesso em %s", (name, source) => {
     expect(source).toContain("flex min-h-[148px]");
     expect(source).toContain('className="mt-0.5 line-clamp-2 text-xs text-muted-foreground"');
-    expect(source).toContain('|| "Sem descrição"');
+    if (name === "Departamentos") {
+      expect(source).toContain("d.description?.trim() && (");
+      expect(source).toContain("{d.description.trim()}");
+      expect(source).not.toContain('|| "Sem descrição"');
+    } else expect(source).toContain('|| "Sem descrição"');
     expect(source).toContain(
       'className="mt-auto flex min-h-11 items-end justify-end border-t border-border pt-3"',
     );
@@ -56,7 +60,7 @@ describe("cards de Departamentos e Etiquetas", () => {
     ["Etiquetas", labels],
     ["Mensagens Rápidas", quickReplies],
     ["Atendentes", attendants],
-  ])("mostra Ativo/Inativo no canto superior direito em %s", (_name, source) => {
+  ])("mostra Ativo/Inativo no canto superior direito em %s", (name, source) => {
     expect(source).toContain('className="ml-auto shrink-0 self-start"');
     expect(source).toContain('"success" : "destructive"');
     expect(source).toContain('"Ativo" : "Inativo"');

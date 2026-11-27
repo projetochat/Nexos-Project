@@ -1,3 +1,8 @@
+import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
+import { ConfirmationWarning } from "@/components/trixus-library";
+import { RecordCard, RecordCardSection } from "@/components/trixus-library";
+import {registrationSaveLabel} from "@/lib/registration-button";
+import {redirect as registrationRedirect} from "@tanstack/react-router";
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -46,6 +51,7 @@ import {
   Stethoscope,
   Wrench,
   CircleHelp,
+  Info,
 } from "lucide-react";
 import { toast } from "sonner";
 import SiAnthropic from "@icons-pack/react-simple-icons/icons/SiAnthropic";
@@ -54,7 +60,7 @@ import SiGooglegemini from "@icons-pack/react-simple-icons/icons/SiGooglegemini"
 
 import { AppShell, PageContainer } from "@/components/app-shell";
 import { InfoTooltip } from "@/components/info-tooltip";
-import { ConfirmDialog, Modal } from "@/components/modal";
+import { ConfirmDialog, Modal } from "@/components/trixus-library";
 import {
   Select as RichSelect,
   SelectContent as RichSelectContent,
@@ -71,9 +77,9 @@ import {
   SearchInput,
   Select,
   Textarea,
-} from "@/components/ui-kit";
+} from "@/components/trixus-library";
 import { showRequiredFieldsToast } from "@/lib/required-fields";
-import { useSession } from "@/lib/session";
+import { usePresentedSession as useSession } from "@/lib/unified-session-runtime";
 import {
   additionalPromptTemplates,
   type AdditionalPromptTemplateId,
@@ -88,9 +94,10 @@ import {
 } from "@/lib/trixus-api";
 
 export const Route = createFileRoute("/agente-ia")({
+  beforeLoad: ({search}) => {throw registrationRedirect({to:"/chamados/agente-ia",search:search as never,replace:true});},
   head: () => ({
     meta: [
-      { title: "Trixus" },
+      { title: "Trixus | App" },
       { name: "description", content: "Configure conexões e agentes de IA globais do Trixus." },
       { property: "og:title", content: "Agente de IA · Trixus" },
       {
@@ -2652,7 +2659,7 @@ const blankAgent = (connectionId = ""): AgentDraft => ({
   behavior: "ATTENDANT" as ApiAiAgentBehavior,
 });
 
-function AiAgentsPage() {
+export function AiAgentsPage() {
   const qc = useQueryClient();
   const user = useSession((state) => state.user);
   const canRead = user?.permissions?.includes("ai_agents.read") ?? false;
@@ -2713,24 +2720,17 @@ function AiAgentsPage() {
     ]);
   }, [qc]);
 
-  const duplicateAgent = useMutation({
-    mutationFn: (id: string) => aiApi.duplicateAgent(id),
-    onSuccess: async () => {
-      await invalidate();
-      toast.success("Agente duplicado com sucesso.");
-    },
-    onError: (error) => toast.error(errorMessage(error, "Não foi possível duplicar o agente.")),
-  });
+
 
   const remove = async () => {
     if (!deleteTarget) return;
     try {
       if (deleteTarget.kind === "connection") {
         await aiApi.deleteConnection(deleteTarget.item.id);
-        toast.success("Conexão excluída com sucesso.");
+        
       } else {
         await aiApi.deleteAgent(deleteTarget.item.id);
-        toast.success("Agente excluído com sucesso.");
+        
       }
       await invalidate();
     } catch (error) {
@@ -2750,7 +2750,7 @@ function AiAgentsPage() {
             <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">
               Conexões e Agente de IA
             </h1>
-            <p className="mt-0.5 hidden text-xs text-muted-foreground sm:block sm:text-sm">
+            <p data-screen-subtitle="description" className="mt-0.5 hidden text-xs text-muted-foreground sm:block sm:text-sm">
               Gerencie suas conexões com provedores de IA e os agentes da sua empresa.
             </p>
           </div>
@@ -2797,11 +2797,11 @@ function AiAgentsPage() {
                 }
               />
             </div>
-            <div className="-mx-4 mb-4 border-t border-border sm:-mx-5" aria-hidden="true" />
+            <div className="-mx-4 mb-3 border-t border-border sm:-mx-5" aria-hidden="true" />
             {connectionsQuery.isLoading ? (
               <Loading label="Carregando conexões..." />
             ) : connections.length ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {connections.map((connection) => (
                   <ConnectionCard
                     key={connection.id}
@@ -2829,10 +2829,10 @@ function AiAgentsPage() {
 
           <section
             aria-labelledby="agents-title"
-            className="overflow-hidden rounded-xl border border-border bg-card p-4 sm:p-5"
+            className="overflow-hidden rounded-xl border border-border bg-card p-3"
           >
             <div
-              className="-mx-4 -mt-4 px-4 py-2 sm:-mx-5 sm:-mt-5 sm:px-5"
+              className="-mx-3 -mt-3 px-3 py-2"
               style={{
                 backgroundColor: "color-mix(in srgb, var(--surface-1) 98%, var(--foreground) 2%)",
               }}
@@ -2851,7 +2851,7 @@ function AiAgentsPage() {
                     <label className="flex items-center gap-2 text-xs text-muted-foreground sm:text-sm">
                       <span className="sm:hidden">Todos</span>
                       <span className="hidden sm:inline">Apresentar todos agentes</span>
-                      <Switch checked={showAllAgents} onCheckedChange={setShowAllAgents} />
+                      <Switch checked={showAllAgents} onCheckedChange={setShowAllAgents} disabled={agents.length === 0} aria-label="Apresentar todos agentes" />
                     </label>
                     {canCreate && (
                       <Button
@@ -2868,11 +2868,11 @@ function AiAgentsPage() {
                 }
               />
             </div>
-            <div className="-mx-4 mb-4 border-t border-border sm:-mx-5" aria-hidden="true" />
+            <div className="-mx-3 mb-3 border-t border-border" aria-hidden="true" />
             {agentsQuery.isLoading ? (
               <Loading label="Carregando agentes..." />
             ) : agents.length ? (
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
                 {agents.map((agent) => (
                   <AgentCard
                     key={agent.id}
@@ -2883,7 +2883,7 @@ function AiAgentsPage() {
                     canUpdate={canUpdate}
                     canDelete={canDelete}
                     onView={() => setAgentDialog({ mode: "view", item: agent })}
-                    onDuplicate={() => duplicateAgent.mutate(agent.id)}
+                    onDuplicate={() => setAgentDialog({mode: "create", item: {...agent, name: `${agent.name} - Cópia`}})}
                     onEdit={() => setAgentDialog({ mode: "edit", item: agent })}
                     onDelete={() => setDeleteTarget({ kind: "agent", item: agent })}
                   />
@@ -2898,7 +2898,7 @@ function AiAgentsPage() {
                     ? "Crie agentes de IA para automatizar atendimentos, qualificações de leads e diversas outras tarefas na sua empresa."
                     : "Cadastre uma conexão de IA antes de criar o seu primeiro agente."
                 }
-                className="min-h-[320px] sm:min-h-[390px]"
+                className="!min-h-48 gap-3 !p-3 [&>span]:!mb-0 [&>p]:!mt-0"
               />
             )}
           </section>
@@ -2965,15 +2965,14 @@ function AiAgentsPage() {
             </Button>
           }
         >
-          <div className="mb-3 flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs leading-5 text-blue-800">
-            <CircleHelp className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <ConfirmationWarning framed tone="primary" icon={Info} className="mb-3 border-blue-200 bg-blue-50 [&>svg]:text-blue-800">
             <p>
               <strong>Gratuito não significa ilimitado.</strong> As cotas pertencem à conta do
               provedor, não ao Trixus, e podem mudar. Ao excedê-las, a API pode pausar as
               solicitações ou exigir faturamento. Confirme sempre o limite disponível no painel da
               sua conta.
             </p>
-          </div>
+          </ConfirmationWarning>
           <div className="grid gap-3 md:grid-cols-2">
             {aiModelCatalog.map((group) => {
               const info = providerInfo(group.provider);
@@ -3039,7 +3038,7 @@ function AiAgentsPage() {
               <p>
                 Deseja realmente excluir{" "}
                 {deleteTarget.kind === "connection" ? "a conexão" : "o agente"}{" "}
-                <strong className="font-semibold text-foreground">{deleteTarget.item.name}</strong>?
+                <strong className="font-semibold text-foreground">{`"${deleteTarget.item.name}"`}</strong>?
               </p>
             ) : undefined
           }
@@ -3100,16 +3099,16 @@ function EmptyBlock({
   className?: string;
 }) {
   return (
-    <Card
-      className={`flex min-h-48 flex-col items-center justify-center border-dashed px-5 py-10 text-center ${className ?? ""}`}
+    <div
+      className={`flex min-h-48 flex-col items-center justify-center px-5 py-10 text-center ${className ?? ""}`}
     >
       <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-surface-2 text-muted-foreground">
         {icon}
       </span>
       <p className="font-semibold">{title}</p>
       <p className="mt-1 max-w-lg text-sm text-muted-foreground">{description}</p>
-      {action && <div className="mt-4">{action}</div>}
-    </Card>
+      {action && <div className="mt-3">{action}</div>}
+    </div>
   );
 }
 
@@ -3191,7 +3190,7 @@ function ConnectionCard({
   const provider = providerInfo(connection.provider);
   const labelParts = provider.label.match(/^(.+?)\s(\(.+\))$/);
   return (
-    <Card
+    <RecordCard
       padding={false}
       className={`min-w-0 cursor-pointer overflow-hidden transition ${
         selected ? "border-primary ring-1 ring-primary" : ""
@@ -3203,7 +3202,7 @@ function ConnectionCard({
         aria-pressed={selected}
         onClick={onSelect}
       >
-        <div className="flex items-start gap-3 px-4 py-3">
+        <RecordCardSection className="flex items-start gap-3 px-4 py-3">
           <ProviderMark provider={connection.provider} size="xl" />
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
@@ -3221,7 +3220,7 @@ function ConnectionCard({
               </Badge>
             </div>
           </div>
-        </div>
+        </RecordCardSection>
       </button>
       <CardActions
         canView={canRead}
@@ -3232,7 +3231,7 @@ function ConnectionCard({
         onEdit={onEdit}
         onDelete={onDelete}
       />
-    </Card>
+    </RecordCard>
   );
 }
 
@@ -3263,8 +3262,8 @@ function AgentCard({
   const moduleVisual = agentModuleVisual(agent.module);
   const ModuleIcon = moduleVisual.icon;
   return (
-    <Card padding={false} className="overflow-hidden">
-      <div className="p-4">
+    <RecordCard padding={false} className="overflow-hidden">
+      <RecordCardSection className="p-4">
         <div className="flex items-start gap-2 sm:gap-3">
           <span
             className={`flex h-[1.8rem] w-[1.8rem] shrink-0 items-center justify-center rounded-md sm:h-[40.92px] sm:w-[40.92px] sm:rounded-xl ${moduleVisual.tone}`}
@@ -3307,7 +3306,7 @@ function AgentCard({
             <dd className="truncate font-medium">{agent.model || "-"}</dd>
           </div>
         </dl>
-      </div>
+      </RecordCardSection>
       <CardActions
         canView={canRead}
         canDuplicate={canCreate}
@@ -3318,7 +3317,7 @@ function AgentCard({
         onEdit={onEdit}
         onDelete={onDelete}
       />
-    </Card>
+    </RecordCard>
   );
 }
 
@@ -3342,7 +3341,7 @@ function CardActions({
   onDelete: () => void;
 }) {
   return (
-    <div className="mx-3 flex justify-end gap-1 border-t border-border py-2 sm:mx-4">
+    <div data-record-actions className="mx-3 flex justify-end gap-1 border-t border-border py-2 sm:mx-4"><RecordActionGroup>
       {canView && (
         <Button
           type="button"
@@ -3392,7 +3391,7 @@ function CardActions({
           <Trash2 className="h-4 w-4" />
         </Button>
       )}
-    </div>
+    </RecordActionGroup></div>
   );
 }
 
@@ -3425,6 +3424,7 @@ export function ConnectionEditor({
   const [saveError, setSaveError] = React.useState("");
   const [credentialInvalid, setCredentialInvalid] = React.useState(false);
   const apiKeyId = React.useId();
+  const saveErrorId = React.useId();
   const organizationId = React.useId();
 
   React.useEffect(() => {
@@ -3511,31 +3511,33 @@ export function ConnectionEditor({
       size="xl"
       className="max-w-[620px]"
       footer={
-        <>
-          <Button type="button" variant="ghost" size="sm" onClick={onClose} disabled={busy}>
-            {readOnly ? "Fechar" : "Cancelar"}
-          </Button>
-          {!readOnly && (
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              className="save-action-button"
-              onClick={() => void submit()}
-              disabled={busy}
-            >
-              {busy ? "Validando conexão..." : "Salvar conexão"}
-            </Button>
+        <div className="w-full space-y-3">
+          {saveError && (
+            <p id={saveErrorId} role="alert" className="text-sm text-destructive">
+              {saveError}
+            </p>
           )}
-        </>
+          <div className="flex items-center justify-end gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={onClose} disabled={busy}>
+              {readOnly ? "Fechar" : "Cancelar"}
+            </Button>
+            {!readOnly && (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                className="save-action-button"
+                onClick={() => void submit()}
+                disabled={busy}
+              >
+                {busy ? "Validando conexão..." : registrationSaveLabel(mode === "edit")}
+              </Button>
+            )}
+          </div>
+        </div>
       }
     >
-      <div className="space-y-4">
-        {saveError && (
-          <p role="alert" className="text-sm text-destructive">
-            {saveError}
-          </p>
-        )}
+      <div className="space-y-3">
         <div className="flex items-center gap-3">
           <Switch
             checked={draft.active}
@@ -3596,7 +3598,7 @@ export function ConnectionEditor({
           />
         </Field>
 
-        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-3">
           <div>
             <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <label htmlFor={apiKeyId}>
@@ -3625,6 +3627,7 @@ export function ConnectionEditor({
                 }
                 autoComplete="new-password"
                 aria-invalid={Boolean(errors.apiKey) || credentialInvalid}
+                aria-describedby={credentialInvalid ? saveErrorId : undefined}
                 className="pr-11"
                 disabled={readOnly || busy}
               />
@@ -3824,7 +3827,7 @@ export function AgentEditor({
                 onClick={() => void submit()}
                 disabled={busy}
               >
-                {busy ? "Validando conexão..." : mode === "create" ? "Criar agente" : "Salvar"}
+                {busy ? "Validando conexão..." : registrationSaveLabel(mode === "edit")}
               </Button>
             )}
           </>
@@ -4328,7 +4331,7 @@ function ConnectionCreatedDialog({
         <span className="flex h-14 w-14 items-center justify-center rounded-full bg-success/15 text-success">
           <Check className="h-7 w-7" />
         </span>
-        <p className="mt-4 text-sm text-muted-foreground">
+        <p className="mt-3 text-sm text-muted-foreground">
           Sua conexão foi criada e já está pronta para uso.
           <br />
           Deseja criar agora o primeiro agente de IA?

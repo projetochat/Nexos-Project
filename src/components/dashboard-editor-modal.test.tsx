@@ -46,7 +46,7 @@ describe("DashboardEditorModal", () => {
       );
     });
 
-    expect(document.body.textContent).toContain("Editar Dashboards");
+    expect(document.body.textContent).toContain("Config. Dashboard");
     expect(document.body.textContent).toContain(
       "Arraste e solte para definir a posição dos componentes.",
     );
@@ -93,7 +93,7 @@ describe("DashboardEditorModal", () => {
     expect(document.querySelector("[data-dashboard-mobile-preview] > div")?.className).toContain(
       "overflow-auto",
     );
-    expect(buttonByText("Criar")).toBeTruthy();
+    expect(buttonByText("Salvar")).toBeTruthy();
   });
 
   it("opens a copied component in creation mode without persisting it first", async () => {
@@ -115,12 +115,12 @@ describe("DashboardEditorModal", () => {
 
     expect(onChange).not.toHaveBeenCalled();
     expect(document.body.textContent).toContain("Configurar Componente");
-    expect(buttonByText("Criar")).toBeTruthy();
+    expect(buttonByText("Salvar")).toBeTruthy();
 
-    await click(buttonByText("Criar"));
+    await click(buttonByText("Salvar"));
 
     expect(onChange).not.toHaveBeenCalled();
-    await click(buttonByText("Salvar"));
+    await click(buttonByText("Salvar alterações"));
 
     const next = onChange.mock.calls.at(-1)?.[0];
     expect(next).toHaveLength(DEFAULT_DASHBOARD_COMPONENTS.length + 1);
@@ -150,7 +150,7 @@ describe("DashboardEditorModal", () => {
 
     await click(buttonByText("Novo componente"));
     await click(buttonByText("Donut"));
-    await click(buttonByText("Criar"));
+    await click(buttonByText("Salvar"));
 
     expect(onChange).not.toHaveBeenCalled();
     expect(
@@ -242,7 +242,7 @@ describe("DashboardEditorModal", () => {
     await click(buttonByText("Excluir"));
 
     expect(onChange).not.toHaveBeenCalled();
-    await click(buttonByText("Salvar"));
+    await click(buttonByText("Salvar alterações"));
 
     const next = onChange.mock.calls.at(-1)?.[0];
     expect(next).toHaveLength(DEFAULT_DASHBOARD_COMPONENTS.length);
@@ -269,7 +269,7 @@ describe("DashboardEditorModal", () => {
 
     await click(visibility);
     expect(onChange).not.toHaveBeenCalled();
-    await click(buttonByText("Salvar"));
+    await click(buttonByText("Salvar alterações"));
     const next = onChange.mock.calls.at(-1)?.[0];
     expect(next.find((component: { id: string }) => component.id === "counters")?.visible).toBe(
       false,
@@ -301,10 +301,10 @@ describe("DashboardEditorModal", () => {
     await click(visibility);
     expect(onChange).not.toHaveBeenCalled();
 
-    await click(buttonByText("Salvar"));
+    await click(buttonByText("Salvar alterações"));
 
     expect(onChange).not.toHaveBeenCalled();
-    await click(buttonByText("Salvar"));
+    await click(buttonByText("Salvar alterações"));
 
     const next = onChange.mock.calls.at(-1)?.[0];
     expect(next.find((component: { id: string }) => component.id === "counters")?.visible).toBe(
@@ -343,6 +343,15 @@ describe("DashboardEditorModal", () => {
     );
     expect(restored.at(-1)).toMatchObject({ id: "custom", title: "Personalizado" });
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("persists an opt-in restore before closing and keeps failure visible",async()=>{
+    const onSave=vi.fn().mockRejectedValueOnce(new Error('Conflito de revisão')).mockResolvedValueOnce(undefined),onClose=vi.fn(),onChange=vi.fn();
+    await act(async()=>root.render(<DashboardEditorModal open persistRestore components={DEFAULT_DASHBOARD_COMPONENTS} customFields={[]} resolveData={()=>[]} onChange={onChange} onSave={onSave} onClose={onClose}/>));
+    await click(buttonByText('Restaurar padrão'));await click(buttonsByText('Restaurar padrão').at(-1)??null);
+    expect(onSave).toHaveBeenCalledOnce();expect(onClose).not.toHaveBeenCalled();expect(onChange).not.toHaveBeenCalled();expect(document.body.textContent).toContain('Conflito de revisão');
+    await click(buttonByText('Restaurar padrão'));await click(buttonsByText('Restaurar padrão').at(-1)??null);
+    expect(onSave).toHaveBeenCalledTimes(2);expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("keeps the saved dashboard unchanged when edit or restore is cancelled", async () => {
@@ -396,7 +405,7 @@ describe("DashboardEditorModal", () => {
     });
 
     expect(onChange).not.toHaveBeenCalled();
-    await click(buttonByText("Salvar"));
+    await click(buttonByText("Salvar alterações"));
 
     const next = onChange.mock.calls.at(-1)?.[0];
     expect(next.slice(0, 2).map((component: { id: string }) => component.id)).toEqual([

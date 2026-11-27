@@ -1,3 +1,4 @@
+import { unexpectedDependency } from "../../test-support/unexpected-dependency";
 import { describe, expect, it, vi } from "vitest";
 import { CrmController } from "./crm.controller";
 import { canReadContactAdditionalFields } from "../auth/contact-additional-fields-access";
@@ -9,6 +10,8 @@ describe("contact additional fields access", () => {
     {} as never,
     {} as never,
     {} as never,
+    unexpectedDependency<ConstructorParameters<typeof CrmController>[5]>("CrmController.argument6"),
+    unexpectedDependency<ConstructorParameters<typeof CrmController>[6]>("CrmController.argument7"),
   ) as unknown as {
     serializeContact(
       contact: unknown,
@@ -83,7 +86,7 @@ describe("contact additional fields access", () => {
     ).toMatchObject({
       customFields: { "field-a": "segredo" },
       customFieldValues: [
-        expect.objectContaining({ fieldId: "field-a", variableKey: "codigo", value: "segredo" }),
+        expect.objectContaining({ fieldId: "field-a", variableKey: "codigo", qualifiedVariableKey: "contato.codigo", value: "segredo" }),
       ],
     });
   });
@@ -186,6 +189,12 @@ describe("contact additional fields access", () => {
       {} as never,
       { enqueueMissing: vi.fn(), enqueuePlaceholderNames: vi.fn() } as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof CrmController>[5]>(
+        "CrmController.argument6",
+      ),
+      unexpectedDependency<ConstructorParameters<typeof CrmController>[6]>(
+        "CrmController.argument7",
+      ),
     );
     const contactReader = {
       tenantId: "tenant-a",
@@ -242,6 +251,12 @@ describe("contact additional fields access", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof CrmController>[5]>(
+        "CrmController.argument6",
+      ),
+      unexpectedDependency<ConstructorParameters<typeof CrmController>[6]>(
+        "CrmController.argument7",
+      ),
     );
 
     await endpoint.updateContact(
@@ -271,6 +286,12 @@ describe("contact additional fields access", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof CrmController>[5]>(
+        "CrmController.argument6",
+      ),
+      unexpectedDependency<ConstructorParameters<typeof CrmController>[6]>(
+        "CrmController.argument7",
+      ),
     );
     await expect(
       endpoint.updateContact("contact-a", { customFields: { "field-a": "alterado" } }, {
@@ -308,6 +329,12 @@ describe("contact additional fields access", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof CrmController>[5]>(
+        "CrmController.argument6",
+      ),
+      unexpectedDependency<ConstructorParameters<typeof CrmController>[6]>(
+        "CrmController.argument7",
+      ),
     );
 
     await endpoint.updateContact("contact-a", { customFields: { "field-a": "alterado" } }, {
@@ -317,7 +344,7 @@ describe("contact additional fields access", () => {
     } as never);
 
     expect(prisma.contactCustomField.findMany).toHaveBeenCalledWith({
-      where: { tenantId: "tenant-a", id: { in: ["field-a"] }, archivedAt: null },
+      where: { tenantId: "tenant-a", table: "CONTACTS", id: { in: ["field-a"] }, archivedAt: null },
     });
     expect(upsert).toHaveBeenCalledTimes(1);
     expect(upsert).toHaveBeenCalledWith(

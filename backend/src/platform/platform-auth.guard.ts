@@ -9,50 +9,8 @@ import {
 import { Reflector } from "@nestjs/core";
 import { PrismaService } from "../prisma/prisma.service";
 import type { AuthenticatedRequest } from "../auth/jwt-auth.guard";
-import { PLATFORM_PERMISSIONS_KEY, type PlatformPermission } from "./platform-auth.decorator";
-
-const grants: Record<string, PlatformPermission[]> = {
-  ADMIN: [
-    "platform.tenants.read",
-    "platform.tenants.create",
-    "platform.tenants.update",
-    "platform.tenants.suspend",
-    "platform.tenants.terminate",
-    "platform.plans.read",
-    "platform.plans.create",
-    "platform.plans.update",
-    "platform.plans.archive",
-    "platform.subscriptions.read",
-    "platform.subscriptions.create",
-    "platform.subscriptions.update",
-    "platform.subscriptions.cancel",
-    "platform.usage.read",
-    "platform.audit.read",
-    "platform.impersonation.start",
-    "platform.impersonation.stop",
-    "platform.system.health.read",
-    "platform.settings.read",
-    "platform.settings.update",
-  ],
-  SUPPORT: [
-    "platform.tenants.read",
-    "platform.plans.read",
-    "platform.subscriptions.read",
-    "platform.usage.read",
-    "platform.audit.read",
-    "platform.impersonation.start",
-    "platform.impersonation.stop",
-    "platform.system.health.read",
-  ],
-  READONLY: [
-    "platform.tenants.read",
-    "platform.plans.read",
-    "platform.subscriptions.read",
-    "platform.usage.read",
-    "platform.audit.read",
-    "platform.system.health.read",
-  ],
-};
+import { assertCentralAuthority } from "../auth/central-authority";
+import { PLATFORM_PERMISSIONS_KEY, PLATFORM_SETTINGS_READ_KEY, type PlatformPermission } from "./platform-auth.decorator";
 
 const highRiskPermissions = new Set<PlatformPermission>([
   "platform.tenants.update",
@@ -64,6 +22,8 @@ const highRiskPermissions = new Set<PlatformPermission>([
   "platform.subscriptions.create",
   "platform.subscriptions.update",
   "platform.subscriptions.cancel",
+  "platform.subscriptions.delete",
+  "platform.finance.update",
   "platform.impersonation.start",
   "platform.settings.update",
 ]);
@@ -83,33 +43,21 @@ export class PlatformAuthGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const current = request.user;
     if (!current) throw new UnauthorizedException("Token ausente.");
-    if (current.surface !== "platform") {
-      throw new ForbiddenException({
-        code: "PLATFORM_SURFACE_REQUIRED",
-        message: "Esta sessão não pertence ao plano de controle.",
-      });
-    }
-
-    const user = await this.prisma.user.findFirst({
-      where: { id: current.userId, status: "ACTIVE", platformRole: { not: "USER" } },
-      select: { id: true, platformRole: true, status: true },
-    });
-    if (!user) {
-      throw new ForbiddenException({
-        code: "PLATFORM_ACCESS_DENIED",
-        message: "Usuário sem papel ativo no plano de controle.",
-      });
-    }
-    const permissions = grants[user.platformRole] ?? [];
-    if (required?.length && !required.every((permission) => permissions.includes(permission))) {
+    const { membership, centralPermissions: permissions } = await assertCentralAuthority(
+      this.prisma,
+      current,
+    );
+    const sectionRead=this.reflector.getAllAndOverride<boolean>(PLATFORM_SETTINGS_READ_KEY,[context.getHandler(),context.getClass()]);
+    const usingSectionAccess=Boolean(sectionRead && required?.length && !required.every(permission=>permissions.includes(permission)) && permissions.includes("platform.settings.update"));
+    if (required?.length && !required.every((permission) => permissions.includes(permission)) && !usingSectionAccess) {
       throw new ForbiddenException({
         code: "PLATFORM_PERMISSION_DENIED",
         message: "Permissão insuficiente no plano de controle.",
       });
     }
-    if (required?.some((permission) => highRiskPermissions.has(permission))) {
+    if (usingSectionAccess || required?.some((permission) => highRiskPermissions.has(permission))) {
       const activeImpersonation = await this.prisma.impersonationSession.findFirst({
-        where: { actorUserId: user.id, status: "ACTIVE", expiresAt: { gt: new Date() } },
+        where: { actorUserId: current.userId, status: "ACTIVE", expiresAt: { gt: new Date() } },
         select: { id: true },
       });
       if (activeImpersonation) {
@@ -119,7 +67,8 @@ export class PlatformAuthGuard implements CanActivate {
         });
       }
     }
-    request.user.platformRole = user.platformRole;
+    request.user.roleId = membership.roleId;
+    request.user.roleKey = membership.role.key;
     request.user.platformPermissions = permissions;
     request.user.context = "platform";
     return true;

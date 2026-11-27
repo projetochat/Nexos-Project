@@ -1,0 +1,298 @@
+{
+  "schemaVersion": 1,
+  "service": "tickets-processor-experimental",
+  "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+  "activationApproved": false,
+  "scope": "Dedicated opt-in Ticket processors: frozen delivery, durable event dispatch, cleanup and historical inspection; explicit outbox/scan metadata writes and technical history INSERT; no account/domain ticket writes or gateway",
+  "residualAuthorityAcknowledgementRequired": true,
+  "tables": [
+    {
+      "model": "Contact",
+      "table": "contacts",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "email",
+          "active",
+          "archivedAt"
+        ]
+      },
+      "reason": "Processor eligibility/delivery dependency; no SQL row isolation and no API/account/customer domain writes"
+    },
+    {
+      "model": "CustomerBranch",
+      "table": "customer_branches",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "status",
+          "archivedAt"
+        ]
+      },
+      "reason": "Composite Portal branch/department eligibility relation requires tenantId, customerId and id, plus current active/archive fields; no writes"
+    },
+    {
+      "model": "CustomerDepartment",
+      "table": "customer_departments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "active",
+          "archivedAt"
+        ]
+      },
+      "reason": "Composite Portal branch/department eligibility relation requires tenantId, customerId and id, plus current active/archive fields; no writes"
+    },
+    {
+      "model": "CustomerPortalAccess",
+      "table": "customer_portal_accesses",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "contactId",
+          "customerId",
+          "branchId",
+          "departmentId",
+          "accessProfile",
+          "login",
+          "revokedAt"
+        ]
+      },
+      "reason": "Processor eligibility/delivery dependency; no SQL row isolation and no API/account/customer domain writes"
+    },
+    {
+      "model": "Customer",
+      "table": "customers",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "status",
+          "archivedAt"
+        ]
+      },
+      "reason": "Processor eligibility/delivery dependency; no SQL row isolation and no API/account/customer domain writes"
+    },
+    {
+      "model": "OutboxEvent",
+      "table": "outbox_events",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "type",
+          "aggregateId",
+          "payload",
+          "status",
+          "attempts",
+          "processingAt",
+          "processedAt",
+          "lastError",
+          "createdAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "payload",
+          "status",
+          "attempts",
+          "processingAt",
+          "processedAt",
+          "lastError",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "type",
+          "aggregateId",
+          "payload",
+          "status",
+          "attempts",
+          "processedAt",
+          "createdAt",
+          "updatedAt",
+          "processingAt"
+        ]
+      },
+      "reason": "Shared outbox delivery/cleanup updates; residual ability to modify other intent types/tenants remains real without row policies; INSERT creates owned inspection/reconciliation/event work, not domain entities"
+    },
+    {
+      "model": "Plan",
+      "table": "plans",
+      "grants": {
+        "SELECT": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "status",
+          "billingPeriod",
+          "priceCents",
+          "currency",
+          "trialDays",
+          "features",
+          "limits",
+          "createdAt",
+          "updatedAt",
+          "archivedAt",
+          "composition",
+          "version",
+          "effectiveAt"
+        ]
+      },
+      "reason": "Processor eligibility/delivery dependency; no SQL row isolation and no API/account/customer domain writes"
+    },
+    {
+      "model": "PlatformSetting",
+      "table": "platform_settings",
+      "grants": {
+        "SELECT": [
+          "key",
+          "value"
+        ]
+      },
+      "reason": "Processor eligibility/delivery dependency; no SQL row isolation and no API/account/customer domain writes"
+    },
+    {
+      "model": "TenantSubscription",
+      "table": "tenant_subscriptions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "planId",
+          "clientId",
+          "status",
+          "startsAt",
+          "trialEndsAt",
+          "currentPeriodStart",
+          "currentPeriodEnd",
+          "cancelAtPeriodEnd",
+          "indefinite",
+          "monthlyValueCents",
+          "discountCents",
+          "couponCode",
+          "notes",
+          "cancelledAt",
+          "suspensionReason",
+          "limitsSnapshot",
+          "featuresSnapshot",
+          "compositionSnapshot",
+          "commercialSnapshot",
+          "planVersionId",
+          "revision",
+          "createdByUserId",
+          "createdAt",
+          "updatedAt",
+          "customerTenantId",
+          "customerId",
+          "creationRequestId",
+          "creationRequestHash"
+        ]
+      },
+      "reason": "Processor eligibility/delivery dependency; no SQL row isolation and no API/account/customer domain writes"
+    },
+    {
+      "model": "Tenant",
+      "table": "tenants",
+      "grants": {
+        "SELECT": [
+          "id",
+          "status",
+          "authRevokedAt",
+          "maxUsers",
+          "maxConnections",
+          "featureOverrides",
+          "limitOverrides"
+        ]
+      },
+      "reason": "Processor eligibility/delivery dependency; no SQL row isolation and no API/account/customer domain writes"
+    },
+    {
+      "model": "TicketAttachment",
+      "table": "ticket_attachments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "ticketId",
+          "status",
+          "scanStatus",
+          "checksum",
+          "objectKey",
+          "sizeBytes",
+          "createdAt",
+          "deletedAt"
+        ],
+        "UPDATE": [
+          "status",
+          "scanStatus",
+          "checksum",
+          "deletedAt"
+        ]
+      },
+      "reason": "Explicit opt-in inspection of held historical bytes; only scan verdict/checksum may change, no file deletion or attachment content mutation; compatible PENDING upload fencing also sets REJECTED/deletedAt"
+    },
+    {
+      "model": "TicketHistory",
+      "table": "ticket_history",
+      "grants": {
+        "SELECT": [
+          "id"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "ticketId",
+          "actorMembershipId",
+          "event",
+          "fromValue",
+          "toValue",
+          "metadata",
+          "createdAt"
+        ]
+      },
+      "reason": "Technical scan outcome audit in the same transaction as the verdict; no history read/rewrite/delete authority beyond returned id"
+    },
+    {
+      "model": "Ticket",
+      "table": "tickets",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId"
+        ]
+      },
+      "reason": "A confirmed domain creation prevents staging cleanup; no domain ticket mutation"
+    },
+    {
+      "model": "UserInvitation",
+      "table": "user_invitations",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "portalAccessId",
+          "email",
+          "tokenHash",
+          "status",
+          "expiresAt"
+        ]
+      },
+      "reason": "Processor eligibility/delivery dependency; no SQL row isolation and no API/account/customer domain writes"
+    }
+  ],
+  "residuals": [
+    "Shared outbox SELECT/UPDATE is not SQL scoped to ticket types or tenants",
+    "Invitation/tokenHash and contact email eligibility reads are required; activation URLs remain encrypted at rest",
+    "No users/passwordHash reads, account/customer/tenant changes, ticket record writes, outbox DELETE, migrations, role/schema or business API authority",
+    "Attachment scanStatus/checksum UPDATE and technical ticket_history INSERT are real cross-row capabilities; no row policy limits them to inspection records",
+    "Outbox INSERT is necessary for durable inspection/reconciliation intents and cannot be SQL limited to their types without row policies"
+  ]
+}

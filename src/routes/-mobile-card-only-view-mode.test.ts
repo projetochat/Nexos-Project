@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 const routes = [
-  "admin.empresas.tsx",
   "admin.assinaturas.tsx",
   "admin.financeiro.tsx",
   "admin.tenants.tsx",
@@ -22,10 +21,17 @@ describe("visualizações responsivas em cards", () => {
   it.each(routes)("não exibe o seletor card/lista no mobile em $file", ({ source }) => {
     const visualizationLabel = source.indexOf('aria-label="Visualização');
     expect(visualizationLabel).toBeGreaterThan(-1);
-    const selectorStart = source.lastIndexOf("<div", visualizationLabel);
-    const selectorOpening = source.slice(selectorStart, visualizationLabel);
-    expect(selectorOpening).toContain("hidden");
-    expect(selectorOpening).toContain("md:flex");
+    if (source.includes("PresentationToggleButton")) {
+      const shared = readFileSync(new URL("../components/trixus-library/presentation-toggle.tsx", import.meta.url), "utf8");
+      expect(shared).toContain("data-presentation-toggle");
+      const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+      expect(styles).toMatch(/@media[^{}]*max-width[^{}]*\{[\s\S]*?\[data-presentation-toggle\] \{ display:none !important;/);
+    } else {
+      const selectorStart = source.lastIndexOf("<div", visualizationLabel);
+      const selectorOpening = source.slice(selectorStart, visualizationLabel);
+      expect(selectorOpening).toContain("hidden");
+      expect(selectorOpening).toContain("md:flex");
+    }
   });
 
   it("não exibe o subtítulo descritivo do dashboard", () => {

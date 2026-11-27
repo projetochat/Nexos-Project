@@ -1,14 +1,18 @@
+import { IsIn, IsOptional, IsString, MaxLength } from "class-validator";
+import { TicketDashboardConfigurationDto } from "./dto/ticket-dashboard-configuration.dto";
 import {
   Body,
   Controller,
   Delete,
   Get,
+  ForbiddenException,
   Header,
   HttpCode,
   Inject,
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -45,6 +49,11 @@ import {
   UpdateCustomerPortalLoginDto,
 } from "./dto/manage-customer-portal-user.dto";
 
+class DashboardTicketQueryDto extends ListTicketsQueryDto {
+  @IsOptional() @IsIn(["byStatus", "byCategory", "completion"]) drillGroup?: string;
+  @IsOptional() @IsString() @MaxLength(100) drillSegment?: string;
+}
+
 @Controller("tickets")
 @RequireTenantFeature("tickets")
 @UseGuards(JwtAuthGuard, PermissionsGuard, TenantFeatureGuard)
@@ -63,6 +72,34 @@ export class TicketsController {
     return this.ticketsService.summary(query, current);
   }
 
+  @Get("dashboard")
+  @RequirePermissions("tickets.dashboard.read")
+  dashboard(@Query() query: DashboardTicketQueryDto, @CurrentUser() current: AuthenticatedUser) {
+    if (query.drillGroup !== undefined || query.drillSegment !== undefined) {
+      if (!current.permissions?.includes("tickets.read")) throw new ForbiddenException("Permissão insuficiente.");
+      return this.ticketsService.dashboardDrillDown(query, current, query.drillGroup ?? "", query.drillSegment ?? "");
+    }
+    return this.ticketsService.dashboard(query, current);
+  }
+  @Get("dashboard/configuration")
+  @RequirePermissions("tickets.dashboard.read")
+  dashboardConfiguration(@CurrentUser() current: AuthenticatedUser) {
+    return this.ticketsService.dashboardConfiguration(current);
+  }
+  @Put("dashboard/configuration")
+  @RequirePermissions("tickets.dashboard.read", "tickets.dashboard.configure")
+  updateDashboardConfiguration(
+    @Body() dto: TicketDashboardConfigurationDto,
+    @CurrentUser() current: AuthenticatedUser,
+  ) {
+    return this.ticketsService.updateDashboardConfiguration(
+      current,
+      dto.expectedRevision,
+      dto.widgets,
+      dto.components,
+    );
+  }
+
   @Get("portal/dashboard")
   @RequirePermissions("tickets.read")
   portalDashboard(@Query() query: ListTicketsQueryDto, @CurrentUser() current: AuthenticatedUser) {
@@ -73,6 +110,12 @@ export class TicketsController {
   @RequirePermissions("tickets.create")
   create(@Body() dto: CreateTicketDto, @CurrentUser() current: AuthenticatedUser) {
     return this.ticketsService.create(dto, current);
+  }
+
+  @Get("create-commands/:key")
+  @RequirePermissions("tickets.create")
+  createCommandResult(@Param("key") key: string, @CurrentUser() current: AuthenticatedUser) {
+    return this.ticketsService.createCommandResult(key, current);
   }
 
   @Get("portal/create-context")

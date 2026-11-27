@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NewConversationModal } from "../routes/inbox.index";
+import { NewConversationModal } from "../routes/chat.index";
 import { getInboxTab, setInboxTab } from "@/lib/inbox-tab-state";
 
 const mocks = vi.hoisted(() => ({
@@ -430,7 +430,7 @@ describe("new conversation contact picker", () => {
     });
 
     expect(mocks.navigate).toHaveBeenCalledWith({
-      to: "/inbox/$conversationId",
+      to: "/chat/$conversationId",
       params: { conversationId: "group-conversation-a" },
     });
   });
@@ -467,7 +467,7 @@ describe("new conversation contact picker", () => {
 
     expect(mocks.create).not.toHaveBeenCalled();
     expect(mocks.navigate).toHaveBeenCalledWith({
-      to: "/inbox/$conversationId",
+      to: "/chat/$conversationId",
       params: { conversationId: "group-existing" },
     });
   });
@@ -523,7 +523,7 @@ describe("new conversation contact picker", () => {
     });
     expect(mocks.send).not.toHaveBeenCalled();
     expect(mocks.navigate).toHaveBeenCalledWith({
-      to: "/inbox/$conversationId",
+      to: "/chat/$conversationId",
       params: { conversationId: "conversation" },
     });
     expect(getInboxTab()).toBe("ativas");
@@ -544,7 +544,7 @@ describe("new conversation contact picker", () => {
       reuseExistingOpen: true,
     });
     expect(mocks.navigate).toHaveBeenCalledWith({
-      to: "/inbox/$conversationId",
+      to: "/chat/$conversationId",
       params: { conversationId: "conversation" },
     });
   });
@@ -644,7 +644,7 @@ describe("new conversation contact picker", () => {
     expect(document.body.textContent).not.toContain("Escolher Departamento");
     expect(mocks.create).not.toHaveBeenCalled();
     expect(mocks.navigate).toHaveBeenCalledWith({
-      to: "/inbox/$conversationId",
+      to: "/chat/$conversationId",
       params: { conversationId: "existing-a" },
     });
   });
@@ -673,7 +673,7 @@ describe("new conversation contact picker", () => {
       expect.objectContaining({ params: { conversationId: "closed-a" } }),
     );
     expect(mocks.navigate).toHaveBeenCalledWith({
-      to: "/inbox/$conversationId",
+      to: "/chat/$conversationId",
       params: { conversationId: "conversation" },
     });
   });
@@ -695,7 +695,7 @@ describe("new conversation contact picker", () => {
       expect.objectContaining({ params: { conversationId: "closed-a" } }),
     );
     expect(mocks.navigate).toHaveBeenCalledWith({
-      to: "/inbox/$conversationId",
+      to: "/chat/$conversationId",
       params: { conversationId: "active-b" },
     });
   });
@@ -726,7 +726,7 @@ describe("new conversation contact picker", () => {
 
     expect(mocks.create).not.toHaveBeenCalled();
     expect(mocks.navigate).toHaveBeenCalledWith({
-      to: "/inbox/$conversationId",
+      to: "/chat/$conversationId",
       params: { conversationId: "existing-a" },
     });
     expect(getInboxTab()).toBe("standby");

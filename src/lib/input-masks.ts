@@ -32,3 +32,11 @@ export function maskCnpj(value: string) {
 export function isValidEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
+
+/** Read-only document presentation; incomplete or foreign values are preserved. */
+export function brazilDocumentDisplay(value: string | null | undefined) {
+  const digits = onlyDigits(value ?? "");
+  if (digits.length === 11) return { label: "CPF", value: digits.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4") };
+  if (digits.length === 14) return { label: "CNPJ", value: maskCnpj(digits) };
+  return { label: "CPF / CNPJ", value: value ?? "" };
+}

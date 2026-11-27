@@ -16,7 +16,7 @@ export function QrGenerationLoadingOverlay({ open }: { open: boolean }) {
   if (!open || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[280] flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[280] flex items-center justify-center bg-black/[0.595125] p-4">
       <div
         ref={dialogRef}
         role="dialog"
@@ -27,7 +27,7 @@ export function QrGenerationLoadingOverlay({ open }: { open: boolean }) {
         onKeyDown={(event) => {
           if (event.key === "Escape" || event.key === "Tab") event.preventDefault();
         }}
-        className="flex min-w-72 flex-col items-center gap-4 rounded-xl border border-border bg-card px-6 py-7 text-center text-sm font-semibold text-foreground shadow-2xl outline-none"
+        className="flex min-w-72 flex-col items-center gap-3 rounded-xl border border-border bg-card px-6 py-7 text-center text-sm font-semibold text-foreground shadow-2xl outline-none"
       >
         <RefreshCw className="h-7 w-7 animate-spin text-primary" aria-hidden="true" />
         <span id="qr-generation-loading-title" role="status" aria-live="assertive">

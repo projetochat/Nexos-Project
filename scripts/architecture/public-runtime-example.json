@@ -1,0 +1,12 @@
+{
+  "VITE_TRIXUS_API_URL": "https://example.invalid/api",
+  "VITE_TRIXUS_PLATFORM_APP_URL": "https://example.invalid",
+  "VITE_TRIXUS_TENANT_APP_URL": "https://example.invalid",
+  "VITE_APP_MODE": "test",
+  "VITE_SUPABASE_URL": "https://example.invalid",
+  "VITE_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_build_example_only",
+  "VITE_SUPABASE_PROJECT_ID": "build-example",
+  "VITE_TRIXUS_UNIFIED_ADMIN_ENABLED": "true",
+  "VITE_TRIXUS_REALTIME_ENABLED": "true",
+  "VITE_TRIXUS_CONTROL_UI_ENABLED": "true"
+}

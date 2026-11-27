@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist/diagnostics",
+    "incremental": false
+  },
+  "include": ["src/service-composition/diagnostics.main.ts"],
+  "exclude": ["node_modules", "dist", "test", "**/*.spec.ts"]
+}

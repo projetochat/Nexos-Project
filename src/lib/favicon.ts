@@ -1,3 +1,4 @@
+import { publicAssetUrl, publicSetting } from "@/lib/public-runtime-config";
 // Keep the application and the standalone error page on the same environment favicon.
 const FAVICON_HREFS = {
   development: "/favicon-dev.ico?v=trixus-20261023-environments-v2",
@@ -43,8 +44,10 @@ export function resolveFaviconHref(runtime: FaviconRuntime): string {
   return FAVICON_HREFS[resolveFaviconEnvironment(runtime)];
 }
 
-export const FAVICON_HREF = resolveFaviconHref({
-  appMode: import.meta.env.VITE_APP_MODE,
-  viteMode: import.meta.env.MODE,
-  isDev: import.meta.env.DEV,
-});
+export const FAVICON_HREF = publicAssetUrl(
+  resolveFaviconHref({
+    appMode: publicSetting("VITE_APP_MODE", import.meta.env.VITE_APP_MODE),
+    viteMode: import.meta.env.MODE,
+    isDev: import.meta.env.DEV,
+  }),
+);

@@ -5,7 +5,7 @@ import { CreatePlatformClientDto } from "./platform.dto";
 
 function clientDto(status: "ACTIVE" | "PROSPECTING", document?: string) {
   return Object.assign(new CreatePlatformClientDto(), {
-    name: "Cliente",
+    customerId: "550e8400-e29b-41d4-a716-446655440000",
     document,
     responsibleName: "Responsável",
     responsibleEmail: "responsavel@example.com",
@@ -22,8 +22,8 @@ describe("CreatePlatformClientDto", () => {
 
   it("accepts a prospecting client without responsible contact data", async () => {
     const prospect = clientDto("PROSPECTING");
-    prospect.responsibleName = undefined;
-    prospect.responsibleEmail = undefined;
+    Reflect.deleteProperty(prospect, "responsibleName");
+    Reflect.deleteProperty(prospect, "responsibleEmail");
 
     await expect(validate(prospect)).resolves.toHaveLength(0);
   });
@@ -37,17 +37,21 @@ describe("CreatePlatformClientDto", () => {
     expect(errors.some((error) => error.property === "responsibleEmail")).toBe(true);
   });
 
-  it("requires a valid CNPJ outside prospecting", async () => {
-    const missing = await validate(clientDto("ACTIVE"));
-    const invalid = await validate(clientDto("ACTIVE", "123"));
-    expect(missing.some((error) => error.property === "document")).toBe(true);
-    expect(invalid.some((error) => error.property === "document")).toBe(true);
+  it("requires an explicit General customer UUID instead of independent cadastral fields", async () => {
+    const missing = clientDto("ACTIVE");
+    Reflect.deleteProperty(missing, "customerId");
+    expect((await validate(missing)).some((error) => error.property === "customerId")).toBe(true);
+    expect(
+      (await validate(Object.assign(clientDto("ACTIVE"), { customerId: "not-an-id" }))).some(
+        (error) => error.property === "customerId",
+      ),
+    ).toBe(true);
   });
 
   it("requires responsible contact data outside prospecting", async () => {
     const active = clientDto("ACTIVE", "00000000000000");
-    active.responsibleName = undefined;
-    active.responsibleEmail = undefined;
+    Reflect.deleteProperty(active, "responsibleName");
+    Reflect.deleteProperty(active, "responsibleEmail");
 
     const errors = await validate(active);
 

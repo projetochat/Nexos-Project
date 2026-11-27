@@ -10,7 +10,8 @@ import { Request } from "express";
 import { Prisma } from "../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
 import { PlanEntitlementService } from "../platform/plan-entitlement.service";
-import { AuthService } from "./auth.service";
+import { assertCentralAuthority } from "./central-authority";
+import { AccessSessionVerifier } from "./access-session-verifier";
 import type { AuthenticatedUser } from "./auth.types";
 
 export type AuthenticatedRequest = Request & { user: AuthenticatedUser };
@@ -18,7 +19,8 @@ export type AuthenticatedRequest = Request & { user: AuthenticatedUser };
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
-    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(AccessSessionVerifier)
+    private readonly auth: Pick<AccessSessionVerifier, "verifyToken" | "assertAccessSession">,
     @Inject(PrismaService) private readonly prisma: PrismaService,
   ) {}
 
@@ -44,6 +46,7 @@ export class JwtAuthGuard implements CanActivate {
       surface: payload.surface,
       iatMs: payload.iatMs,
       sid: payload.sid,
+      parentSessionId: payload.parentSessionId,
       portalAccessId: payload.portalAccessId,
       impersonationSessionId: payload.impersonationSessionId,
       actorPlatformUserId: payload.actorPlatformUserId,
@@ -53,9 +56,28 @@ export class JwtAuthGuard implements CanActivate {
 
   private async assertOnboardingAccess(
     request: Request,
-    payload: Awaited<ReturnType<AuthService["verifyToken"]>>,
+    payload: Awaited<ReturnType<AccessSessionVerifier["verifyToken"]>>,
   ) {
     if (payload.surface !== "tenant" || !payload.tenantId) return payload.roleKey;
+    const administrativePath = normalizeRequestPath(request.originalUrl || request.path);
+    if (administrativePath === "/platform" || administrativePath.startsWith("/platform/")) {
+      // Every /platform controller must retain PlatformAuthGuard; it verifies Root + profile.
+      await assertCentralAuthority(this.prisma, {
+        userId: payload.sub,
+        tenantId: payload.tenantId,
+        membershipId: payload.membershipId,
+        roleId: payload.roleId,
+        roleKey: payload.roleKey,
+        platformRole: payload.platformRole,
+        surface: payload.surface,
+        sid: payload.sid,
+        iatMs: payload.iatMs,
+        portalAccessId: payload.portalAccessId,
+        impersonationSessionId: payload.impersonationSessionId,
+        parentSessionId: payload.parentSessionId,
+      });
+      return payload.roleKey;
+    }
     const [state] = await this.prisma.$queryRaw<Array<{ status: string }>>(
       Prisma.sql`
         SELECT "status"::text AS "status"
@@ -75,7 +97,10 @@ export class JwtAuthGuard implements CanActivate {
         user: { status: "ACTIVE" },
         tenant: { status: { in: ["ACTIVE", "TRIAL"] } },
       },
-      select: { role: { select: { key: true } } },
+      select: {
+        role: { select: { key: true, active: true } },
+        tenant: { select: { authRevokedAt: true } },
+      },
     });
     if (!membership) throw new UnauthorizedException("Membership inativa ou inválida.");
 
@@ -99,6 +124,22 @@ export class JwtAuthGuard implements CanActivate {
       });
       if (!portalAccess) throw new UnauthorizedException("Acesso ao Portal do Cliente inativo.");
       roleKey = "customer_portal";
+    }
+    if (
+      !payload.portalAccessId &&
+      !payload.impersonationSessionId &&
+      !payload.parentSessionId &&
+      roleKey !== "customer_portal" &&
+      isIndependentRegistrationRequest(request.method.toUpperCase(), administrativePath)
+    ) {
+      if (
+        !membership.role.active ||
+        (membership.tenant.authRevokedAt &&
+          (!payload.iatMs || payload.iatMs < membership.tenant.authRevokedAt.getTime()))
+      )
+        throw new UnauthorizedException("Perfil inativo ou sessão da organização revogada.");
+      // Endpoint-specific permissions and module guards still run after authentication.
+      return roleKey;
     }
     // Disabling Chat removes only its setup requirement, after active access checks.
     const entitlements = await new PlanEntitlementService(this.prisma).getEntitlements(
@@ -145,6 +186,37 @@ export function isTenantBootstrapRequest(method: string, path: string) {
   return method === "GET" && (path === "/auth/me" || path === "/me");
 }
 
+/** Explicit paths only: starting/importing a WhatsApp conversation is not a shared registration. */
+export function isIndependentRegistrationRequest(method: string, path: string) {
+  if (!["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method)) return false;
+  if (
+    method === "GET" &&
+    (path === "/tenant/entitlements" || path === "/permissions" || path.startsWith("/locations/"))
+  )
+    return true;
+  if (/^\/(users|roles|departments|user-invitations)(\/|$)/.test(path)) return true;
+  if (/^\/company(\/|$)/.test(path)) return true;
+  if (/^\/ai\/(connections|agents)(\/[^/]+)?$/.test(path)) return true;
+  if (method === "POST" && /^\/ai\/agents\/[^/]+\/duplicate$/.test(path)) return true;
+  if (method === "GET" && /^\/ai\/providers\/[^/]+\/models$/.test(path)) return true;
+  if (/^\/(tickets|subscriptions|telemetry)(\/|$)/.test(path)) return true;
+  if (
+    /^\/crm\/(customers|contact-custom-fields|contact-departments|contact-profiles)(\/|$)/.test(
+      path,
+    )
+  )
+    return true;
+  if (path === "/crm/contacts") return true;
+  if (method === "GET" && path === "/crm/contacts/options") return true;
+  if (method === "PATCH" && path === "/crm/contacts/bulk") return true;
+  return (
+    /^\/crm\/contacts\/[^/]+(?:\/(customer|deletion-impact))?$/.test(path) &&
+    !["options", "import", "bulk", "group-contact-picker", "message-contact-picker"].includes(
+      path.split("/")[3],
+    )
+  );
+}
+
 export function isOnboardingAdministratorRequest(method: string, path: string) {
   if (
     (method === "PATCH" && path === "/onboarding/progress") ||
@@ -154,7 +226,7 @@ export function isOnboardingAdministratorRequest(method: string, path: string) {
   }
   if (path === "/messaging/connections") return method === "GET";
   if (path === "/messaging/connections/evolution") return method === "POST";
-  if (/^\/messaging\/connections\/[^/]+\/(status|qr)$/.test(path)) return method === "GET";
+  if (/^\/messaging\/connections\/[^/]+\/(status|qr|qr\/current)$/.test(path)) return method === "GET";
   if (/^\/messaging\/connections\/[^/]+\/logout$/.test(path)) return method === "PATCH";
   if (/^\/messaging\/connections\/[^/]+$/.test(path)) {
     return ["GET", "PATCH", "DELETE"].includes(method);

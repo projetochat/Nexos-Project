@@ -1,11 +1,11 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { AdminShell } from "@/components/admin-shell";
+import { CentralModule } from "@/components/central-module";
 
 export const Route = createFileRoute("/admin")({
-  head: () => ({ meta: [{ title: "Trixus" }] }),
+  head: () => ({ meta: [{ title: "Trixus | App" }] }),
   component: () => (
-    <AdminShell>
+    <CentralModule>
       <Outlet />
-    </AdminShell>
+    </CentralModule>
   ),
 });

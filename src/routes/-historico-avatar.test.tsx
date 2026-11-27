@@ -15,8 +15,8 @@ vi.mock("@/components/active-conversation-orchestrator", () => ({
   ActiveConversationOrchestrator: () => null,
 }));
 vi.mock("@/lib/realtime/client", () => ({ onRealtimeEvent: () => () => {} }));
-vi.mock("@/lib/session", () => ({
-  useSession: (selector: (value: unknown) => unknown) =>
+vi.mock("@/lib/unified-session-runtime", () => ({
+  usePresentedSession: (selector: (value: unknown) => unknown) =>
     selector({ user: { id: "synthetic-history-user", permissions: ["history.read"] } }),
 }));
 vi.mock("@/lib/trixus-api", () => ({
@@ -24,7 +24,7 @@ vi.mock("@/lib/trixus-api", () => ({
   messageApi: { list: api.messages },
   conversationApi: {},
 }));
-vi.mock("./inbox.$conversationId", () => ({
+vi.mock("@/modules/chat/conversation", () => ({
   ContactPanel: () => null,
   MessageBubble: (props: { m: { content: string } }) => {
     api.bubble(props);
@@ -170,3 +170,5 @@ it("uses the chat neutral fallback instead of a status-green dot when color is a
     list().querySelector<HTMLElement>('[aria-label="Cor da instância"]')!.style.backgroundColor,
   ).toBe("var(--muted-foreground)");
 });
+
+vi.mock("@/hooks/use-chat-filter-configuration",()=>({useChatFilterConfiguration:()=>({data:{configuration:{search:true,instances:true,customers:true,private:true,groups:true,unread:true}},refetch:vi.fn()}),useChatContactFilterCatalog:()=>({data:[],refetch:vi.fn()})}));

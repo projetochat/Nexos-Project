@@ -1,0 +1,589 @@
+{
+  "schemaVersion": 1,
+  "activationApproved": false,
+  "databaseModel": "shared-primary",
+  "migrationOwner": "single-release-executor",
+  "services": {
+    "identity": {
+      "entry": "src/service-composition/identity.main.ts",
+      "portEnvironment": "TRIXUS_IDENTITY_PORT",
+      "tokenRole": "issuer",
+      "databaseProfile": "identity",
+      "controllers": [
+        "AuthController",
+        "PlatformOperationalContextController",
+        "LivenessController",
+        "ServiceReadinessController",
+        "UsersController",
+        "RolesController",
+        "ProductMembershipController",
+        "PlatformIdentityController",
+        "ImpersonationHandoffController"
+      ],
+      "module": "service-composition/identity.module.js",
+      "moduleExport": "IdentityModule",
+      "ownershipLanes": [
+        "identity.request-work"
+      ],
+      "ownershipReason": "Single prepared API writer; legacy credentials require proven retirement and drain before admission"
+    },
+    "control": {
+      "entry": "src/service-composition/control.main.ts",
+      "portEnvironment": "TRIXUS_CONTROL_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "control-admin-experimental",
+      "controllers": [
+        "ControlReconciliationController",
+        "ControlEntitlementsController",
+        "TenantEntitlementsController",
+        "ControlTenantsController",
+        "ControlCapabilitiesController",
+        "RootTenantRegistryController",
+        "LivenessController",
+        "ServiceReadinessController",
+        "ControlTenantConfigurationController",
+        "ControlLegacyImportController",
+        "PlatformAdministrationController",
+        "ProductCatalogController",
+        "RootCustomerLinkController",
+        "PlatformProductMembershipController",
+        "FinancialLedgerController"
+      ],
+      "module": "control/control.module.js",
+      "moduleExport": "ControlModule",
+      "activationBlockers": [
+        "Expanded administration profile and batch handover are experimental; no current credential/routing activation",
+        "Global role-permission DELETE, setting-key authority and tenant metadata writes remain real residual capabilities without SQL tenant isolation"
+      ],
+      "ownershipLanes": [
+        "control.request-work"
+      ],
+      "ownershipReason": "Single prepared API writer; legacy credentials require proven retirement and drain before admission"
+    },
+    "directory": {
+      "entry": "src/service-composition/directory.main.ts",
+      "portEnvironment": "TRIXUS_DIRECTORY_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "directory-complete-experimental",
+      "controllers": [
+        "CustomerRegistryController",
+        "LivenessController",
+        "ServiceReadinessController",
+        "ContactCatalogController",
+        "ContactReadController",
+        "ContactManagementController",
+        "DirectoryTagsController",
+        "DirectoryDepartmentsController",
+        "LocationsController"
+      ],
+      "module": "service-composition/directory.module.js",
+      "moduleExport": "DirectoryModule",
+      "activationBlockers": [
+        "Full Directory profile and Chat process bridge prepared only in disposable resources; no current credential/routing activation",
+        "Cross-domain DELETE, metadata/outbox writes and PII reads remain real residual capabilities; no SQL tenant isolation",
+        "Textual-reference writers and old versions require coordinated fencing/drain before cutover"
+      ],
+      "ownershipLanes": [
+        "directory.request-work"
+      ],
+      "ownershipReason": "Single prepared API writer; legacy credentials require proven retirement and drain before admission"
+    },
+    "subscriptions": {
+      "entry": "src/service-composition/subscriptions.main.ts",
+      "portEnvironment": "TRIXUS_SUBSCRIPTIONS_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "subscriptions",
+      "controllers": [
+        "SubscriptionsController",
+        "LivenessController",
+        "ServiceReadinessController"
+      ],
+      "module": "subscriptions/subscriptions.module.js",
+      "moduleExport": "SubscriptionsModule",
+      "ownershipLanes": [
+        "subscriptions.request-work"
+      ],
+      "ownershipReason": "Single prepared API writer; legacy credentials require proven retirement and drain before admission"
+    },
+    "tickets": {
+      "entry": "src/service-composition/tickets.main.ts",
+      "portEnvironment": "TRIXUS_TICKETS_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "tickets-experimental",
+      "controllers": [
+        "TicketsController",
+        "LivenessController",
+        "ServiceReadinessController"
+      ],
+      "module": "service-composition/tickets.module.js",
+      "moduleExport": "TicketsApiModule",
+      "activationBlockers": [
+        "Prepared SQL profile tested only with disposable credentials; no current credential or routing activation",
+        "Portal profile/session and technical messaging/outbox writes, hard deletion and PII reads remain real residual capabilities; no SQL tenant isolation",
+        "Coordinated compatible-writer handover/drain, scanner operations, encryption keyring, bridge configuration and current-environment acceptance remain required"
+      ],
+      "http": {
+        "bodyLimit": "100mb",
+        "urlencoded": true
+      },
+      "ownershipLanes": [
+        "tickets.request-work"
+      ],
+      "ownershipReason": "Single prepared API writer; legacy credentials require proven retirement and drain before admission"
+    },
+    "identity-maintenance": {
+      "kind": "application-context",
+      "entry": "src/service-composition/identity-maintenance.main.ts",
+      "tokenRole": null,
+      "databaseProfile": "identity-maintenance-experimental",
+      "controllers": [],
+      "module": "service-composition/identity-maintenance.module.js",
+      "moduleExport": "IdentityMaintenanceModule",
+      "activationBlockers": [
+        "Dedicated retention role is experimental; direct DELETE still permits active-session removal",
+        "Old versions must have DELETE withdrawn and in-flight work drained before transfer; transaction lock is cooperative, not an idle lease"
+      ],
+      "processorLanes": [
+        "identity.session-cleanup"
+      ]
+    },
+    "tickets-processor": {
+      "entry": "src/service-composition/tickets-processor.main.ts",
+      "portEnvironment": "TRIXUS_TICKETS_PROCESSOR_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "tickets-processor-experimental",
+      "controllers": [
+        "LivenessController",
+        "ServiceReadinessController"
+      ],
+      "module": "service-composition/tickets-processor.module.js",
+      "moduleExport": "TicketsProcessorModule",
+      "activationBlockers": [
+        "Opt-in only; compiled delivery/file processors proven with restricted disposable SQL credentials; no current activation",
+        "Current credential/keyring/event bridge/scanner operations and coordinated single-owner handover/drain are not authorized or certified by local proofs",
+        "Persistent cleanup watches must survive retries and late writes; release requires proof that old writers have drained"
+      ],
+      "processorLanes": [
+        "tickets.events",
+        "tickets.email",
+        "tickets.cleanup",
+        "tickets.rescan",
+        "tickets.reconciliation"
+      ]
+    },
+    "chat": {
+      "entry": "src/service-composition/chat.main.ts",
+      "portEnvironment": "TRIXUS_CHAT_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "processing:chat-experimental",
+      "controllers": [
+        "ConversationsController",
+        "ChatWaitingController",
+        "ContactActionsController",
+        "MessagesController",
+        "GroupsController",
+        "LeadsController",
+        "QuickRepliesController",
+        "MessagingConnectionsController",
+        "DirectoryBridgeController",
+        "ServiceReadinessController",
+        "LivenessController",
+        "OnboardingController",
+        "AiController",
+        "BotFlowController",
+        "ChatKanbanController",
+        "MetaConfigurationController",
+        "MetaOAuthCallbackController"
+      ],
+      "module": "service-composition/chat.module.js",
+      "moduleExport": "ChatApiModule",
+      "http": {
+        "bodyLimit": "100mb",
+        "urlencoded": true
+      },
+      "activationBlockers": [
+        "Prepared local separation only; no current activation",
+        "Consumers require exclusive owner/drain protocol in L08 and explicit opt-in; no simultaneous live sends",
+        "SQL authority, runtime proofs and operational acceptance remain under review"
+      ],
+      "ownershipLanes": [
+        "chat.request-work"
+      ],
+      "ownershipReason": "Single prepared Chat API writer, including QR fallback and request-scoped enrichment"
+    },
+    "campaigns": {
+      "entry": "src/service-composition/campaigns.main.ts",
+      "portEnvironment": "TRIXUS_CAMPAIGNS_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "processing:campaigns-experimental",
+      "controllers": [
+        "CampaignsController",
+        "ServiceReadinessController",
+        "LivenessController"
+      ],
+      "module": "service-composition/campaigns.module.js",
+      "moduleExport": "CampaignsApiModule",
+      "http": {
+        "bodyLimit": "100mb",
+        "urlencoded": true
+      },
+      "activationBlockers": [
+        "Prepared local separation only; no current activation",
+        "Consumers require exclusive owner/drain protocol in L08 and explicit opt-in; no simultaneous live sends",
+        "SQL authority, runtime proofs and operational acceptance remain under review"
+      ],
+      "ownershipLanes": [
+        "campaigns.request-work"
+      ],
+      "ownershipReason": "Single prepared API writer; legacy credentials require proven retirement and drain before admission"
+    },
+    "evolution-ingress": {
+      "entry": "src/service-composition/evolution-ingress.main.ts",
+      "portEnvironment": "TRIXUS_EVOLUTION_INGRESS_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "processing:evolution-ingress-experimental",
+      "controllers": [
+        "EvolutionWebhookController",
+        "ServiceReadinessController",
+        "LivenessController",
+        "MetaWebhookController"
+      ],
+      "module": "service-composition/evolution-ingress.module.js",
+      "moduleExport": "EvolutionIngressModule",
+      "http": {
+        "bodyLimit": "100mb",
+        "urlencoded": true
+      },
+      "activationBlockers": [
+        "Prepared local separation only; no current activation",
+        "Consumers require exclusive owner/drain protocol in L08 and explicit opt-in; no simultaneous live sends",
+        "SQL authority, runtime proofs and operational acceptance remain under review"
+      ],
+      "ownershipLanes": [
+        "evolution-ingress.request-work"
+      ],
+      "ownershipReason": "Single prepared API writer; legacy credentials require proven retirement and drain before admission"
+    },
+    "realtime": {
+      "entry": "src/service-composition/realtime.main.ts",
+      "portEnvironment": "TRIXUS_REALTIME_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "processing:realtime-experimental",
+      "controllers": [
+        "TicketEventBridgeController",
+        "RealtimeEventBridgeController",
+        "ServiceReadinessController",
+        "LivenessController"
+      ],
+      "module": "service-composition/realtime.module.js",
+      "moduleExport": "RealtimeTransportModule",
+      "http": {
+        "bodyLimit": "100mb",
+        "urlencoded": true
+      },
+      "activationBlockers": [
+        "Prepared local separation only; no current activation",
+        "Consumers require exclusive owner/drain protocol in L08 and explicit opt-in; no simultaneous live sends",
+        "SQL authority, runtime proofs and operational acceptance remain under review"
+      ],
+      "ownershipLanes": [
+        "realtime.request-work"
+      ],
+      "ownershipReason": "Single prepared API writer; legacy credentials require proven retirement and drain before admission"
+    },
+    "realtime-processor": {
+      "entry": "src/service-composition/realtime-processor.main.ts",
+      "portEnvironment": "TRIXUS_REALTIME_PROCESSOR_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "processing:realtime-processor-experimental",
+      "controllers": [
+        "ServiceReadinessController",
+        "LivenessController"
+      ],
+      "module": "service-composition/realtime-processor.module.js",
+      "moduleExport": "RealtimeProcessorModule",
+      "http": {
+        "bodyLimit": "100mb",
+        "urlencoded": true
+      },
+      "activationBlockers": [
+        "Prepared local separation only; no current activation",
+        "Consumers require exclusive owner/drain protocol in L08 and explicit opt-in; no simultaneous live sends",
+        "SQL authority, runtime proofs and operational acceptance remain under review"
+      ],
+      "processorLanes": [
+        "realtime.events"
+      ]
+    },
+    "chat-outbound": {
+      "entry": "src/service-composition/chat-outbound.main.ts",
+      "portEnvironment": "TRIXUS_CHAT_OUTBOUND_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "processing:chat-outbound-experimental",
+      "controllers": [
+        "ServiceReadinessController",
+        "LivenessController"
+      ],
+      "module": "service-composition/chat-outbound.module.js",
+      "moduleExport": "ChatOutboundModule",
+      "http": {
+        "bodyLimit": "100mb",
+        "urlencoded": true
+      },
+      "activationBlockers": [
+        "Prepared local separation only; no current activation",
+        "Consumers require exclusive owner/drain protocol in L08 and explicit opt-in; no simultaneous live sends",
+        "SQL authority, runtime proofs and operational acceptance remain under review"
+      ],
+      "processorLanes": [
+        "messaging.outbound",
+        "messaging.outbox"
+      ]
+    },
+    "chat-maintenance": {
+      "entry": "src/service-composition/chat-maintenance.main.ts",
+      "portEnvironment": "TRIXUS_CHAT_MAINTENANCE_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "processing:chat-maintenance-experimental",
+      "controllers": [
+        "ServiceReadinessController",
+        "LivenessController"
+      ],
+      "module": "service-composition/chat-maintenance.module.js",
+      "moduleExport": "ChatMaintenanceModule",
+      "http": {
+        "bodyLimit": "100mb",
+        "urlencoded": true
+      },
+      "activationBlockers": [
+        "Prepared local separation only; no current activation",
+        "Consumers require exclusive owner/drain protocol in L08 and explicit opt-in; no simultaneous live sends",
+        "SQL authority, runtime proofs and operational acceptance remain under review"
+      ],
+      "processorLanes": [
+        "messaging.history",
+        "messaging.replay",
+        "messaging.media-cleanup",
+        "messaging.pending-status"
+      ]
+    },
+    "campaigns-processor": {
+      "entry": "src/service-composition/campaigns-processor.main.ts",
+      "portEnvironment": "TRIXUS_CAMPAIGNS_PROCESSOR_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "processing:campaigns-processor-experimental",
+      "controllers": [
+        "ServiceReadinessController",
+        "LivenessController"
+      ],
+      "module": "service-composition/campaigns-processor.module.js",
+      "moduleExport": "CampaignsProcessorModule",
+      "http": {
+        "bodyLimit": "100mb",
+        "urlencoded": true
+      },
+      "activationBlockers": [
+        "Prepared local separation only; no current activation",
+        "Consumers require exclusive owner/drain protocol in L08 and explicit opt-in; no simultaneous live sends",
+        "SQL authority, runtime proofs and operational acceptance remain under review"
+      ],
+      "processorLanes": [
+        "campaigns.dispatch"
+      ]
+    },
+    "chat-schedules": {
+      "entry": "src/service-composition/chat-schedules.main.ts",
+      "portEnvironment": "TRIXUS_CHAT_SCHEDULES_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "processing:chat-schedules-experimental",
+      "controllers": [
+        "ServiceReadinessController",
+        "LivenessController"
+      ],
+      "module": "service-composition/chat-schedules.module.js",
+      "moduleExport": "ChatSchedulesModule",
+      "processorLanes": [
+        "schedule.messages"
+      ],
+      "activationBlockers": [
+        "Explicit SQL ownership/epoch required; no current activation",
+        "Prior versions require credential retirement and proven drain before transfer"
+      ]
+    },
+    "chat-inactivity": {
+      "entry": "src/service-composition/chat-inactivity.main.ts",
+      "portEnvironment": "TRIXUS_CHAT_INACTIVITY_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "processing:chat-inactivity-experimental",
+      "controllers": [
+        "ServiceReadinessController",
+        "LivenessController"
+      ],
+      "module": "service-composition/chat-inactivity.module.js",
+      "moduleExport": "ChatInactivityModule",
+      "processorLanes": [
+        "chat.inactivity"
+      ],
+      "activationBlockers": [
+        "Explicit SQL ownership/epoch required; no current activation",
+        "Prior versions require credential retirement and proven drain before transfer"
+      ]
+    },
+    "evolution-maintenance": {
+      "entry": "src/service-composition/evolution-maintenance.main.ts",
+      "portEnvironment": "TRIXUS_EVOLUTION_MAINTENANCE_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "processing:evolution-maintenance-experimental",
+      "controllers": [
+        "ServiceReadinessController",
+        "LivenessController"
+      ],
+      "module": "service-composition/evolution-maintenance.module.js",
+      "moduleExport": "EvolutionMaintenanceModule",
+      "processorLanes": [
+        "evolution.reconciliation"
+      ],
+      "activationBlockers": [
+        "Explicit SQL ownership/epoch required; no current activation",
+        "Prior versions require credential retirement and proven drain before transfer"
+      ]
+    },
+    "directory-events": {
+      "entry": "src/service-composition/directory-events.main.ts",
+      "portEnvironment": "TRIXUS_DIRECTORY_EVENTS_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "processing:directory-events-experimental",
+      "controllers": [
+        "ServiceReadinessController",
+        "LivenessController"
+      ],
+      "module": "service-composition/directory-events.module.js",
+      "moduleExport": "DirectoryEventsModule",
+      "processorLanes": [
+        "directory.events"
+      ],
+      "activationBlockers": [
+        "Explicit SQL ownership/epoch required; no current activation",
+        "Prior versions require credential retirement and proven drain before transfer"
+      ]
+    },
+    "login-metrics-processor": {
+      "entry": "src/service-composition/login-metrics-processor.main.ts",
+      "portEnvironment": "TRIXUS_LOGIN_METRICS_PROCESSOR_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "processing:login-metrics-processor-experimental",
+      "controllers": [
+        "ServiceReadinessController",
+        "LivenessController"
+      ],
+      "module": "service-composition/login-metrics-processor.module.js",
+      "moduleExport": "LoginMetricsProcessorModule",
+      "processorLanes": [
+        "identity.metrics"
+      ],
+      "activationBlockers": [
+        "Explicit SQL ownership/epoch required; no current activation",
+        "Prior versions require credential retirement and proven drain before transfer"
+      ]
+    },
+    "tasks-processor": {
+      "entry": "src/service-composition/tasks-processor.main.ts",
+      "portEnvironment": "TRIXUS_TASKS_PROCESSOR_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "processing:tasks-processor-experimental",
+      "controllers": [
+        "ServiceReadinessController",
+        "LivenessController"
+      ],
+      "module": "service-composition/tasks-processor.module.js",
+      "moduleExport": "TasksProcessorModule",
+      "processorLanes": [
+        "tasks.recurrence-delivery"
+      ],
+      "activationBlockers": [
+        "Both existing Tasks flags and explicit SQL ownership/epoch required; no current activation"
+      ]
+    },
+    "login-metrics-collector": {
+      "entry": "src/service-composition/login-metrics-collector.main.ts",
+      "portEnvironment": "TRIXUS_LOGIN_METRICS_COLLECTOR_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "processing:login-metrics-collector-experimental",
+      "controllers": [
+        "LoginMetricsController",
+        "LivenessController",
+        "ServiceReadinessController"
+      ],
+      "module": "service-composition/login-metrics-collector.module.js",
+      "moduleExport": "LoginMetricsCollectorModule",
+      "ownershipLanes": [
+        "login-metrics-collector.request-work"
+      ],
+      "ownershipReason": "Single prepared API writer; legacy credentials require proven retirement and drain before admission"
+    },
+    "tasks": {
+      "entry": "src/service-composition/tasks.main.ts",
+      "portEnvironment": "TRIXUS_TASKS_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "processing:tasks-experimental",
+      "controllers": [
+        "TasksController",
+        "SchedulesController",
+        "LivenessController",
+        "ServiceReadinessController",
+        "OperationsController",
+        "AutomationsController",
+        "NotificationsController"
+      ],
+      "module": "service-composition/tasks.module.js",
+      "moduleExport": "TasksApiModule",
+      "ownershipLanes": [
+        "tasks.request-work"
+      ],
+      "ownershipReason": "Single prepared API writer; legacy credentials require proven retirement and drain before admission"
+    },
+    "telemetry": {
+      "entry": "src/service-composition/telemetry.main.ts",
+      "portEnvironment": "TRIXUS_TELEMETRY_PORT",
+      "tokenRole": "verifier",
+      "databaseProfile": "telemetry",
+      "controllers": [
+        "TelemetryController",
+        "LivenessController",
+        "ServiceReadinessController"
+      ],
+      "module": "telemetry/telemetry.module.js",
+      "moduleExport": "TelemetryModule",
+      "ownershipLanes": [
+        "telemetry.request-work"
+      ],
+      "ownershipReason": "Dedicated new API writer, no previous telemetry writer admitted; explicit audited initial admission required."
+    }
+  },
+  "runtimePolicy": {
+    "apiForbiddenClasses": [
+      "AuthSessionCleanupService",
+      "CampaignDispatchWorker",
+      "DepartmentInactivityClosureService",
+      "DirectoryEventOutboxWorker",
+      "EvolutionStartupService",
+      "IdentitySessionCleanupWorker",
+      "LoginMetricsDispatcher",
+      "MessagingHistoryImportService",
+      "MessagingMediaCleanupService",
+      "MessagingOutboundWorker",
+      "MessagingPendingStatusWorker",
+      "MessagingServicePauseService",
+      "OutboxPollerService",
+      "RealtimeIntentWorker",
+      "ScheduleExecutorService",
+      "TasksWorker",
+      "TicketAttachmentCleanupService",
+      "TicketAttachmentRescanWorker",
+      "TicketEmailDeliveryWorker",
+      "TicketEventOutboxWorker",
+      "TicketProcessorsService",
+      "TicketReconciliationWorker"
+    ]
+  }
+}

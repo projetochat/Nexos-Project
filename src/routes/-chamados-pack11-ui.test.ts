@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
+import { registrationSaveLabel } from "../lib/registration-button";
 
 const source = readFileSync(new URL("./chamados.tsx", import.meta.url), "utf8");
 const inboxSource = readFileSync(new URL("./inbox.$conversationId.tsx", import.meta.url), "utf8");
@@ -17,7 +18,7 @@ describe("PACK 11 · interface de chamados", () => {
     expect(source).toContain('label="Status"');
     for (const label of [
       "Novos",
-      "Aguardando aprovação",
+      "AG. APROVAÇÃO",
       "Na fila",
       "Em execução",
       "Concluída",
@@ -64,7 +65,9 @@ describe("PACK 11 · interface de chamados", () => {
     expect(source).toContain('label="Filial de origem *"');
     expect(source).toContain('label="Prioridade *"');
     expect(source).toContain('label="Tipo do Chamado *"');
-    expect(source).toContain("Salvar Chamado");
+    expect(source).toContain("registrationSaveLabel(Boolean(initialTicket) && !clone)");
+    expect(registrationSaveLabel(false)).toBe("Salvar");
+    expect(registrationSaveLabel(true)).toBe("Salvar alterações");
     expect(source).toContain('className="max-w-5xl"');
     expect(source).toContain('ariaLabel="Prioridade"');
     expect(source).toContain('ariaLabel="Tipo do Chamado"');
@@ -203,8 +206,10 @@ describe("PACK 11 · interface de chamados", () => {
     expect(source).toContain('mode === "customer_portal"');
     expect(source).toContain('title={isCustomerPortal ? "Meus chamados" : "Chamados"}');
     expect(source).toContain("ticketApi.portalCreateContext");
+    expect(source).toContain('portalCreateContext.data?.accessProfile === "FULL_ACCESS"');
+    expect(source).toContain("portalCreateContext.data.departments");
     expect(source).toContain("portalCreateContext.data?.customer.name");
-    expect(source).toContain("portalCreateContext.data?.department.name");
+    expect(source).toContain("portalCreateContext.data?.department?.name");
     expect(source).toContain("portalCreateContext.data?.contact.name");
     expect(source).toContain("portalCreateContext.data?.branch.name");
     expect(source).toContain('aria-readonly="true"');

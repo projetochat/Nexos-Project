@@ -8,6 +8,45 @@ import {
 } from "./jwt-auth.guard";
 
 describe("pending onboarding route boundary", () => {
+  it("rejects disabled profiles or tenant revocation before the shared read exception", async () => {
+    const f = setupGuard("agent", "GET", "/api/tenant/entitlements");
+    f.prisma.tenantMembership.findFirst.mockResolvedValueOnce({
+      role: { key: "agent", active: false },
+      tenant: { authRevokedAt: null },
+    });
+    await expect(f.guard.canActivate(f.context as never)).rejects.toThrow("Perfil inativo");
+    f.prisma.tenantMembership.findFirst.mockResolvedValueOnce({
+      role: { key: "agent", active: true },
+      tenant: { authRevokedAt: new Date() },
+    } as never);
+    await expect(f.guard.canActivate(f.context as never)).rejects.toThrow("revogada");
+  });
+
+  it("allows ordinary profiles to read the local module bootstrap without Central authority", async () => {
+    const f = setupGuard("agent", "GET", "/api/tenant/entitlements");
+    await expect(f.guard.canActivate(f.context as never)).resolves.toBe(true);
+    expect(f.prisma.tenantMembership.findFirst).toHaveBeenCalled();
+  });
+  it("does not extend the shared registration exception to derived or impersonation contexts", async () => {
+    for (const context of [{ parentSessionId: "parent" }, { impersonationSessionId: "support" }]) {
+      const f = setupGuard("agent", "GET", "/api/crm/customers");
+      const payload = await f.auth.verifyToken();
+      f.auth.verifyToken.mockResolvedValue({ ...payload, ...context });
+      await expect(f.guard.canActivate(f.context as never)).rejects.toMatchObject({
+        response: { code: "ONBOARDING_PENDING" },
+      });
+    }
+  });
+
+  it("allows shared customers before Chat setup while preserving active access validation", async () => {
+    const f = setupGuard("agent", "GET", "/api/crm/customers");
+    await expect(f.guard.canActivate(f.context as never)).resolves.toBe(true);
+    f.prisma.tenantMembership.findFirst.mockResolvedValueOnce(null as never);
+    await expect(f.guard.canActivate(f.context as never)).rejects.toThrow("Membership inativa");
+    f.auth.assertAccessSession.mockRejectedValueOnce(new Error("session revoked"));
+    await expect(f.guard.canActivate(f.context as never)).rejects.toThrow("session revoked");
+  });
+
   it("releases the setup restriction for Chat disabled only after active session and membership checks", async () => {
     const f = setupGuard("agent", "GET", "/api/inbox");
     const subscription = await f.prisma.tenantSubscription.findFirst();
@@ -57,6 +96,9 @@ describe("pending onboarding route boundary", () => {
   it("allows only the official wizard CRUD surface for the administrator", () => {
     expect(isOnboardingAdministratorRequest("POST", "/messaging/connections/evolution")).toBe(true);
     expect(isOnboardingAdministratorRequest("GET", "/messaging/connections/id/qr")).toBe(true);
+    expect(isOnboardingAdministratorRequest("GET", "/messaging/connections/id/qr/current")).toBe(true);
+    expect(isOnboardingAdministratorRequest("POST", "/messaging/connections/id/qr/current")).toBe(false);
+    expect(isOnboardingAdministratorRequest("GET", "/messaging/connections/id/qr/current/other")).toBe(false);
     expect(isOnboardingAdministratorRequest("POST", "/departments")).toBe(true);
     expect(isOnboardingAdministratorRequest("PATCH", "/roles/id")).toBe(true);
     expect(isOnboardingAdministratorRequest("PATCH", "/roles/id/favorite-department")).toBe(true);
@@ -138,7 +180,12 @@ function setupGuard(roleKey: string, method: string, originalUrl: string, portal
     },
     $queryRaw: vi.fn().mockResolvedValue([{ status: "PENDING" }]),
     tenantMembership: {
-      findFirst: vi.fn().mockResolvedValue({ role: { key: roleKey } }),
+      findFirst: vi
+        .fn()
+        .mockResolvedValue({
+          role: { key: roleKey, active: true },
+          tenant: { authRevokedAt: null },
+        }),
     },
     customerPortalAccess: { findFirst: vi.fn().mockResolvedValue({ id: portalAccessId }) },
   };

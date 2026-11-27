@@ -14,7 +14,7 @@ export type OperationalReportFilters = {
 };
 
 export const DEFAULT_OPERATIONAL_FILTERS: OperationalReportFilters = {
-  period: "30d",
+  period: "today",
 };
 
 export const DASHBOARD_PERIOD_OPTIONS: Array<{ value: OperationalPeriod; label: string }> = [

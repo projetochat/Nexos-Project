@@ -1,3 +1,4 @@
+import { publicSetting } from "@/lib/public-runtime-config";
 import { io, type Socket } from "socket.io-client";
 import {
   ensureTrixusAccessToken,
@@ -308,7 +309,10 @@ function setLastEventId(next: string) {
 }
 
 function realtimeEnabled() {
-  return import.meta.env.VITE_TRIXUS_REALTIME_ENABLED !== "false";
+  return (
+    publicSetting("VITE_TRIXUS_REALTIME_ENABLED", import.meta.env.VITE_TRIXUS_REALTIME_ENABLED) !==
+    "false"
+  );
 }
 
 if (import.meta.hot) import.meta.hot.dispose(disconnectRealtime);

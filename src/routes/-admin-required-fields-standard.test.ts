@@ -5,7 +5,6 @@ const readRoute = (name: string) => readFileSync(new URL(`./${name}.tsx`, import
 
 describe("padrão de campos obrigatórios no Platform", () => {
   const cases = [
-    ["admin.empresas", "Nome do cliente"],
     ["admin.planos", "Nome do plano"],
     ["admin.assinaturas", "Início do período"],
     ["admin.financeiro", "Data de vencimento"],

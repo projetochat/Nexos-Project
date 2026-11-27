@@ -867,6 +867,19 @@ describe("MessagingConnectionsService", () => {
     prisma.message.findMany.mockResolvedValue([
       { id: "message-a", mediaStorageKey: "tenants/tenant-a/messages/file.jpg" },
     ]);
+    prisma.aiExecution.findMany.mockResolvedValue([
+      { id: "ai-execution-a", conversationId: "conversation-a", status: "COMPLETED" },
+    ]);
+    prisma.aiExecution.deleteMany.mockResolvedValue({ count: 1 });
+    prisma.ticket.findMany.mockResolvedValue([
+      {
+        id: "ticket-a",
+        conversationId: "conversation-a",
+        aiExecutionId: "ai-execution-a",
+      },
+    ]);
+    prisma.ticket.updateMany.mockResolvedValue({ count: 1 });
+    prisma.ticketHistory.createMany.mockResolvedValue({ count: 1 });
     prisma.conversation.deleteMany.mockResolvedValue({ count: 1 });
     const mediaStorage = { deleteObject: vi.fn().mockResolvedValue(undefined) };
     const evolution = { deleteInstance: vi.fn().mockResolvedValue({}) };
@@ -885,6 +898,7 @@ describe("MessagingConnectionsService", () => {
       deleted: true,
       deletedConversationCount: 1,
       deletedMessageCount: 1,
+      deletedAiExecutionCount: 1,
       mediaCleanup: "completed",
       providerInstanceExisted: true,
       idempotent: false,
@@ -902,8 +916,27 @@ describe("MessagingConnectionsService", () => {
       data: { status: MessagingConnectionStatus.ERROR, serviceEnabled: false },
     });
     expect(prisma.ticket.updateMany).toHaveBeenCalledWith({
-      where: { tenantId: "tenant-a", conversationId: { in: ["conversation-a"] } },
-      data: { conversationId: null },
+      where: { tenantId: "tenant-a", id: { in: ["ticket-a"] } },
+      data: { conversationId: null, aiExecutionId: null },
+    });
+    expect(prisma.ticketHistory.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          tenantId: "tenant-a",
+          ticketId: "ticket-a",
+          actorMembershipId: "membership-a",
+          event: "ticket.messaging_connection_removed",
+          fromValue: JSON.stringify({
+            conversationId: "conversation-a",
+            aiExecutionId: "ai-execution-a",
+          }),
+          toValue: null,
+          metadata: { connectionId: "connection-a" },
+        },
+      ],
+    });
+    expect(prisma.aiExecution.deleteMany).toHaveBeenCalledWith({
+      where: { tenantId: "tenant-a", id: { in: ["ai-execution-a"] } },
     });
     expect(prisma.conversation.deleteMany).toHaveBeenCalledWith({
       where: { tenantId: "tenant-a", connectionId: "connection-a" },
@@ -1101,6 +1134,28 @@ describe("MessagingConnectionsService", () => {
         },
       },
     });
+  });
+
+  it("blocks instance removal while an AI analysis linked to its conversation is pending", async () => {
+    const prisma = prismaMock();
+    prisma.messagingConnection.findFirst.mockResolvedValue(connection());
+    prisma.conversation.findMany.mockResolvedValue([
+      { id: "conversation-a", messages: [] },
+    ]);
+    prisma.aiExecution.findMany.mockResolvedValue([
+      { id: "ai-execution-a", conversationId: "conversation-a", status: "PENDING" },
+    ]);
+    const evolution = { deleteInstance: vi.fn() };
+
+    await expect(
+      new MessagingConnectionsService(prisma as never, evolution as never).remove(
+        "connection-a",
+        current as never,
+      ),
+    ).rejects.toThrow("análises de IA em processamento");
+
+    expect(evolution.deleteInstance).not.toHaveBeenCalled();
+    expect(prisma.messagingConnection.updateMany).not.toHaveBeenCalled();
   });
 
   it("treats Evolution 404 as an idempotent provider success and purges locally", async () => {
@@ -1578,6 +1633,68 @@ describe("MessagingConnectionsService", () => {
     expect(evolutionQrBase64({ base64: "connect-qr" })).toBe("connect-qr");
     expect(evolutionQrBase64({})).toBeNull();
   });
+
+  it("excludes the source only after migration and only when no linked records remain", async () => {
+    const prisma = prismaMock();
+    prisma.$queryRaw.mockResolvedValueOnce([
+      { result: { migrated: true, counts: {}, sourceName: "Origem", destinationName: "Destino" } },
+    ]);
+    prisma.messagingConnection.findFirst.mockResolvedValueOnce({ id: "connection-a" });
+    const service = new MessagingConnectionsService(prisma as never, {} as never);
+    const remove = vi.spyOn(service, "remove").mockResolvedValue({ deleted: true } as never);
+
+    const result = await service.applyMigration(
+      "connection-a",
+      "preview-token",
+      { ...current, permissions: ["connections.delete"] },
+      true,
+    );
+
+    expect(prisma.$queryRaw).toHaveBeenCalledOnce();
+    expect(remove).toHaveBeenCalledOnce();
+    expect(remove).toHaveBeenCalledWith("connection-a", expect.objectContaining({ tenantId: "tenant-a" }));
+    expect(result).toMatchObject({ migrated: true, sourceDeleted: true });
+  });
+
+  it("preserves the source when migration left linked records or provider removal fails", async () => {
+    const prisma = prismaMock();
+    prisma.$queryRaw.mockResolvedValueOnce([
+      { result: { migrated: true, counts: {}, sourceName: "Origem", destinationName: "Destino" } },
+    ]);
+    prisma.messagingConnection.findFirst.mockResolvedValueOnce({ id: "connection-a" });
+    prisma.conversation.count.mockResolvedValueOnce(1);
+    const service = new MessagingConnectionsService(prisma as never, {} as never);
+    const remove = vi.spyOn(service, "remove");
+
+    const result = await service.applyMigration(
+      "connection-a",
+      "preview-token",
+      { ...current, permissions: ["connections.delete"] },
+      true,
+    );
+
+    expect(remove).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ migrated: true, sourceDeleted: false });
+
+    const retryPrisma = prismaMock();
+    retryPrisma.$queryRaw.mockResolvedValueOnce([
+      { result: { migrated: true, counts: {}, sourceName: "Origem", destinationName: "Destino" } },
+    ]);
+    retryPrisma.messagingConnection.findFirst.mockResolvedValueOnce({ id: "connection-a" });
+    const retryService = new MessagingConnectionsService(retryPrisma as never, {} as never);
+    const retryRemove = vi.spyOn(retryService, "remove").mockRejectedValue(new Error("provider unavailable"));
+
+    const retryResult = await retryService.applyMigration(
+      "connection-a",
+      "preview-token",
+      { ...current, permissions: ["connections.delete"] },
+      true,
+    );
+
+    expect(retryRemove).toHaveBeenCalledOnce();
+    expect(retryResult).toMatchObject({ migrated: true, sourceDeleted: false });
+    expect(retryResult.sourceDeletionError).toContain("provider unavailable");
+  });
 });
 
 function connection() {
@@ -1644,9 +1761,16 @@ function prismaMock() {
     },
     ticket: {
       count: vi.fn().mockResolvedValue(0),
+      findMany: vi.fn().mockResolvedValue([]),
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
+    ticketHistory: { createMany: vi.fn().mockResolvedValue({ count: 0 }) },
+    aiExecution: {
+      findMany: vi.fn().mockResolvedValue([]),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
     schedule: {
+      count: vi.fn().mockResolvedValue(0),
       findMany: vi.fn().mockResolvedValue([]),
       deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
     },

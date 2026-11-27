@@ -1,49 +1,7 @@
+import { EmojiLibrary } from "./emoji-library";
 import { useState } from "react";
 import { SmilePlus } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from "./ui/popover";
-
-const EMOJIS = [
-  "👍",
-  "👎",
-  "❤️",
-  "😂",
-  "😊",
-  "😍",
-  "🥰",
-  "😘",
-  "😎",
-  "🤔",
-  "😮",
-  "😢",
-  "😭",
-  "😡",
-  "🙏",
-  "👏",
-  "🙌",
-  "👋",
-  "🤝",
-  "💪",
-  "🎉",
-  "🎊",
-  "🔥",
-  "✨",
-  "💯",
-  "✅",
-  "❌",
-  "⭐",
-  "💙",
-  "💚",
-  "💛",
-  "🧡",
-  "💜",
-  "🤍",
-  "👀",
-  "🚀",
-  "🎂",
-  "☕",
-  "🌹",
-  "🤗",
-];
 
 export function MessageReactionPicker({
   onReact,
@@ -83,23 +41,10 @@ export function MessageReactionPicker({
       </PopoverTrigger>
       <PopoverContent
         side="top"
-        className="z-[300] w-64 max-w-[calc(100vw-1rem)] p-2"
+        className="z-[300] w-[352px] max-w-[calc(100vw-1rem)] p-2"
         aria-label="Escolher reação"
       >
-        <div className="grid grid-cols-8 gap-1">
-          {EMOJIS.map((emoji) => (
-            <button
-              key={emoji}
-              type="button"
-              disabled={busy}
-              aria-label={`Reagir com ${emoji}`}
-              onClick={() => void select(emoji)}
-              className="flex h-7 items-center justify-center rounded text-lg hover:bg-surface-2 disabled:opacity-50"
-            >
-              {emoji}
-            </button>
-          ))}
-        </div>
+        <EmojiLibrary disabled={busy} onSelect={emoji=>void select(emoji)}/>
         <button
           type="button"
           disabled={busy}

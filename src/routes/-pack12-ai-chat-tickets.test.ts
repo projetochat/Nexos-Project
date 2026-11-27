@@ -1,16 +1,17 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 const aiPage = readFileSync(new URL("./agente-ia.tsx", import.meta.url), "utf8");
 const inboxDetail = readFileSync(new URL("./inbox.$conversationId.tsx", import.meta.url), "utf8");
 const ticketsPage = readFileSync(new URL("./chamados.tsx", import.meta.url), "utf8");
+const requiredFields = readFileSync(new URL("../lib/ticket-required-fields.ts", import.meta.url), "utf8");
 const apiClient = readFileSync(new URL("../lib/trixus-api.ts", import.meta.url), "utf8");
 
 describe("PACK 12 — integração de IA com Chat e Chamados", () => {
   it("mantém a página global responsiva de conexões e agentes", () => {
     expect(aiPage).toContain("Gerencie suas conexões com provedores de IA");
-    expect(aiPage).toContain("grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4");
-    expect(aiPage).toContain("grid gap-3 md:grid-cols-2 xl:grid-cols-3");
+    expect(aiPage).toContain("grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4");
+    expect(aiPage).toContain("grid gap-3 md:grid-cols-2 lg:grid-cols-4");
     expect(aiPage).toContain('className="max-w-[1040px]"');
     expect(aiPage).toContain("Apresentar todos agentes");
     expect(aiPage).toContain("Modo atendente");
@@ -52,8 +53,9 @@ describe("PACK 12 — integração de IA com Chat e Chamados", () => {
     expect(ticketsPage).toContain(
       'setOriginBranchId(conversation.contact?.customerBranchId ?? "")',
     );
-    expect(ticketsPage).toContain('pendingFields.push("Departamento do cliente")');
-    expect(ticketsPage).toContain('pendingFields.push("Filial de origem")');
+    expect(ticketsPage).toContain("ticketRequiredFields({");
+    expect(requiredFields).toContain('label: "Departamento do cliente"');
+    expect(requiredFields).toContain('label: "Filial de origem"');
   });
 
   it("oferece resumo completo ou por IA dentro do descritivo", () => {
@@ -123,7 +125,8 @@ describe("PACK 12 — integração de IA com Chat e Chamados", () => {
   it("mantém o título manual vazio e o substitui quando a IA gera o resumo", () => {
     expect(ticketsPage).not.toContain("Chamado aberto pelo Chat -");
     expect(ticketsPage).toContain("setTitle(draft.title)");
-    expect(ticketsPage).toContain('pendingFields.push("Título")');
+    expect(requiredFields).toContain('if (!input.title.trim())');
+    expect(requiredFields).toContain('label: "Título"');
   });
 
   it("permite selecionar até vinte anexos por chamado", () => {

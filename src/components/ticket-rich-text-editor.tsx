@@ -50,6 +50,7 @@ export function RichTextEditor({
   const selectionRef = React.useRef<Range | null>(null);
   const selectedImageRef = React.useRef<HTMLImageElement | null>(null);
   const [fullscreen, setFullscreen] = React.useState(false);
+  const toolbarId = React.useId();
   const [imageSelected, setImageSelected] = React.useState(false);
   const [fontName, setFontName] = React.useState("Arial");
   const [fontSize, setFontSize] = React.useState("3");
@@ -168,7 +169,7 @@ export function RichTextEditor({
       className={`overflow-hidden rounded-lg border bg-surface-1 focus-within:border-primary ${invalid ? "border-destructive focus-within:border-destructive" : "border-border"}`}
     >
       <div className="flex items-start justify-between gap-2 border-b border-border bg-card px-2 py-1.5">
-        <div className="flex max-w-full flex-wrap items-center gap-0.5 rounded-xl bg-surface-2 px-2 py-1 shadow-sm">
+        <div id={toolbarId} data-rich-editor-toolbar role="toolbar" aria-label="Formatação do texto" className="flex max-w-full flex-wrap items-center gap-0.5 rounded-xl bg-surface-2 px-2 py-1 shadow-sm">
           {tool("Desfazer", "undo", <Undo2 className="h-4 w-4" />)}
           {tool("Refazer", "redo", <Redo2 className="h-4 w-4" />)}
           <EditorDivider />

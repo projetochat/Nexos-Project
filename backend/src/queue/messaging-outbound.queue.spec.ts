@@ -13,6 +13,25 @@ describe("MessagingOutboundQueue", () => {
     vi.restoreAllMocks();
   });
 
+  it.each([false, true])(
+    "drains before releasing its own Redis client, including close failure=%s",
+    async (fail) => {
+      const order: string[] = [];
+      const close = vi.fn(async () => {
+        order.push("drain");
+        if (fail) throw Error("close failed");
+      });
+      const disconnect = vi.fn(() => order.push("disconnect"));
+      const queue = new MessagingOutboundQueue({ enabled: () => true } as never);
+      Object.assign(queue, { queue: { close }, connection: { disconnect } });
+      if (fail) await expect(queue.onModuleDestroy()).rejects.toThrow("close failed");
+      else await queue.onModuleDestroy();
+      expect(order).toEqual(["drain", "disconnect"]);
+      expect(close).toHaveBeenCalledWith();
+      expect(() => queue.getQueue()).toThrow("closing");
+    },
+  );
+
   it("uses a deterministic job id and explicit retry policy", () => {
     expect(MESSAGING_OUTBOUND_QUEUE).toBe("messaging-outbound");
     expect(MESSAGING_OUTBOUND_JOB).toBe("send-message");

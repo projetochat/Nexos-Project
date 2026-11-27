@@ -4,6 +4,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+vi.mock("@tanstack/react-router", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-router")>()),
+  useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
+    select({ location: { pathname: "/inbox" } }),
+}));
+
 const resumeRealtime = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/realtime/client", () => ({
   resumeRealtimeAfterOnboarding: resumeRealtime,
@@ -26,6 +32,7 @@ vi.mock("@/lib/session", () => ({
     selector({ user: { role: "admin", empresaId: "synthetic-tenant", id: "synthetic-user" } }),
   signOut: vi.fn(),
 }));
+import { TrixusApiError } from "@/lib/trixus-api";
 import { TenantOnboardingBoundary } from "./tenant-onboarding-boundary";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -108,7 +115,8 @@ async function renderAndOpenQr() {
     next.click();
     await vi.advanceTimersByTimeAsync(0);
   });
-  expect(document.querySelector('img[src="' + image + '"]')).not.toBeNull();
+  expect(document.querySelectorAll('img[src="' + image + '"]')).toHaveLength(1);
+  expect(host.textContent).toContain("O QR Code será gerado automaticamente.");
   return next;
 }
 it("keeps the wizard visible after QR expiry and allows generating another QR", async () => {
@@ -197,4 +205,15 @@ it("resumes onboarding-blocked realtime only after server-confirmed completion",
     await vi.advanceTimersByTimeAsync(0);
   });
   expect(resumeRealtime).toHaveBeenCalledTimes(1);
+});
+
+it("reports the actual polling rejection and clears it after recovery", async () => {
+  api.qrStatus.mockRejectedValue(new TrixusApiError("Permissão insuficiente.", 403, "FORBIDDEN"));
+  await renderAndOpenQr();
+  await React.act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+  expect(host.textContent).toContain("Permissão insuficiente.");
+  expect(host.textContent).not.toContain("Confira sua internet");
+  api.qrStatus.mockResolvedValue({ connectionId: connection.id, status: "connecting", qrCodeBase64: image });
+  await React.act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+  expect(host.textContent).not.toContain("Permissão insuficiente.");
 });

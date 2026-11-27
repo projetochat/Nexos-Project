@@ -1,3 +1,7 @@
+import { directoryRegistrationConversions } from "../directory/registration-conversion.participant";
+import { identityRegistrationConversions } from "../auth/provisioning/registration-conversion.participant";
+import { tasksRegistrationConversions } from "../tasks/registration-conversion.participant";
+import { ticketsRegistrationConversions } from "../tickets/registration-conversion.participant";
 import { BadRequestException } from "@nestjs/common";
 import { Prisma } from "../generated/prisma";
 
@@ -63,27 +67,16 @@ const countSqlByKey: Record<RegistrationCaseKey, (tenantId: string) => Prisma.Sq
     Prisma.sql`SELECT COUNT(*)::int AS count FROM "tickets" WHERE "tenantId" = ${tenantId}`,
 };
 
-const conversionSqlByKey: Partial<Record<RegistrationCaseKey, (tenantId: string) => Prisma.Sql>> = {
-  contacts: (tenantId) =>
-    Prisma.sql`UPDATE "contacts" SET name = UPPER(name), "updatedAt" = CURRENT_TIMESTAMP WHERE "tenantId" = ${tenantId} AND "archivedAt" IS NULL AND "normalizedPhone" NOT LIKE 'group:%'`,
-  contactCompanies: (tenantId) =>
-    Prisma.sql`UPDATE "customers" SET name = UPPER(name), "updatedAt" = CURRENT_TIMESTAMP WHERE "tenantId" = ${tenantId} AND "archivedAt" IS NULL`,
-  contactDepartments: (tenantId) =>
-    Prisma.sql`UPDATE "customer_departments" SET name = UPPER(name), "updatedAt" = CURRENT_TIMESTAMP WHERE "tenantId" = ${tenantId} AND "archivedAt" IS NULL`,
-  contactProfiles: (tenantId) =>
-    Prisma.sql`UPDATE "contact_profiles" SET name = UPPER(name), "updatedAt" = CURRENT_TIMESTAMP WHERE "tenantId" = ${tenantId} AND "archivedAt" IS NULL`,
-  attendants: (tenantId) =>
-    Prisma.sql`UPDATE "tenant_memberships" tm SET presentation_name = UPPER(COALESCE(tm.presentation_name, u.name)), "updatedAt" = CURRENT_TIMESTAMP FROM users u, roles r WHERE tm."userId" = u.id AND tm."roleId" = r.id AND r."tenantId" = tm."tenantId" AND tm."tenantId" = ${tenantId} AND r.key <> 'customer_portal'`,
-  accessProfiles: (tenantId) =>
-    Prisma.sql`UPDATE roles SET name = UPPER(name), "updatedAt" = CURRENT_TIMESTAMP WHERE "tenantId" = ${tenantId} AND key <> 'customer_portal'`,
-  departments: (tenantId) =>
-    Prisma.sql`UPDATE departments SET name = UPPER(name), "updatedAt" = CURRENT_TIMESTAMP WHERE "tenantId" = ${tenantId} AND active = TRUE`,
-  tags: (tenantId) =>
-    Prisma.sql`UPDATE tags SET name = UPPER(name), "updatedAt" = CURRENT_TIMESTAMP WHERE "tenantId" = ${tenantId} AND "archivedAt" IS NULL`,
-  automations: (tenantId) =>
-    Prisma.sql`UPDATE automation_rules SET name = UPPER(name), "updatedAt" = CURRENT_TIMESTAMP WHERE "tenantId" = ${tenantId} AND "archivedAt" IS NULL`,
-  ticketTitles: (tenantId) =>
-    Prisma.sql`UPDATE tickets SET title = UPPER(title), "updatedAt" = CURRENT_TIMESTAMP WHERE "tenantId" = ${tenantId}`,
+const conversionByKey: Partial<
+  Record<
+    RegistrationCaseKey,
+    (tx: Pick<RawClient, "$executeRaw" | "$queryRaw">, tenantId: string) => Promise<number>
+  >
+> = {
+  ...directoryRegistrationConversions,
+  ...identityRegistrationConversions,
+  ...tasksRegistrationConversions,
+  ...ticketsRegistrationConversions,
 };
 
 export async function registrationCaseEnabled(
@@ -140,6 +133,12 @@ export async function updateRegistrationCase(
   input: { key: RegistrationCaseKey; enabled: boolean; confirmExistingConversion?: boolean },
 ) {
   return prisma.$transaction(async (tx) => {
+    // D-022: same advisory key as ROOT_TENANT_REGISTRY_KEY. Lock before the tenant row,
+    // including its audit foreign-key readers, to preserve enrollment/uppercase lock order.
+    if (input.key === "contactCompanies")
+      await tx.$executeRaw(
+        Prisma.sql`SELECT pg_advisory_xact_lock_shared(hashtext('root_tenant_registry'))`,
+      );
     await tx.$queryRaw(Prisma.sql`SELECT id FROM tenants WHERE id = ${tenantId} FOR UPDATE`);
     await tx.$executeRaw(
       Prisma.sql`INSERT INTO "tenant_registration_case_settings" ("tenantId") VALUES (${tenantId}) ON CONFLICT ("tenantId") DO NOTHING`,
@@ -176,8 +175,8 @@ export async function updateRegistrationCase(
           );
         }
       }
-      const conversion = conversionSqlByKey[input.key];
-      if (conversion) await tx.$executeRaw(conversion(tenantId));
+      const conversion = conversionByKey[input.key];
+      if (conversion) await conversion(tx, tenantId);
     }
     const column = Prisma.raw(`"${columnByKey[input.key]}"`);
     await tx.$executeRaw(

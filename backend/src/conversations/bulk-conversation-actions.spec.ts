@@ -1,3 +1,4 @@
+import { unexpectedDependency } from "../../test-support/unexpected-dependency";
 import { describe, expect, it, vi } from "vitest";
 import { ConversationsController } from "./conversations.controller";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -10,7 +11,15 @@ const user = {
 } as AuthenticatedUser;
 
 function controller() {
-  return new ConversationsController({} as never, {} as never, {} as never, {} as never);
+  return new ConversationsController(
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+      "ConversationsController.argument5",
+    ),
+  );
 }
 
 describe("bulk conversation actions", () => {
@@ -22,6 +31,9 @@ describe("bulk conversation actions", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
     const assign = vi.spyOn(subject, "assign").mockResolvedValue({} as never);
     const customerId = "00000000-0000-4000-8000-000000000001";
@@ -61,7 +73,19 @@ describe("bulk conversation actions", () => {
   });
 
   it("starts each selected conversation through the existing assignment validation", async () => {
-    const subject = controller();
+    const findMany = vi.fn().mockResolvedValue([
+      { id: "conversation-a" },
+      { id: "conversation-b" },
+    ]);
+    const subject = new ConversationsController(
+      { conversation: { findMany } } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
+    );
     const assign = vi.spyOn(subject, "assign").mockResolvedValue({} as never);
 
     await expect(
@@ -80,6 +104,15 @@ describe("bulk conversation actions", () => {
       user,
       "bulk",
     );
+    expect(findMany).toHaveBeenCalledWith({
+      where: expect.any(Object),
+      select: { id: true },
+      orderBy: { id: "asc" },
+    });
+    const where = JSON.stringify(findMany.mock.calls[0][0].where);
+    expect(where).toContain('"tenantId":"tenant-a"');
+    expect(where).toContain('"protocol":{"not":null}');
+    expect(where).toContain('"status":"ABERTA"');
   });
 
   it("returns per-conversation failures without retrying successful items", async () => {
@@ -92,6 +125,9 @@ describe("bulk conversation actions", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
     vi.spyOn(subject, "assign")
       .mockResolvedValueOnce({} as never)

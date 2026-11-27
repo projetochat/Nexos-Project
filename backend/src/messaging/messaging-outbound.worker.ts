@@ -10,6 +10,11 @@ import { DelayedError, Job, MetricsTime, UnrecoverableError, Worker } from "bull
 import { OutboxEventStatus } from "../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
 import {
+  correlationMetadata,
+  processingLogMetadata,
+  withCorrelation,
+} from "../common/technical-telemetry";
+import {
   MESSAGING_OUTBOUND_QUEUE,
   MessagingOutboundJob,
   OUTBOX_MESSAGING_OUTBOUND_REQUESTED,
@@ -23,6 +28,7 @@ export class MessagingOutboundWorker implements OnApplicationBootstrap, OnModule
   private readonly logger = new Logger(MessagingOutboundWorker.name);
   private readonly locks = new Map<string, Promise<unknown>>();
   private worker: Worker<MessagingOutboundJob> | null = null;
+  private connection: ReturnType<RedisConnectionFactory["createConnection"]> | null = null;
 
   constructor(
     @Inject(ConfigService)
@@ -39,24 +45,41 @@ export class MessagingOutboundWorker implements OnApplicationBootstrap, OnModule
     if (!this.redis.enabled()) return;
     if (this.config.get<string>("TRIXUS_QUEUE_WORKER_ENABLED") === "false") return;
 
-    this.worker = new Worker<MessagingOutboundJob>(
-      MESSAGING_OUTBOUND_QUEUE,
-      (job) => this.process(job),
-      {
-        connection: this.redis.createConnection("trixus-outbound-worker", { blocking: true }),
-        concurrency: this.concurrency(),
-        metrics: { maxDataPoints: MetricsTime.ONE_WEEK * 2 },
-      },
-    );
+    const connection = this.redis.createConnection("trixus-outbound-worker", { blocking: true });
+    try {
+      this.worker = new Worker<MessagingOutboundJob>(
+        MESSAGING_OUTBOUND_QUEUE,
+        (job) => this.process(job),
+        {
+          connection,
+          concurrency: this.concurrency(),
+          metrics: { maxDataPoints: MetricsTime.ONE_WEEK * 2 },
+        },
+      );
 
+      this.connection = connection;
+    } catch (error) {
+      connection.disconnect();
+      throw error;
+    }
     this.registerWorkerListeners(this.worker);
   }
 
   async onModuleDestroy() {
-    await this.worker?.close();
+    try {
+      await this.worker?.close();
+    } finally {
+      this.worker = null;
+      // Drain first; never force-close an active job or another consumer's client.
+      this.connection?.disconnect();
+      this.connection = null;
+    }
   }
 
   private async process(job: Job<MessagingOutboundJob>) {
+    return withCorrelation(job.data.correlationId, () => this.processWithCorrelation(job));
+  }
+  private async processWithCorrelation(job: Job<MessagingOutboundJob>) {
     const message = await this.prisma.message.findFirst({
       where: { id: job.data.messageId, tenantId: job.data.tenantId },
       select: { conversationId: true },
@@ -93,6 +116,7 @@ export class MessagingOutboundWorker implements OnApplicationBootstrap, OnModule
           await this.markOutboxFinalFailure(job, error).catch((handlerError) => {
             this.safeLog("error", {
               event: "messaging.outbound.worker_final_failure_mark_failed",
+              ...correlationMetadata(job.data.correlationId),
               jobId: job.id,
               tenantId: job.data.tenantId,
               messageId: job.data.messageId,
@@ -127,6 +151,7 @@ export class MessagingOutboundWorker implements OnApplicationBootstrap, OnModule
     worker.on("active", (job) => {
       this.safeLog("log", {
         event: "messaging.outbound.worker_active",
+        ...correlationMetadata(job.data.correlationId),
         jobId: job.id,
         tenantId: job.data.tenantId,
         messageId: job.data.messageId,
@@ -136,6 +161,7 @@ export class MessagingOutboundWorker implements OnApplicationBootstrap, OnModule
     worker.on("completed", (job, result) => {
       this.safeLog("log", {
         event: "messaging.outbound.worker_completed",
+        ...correlationMetadata(job.data.correlationId),
         jobId: job.id,
         tenantId: job.data.tenantId,
         messageId: job.data.messageId,
@@ -147,6 +173,7 @@ export class MessagingOutboundWorker implements OnApplicationBootstrap, OnModule
       void this.handleFailedJob(job ?? null, error).catch((handlerError) => {
         this.safeLog("error", {
           event: "messaging.outbound.worker_failed_listener_error",
+          ...correlationMetadata(job?.data.correlationId),
           jobId: job?.id,
           tenantId: job?.data.tenantId,
           messageId: job?.data.messageId,
@@ -171,6 +198,7 @@ export class MessagingOutboundWorker implements OnApplicationBootstrap, OnModule
     worker.on("progress", (job, progress) => {
       this.safeLog("log", {
         event: "messaging.outbound.worker_progress",
+        ...correlationMetadata(job.data.correlationId),
         jobId: job.id,
         tenantId: job.data.tenantId,
         messageId: job.data.messageId,
@@ -194,6 +222,7 @@ export class MessagingOutboundWorker implements OnApplicationBootstrap, OnModule
       event: retryScheduled
         ? "messaging.outbound.retry_scheduled"
         : "messaging.outbound.worker_failed",
+      ...correlationMetadata(job?.data.correlationId),
       jobId: job?.id,
       tenantId: job?.data.tenantId,
       messageId: job?.data.messageId,
@@ -221,7 +250,7 @@ export class MessagingOutboundWorker implements OnApplicationBootstrap, OnModule
 
   private safeLog(level: "log" | "warn" | "error", payload: Record<string, unknown>) {
     try {
-      this.logger[level](payload);
+      this.logger[level](processingLogMetadata(payload));
     } catch {
       // Worker listeners must never propagate logging failures to the process.
     }

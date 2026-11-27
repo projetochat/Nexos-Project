@@ -13,6 +13,8 @@ export { NATIVE_CONTACT_FIELD_NAMES, NATIVE_MESSAGE_VARIABLE_KEYS };
 export type MessageVariableField = {
   label: string;
   variableKey?: string | null;
+  qualifiedVariableKey?: string | null;
+  table?: "CONTACTS" | "CUSTOMERS";
   type?: string | null;
   mask?: string | null;
   value?: string | boolean | number | null;
@@ -25,8 +27,11 @@ export type MessageVariableContext = {
   instance?: string | null;
   customer?: string | null;
   department?: string | null;
+  profile?: string | null;
   customFields?: Record<string, string | boolean | number | null | undefined>;
   customFieldValues?: MessageVariableField[];
+  customerCustomFields?: Record<string, string | boolean | number | null | undefined>;
+  customerCustomFieldValues?: MessageVariableField[];
   now?: Date;
   timezone?: string | null;
 };
@@ -64,13 +69,27 @@ function normalizedVariableWords(label: string) {
     .filter(Boolean);
 }
 
+/** Dots mark the source namespace and are never interchangeable with underscores. */
+export function normalizeMessageVariableKey(value: string) {
+  return value.split(".").map(part=>normalizedVariableWords(part).join("_")).join(".");
+}
+
+export function qualifiedCustomFieldVariableKey(table: "CONTACTS" | "CUSTOMERS", variableKey: string) {
+  const namespace=table === "CUSTOMERS" ? "cliente" : "contato";
+  const base=domainFieldKey(variableKey, namespace);
+  return base ? `${namespace}.${base}` : "";
+}
+
+function domainFieldKey(variableKey: string, namespace: "contato" | "cliente") {
+  const key=normalizeMessageVariableKey(variableKey);
+  if (!key.includes(".")) return key;
+  const parts=key.split(".");
+  return parts.length===2 && parts[0]===namespace ? parts[1] : "";
+}
+
 /** Preview resolver. The backend repeats resolution at enqueue time as the source of truth. */
 export function resolveMessageVariables(text: string, context: MessageVariableContext = {}) {
-  const requestedKeys = new Set(
-    Array.from(text.matchAll(/{{\s*([^{}]+?)\s*}}/g), (match) =>
-      normalizedVariableWords(match[1] ?? "").join("_"),
-    ).filter(Boolean),
-  );
+  const requestedKeys = new Set(Array.from(text.matchAll(/{{\s*([^{}]+?)\s*}}/g), match=>normalizeMessageVariableKey(match[1] ?? "")).filter(Boolean));
   const values: Record<string, string> = {
     contato: context.contactName?.trim() ?? "",
     nome: context.contactName?.trim() ?? "",
@@ -81,56 +100,55 @@ export function resolveMessageVariables(text: string, context: MessageVariableCo
     cliente: context.customer?.trim() ?? "",
     empresa: context.customer?.trim() ?? "",
     departamento: context.department?.trim() ?? "",
+    "contato.nome": context.contactName?.trim() ?? "",
+    "contato.telefone": formatPhoneVariable(context.phone ?? ""),
+    "contato.whatsapp": formatPhoneVariable(context.phone ?? ""),
+    "contato.email": context.email?.trim() ?? "",
+    "cliente.nome": context.customer?.trim() ?? "",
+    "contato.cliente": context.customer?.trim() ?? "",
+    "contato.departamento": context.department?.trim() ?? "",
+    "contato.perfil": context.profile?.trim() ?? "",
   };
-  Object.entries(context.customFields ?? {}).forEach(([technicalKey, value]) => {
-    const key = normalizedVariableWords(technicalKey).join("_");
-    if (key && requestedKeys.has(key) && !NATIVE_MESSAGE_VARIABLE_KEY_SET.has(key)) {
-      values[key] = renderUntyped(value);
-    }
-  });
-  const fields = (context.customFieldValues ?? []).map((field) => {
-    const officialKey = normalizedVariableWords(field.variableKey ?? "").join("_");
-    const labelWords = normalizedVariableWords(field.label);
-    const meaningful = labelWords.filter((word) => !VARIABLE_NAME_STOP_WORDS.has(word));
-    return {
-      field,
-      officialKey,
-      aliases: Array.from(new Set([meaningful.join("_"), labelWords.join("_")])).filter(Boolean),
-    };
-  });
-  const officialKeys = new Set(
-    fields
-      .map(({ officialKey }) => officialKey)
-      .filter((key) => key && !NATIVE_MESSAGE_VARIABLE_KEY_SET.has(key)),
-  );
-  const aliasUseCount = new Map<string, number>();
-  for (const { aliases } of fields) {
-    for (const alias of aliases) {
-      if (NATIVE_MESSAGE_VARIABLE_KEY_SET.has(alias) || officialKeys.has(alias)) continue;
-      aliasUseCount.set(alias, (aliasUseCount.get(alias) ?? 0) + 1);
-    }
-  }
-  for (const { field, officialKey, aliases } of fields) {
-    const safeAliases = aliases.filter((alias) => aliasUseCount.get(alias) === 1);
-    if (![officialKey, ...safeAliases].some((key) => requestedKeys.has(key))) continue;
-    const rendered = renderField(field, context.timezone);
-    addField(values, officialKey, rendered);
-    for (const alias of safeAliases) addField(values, alias, rendered);
-  }
+  addDomainFields("contato", context.customFields, context.customFieldValues?.filter(field=>field.table!=="CUSTOMERS"), true);
+  addDomainFields("cliente", context.customerCustomFields, context.customerCustomFieldValues?.filter(field=>field.table!=="CONTACTS"), false);
   return text.replace(/{{\s*([^{}]+?)\s*}}/g, (token, rawKey: string) => {
-    const key = normalizedVariableWords(rawKey).join("_");
+    const key = normalizeMessageVariableKey(rawKey);
     if (key === "saudacao" || key === "cumprimento") {
       if (!context.now) throw new Error("O instante de envio deve ser informado.");
       return greetingFor(context.now, context.timezone);
     }
-    return key in values ? values[key] : token;
+    return Object.hasOwn(values,key) ? values[key] : token;
   });
-}
 
-function addField(values: Record<string, string>, variableKey: string | null, rendered: string) {
-  const key = normalizedVariableWords(variableKey ?? "").join("_");
-  if (key && !NATIVE_MESSAGE_VARIABLE_KEY_SET.has(key) && !(key in values)) {
-    values[key] = rendered;
+  function addDomainFields(namespace: "contato" | "cliente", untyped: MessageVariableContext["customFields"], sourceFields: MessageVariableField[] | undefined, legacy: boolean) {
+    const keysFor=(base:string)=>legacy ? [base,`${namespace}.${base}`] : [`${namespace}.${base}`];
+    const add=(base:string,rendered:string)=>{
+      if (!base || NATIVE_MESSAGE_VARIABLE_KEY_SET.has(base)) return;
+      for (const key of keysFor(base)) if (!Object.hasOwn(values,key)) values[key]=rendered;
+    };
+    for (const [technicalKey,value] of Object.entries(untyped??{})) {
+      const base=domainFieldKey(technicalKey,namespace);
+      if (base && keysFor(base).some(key=>requestedKeys.has(key))) add(base,renderUntyped(value));
+    }
+    const fields=(sourceFields??[]).filter(field=>!field.variableKey?.includes(".") || Boolean(domainFieldKey(field.variableKey,namespace))).map(field=>{
+      const officialKey=domainFieldKey(field.variableKey??"",namespace);
+      const labelWords=normalizedVariableWords(field.label);
+      const meaningful=labelWords.filter(word=>!VARIABLE_NAME_STOP_WORDS.has(word));
+      return {field,officialKey,aliases:Array.from(new Set([meaningful.join("_"),labelWords.join("_")])).filter(Boolean)};
+    });
+    const officialKeys=new Set(fields.map(field=>field.officialKey).filter(key=>key&&!NATIVE_MESSAGE_VARIABLE_KEY_SET.has(key)));
+    const aliasUseCount=new Map<string,number>();
+    for (const {aliases} of fields) for (const alias of aliases) {
+      if (NATIVE_MESSAGE_VARIABLE_KEY_SET.has(alias)||officialKeys.has(alias))continue;
+      aliasUseCount.set(alias,(aliasUseCount.get(alias)??0)+1);
+    }
+    for (const {field,officialKey,aliases} of fields) {
+      const safeAliases=aliases.filter(alias=>aliasUseCount.get(alias)===1);
+      if (![officialKey,...safeAliases].filter(Boolean).flatMap(keysFor).some(key=>requestedKeys.has(key)))continue;
+      const rendered=renderField(field,context.timezone);
+      add(officialKey,rendered);
+      for (const alias of safeAliases)add(alias,rendered);
+    }
   }
 }
 

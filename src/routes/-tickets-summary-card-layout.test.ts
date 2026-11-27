@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 const source = readFileSync(new URL("./chamados.tsx", import.meta.url), "utf8");
@@ -12,7 +12,7 @@ describe("Cards de indicadores de Chamados", () => {
     expect(source).toContain(
       'className="font-mono text-3xl font-semibold tabular-nums text-foreground"',
     );
-    expect(source).toContain('className="mt-auto flex items-center justify-between gap-3 pt-2"');
+    expect(source).toContain('className="mt-3 flex items-center justify-between gap-3"');
     expect(source).toContain("h-8 w-8 shrink-0 place-items-center");
     expect(source).toContain("[&>svg]:h-4 [&>svg]:w-4");
   });

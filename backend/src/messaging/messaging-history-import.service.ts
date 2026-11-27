@@ -20,22 +20,15 @@ import { EvolutionWebhookTranslator } from "./evolution/evolution-webhook.transl
 import { isGroupRemoteIdentity } from "./messaging-identity";
 import { MessagingInboundService } from "./messaging-inbound.service";
 
-import { DEFERRED_MESSAGING_EVENT } from "./messaging-service-pause.service";
+import { DEFERRED_MESSAGING_EVENT } from "./messaging-retention.contract";
+import {
+  MessagingHistoryImportProducer,
+  type ImportConnection,
+} from "./messaging-history-import.producer";
 import { MessagingServicePausedError } from "./service-availability";
 
 class HistoryImportDeferredError extends Error {}
 
-type ImportConnection = {
-  serviceEnabled?: boolean;
-  id: string;
-  tenantId: string;
-  externalReference: string | null;
-  status: MessagingConnectionStatus;
-  importHistoryEnabled: boolean;
-  importHistoryStartDate: Date | null;
-  importGroupsEnabled: boolean;
-  importGroupsStartDate: Date | null;
-};
 type ImportedConversation = {
   conversationId: string;
   createdByImport: boolean;
@@ -43,7 +36,10 @@ type ImportedConversation = {
 };
 
 @Injectable()
-export class MessagingHistoryImportService implements OnModuleInit, OnModuleDestroy {
+export class MessagingHistoryImportService
+  extends MessagingHistoryImportProducer
+  implements OnModuleInit, OnModuleDestroy
+{
   private readonly logger = new Logger(MessagingHistoryImportService.name);
   private readonly queued = new Set<string>();
   private readonly scheduled = new Map<string, ReturnType<typeof setTimeout>>();
@@ -53,12 +49,14 @@ export class MessagingHistoryImportService implements OnModuleInit, OnModuleDest
   private stopping = false;
 
   constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(PrismaService) prisma: PrismaService,
     @Inject(EvolutionClient) private readonly evolution: EvolutionClient,
     @Inject(EvolutionWebhookTranslator) private readonly translator: EvolutionWebhookTranslator,
     @Inject(MessagingInboundService) private readonly inbound: MessagingInboundService,
     @Optional() @Inject(RealtimePublisher) private readonly realtime?: RealtimePublisher,
-  ) {}
+  ) {
+    super(prisma);
+  }
 
   async onModuleInit() {
     if (!this.workerEnabled()) {
@@ -125,81 +123,6 @@ export class MessagingHistoryImportService implements OnModuleInit, OnModuleDest
     this.timer.unref();
   }
 
-  async enqueueForConnection(connection: ImportConnection) {
-    if (connection.status !== MessagingConnectionStatus.CONNECTED || !connection.externalReference)
-      return;
-    await Promise.all([
-      this.requestImport(connection, MessagingHistoryImportKind.DIRECT, {
-        enabled: connection.importHistoryEnabled,
-        startDate: connection.importHistoryStartDate,
-      }),
-      this.requestImport(connection, MessagingHistoryImportKind.GROUP, {
-        enabled: connection.importGroupsEnabled,
-        startDate: connection.importGroupsStartDate,
-      }),
-    ]);
-  }
-
-  async retry(connectionId: string, kind?: MessagingHistoryImportKind) {
-    const jobs = await this.prisma.messagingHistoryImport.findMany({
-      where: { connectionId, ...(kind ? { kind } : {}) },
-    });
-    for (const job of jobs) {
-      await this.prisma.messagingHistoryImport.update({
-        where: { id: job.id },
-        data: {
-          status: MessagingHistoryImportStatus.PENDING,
-          error: null,
-          chatsProcessed: 0,
-          messagesImported: 0,
-          messagesSkipped: 0,
-          startedAt: null,
-          finishedAt: null,
-        },
-      });
-      this.enqueue(job.id);
-    }
-  }
-
-  private async requestImport(
-    connection: ImportConnection,
-    kind: MessagingHistoryImportKind,
-    input: { enabled: boolean; startDate: Date | null },
-  ) {
-    if (!input.enabled || !input.startDate) return;
-    const existing = await this.prisma.messagingHistoryImport.findUnique({
-      where: { connectionId_kind: { connectionId: connection.id, kind } },
-    });
-    const shouldRestart =
-      !existing ||
-      existing.startDate.getTime() !== input.startDate.getTime() ||
-      existing.status === MessagingHistoryImportStatus.FAILED ||
-      existing.status === MessagingHistoryImportStatus.PARTIAL_FAILED;
-    const job = await this.prisma.messagingHistoryImport.upsert({
-      where: { connectionId_kind: { connectionId: connection.id, kind } },
-      create: {
-        tenantId: connection.tenantId,
-        connectionId: connection.id,
-        kind,
-        startDate: input.startDate,
-        status: MessagingHistoryImportStatus.PENDING,
-      },
-      update: shouldRestart
-        ? {
-            startDate: input.startDate,
-            status: MessagingHistoryImportStatus.PENDING,
-            chatsProcessed: 0,
-            messagesImported: 0,
-            messagesSkipped: 0,
-            error: null,
-            startedAt: null,
-            finishedAt: null,
-          }
-        : {},
-    });
-    if (job.status === MessagingHistoryImportStatus.PENDING) this.enqueue(job.id);
-  }
-
   async onModuleDestroy() {
     this.stopping = true;
     clearInterval(this.timer);
@@ -236,7 +159,7 @@ export class MessagingHistoryImportService implements OnModuleInit, OnModuleDest
     for (const job of jobs) this.enqueue(job.id);
   }
 
-  private enqueue(jobId: string) {
+  protected override enqueue(jobId: string) {
     if (!this.workerEnabled() || this.stopping || this.queued.has(jobId)) return;
     this.queued.add(jobId);
     const timeout = setTimeout(() => {
@@ -481,7 +404,7 @@ export class MessagingHistoryImportService implements OnModuleInit, OnModuleDest
     }
   }
 
-  private workerEnabled() {
+  protected workerEnabled() {
     return process.env.TRIXUS_HISTORY_IMPORT_WORKER_ENABLED !== "false";
   }
 

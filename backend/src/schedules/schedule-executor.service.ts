@@ -8,9 +8,10 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { MessageStatus, Prisma, ScheduleExecutionStatus } from "../generated/prisma";
 import {
-  MessagingOutboundService,
+  SCHEDULED_MESSAGE_PORT,
+  type ScheduledMessagePort,
   ScheduledMessagePermanentError,
-} from "../messaging/messaging-outbound.service";
+} from "../contracts/scheduled-message.v1";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimeService } from "../realtime/realtime.service";
 
@@ -28,11 +29,12 @@ type SchedulePayload = {
 export class ScheduleExecutorService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(ScheduleExecutorService.name);
   private timer: NodeJS.Timeout | null = null;
-  private running = false;
+  private running: Promise<void> | null = null;
+  private stopping = false;
 
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
-    @Inject(MessagingOutboundService) private readonly outbound: MessagingOutboundService,
+    @Inject(SCHEDULED_MESSAGE_PORT) private readonly outbound: ScheduledMessagePort,
     @Inject(RealtimeService) private readonly realtime: RealtimeService,
     @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
@@ -44,9 +46,11 @@ export class ScheduleExecutorService implements OnApplicationBootstrap, OnModule
     void this.tick();
   }
 
-  onModuleDestroy() {
+  async onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    this.stopping = true;
+    await this.running;
   }
 
   async runOnce(now = new Date()) {
@@ -214,15 +218,18 @@ export class ScheduleExecutorService implements OnApplicationBootstrap, OnModule
     return { scanned: schedules.length, completed, failed };
   }
 
-  private async tick() {
-    if (this.running) return;
-    this.running = true;
+  private tick() {
+    if (this.stopping || this.running) return this.running;
+    this.running = this.runTick().finally(() => {
+      this.running = null;
+    });
+    return this.running;
+  }
+  private async runTick() {
     try {
       await this.runOnce();
     } catch (error) {
       this.logger.warn({ event: "schedule.poller.failed", error: sanitizeError(error) });
-    } finally {
-      this.running = false;
     }
   }
 

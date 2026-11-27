@@ -39,7 +39,8 @@ describe("message status progression", () => {
       const prisma = {
         message: {
           findFirst: vi.fn().mockResolvedValue(message),
-          update: vi.fn().mockResolvedValue({
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findUniqueOrThrow: vi.fn().mockResolvedValue({
             ...message,
             status,
             updatedAt: new Date("2026-10-05T12:01:00.000Z"),

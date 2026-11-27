@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 const contacts = readFileSync(new URL("./contatos.tsx", import.meta.url), "utf8");
@@ -14,11 +14,13 @@ describe("inactive contact operational UI", () => {
     expect(orchestrator).toContain("request?.contact.active !== false");
     expect(orchestrator).toContain("Reative o contato antes de iniciar uma conversa.");
     expect(contacts).toContain("Contato inativo — reative para abrir uma conversa");
-    expect(contacts).toContain("disabled={contact.active === false}");
-    expect(contacts).toContain("Desativar contato");
-    expect(contacts).toContain("Reativar contato");
-    expect(contacts).toContain("Salvar alterações");
-    expect(contacts).toContain("Cadastrar contato");
+    expect(contacts).toContain("disabled={contact.active===false}");
+    expect(contacts).toContain("onCheckedChange={setActive}");
+    expect(contacts).toContain("active,");
+    expect(contacts).toContain("const saveLabel = registrationSaveLabel(Boolean(initial))");
+    const labels = readFileSync(new URL("../lib/registration-button.ts", import.meta.url), "utf8");
+    expect(labels).toContain("Salvar alterações");
+    expect(labels).toContain("Salvar");
   });
 
   it("removes inactive contacts from the campaign selector", () => {

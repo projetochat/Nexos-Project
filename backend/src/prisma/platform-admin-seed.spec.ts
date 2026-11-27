@@ -84,11 +84,11 @@ describe("platform admin seed policy", () => {
   it("requires a password only when the account must be created", async () => {
     const client = {
       user: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn() },
-    } as never;
+    };
 
-    await expect(ensurePlatformAdmin(client, { email: "platform@trixus.app" })).rejects.toThrow(
-      "TRIXUS_PLATFORM_ADMIN_PASSWORD_REQUIRED_FOR_CREATION",
-    );
+    await expect(
+      ensurePlatformAdmin(client as never, { email: "platform@trixus.app" }),
+    ).rejects.toThrow("TRIXUS_PLATFORM_ADMIN_PASSWORD_REQUIRED_FOR_CREATION");
   });
 
   it("preserves an administrator whose legacy email casing differs", async () => {
@@ -99,11 +99,11 @@ describe("platform admin seed policy", () => {
           .mockResolvedValue([{ email: "Platform@Trixus.App", platformRole: PlatformRole.ADMIN }]),
         create: vi.fn(),
       },
-    } as never;
+    };
 
-    await expect(ensurePlatformAdmin(client, { email: "platform@trixus.app" })).resolves.toBe(
-      "unchanged",
-    );
+    await expect(
+      ensurePlatformAdmin(client as never, { email: "platform@trixus.app" }),
+    ).resolves.toBe("unchanged");
     expect(client.user.create).not.toHaveBeenCalled();
   });
 
@@ -116,11 +116,11 @@ describe("platform admin seed policy", () => {
         ]),
         create: vi.fn(),
       },
-    } as never;
+    };
 
-    await expect(ensurePlatformAdmin(client, { email: "platform@trixus.app" })).rejects.toThrow(
-      "PLATFORM_ADMIN_EMAIL_AMBIGUOUS",
-    );
+    await expect(
+      ensurePlatformAdmin(client as never, { email: "platform@trixus.app" }),
+    ).rejects.toThrow("PLATFORM_ADMIN_EMAIL_AMBIGUOUS");
     expect(client.user.create).not.toHaveBeenCalled();
   });
 

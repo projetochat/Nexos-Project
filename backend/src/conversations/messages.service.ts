@@ -1,4 +1,4 @@
-import { assertConversationStartedForMedia } from "./conversation-media-access";
+import { ChatSystemMessageParticipant } from "./chat-system-message.participant";
 import { conversationVisibilityWhere } from "./conversation-visibility";
 import { withMessagingServiceEnabled } from "../messaging/service-availability";
 import {
@@ -34,7 +34,7 @@ import { outboundMessageOrigin } from "../messaging/message-origin";
 const messageInclude = {
   authorMembership: {
     include: {
-      user: { select: { id: true, email: true, name: true, avatarUrl: true } },
+      user: { select: { id: true, email: true, avatarUrl: true } },
     },
   },
   reactions: true,
@@ -46,7 +46,6 @@ const messageInclude = {
       authorMembership: {
         select: {
           presentationName: true,
-          user: { select: { name: true } },
         },
       },
       mediaStorageKey: true,
@@ -264,8 +263,7 @@ export class MessagesService {
   }
 
   async downloadMedia(conversationId: string, messageId: string, current: AuthenticatedUser) {
-    const conversation = await this.findVisibleConversation(this.prisma, conversationId, current);
-    assertConversationStartedForMedia(conversation.protocol);
+    await this.findVisibleConversation(this.prisma, conversationId, current);
     const message = await this.prisma.message.findFirst({
       where: { tenantId: current.tenantId, conversationId, id: messageId },
       select: {
@@ -394,25 +392,13 @@ export class MessagesService {
     createdAt = new Date(),
     options: { updateConversation?: boolean } = {},
   ) {
-    const clean = cleanSystemContent(content);
-    await tx.message.create({
-      data: {
-        tenantId: current.tenantId,
-        conversationId,
-        direction: MessageDirection.SYSTEM,
-        type: MessageType.SYSTEM,
-        authorMembershipId: current.membershipId,
-        content: clean,
-        createdAt,
-      },
-    });
-    if (options.updateConversation === false) return;
-    await this.updateConversationFromMessage(
+    return new ChatSystemMessageParticipant().createSystemMessage(
       tx,
       conversationId,
-      current.tenantId,
-      clean,
+      current,
+      content,
       createdAt,
+      options,
     );
   }
 
@@ -503,7 +489,6 @@ export class MessagesService {
       author_membership_id: message.authorMembershipId,
       author_name:
         message.authorMembership?.presentationName ??
-        message.authorMembership?.user.name ??
         message.participantName ??
         null,
       author_avatar_url: message.authorMembership?.user.avatarUrl ?? null,
@@ -627,7 +612,6 @@ function serializeQuotedAuthorName(message: MessageWithRelations["quotedMessage"
   if (message.direction === MessageDirection.INBOUND) return message.participantName ?? null;
   return (
     message.authorMembership?.presentationName ??
-    message.authorMembership?.user.name ??
     message.participantName ??
     null
   );

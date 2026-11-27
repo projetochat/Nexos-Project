@@ -1,3 +1,10 @@
+import {registrationSaveLabel} from "@/lib/registration-button";
+import {dashboardAccess,firstAllowedDashboard} from "@/lib/dashboard-access";
+import {useTenantEntitlements,tenantModules} from "@/hooks/use-tenant-entitlements";
+import { hasCentralAccess, isCentralRoute, canAccessCentralRoute } from "@/lib/central-module";
+import { isIndependentRegistrationRoute } from "@/lib/registration-catalog";
+import { useRouterState } from "@tanstack/react-router";
+import { publicAssetUrl } from "@/lib/public-runtime-config";
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -18,6 +25,7 @@ import {
   Phone,
   Plus,
   RefreshCw,
+  QrCode,
   ShieldCheck,
   Star,
   Tag,
@@ -28,7 +36,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Avatar, Badge, Button, Card, Field, Input, Select } from "@/components/ui-kit";
+import { WizardButton as Button, WizardFrame } from "@/components/wizard-library";
+import { Avatar, Badge, Card, Field, Input, Select } from "@/components/ui-kit";
 import { DepartmentIcon } from "@/components/department-icon";
 import { DeletionConfirmDialog } from "@/components/deletion-confirm-dialog";
 import { ErrorState, Spinner } from "@/components/feedback";
@@ -58,7 +67,8 @@ import {
   type ApiTenantOnboardingStatus,
   type ApiUserMembership,
 } from "@/lib/trixus-api";
-import { signOut, useSession } from "@/lib/session";
+import { signOut } from "@/lib/session";
+import { usePresentedSession as useSession } from "@/lib/unified-session-runtime";
 import { formatPhoneForDisplay } from "@/lib/input-masks";
 import { requiredFieldClassName, showRequiredFieldsToast } from "@/lib/required-fields";
 import {
@@ -95,13 +105,16 @@ const OfficialProfileForm = React.lazy(() =>
   import("@/routes/perfis").then((module) => ({ default: module.OnboardingPerfilForm })),
 );
 const OfficialQuickReplyEditor = React.lazy(() =>
-  import("@/routes/mensagens-rapidas").then((module) => ({ default: module.QuickReplyEditor })),
+  import("@/routes/chat.mensagens-rapidas").then((module) => ({ default: module.QuickReplyEditor })),
 );
 const OfficialTagForm = React.lazy(() =>
-  import("@/routes/etiquetas").then((module) => ({ default: module.EtiquetaForm })),
+  import("@/routes/chat.etiquetas").then((module) => ({ default: module.EtiquetaForm })),
 );
 
 import { resumeRealtimeAfterOnboarding } from "@/lib/realtime/client";
+
+// Stable empty snapshot while the authenticated session is loading.
+const EMPTY_PERMISSIONS: string[] = [];
 
 const ONBOARDING_QUERY_KEY = ["trixus", "onboarding"] as const;
 const CONNECTIONS_QUERY_KEY = ["trixus", "messaging-connections"] as const;
@@ -144,6 +157,22 @@ function hasOnboardingDefaults(metadata: unknown) {
 
 export function TenantOnboardingBoundary({ children }: { children: React.ReactNode }) {
   const user = useSession((state) => state.user);
+  const dashboardEntitlements=useTenantEntitlements();
+  const dashboardModules=tenantModules(dashboardEntitlements.data?.features,Boolean(dashboardEntitlements.data)&&!dashboardEntitlements.isError);
+  const rootDashboard=firstAllowedDashboard(dashboardAccess(user,dashboardModules));
+  const centralPath = useRouterState({
+    select: (s) =>
+      isCentralRoute(s.location.pathname) ||
+      (s.location.pathname === "/assinaturas" && canAccessCentralRoute("/assinaturas",user?.permissions,user?.roleKey)) ||
+      (s.location.pathname === "/" &&
+        ((s.location.search as { dashboard?: string }).dashboard === "admin" ||
+          ((s.location.search as { dashboard?: string }).dashboard !== "tickets" &&
+            !user?.permissions?.includes("dashboard.read"))) &&
+        canAccessCentralRoute("/admin", user?.permissions, user?.roleKey)),
+  });
+  const independentPath = useRouterState({
+    select: (s) => isIndependentRegistrationRoute(s.location.pathname) || (s.location.pathname === "/" && rootDashboard !== "chat"),
+  });
   const statusKey = React.useMemo(
     () =>
       [...ONBOARDING_QUERY_KEY, user?.empresaId ?? "no-tenant", user?.id ?? "anonymous"] as const,
@@ -168,7 +197,13 @@ export function TenantOnboardingBoundary({ children }: { children: React.ReactNo
     if (realtimeAllowedAfterOnboarding) void resumeRealtimeAfterOnboarding();
   }, [realtimeAllowedAfterOnboarding, user?.id]);
 
-  if (!user || user.role === "super_admin") return children;
+  if (
+    !user ||
+    user.role === "super_admin" ||
+    independentPath ||
+    (centralPath && hasCentralAccess(user.permissions, user.roleKey))
+  )
+    return children;
   if (statusQuery.isPending) {
     return (
       <div
@@ -223,7 +258,7 @@ function OnboardingFrame({ children }: { children: React.ReactNode }) {
     };
   }, []);
   return (
-    <div className="fixed inset-0 z-[180] flex items-center justify-center bg-slate-900/28 p-0 text-foreground backdrop-blur-sm sm:p-3">
+    <WizardFrame className="fixed inset-0 z-[180] flex items-center justify-center bg-slate-900/[0.3703] p-0 text-foreground sm:p-3">
       <div
         ref={dialogRef}
         role="dialog"
@@ -234,7 +269,7 @@ function OnboardingFrame({ children }: { children: React.ReactNode }) {
       >
         {children}
       </div>
-    </div>
+    </WizardFrame>
   );
 }
 
@@ -254,11 +289,11 @@ function PendingForCommonUser({ message }: { message: string | null }) {
             <ShieldCheck className="h-7 w-7" />
           </div>
           <h1 className="text-2xl font-semibold">Configuração inicial em andamento</h1>
-          <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">
+          <p data-screen-subtitle="description" className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">
             {message ||
               "A configuração inicial da organização ainda não foi concluída pelo administrador."}
           </p>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p data-screen-subtitle="description" className="mt-2 text-sm text-muted-foreground">
             Tente novamente depois que o administrador finalizar as etapas obrigatórias.
           </p>
           <Button className="mt-6" variant="outline" onClick={() => void leave()}>
@@ -395,7 +430,7 @@ function TenantOnboardingWizard({
         <aside className="border-b border-sky-100 bg-gradient-to-br from-white to-sky-50/80 px-3 pb-1 pt-2 sm:pb-2 sm:pt-4 lg:border-b-0 lg:border-r lg:px-6 lg:py-6">
           <div className="mb-2 flex items-center gap-3 px-2 sm:mb-4 lg:mb-8">
             <img
-              src="/trixus-logo-wordmark.png"
+              src={publicAssetUrl("/trixus-logo-wordmark.png")}
               alt="TRIXUS — Soluções que conectam"
               className="h-12 w-auto object-contain sm:h-14 lg:h-16"
             />
@@ -535,7 +570,7 @@ function WelcomeStep() {
       <h2 className="text-2xl font-bold text-[#080b72] lg:text-3xl">Bem-vindo ao Trixus Chat!</h2>
       <div className="mt-2 grid items-center gap-2 sm:mt-4 sm:gap-4 md:grid-cols-[minmax(15rem,0.8fr)_minmax(20rem,1.2fr)] lg:mt-6 lg:gap-10">
         <img
-          src="/wizard-assistant.png"
+          src={publicAssetUrl("/wizard-assistant.png")}
           alt="Assistente TRIXUS dando boas-vindas"
           className="mx-auto h-[15.6rem] w-full max-w-[24rem] object-contain sm:h-64 lg:h-80"
         />
@@ -580,6 +615,7 @@ const InstanceStep = React.forwardRef<
   const createRequestActive = React.useRef(false);
   const qrRequestActive = React.useRef(false);
   const qrSeen = React.useRef(false);
+  const pollingError = React.useRef(false);
   const selected = visible.find((item) => item.id === selectedId) ?? visible[0];
   const selectedPollingId = selected?.id;
   const selectedNeedsPolling = shouldPollOnboardingConnection(selected);
@@ -605,6 +641,10 @@ const InstanceStep = React.forwardRef<
         const qrResult = qrSessionOpen ? await connectionsApi.qrStatus(selectedPollingId) : null;
         const updated = qrResult ? null : await connectionsApi.status(selectedPollingId);
         if (!active) return;
+        if (pollingError.current) {
+          pollingError.current = false;
+          setConnectionError(null);
+        }
         if (updated) {
           queryClient.setQueryData<ApiMessagingConnection[]>(
             CONNECTIONS_QUERY_KEY,
@@ -659,8 +699,12 @@ const InstanceStep = React.forwardRef<
           );
           return;
         }
+        if (!active) return;
+        pollingError.current = true;
         setConnectionError(
-          "Não foi possível verificar a conexão. Confira sua internet e tente novamente.",
+          error instanceof TrixusApiError
+            ? apiErrorMessageWithRequestId(error)
+            : "Não foi possível consultar o serviço de conexão. Tente novamente em instantes.",
         );
       } finally {
         if (active && shouldContinue) timeoutId = window.setTimeout(() => void poll(), 2_000);
@@ -883,29 +927,16 @@ const InstanceStep = React.forwardRef<
                     Sua instância está ativa e pronta para uso.
                   </p>
                 </div>
-              ) : qr ? (
-                <div>
-                  <img
-                    src={qr}
-                    alt={`QR Code - ${selected?.name ?? "instância"}`}
-                    className="mx-auto max-h-64 max-w-full rounded-lg"
-                  />
-                  <p className="mt-3 text-sm text-muted-foreground">
-                    Leia o QR Code e aguarde a confirmação.
-                  </p>
-                </div>
-              ) : qrSessionOpen ? (
-                <div>
-                  <Spinner size={28} />
-                  <p className="mt-3 text-sm">Aguarde, o novo QR Code está sendo gerado.</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    A instância e todo o histórico estão preservados.
-                  </p>
-                </div>
               ) : (
-                <div className="text-muted-foreground">
-                  <Wifi className="mx-auto h-12 w-12" />
-                  <p className="mt-3 text-sm">Gere um QR Code para conectar.</p>
+                <div className="text-[#4564a8]">
+                  <div aria-hidden="true" className="relative mx-auto flex h-40 w-40 items-center justify-center">
+                    <QrCode className="h-28 w-28 opacity-30" strokeWidth={1.5} />
+                    <span className="absolute left-0 top-0 h-8 w-8 rounded-tl-lg border-l-4 border-t-4 border-blue-300" />
+                    <span className="absolute right-0 top-0 h-8 w-8 rounded-tr-lg border-r-4 border-t-4 border-blue-300" />
+                    <span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-lg border-b-4 border-l-4 border-blue-300" />
+                    <span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-lg border-b-4 border-r-4 border-blue-300" />
+                  </div>
+                  <p className="mt-4 text-sm">O QR Code será gerado automaticamente.</p>
                 </div>
               )}
             </div>
@@ -1270,7 +1301,7 @@ function DepartmentsStep({
               return organizationApi.deleteDepartment(deleting.id, snapshotToken, signal);
             }}
             onDeleted={() => {
-              toast.success("Departamento excluído");
+              
               setDeleting(null);
               void (async () => {
                 await departments.refetch();
@@ -1304,7 +1335,8 @@ function RolesStep({
     queryKey: ["trixus", "role-scope-options"],
     queryFn: organizationApi.roleScopeOptions,
   });
-  const grantablePermissionIds = useSession((state) => state.user?.permissions ?? []);
+  const grantablePermissionIds =
+    useSession((state) => state.user?.permissions) ?? EMPTY_PERMISSIONS;
   const [creating, setCreating] = React.useState(false);
   const [editing, setEditing] = React.useState<ApiRole | null>(null);
   const [deleting, setDeleting] = React.useState<ApiRole | null>(null);
@@ -1583,7 +1615,7 @@ function RolesStep({
               return organizationApi.deleteRole(deleting.id, snapshotToken, signal);
             }}
             onDeleted={() => {
-              toast.success("Perfil excluído");
+              
               setDeleting(null);
               void (async () => {
                 await roles.refetch();
@@ -2067,7 +2099,7 @@ function QuickRepliesStep({
               return quickReplyApi.archive(deleting.id, snapshotToken, signal);
             }}
             onDeleted={() => {
-              toast.success("Mensagem rápida excluída");
+              
               setDeleting(null);
               void replies.refetch();
             }}
@@ -2201,7 +2233,7 @@ function TagsStep({
               return crmApi.archiveTag(deleting.id, snapshotToken, signal);
             }}
             onDeleted={() => {
-              toast.success("Etiqueta excluída");
+              
               setDeleting(null);
               void tags.refetch();
             }}
@@ -2225,7 +2257,7 @@ function ConclusionStep({ checklist }: { checklist: ApiTenantOnboardingStatus["c
   return (
     <div className="grid items-center gap-5 md:grid-cols-[minmax(15rem,0.8fr)_minmax(20rem,1.2fr)] lg:gap-10">
       <img
-        src="/wizard-rocket.png"
+        src={publicAssetUrl("/wizard-rocket.png")}
         alt="Foguete TRIXUS celebrando a conclusão"
         className="mx-auto h-64 w-full max-w-[27rem] object-contain lg:h-[31rem]"
       />
@@ -2420,12 +2452,11 @@ function CatalogEditDialog({
             onClick={() => void save()}
             disabled={busy}
           >
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />} Salvar
-          </Button>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />} {registrationSaveLabel(true)}</Button>
         </>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-3">
         <Field label={nameLabel}>
           <Input
             value={name}

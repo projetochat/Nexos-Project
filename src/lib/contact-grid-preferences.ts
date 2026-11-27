@@ -27,9 +27,9 @@ export const CONTACT_GRID_NATIVE_COLUMNS: ReadonlyArray<{
   { key: "native:whatsapp", label: "WhatsApp" },
   { key: "native:email", label: "E-mail" },
   { key: "native:instances", label: "Instâncias" },
-  { key: "native:customer", label: "Empresa do Contato" },
-  { key: "native:department", label: "Departamento do Contato" },
-  { key: "native:profile", label: "Perfil do Contato" },
+  { key: "native:customer", label: "Empresa" },
+  { key: "native:department", label: "Departamento" },
+  { key: "native:profile", label: "Perfil" },
   { key: "native:tags", label: "Etiquetas" },
   { key: "native:managementLevel", label: "Nível de Gerência" },
   { key: "native:createdAt", label: "Data de cadastro" },
@@ -40,7 +40,6 @@ export const DEFAULT_CONTACT_GRID_COLUMNS: ContactGridColumnKey[] = [
   "native:name",
   "native:whatsapp",
   "native:customer",
-  "native:department",
 ];
 
 export function isEligibleContactGridCustomField(field: ContactGridCustomField) {

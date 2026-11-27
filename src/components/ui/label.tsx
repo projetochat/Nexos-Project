@@ -1,3 +1,4 @@
+import { requiredLabelContent } from "../required-indicator";
 "use client";
 
 import * as React from "react";
@@ -13,8 +14,8 @@ const labelVariants = cva(
 const Label = React.forwardRef<
   React.ElementRef<typeof LabelPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root> & VariantProps<typeof labelVariants>
->(({ className, ...props }, ref) => (
-  <LabelPrimitive.Root ref={ref} className={cn(labelVariants(), className)} {...props} />
+>(({ className, children, ...props }, ref) => (
+  <LabelPrimitive.Root ref={ref} className={cn(labelVariants(), className)} {...props}>{requiredLabelContent(children)}</LabelPrimitive.Root>
 ));
 Label.displayName = LabelPrimitive.Root.displayName;
 

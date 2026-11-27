@@ -1,3 +1,15 @@
+import { MessagingRetentionProducer } from "./messaging-retention.producer";
+import {
+  DEFERRED_MESSAGING_EVENT,
+  restoreDeferredEvent,
+  serializeDeferredEvent,
+  assertDeferredScope,
+} from "./messaging-retention.contract";
+export {
+  DEFERRED_MESSAGING_EVENT,
+  restoreDeferredEvent,
+  serializeDeferredEvent,
+} from "./messaging-retention.contract";
 import {
   Inject,
   Injectable,
@@ -6,36 +18,34 @@ import {
   OnModuleInit,
   Optional,
 } from "@nestjs/common";
-import { createHash } from "node:crypto";
 import { MessageMediaState, OutboxEventStatus, Prisma } from "../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
-import type { EvolutionWebhookTranslation } from "./evolution/evolution-webhook.translator";
 import { MessagingInboundService } from "./messaging-inbound.service";
 import { MessagingReactionService } from "./messaging-reaction.service";
 import { MessagingStatusService } from "./messaging-status.service";
 
 import { lockMessagingServiceState } from "./service-availability";
-import { maxSizeBytes } from "./media/messaging-media-storage.service";
-import { downloadRemoteMedia } from "./media/remote-media-downloader";
 import { EvolutionClient } from "./evolution/evolution.client";
 
-export const DEFERRED_MESSAGING_EVENT = "messaging.service.deferred";
-type DeferredTranslation = Exclude<EvolutionWebhookTranslation, { kind: "connection" | "ignored" }>;
-
 @Injectable()
-export class MessagingServicePauseService implements OnModuleInit, OnModuleDestroy {
+export class MessagingServicePauseService
+  extends MessagingRetentionProducer
+  implements OnModuleInit, OnModuleDestroy
+{
   private readonly logger = new Logger(MessagingServicePauseService.name);
   private timer?: ReturnType<typeof setInterval>;
   private running?: Promise<void>;
   private readonly captureCursors = new Map<string, string>();
 
   constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(PrismaService) prisma: PrismaService,
     @Inject(MessagingInboundService) private readonly inbound: MessagingInboundService,
     @Inject(MessagingReactionService) private readonly reactions: MessagingReactionService,
     @Inject(MessagingStatusService) private readonly status: MessagingStatusService,
-    @Optional() @Inject(EvolutionClient) private readonly evolution?: EvolutionClient,
-  ) {}
+    @Optional() @Inject(EvolutionClient) evolution?: EvolutionClient,
+  ) {
+    super(prisma, evolution);
+  }
 
   onModuleInit() {
     if (!this.replayWorkerEnabled()) {
@@ -64,53 +74,6 @@ export class MessagingServicePauseService implements OnModuleInit, OnModuleDestr
       .finally(() => {
         this.running = undefined;
       });
-  }
-
-  async deferIfPaused(
-    connection: { id: string; tenantId: string },
-    translated: EvolutionWebhookTranslation,
-    force = false,
-  ) {
-    if (translated.kind === "connection" || translated.kind === "ignored") return false;
-    const retained = await this.prisma.$transaction(async (tx) => {
-      const current = await tx.messagingConnection.findFirst({
-        where: { id: connection.id, tenantId: connection.tenantId },
-        select: { serviceEnabled: true },
-      });
-      if (!current) return false;
-      const pending = current.serviceEnabled
-        ? await tx.outboxEvent.findFirst({
-            where: this.pendingWhere(connection),
-            select: { id: true },
-          })
-        : true;
-      if (!force && current.serviceEnabled && !pending) return false;
-      const serialized = JSON.stringify(translated);
-      const aggregateId = `${connection.id}:${createHash("sha256").update(serialized).digest("hex")}`;
-      const row = await tx.outboxEvent.upsert({
-        where: {
-          tenantId_type_aggregateId: {
-            tenantId: connection.tenantId,
-            type: DEFERRED_MESSAGING_EVENT,
-            aggregateId,
-          },
-        },
-        create: {
-          tenantId: connection.tenantId,
-          type: DEFERRED_MESSAGING_EVENT,
-          aggregateId,
-          payload: serializeDeferredEvent(translated),
-        },
-        update: {},
-        select: { id: true, payload: true, status: true },
-      });
-      return row;
-    });
-    if (!retained) return false;
-    // Acknowledge only after durable retention. Download outside the transaction.
-    if (retained.status === OutboxEventStatus.PENDING)
-      await this.captureRetainedMedia(connection, retained);
-    return true;
   }
 
   async drain() {
@@ -256,125 +219,7 @@ export class MessagingServicePauseService implements OnModuleInit, OnModuleDestr
     });
   }
 
-  private async captureRetainedMedia(
-    connection: { id: string; tenantId: string },
-    row: { id: string; payload: Prisma.JsonValue },
-  ) {
-    try {
-      const translated = restoreDeferredEvent(row.payload);
-      assertDeferredScope(translated, connection);
-      if (
-        translated.kind !== "inbound" ||
-        !translated.event.media ||
-        translated.event.media.inlineBody
-      )
-        return;
-      const media = translated.event.media;
-      const limit = maxSizeBytes(translated.event.type);
-      let body: Buffer;
-      if (media.rawMessage && this.evolution) {
-        const current = await this.prisma.messagingConnection.findFirst({
-          where: { id: connection.id, tenantId: connection.tenantId, archivedAt: null },
-          select: { externalReference: true },
-        });
-        if (!current?.externalReference) throw new Error("Media connection unavailable");
-        const downloaded = await this.evolution.getBase64FromMediaMessage({
-          instanceName: current.externalReference,
-          message: media.rawMessage,
-          maxBytes: limit,
-        });
-        body = downloaded.body;
-        media.mimetype ??= downloaded.mimeType;
-        media.fileName ??= downloaded.fileName;
-      } else if (media.url?.startsWith("http")) {
-        body = await downloadRemoteMedia(media.url, { maxBytes: limit });
-      } else throw new Error("Media capture source unavailable");
-      if (!body.length || body.length > limit) throw new Error("Invalid media capture size");
-      media.inlineBody = body;
-      await this.prisma.outboxEvent.updateMany({
-        where: {
-          id: row.id,
-          tenantId: connection.tenantId,
-          type: DEFERRED_MESSAGING_EVENT,
-          status: OutboxEventStatus.PENDING,
-        },
-        data: { payload: serializeDeferredEvent(translated), lastError: null },
-      });
-    } catch {
-      await this.prisma.outboxEvent.updateMany({
-        where: {
-          id: row.id,
-          tenantId: connection.tenantId,
-          type: DEFERRED_MESSAGING_EVENT,
-          status: OutboxEventStatus.PENDING,
-        },
-        data: { lastError: "MEDIA_CAPTURE_PENDING", attempts: { increment: 1 } },
-      });
-    }
-  }
-
-  private pendingWhere(connection: { id: string; tenantId: string }): Prisma.OutboxEventWhereInput {
-    return {
-      tenantId: connection.tenantId,
-      type: DEFERRED_MESSAGING_EVENT,
-      aggregateId: { startsWith: `${connection.id}:` },
-      status: OutboxEventStatus.PENDING,
-    };
-  }
-
-  private replayWorkerEnabled() {
+  protected replayWorkerEnabled() {
     return process.env.TRIXUS_DEFERRED_REPLAY_WORKER_ENABLED !== "false";
   }
-}
-
-export function restoreDeferredEvent(payload: Prisma.JsonValue): DeferredTranslation {
-  const parsed = JSON.parse(JSON.stringify(payload)) as DeferredTranslation;
-  if (
-    !["inbound", "edit", "delete", "reaction", "status"].includes(parsed?.kind) ||
-    !parsed.event
-  ) {
-    throw new Error("Invalid deferred message event.");
-  }
-  parsed.event.occurredAt = new Date(parsed.event.occurredAt);
-  if (parsed.kind === "inbound" && parsed.event.media?.inlineBody) {
-    const serialized = parsed.event.media.inlineBody as unknown as {
-      type?: string;
-      encoding?: string;
-      data: number[] | string;
-    };
-    if (serialized.encoding === "base64" && typeof serialized.data === "string") {
-      if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(serialized.data))
-        throw new Error("Invalid deferred inline media.");
-      parsed.event.media.inlineBody = Buffer.from(serialized.data, "base64");
-    } else if (serialized.type === "Buffer" && Array.isArray(serialized.data)) {
-      parsed.event.media.inlineBody = Buffer.from(serialized.data);
-    } else throw new Error("Invalid deferred inline media.");
-  }
-  if (!Number.isFinite(parsed.event.occurredAt.getTime()))
-    throw new Error("Invalid deferred event date.");
-  return parsed;
-}
-
-function assertDeferredScope(
-  translated: DeferredTranslation,
-  connection: { id: string; tenantId: string },
-) {
-  if (
-    translated.event.tenantId !== connection.tenantId ||
-    translated.event.connectionId !== connection.id
-  )
-    throw new Error("Deferred event scope mismatch.");
-}
-
-export function serializeDeferredEvent(
-  translated: EvolutionWebhookTranslation,
-): Prisma.InputJsonValue {
-  const payload = JSON.parse(JSON.stringify(translated));
-  if (translated.kind === "inbound" && translated.event.media?.inlineBody) {
-    payload.event.media.inlineBody = {
-      encoding: "base64",
-      data: translated.event.media.inlineBody.toString("base64"),
-    };
-  }
-  return payload as Prisma.InputJsonValue;
 }

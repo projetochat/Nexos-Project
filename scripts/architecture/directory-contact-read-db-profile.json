@@ -1,0 +1,497 @@
+{
+  "schemaVersion": 1,
+  "service": "directory-contact-read",
+  "prismaSchemaSha256": "a7c8c39597eee9074ad672bcab1763896faeccf43cbda547e6b4a535d77a5557",
+  "scope": "Experimental read-only contact detail/options plus current AuthCore dependencies. Explicit personal data access; no SQL tenant isolation or activation approved.",
+  "tables": [
+    {
+      "model": "Customer",
+      "table": "customers",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "email",
+          "phone",
+          "notes",
+          "responsibleContactName",
+          "color",
+          "personType",
+          "status",
+          "legalName",
+          "document",
+          "addressFullEnabled",
+          "postalCode",
+          "street",
+          "addressNumber",
+          "addressWithoutNumber",
+          "complement",
+          "neighborhood",
+          "city",
+          "state",
+          "country",
+          "city_id",
+          "archivedAt",
+          "createdAt",
+          "updatedAt",
+          "registrationNumber"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "CustomerBranch",
+      "table": "customer_branches",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "name",
+          "city",
+          "state",
+          "status",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "CustomerDepartment",
+      "table": "customer_departments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "name",
+          "managerContactId",
+          "active",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "TenantMembership",
+      "table": "tenant_memberships",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "userId",
+          "roleId",
+          "presentation_name",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "last_access_at"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "Tenant",
+      "table": "tenants",
+      "grants": {
+        "SELECT": [
+          "id",
+          "name",
+          "slug",
+          "legalName",
+          "displayName",
+          "status",
+          "timezone",
+          "locale",
+          "document",
+          "billingEmail",
+          "technicalEmail",
+          "responsibleName",
+          "responsibleEmail",
+          "responsiblePhone",
+          "responsibleTitle",
+          "notes",
+          "maxUsers",
+          "maxConnections",
+          "featureOverrides",
+          "limitOverrides",
+          "authRevokedAt",
+          "activatedAt",
+          "suspendedAt",
+          "terminatedAt",
+          "suspensionReason",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "Role",
+      "table": "roles",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "key",
+          "name",
+          "description",
+          "metadata",
+          "system",
+          "active",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "ImpersonationSession",
+      "table": "impersonation_sessions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "actorUserId",
+          "tenantId",
+          "impersonatedMembershipId",
+          "reason",
+          "status",
+          "expiresAt",
+          "handoffCodeHash",
+          "handoffChallenge",
+          "handoffExpiresAt",
+          "handoffConsumedAt",
+          "stoppedAt",
+          "createdAt"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "TenantSubscription",
+      "table": "tenant_subscriptions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "planId",
+          "clientId",
+          "status",
+          "startsAt",
+          "trialEndsAt",
+          "currentPeriodStart",
+          "currentPeriodEnd",
+          "cancelAtPeriodEnd",
+          "indefinite",
+          "monthlyValueCents",
+          "discountCents",
+          "couponCode",
+          "notes",
+          "cancelledAt",
+          "suspensionReason",
+          "limitsSnapshot",
+          "featuresSnapshot",
+          "compositionSnapshot",
+          "commercialSnapshot",
+          "planVersionId",
+          "revision",
+          "createdByUserId",
+          "createdAt",
+          "updatedAt",
+          "customerTenantId",
+          "customerId",
+          "creationRequestId",
+          "creationRequestHash"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "Plan",
+      "table": "plans",
+      "grants": {
+        "SELECT": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "status",
+          "billingPeriod",
+          "priceCents",
+          "currency",
+          "trialDays",
+          "features",
+          "limits",
+          "createdAt",
+          "updatedAt",
+          "archivedAt",
+          "composition",
+          "version",
+          "effectiveAt"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "Contact",
+      "table": "contacts",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "departmentId",
+          "contactDepartmentId",
+          "contactProfileId",
+          "name",
+          "phone",
+          "normalizedPhone",
+          "email",
+          "avatarUrl",
+          "departmentName",
+          "companyRole",
+          "instance",
+          "instanceIds",
+          "customerBranchId",
+          "customerDepartmentId",
+          "customerAccessProfile",
+          "active",
+          "portalMembershipId",
+          "portal_login",
+          "portalAccessActive",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "AuthSession",
+      "table": "auth_sessions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "userId",
+          "tenantId",
+          "membershipId",
+          "portalAccessId",
+          "impersonationSessionId",
+          "parentSessionId",
+          "revokedAt",
+          "expiresAt"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "User",
+      "table": "users",
+      "grants": {
+        "SELECT": [
+          "id",
+          "status",
+          "platformRole"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "RolePermission",
+      "table": "role_permissions",
+      "grants": {
+        "SELECT": [
+          "roleId",
+          "permissionId"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "CustomerPortalAccess",
+      "table": "customer_portal_accesses",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "membershipId",
+          "active",
+          "contactId",
+          "customerId",
+          "branchId",
+          "departmentId",
+          "accessProfile"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "PlatformSetting",
+      "table": "platform_settings",
+      "grants": {
+        "SELECT": [
+          "key",
+          "value"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "ProductMembershipAccess",
+      "table": "product_membership_access",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "membershipId",
+          "productId",
+          "active"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "ContactDepartment",
+      "table": "contact_departments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "normalizedName",
+          "description",
+          "color",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "ContactProfile",
+      "table": "contact_profiles",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "normalizedName",
+          "description",
+          "color",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "ContactCustomField",
+      "table": "contact_custom_fields",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "label",
+          "normalizedName",
+          "variableKey",
+          "type",
+          "required",
+          "mask",
+          "note",
+          "tab_name",
+          "group_name",
+          "options",
+          "position",
+          "archivedAt",
+          "createdAt",
+          "updatedAt",
+          "table"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "ContactCustomFieldValue",
+      "table": "contact_custom_field_values",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "contactId",
+          "fieldId",
+          "value",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Read-only projection and current authentication/authorization dependencies; no writer authority."
+    },
+    {
+      "model": "Tag",
+      "table": "tags",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "normalizedName",
+          "description",
+          "color",
+          "active",
+          "notify_on_new_conversation",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "Contact tag relation projection; no tag writes."
+    },
+    {
+      "model": "ContactTag",
+      "table": "contact_tags",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "contactId",
+          "tagId",
+          "createdAt"
+        ]
+      },
+      "reason": "Contact tag relation projection; no tag writes."
+    },
+    {
+      "model": "MessagingConnection",
+      "table": "messaging_connections",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "color",
+          "externalReference",
+          "ownerPhoneNormalized",
+          "status",
+          "archivedAt"
+        ]
+      },
+      "reason": "Read-only tenant option set; provider secrets/settings are excluded."
+    },
+    {
+      "model": "TenantOnboarding",
+      "table": "tenant_onboarding_states",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "status"
+        ]
+      },
+      "reason": "JwtAuthGuard current setup-state check: WHERE tenantId, SELECT status; no onboarding writes."
+    }
+  ]
+}

@@ -103,34 +103,20 @@ function fixture() {
 
 describe("MessageMediaRecoveryService", () => {
   it.each([null, undefined, "", "   "])(
-    "blocks recovery before first start for protocol %j",
+    "allows recovery in a visible conversation without protocol %j",
     async (protocol) => {
       const f = fixture();
       Object.assign(f.conversation, { protocol });
-      await expect(f.service.recover("conv", "msg", f.current as never)).rejects.toMatchObject({
-        status: 403,
-        response: {
-          code: "CONVERSATION_NOT_STARTED",
-          message: "Inicie o atendimento para acessar os arquivos.",
-        },
-      });
-      expect(f.prisma.message.findFirst).not.toHaveBeenCalled();
-      expect(f.evolution.findMessages).not.toHaveBeenCalled();
-      expect(f.evolution.getBase64FromMediaMessage).not.toHaveBeenCalled();
-      expect(f.storage.readObject).not.toHaveBeenCalled();
-      expect(f.storage.storeDownloaded).not.toHaveBeenCalled();
+      await expect(f.service.recover("conv", "msg", f.current as never)).resolves.toEqual(
+        expect.objectContaining({ recovered: true }),
+      );
     },
   );
 
-  it("revalidates first start after locking before reading storage or provider", async () => {
+  it("revalidates visibility after locking before reading storage or provider", async () => {
     const f = fixture();
-    f.prisma.conversation.findFirst
-      .mockResolvedValueOnce(f.conversation)
-      .mockResolvedValueOnce({ ...f.conversation, protocol: "" });
-    await expect(f.service.recover("conv", "msg", f.current as never)).rejects.toMatchObject({
-      status: 403,
-      response: { code: "CONVERSATION_NOT_STARTED" },
-    });
+    f.prisma.conversation.findFirst.mockResolvedValueOnce(f.conversation).mockResolvedValueOnce(null);
+    await expect(f.service.recover("conv", "msg", f.current as never)).rejects.toMatchObject({ status: 404 });
     expect(f.evolution.findMessages).not.toHaveBeenCalled();
     expect(f.storage.readObject).not.toHaveBeenCalled();
     expect(f.storage.storeDownloaded).not.toHaveBeenCalled();

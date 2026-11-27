@@ -1,3 +1,19 @@
+import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
+import {RecordStatusFilter,matchesRecordStatus,type RecordStatusFilterValue} from "@/components/record-status-filter";
+import { RecordCard } from "@/components/trixus-library";
+import { RecordAction } from "@/components/trixus-library";
+import { DataTable, DataTableHead, DataTableRow, DataTableHeaderCell, DataTableBody, DataTableCell } from "@/components/trixus-library";
+import { RefreshContent, useManualRefresh } from "@/components/trixus-library";
+import { FilterGrid } from "@/components/trixus-library";
+import {recordCountLabel} from "@/lib/record-count-label";
+import {registrationSaveLabel} from "@/lib/registration-button";
+import {
+  permissionModuleTabs,
+  unifiedGeneralChatPermissionGroups,
+} from "@/lib/permission-module-tabs";
+import { useSearch as useRegistrationSearch } from "@tanstack/react-router";
+import { redirect as registrationRedirect } from "@tanstack/react-router";
+import { hasCentralAccess } from "@/lib/central-module";
 import {
   WEEK_DAYS,
   createWorkPeriod,
@@ -27,28 +43,29 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, PageContainer } from "@/components/app-shell";
-import { ClearFiltersButton } from "@/components/clear-filters-button";
 import {
   SectionHeader,
   Card,
+  EmptyState,
   Badge,
   Button,
   Field,
   Input,
   Textarea,
   SearchInput,
-} from "@/components/ui-kit";
-import { Modal } from "@/components/modal";
-import { DeletionConfirmDialog } from "@/components/deletion-confirm-dialog";
+} from "@/components/trixus-library";
+import { Modal } from "@/components/trixus-library";
+import { DeletionConfirmDialog } from "@/components/trixus-library";
 import { useDisclosure } from "@/hooks/use-disclosure";
 import { num } from "@/lib/format";
 import { sortByOptionLabel } from "@/lib/sort-options";
 import { organizationApi, type ApiRole, type ApiUserMembership } from "@/lib/trixus-api";
 import { cn } from "@/lib/utils";
-import { useSession } from "@/lib/session";
+import { usePresentedSession as useSession } from "@/lib/unified-session-runtime";
 import { showRequiredFieldsToast } from "@/lib/required-fields";
 import { reconcileRoleChatScopes } from "@/lib/role-chat-scopes";
 import { Switch } from "@/components/ui/switch";
+import { permissionControlDisabled } from "@/lib/access-profile-permission-tree";
 import {
   tenantModules,
   useTenantEntitlements,
@@ -62,6 +79,9 @@ import {
 } from "@/lib/access-profile-permission-tree";
 
 export const Route = createFileRoute("/perfis")({
+  beforeLoad: ({ search }) => {
+    throw registrationRedirect({ to: "/cadastros/perfis-acesso", search: search as never, replace: true });
+  },
   validateSearch: (search) => ({
     edit: typeof search.edit === "string" ? search.edit : undefined,
     tab:
@@ -73,19 +93,24 @@ export const Route = createFileRoute("/perfis")({
 });
 
 type PerfilTab = "geral" | "visualizacao" | "acessos" | "jornada";
-type PermissionTab = "chat" | "administracao" | "chamados";
+type PermissionTab = "chat" | "administracao" | "chamados" | "assinaturas" | "telemetria";
 type PermissionField = { id: string; label: string; description: string };
 
 const PERMISSION_GROUPS: Array<{
   title: string;
   tab: PermissionTab;
   items: PermissionField[];
+  independent?: boolean;
 }> = [
   {
-    title: "Dashboard",
+    title: "Dashboard · Chat",
     tab: "chat",
     items: [
-      { id: "dashboard.read", label: "Ver", description: "Permite visualizar o dashboard." },
+      {
+        id: "dashboard.read",
+        label: "Ver",
+        description: "Permite visualizar a aba Chat em Dashboards.",
+      },
       {
         id: "dashboard.create",
         label: "Criar",
@@ -159,8 +184,13 @@ const PERMISSION_GROUPS: Array<{
       },
       {
         id: "chat.bulk_actions.execute",
-        label: "Executa ações em massa",
+        label: "Executar ações em massa",
         description: "Permite executar ações que afetam várias conversas.",
+      },
+      {
+        id: "conversations.export",
+        label: "Imprimir/exportar conversas",
+        description: "Permite imprimir e exportar conversas do Chat.",
       },
     ],
   },
@@ -211,7 +241,14 @@ const PERMISSION_GROUPS: Array<{
   },
   ...(
     [
-      ["Atendentes", "users.read", "users.create", "users.update", "users.delete", "atendentes"],
+      [
+        "Usuários/Atendentes",
+        "users.read",
+        "users.create",
+        "users.update",
+        "users.delete",
+        "atendentes",
+      ],
       [
         "Perfil de Acesso",
         "roles.read",
@@ -305,17 +342,21 @@ const PERMISSION_GROUPS: Array<{
   {
     title: "Configurações",
     tab: "administracao",
+    independent: true,
     items: [
       {
         id: "settings.manage",
-        label: "Configurar",
-        description: "Permite acesso geral às configurações.",
+        label: "Configurações Gerais",
+        description: "Permite acesso às configurações gerais da empresa.",
       },
+      { id: "chat.configure", label: "Configuração do módulo Chat", description: "Permite configurar a seção do módulo Chat." },
+      { id: "tickets.configure", label: "Configuração do módulo Chamados", description: "Permite configurar a seção do módulo Chamados." },
+      { id: "telemetry.settings.configure", label: "Configuração do módulo Telemetria", description: "Permite configurar a seção do módulo Telemetria, sem liberar cadastros operacionais." },
     ],
   },
   {
-    title: "Campanhas",
-    tab: "administracao",
+    title: "Campanhas do Chat",
+    tab: "chat",
     items: [
       { id: "campaigns.read", label: "Ver", description: "Permite visualizar campanhas." },
       { id: "campaigns.create", label: "Criar", description: "Permite criar campanhas." },
@@ -325,6 +366,69 @@ const PERMISSION_GROUPS: Array<{
         description: "Permite editar campanhas.",
       },
       { id: "campaigns.delete", label: "Excluir", description: "Permite excluir campanhas." },
+    ],
+  },
+  {
+    title: "Dashboard · Telemetria",
+    tab: "telemetria",
+    items: [
+      {
+        id: "telemetry.dashboard.read",
+        label: "Visualizar",
+        description: "Visualizar os indicadores da aba Telemetria.",
+      },
+      {
+        id: "telemetry.dashboard.configure",
+        label: "Configurar",
+        description: "Organizar e salvar os componentes do dashboard de Telemetria.",
+      },
+    ],
+  },
+  {
+    title: "Gestão de Telemetria",
+    tab: "telemetria",
+    items: [
+      {
+        id: "telemetry.read",
+        label: "Visualizar",
+        description: "Consultar ocorrências, clientes, veículos, eventos e integrações.",
+      },
+      {
+        id: "telemetry.configure",
+        label: "Configurar cadastros",
+        description: "Cadastrar e editar veículos, eventos e conexões preparadas.",
+      },
+      {
+        id: "telemetry.treat",
+        label: "Tratar ocorrências",
+        description: "Assumir, atribuir, anotar e concluir ocorrências.",
+      },
+      {
+        id: "telemetry.ingest",
+        label: "Registrar ocorrência",
+        description: "Registrar eventos manualmente, sem comunicação externa.",
+      },
+      {
+        id: "telemetry.communicate",
+        label: "Comunicação (reservada)",
+        description: "Permissão legada preservada. O envio de comunicações não está disponível nesta entrega.",
+      },
+    ],
+  },
+  {
+    title: "Dashboard · Chamados",
+    tab: "chamados",
+    items: [
+      {
+        id: "tickets.dashboard.read",
+        label: "Visualizar",
+        description: "Visualizar os indicadores da aba Chamados em Dashboards.",
+      },
+      {
+        id: "tickets.dashboard.configure",
+        label: "Configurar",
+        description: "Salvar a configuração dos indicadores do dashboard de Chamados.",
+      },
     ],
   },
   {
@@ -341,7 +445,177 @@ const PERMISSION_GROUPS: Array<{
       { id: "tickets.delete", label: "Excluir", description: "Permite excluir os chamados." },
     ],
   },
+  {
+    title: "Assinaturas · Produtos",
+    tab: "assinaturas",
+    items: [
+      {
+        id: "subscriptions.products.read",
+        label: "Produtos — Ver",
+        description: "Permite ver em produtos da própria empresa.",
+      },
+      {
+        id: "subscriptions.products.create",
+        label: "Produtos — Criar",
+        description: "Permite criar em produtos da própria empresa.",
+      },
+      {
+        id: "subscriptions.products.update",
+        label: "Produtos — Editar",
+        description: "Permite editar em produtos da própria empresa.",
+      },
+      {
+        id: "subscriptions.products.archive",
+        label: "Produtos — Arquivar",
+        description: "Permite arquivar em produtos da própria empresa.",
+      },
+    ],
+  },
+  {
+    title: "Assinaturas · Planos",
+    tab: "assinaturas",
+    items: [
+      {
+        id: "subscriptions.plans.read",
+        label: "Planos — Ver",
+        description: "Permite ver em planos da própria empresa.",
+      },
+      {
+        id: "subscriptions.plans.create",
+        label: "Planos — Criar",
+        description: "Permite criar em planos da própria empresa.",
+      },
+      {
+        id: "subscriptions.plans.update",
+        label: "Planos — Editar",
+        description: "Permite editar em planos da própria empresa.",
+      },
+      {
+        id: "subscriptions.plans.archive",
+        label: "Planos — Arquivar",
+        description: "Permite arquivar em planos da própria empresa.",
+      },
+    ],
+  },
+  {
+    title: "Assinaturas · Contratos",
+    tab: "assinaturas",
+    items: [
+      {
+        id: "subscriptions.contracts.read",
+        label: "Contratos — Ver",
+        description: "Permite ver em contratos da própria empresa.",
+      },
+      {
+        id: "subscriptions.contracts.create",
+        label: "Contratos — Criar",
+        description: "Permite criar em contratos da própria empresa.",
+      },
+      {
+        id: "subscriptions.contracts.update",
+        label: "Contratos — Editar",
+        description: "Permite editar em contratos da própria empresa.",
+      },
+      {
+        id: "subscriptions.contracts.cancel",
+        label: "Contratos — Cancelar",
+        description: "Permite cancelar em contratos da própria empresa.",
+      },
+    ],
+  },
+  {
+    title: "Assinaturas · Financeiro",
+    tab: "assinaturas",
+    items: [
+      {
+        id: "subscriptions.finance.read",
+        label: "Financeiro — Ver",
+        description: "Permite ver em financeiro da própria empresa.",
+      },
+      {
+        id: "subscriptions.finance.create",
+        label: "Financeiro — Criar",
+        description: "Permite criar em financeiro da própria empresa.",
+      },
+      {
+        id: "subscriptions.finance.settle",
+        label: "Financeiro — Baixar ou anular",
+        description: "Permite baixar ou anular em financeiro da própria empresa.",
+      },
+    ],
+  },
 ];
+
+PERMISSION_GROUPS.splice(
+  PERMISSION_GROUPS.findIndex((group) => group.tab === "assinaturas"),
+  0,
+  {
+    title: "Dashboard · Assinaturas",
+    tab: "assinaturas",
+    items: [
+      {
+        id: "subscriptions.dashboard.read",
+        label: "Visualizar",
+        description: "Visualizar a aba Assinaturas em Dashboards.",
+      },
+      {
+        id: "subscriptions.dashboard.configure",
+        label: "Configurar",
+        description: "Criar e organizar indicadores do dashboard de Assinaturas.",
+      },
+    ],
+  },
+);
+
+const CENTRAL_DASHBOARD_PERMISSION_GROUP = {
+  title: "Dashboard · Admin",
+  tab: "administracao" as const,
+  items: [
+    {
+      id: "platform.dashboard.read",
+      label: "Visualizar dashboard Admin",
+      description: "Visualizar a aba Admin em Dashboards na raiz.",
+    },
+    {
+      id: "platform.dashboard.configure",
+      label: "Configurar dashboard Admin",
+      description: "Salvar a configuração do dashboard Admin na raiz.",
+    },
+  ],
+};
+
+const CENTRAL_PERMISSION_GROUP = {
+  title: "Central",
+  tab: "administracao" as const,
+  items: [
+    { id: "central.access", label: "Ver", description: "Acessar o módulo Central da raiz Trixus." },
+    ...[
+      ["platform.tenants.read", "Consultar clientes e tenants"],
+      ["platform.tenants.create", "Cadastrar clientes e tenants"],
+      ["platform.tenants.update", "Alterar clientes e tenants"],
+      ["platform.tenants.suspend", "Suspender tenants"],
+      ["platform.tenants.terminate", "Encerrar tenants"],
+      ["platform.plans.read", "Consultar produtos e planos"],
+      ["platform.plans.create", "Cadastrar produtos e planos"],
+      ["platform.plans.update", "Alterar produtos e planos"],
+      ["platform.plans.archive", "Arquivar produtos e planos"],
+      ["platform.subscriptions.read", "Consultar assinaturas e financeiro"],
+      ["platform.subscriptions.create", "Cadastrar assinaturas e financeiro"],
+      ["platform.subscriptions.update", "Alterar assinaturas e financeiro"],
+      ["platform.subscriptions.cancel", "Cancelar assinaturas"],
+      ["platform.subscriptions.delete", "Excluir assinaturas"],
+      ["platform.finance.read", "Consultar lançamentos financeiros"],
+      ["platform.finance.update", "Gerenciar lançamentos financeiros e catálogos"],
+      ["platform.usage.read", "Consultar uso"],
+      ["platform.audit.read", "Consultar auditoria"],
+      ["platform.impersonation.start", "Iniciar acesso de suporte"],
+      ["platform.impersonation.stop", "Encerrar acesso de suporte"],
+      ["platform.system.health.read", "Consultar saúde da plataforma"],
+      ["platform.table_dictionary.read", "Consultar Dicionário de Tabelas"],
+      ["platform.settings.update", "Configurações de Assinaturas"],
+    ].map(([id, label]) => ({ id, label, description: label + " na Central da raiz Trixus." })),
+  ],
+};
 
 const DEFAULT_ROLE_COLOR = "#3B82F6";
 function countRoleMembers(memberships: ApiUserMembership[]) {
@@ -492,10 +766,14 @@ type RoleScopeConnection = {
   }>;
 };
 
-function Page() {
+export function Page() {
+  const manualRefresh = useManualRefresh();
   const qc = useQueryClient();
-  const navigate = useNavigate({ from: "/perfis" });
-  const search = Route.useSearch();
+  const navigate = useNavigate({ from: "/cadastros/perfis-acesso" });
+  const search = useRegistrationSearch({ strict: false }) as {
+    edit?: string;
+    tab?: "visualizacao" | "acessos" | "jornada";
+  };
   const currentUser = useSession((state) => state.user);
   const entitlements = useTenantEntitlements();
   const enabledModules = React.useMemo(
@@ -506,9 +784,20 @@ function Page() {
       ),
     [entitlements.data, entitlements.isError],
   );
+  const isChatOnlyTenant =
+    enabledModules.chat &&
+    !enabledModules.tickets &&
+    !enabledModules.subscriptions &&
+    !enabledModules.telemetry;
   const permissionGroups = React.useMemo(
-    () => modulePermissionGroups(PERMISSION_GROUPS, enabledModules),
-    [enabledModules],
+    () =>
+      modulePermissionGroups(
+        hasCentralAccess(currentUser?.permissions, currentUser?.roleKey)
+          ? [...PERMISSION_GROUPS, CENTRAL_DASHBOARD_PERMISSION_GROUP, CENTRAL_PERMISSION_GROUP]
+          : PERMISSION_GROUPS,
+        enabledModules,
+      ),
+    [enabledModules, currentUser?.permissions, currentUser?.roleKey],
   );
   const grantedPermissions = React.useMemo(
     () => currentUser?.permissions ?? [],
@@ -518,7 +807,7 @@ function Page() {
   const canUpdateRoles = grantedPermissions.includes("roles.update");
   const canDeleteRoles = grantedPermissions.includes("roles.delete");
   const canViewRoles = grantedPermissions.includes("roles.read");
-  const { data: items = [], isLoading } = useQuery({
+  const { data: items = [], isLoading, isFetching: rolesFetching, isError: rolesLoadError, refetch: reloadRoles } = useQuery({
     queryKey: ["trixus", "roles"],
     queryFn: organizationApi.listRoles,
   });
@@ -550,6 +839,7 @@ function Page() {
   const [duplicating, setDuplicating] = React.useState<ApiRole | null>(null);
   const [deleting, setDeleting] = React.useState<ApiRole | null>(null);
   const [query, setQuery] = React.useState("");
+  const [statusFilter,setStatusFilter]=React.useState<RecordStatusFilterValue>("all");
   const novo = useDisclosure();
   const memberCountByRoleId = React.useMemo(() => countRoleMembers(memberships), [memberships]);
 
@@ -568,6 +858,7 @@ function Page() {
   }, [canUpdateRoles, items, search.edit]);
 
   const filtered = sortByOptionLabel(items, (perfil) => perfil.name).filter((p) => {
+    if (!matchesRecordStatus(p.active,statusFilter)) return false;
     if (
       query &&
       !(p.name + " " + (p.description ?? "")).toLowerCase().includes(query.toLowerCase())
@@ -635,37 +926,36 @@ function Page() {
       <PageContainer>
         <SectionHeader
           title="Perfil de Acesso"
-          subtitle={`${num(items.length)} perfis cadastrados.`}
-          actions={
+          subtitle={recordCountLabel(items.length)}
+          actions={<>
+            {
             canCreateRoles ? (
               <Button variant="primary" size="sm" onClick={novo.show}>
                 <Plus className="h-3.5 w-3.5" /> Novo Perfil de Acesso
               </Button>
-            ) : undefined
+            ) : undefined}</>
           }
         />
 
-        <Card className="mb-4 p-4">
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <Card className="mb-3 p-4">
+          <FilterGrid clearFilters={{active: Boolean(query.trim() || statusFilter !== "all"), onClear: () => {setQuery("");setStatusFilter("all");}}} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
             <Field label="Busca">
               <SearchInput value={query} onChange={setQuery} placeholder="Buscar perfil..." />
             </Field>
-            {query.trim() && (
-              <div className="flex items-end">
-                <ClearFiltersButton onClick={() => setQuery("")} />
-              </div>
-            )}
-          </div>
+            <RecordStatusFilter allLabel="Todos" value={statusFilter} onChange={setStatusFilter}/>
+            
+          </FilterGrid>
         </Card>
 
+        <RefreshContent refreshing={manualRefresh.refreshing}>
         {isLoading ? (
           <Card className="p-8 text-center text-sm text-muted-foreground">Carregando...</Card>
+        ) : rolesLoadError ? (
+          <Card><div role="alert"><p>Não foi possível carregar os perfis.</p><Button variant="secondary" onClick={() => void reloadRoles()}>Tentar novamente</Button></div></Card>
         ) : filtered.length === 0 ? (
-          <Card className="p-12 text-center text-sm text-muted-foreground">
-            {items.length === 0 ? "Nenhum perfil cadastrado." : "Nenhum resultado."}
-          </Card>
+          <EmptyState icon={<ShieldCheck className="h-5 w-5" />} title="Nenhum perfil encontrado" description="Ajuste a busca ou cadastre um novo perfil de acesso." />
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-3 2xl:grid-cols-4">
             {filtered.map((p) => {
               const color = roleColor(p);
               const isAdministrator = isAdministratorRole(p);
@@ -683,7 +973,7 @@ function Page() {
                   ).length;
 
               return (
-                <Card
+                <RecordCard
                   key={p.id}
                   className="flex min-h-[166px] flex-col p-4 transition hover:border-primary/35 hover:bg-surface-1"
                 >
@@ -707,7 +997,7 @@ function Page() {
                     </div>
                   </div>
 
-                  <div className="mt-4 grid grid-cols-3 gap-2 border-y border-border py-3">
+                  <div className="mt-3 grid grid-cols-3 gap-2 border-y border-border py-3">
                     <RoleMetric
                       icon={KeyRound}
                       value={`${num(permissionCount)}/${num(totalPermissions)}`}
@@ -725,72 +1015,40 @@ function Page() {
                     />
                   </div>
 
-                  <div className="mt-auto flex min-h-11 items-end justify-end pt-3">
+                  <div data-record-actions className="mt-auto flex min-h-11 items-end justify-end pt-3"><RecordActionGroup>
                     {(canViewRoles ||
                       (!isAdministrator &&
                         (canCreateRoles || canUpdateRoles || canDeleteRoles))) && (
                       <div className="flex shrink-0 gap-1.5">
                         {canViewRoles && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setViewing(p)}
-                            title="Visualizar perfil"
-                            aria-label={`Visualizar perfil ${p.name}`}
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                          </Button>
+                          <RecordAction icon={<Eye />} label="Visualizar perfil" ariaLabel={`Visualizar perfil ${p.name}`} onClick={() => setViewing(p)} success />
                         )}
                         {!isAdministrator && canCreateRoles && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="duplicate-action-button"
-                            onClick={() => setDuplicating(duplicateRoleDraft(p, items))}
-                            title="Duplicar Perfil de Acesso"
-                            aria-label={`Duplicar Perfil de Acesso ${p.name}`}
-                          >
-                            <Copy className="h-3.5 w-3.5" />
-                          </Button>
+                          <RecordAction icon={<Copy />} label="Duplicar Perfil de Acesso" ariaLabel={`Duplicar Perfil de Acesso ${p.name}`} onClick={() => setDuplicating(duplicateRoleDraft(p, items))} />
                         )}
                         {!isAdministrator && canUpdateRoles && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setEditing(p)}
-                            title="Editar perfil"
-                            aria-label={`Editar perfil ${p.name}`}
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
+                          <RecordAction icon={<Pencil />} label="Editar perfil" ariaLabel={`Editar perfil ${p.name}`} onClick={() => setEditing(p)} className="action-hover-warning" />
                         )}
-                        {!isAdministrator && canDeleteRoles && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="trash-action"
-                            onClick={() => setDeleting(p)}
-                            title="Excluir perfil"
-                            aria-label={`Excluir perfil ${p.name}`}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                        {((isAdministrator && canViewRoles) || canDeleteRoles) && (
+                          <RecordAction icon={<Trash2 />} label="Excluir perfil" ariaLabel={`Excluir perfil ${p.name}`} disabled={isAdministrator} onClick={() => { if (!isAdministrator) setDeleting(p); }} danger />
                         )}
                       </div>
                     )}
-                  </div>
-                </Card>
+                  </RecordActionGroup></div>
+                </RecordCard>
               );
             })}
           </div>
         )}
 
+        </RefreshContent>
         <PerfilForm
           open={novo.open}
           roles={items}
           connections={connections}
           grantablePermissionIds={grantablePermissionIds}
           permissionGroups={permissionGroups}
+          unifyGeneralChat={isChatOnlyTenant}
           onClose={novo.hide}
           onSubmit={(data) => save.mutate({ data })}
         />
@@ -800,6 +1058,7 @@ function Page() {
           connections={connections}
           grantablePermissionIds={grantablePermissionIds}
           permissionGroups={permissionGroups}
+          unifyGeneralChat={isChatOnlyTenant}
           initial={viewing ?? undefined}
           readOnly
           onClose={() => setViewing(null)}
@@ -811,6 +1070,7 @@ function Page() {
           connections={connections}
           grantablePermissionIds={grantablePermissionIds}
           permissionGroups={permissionGroups}
+          unifyGeneralChat={isChatOnlyTenant}
           initial={editing ?? undefined}
           initialTab={
             search.edit === editing?.id
@@ -826,6 +1086,7 @@ function Page() {
           connections={connections}
           grantablePermissionIds={grantablePermissionIds}
           permissionGroups={permissionGroups}
+          unifyGeneralChat={isChatOnlyTenant}
           initial={duplicating ?? undefined}
           clone
           onClose={() => setDuplicating(null)}
@@ -847,7 +1108,7 @@ function Page() {
           }}
           onDeleted={() => {
             void qc.invalidateQueries({ queryKey: ["trixus", "roles"] });
-            toast.success("Perfil removido");
+            
             setDeleting(null);
           }}
           formatError={(error) => (error as Error).message}
@@ -890,6 +1151,7 @@ export function PerfilForm({
   connections,
   grantablePermissionIds,
   permissionGroups,
+  unifyGeneralChat = false,
   readOnly = false,
 }: {
   open: boolean;
@@ -902,6 +1164,7 @@ export function PerfilForm({
   connections: RoleScopeConnection[];
   grantablePermissionIds: string[];
   permissionGroups: typeof PERMISSION_GROUPS;
+  unifyGeneralChat?: boolean;
   readOnly?: boolean;
 }) {
   const [form, setForm] = React.useState<PerfilFormData>({
@@ -1089,7 +1352,7 @@ export function PerfilForm({
       size="xl"
       className="sm:max-w-[51rem]"
       footer={
-        <div className="flex w-full items-center justify-between gap-4">
+        <div className="flex w-full items-center justify-between gap-3">
           <EntityFormLog
             show={!!initial && !clone}
             createdAt={clone ? undefined : initial?.createdAt}
@@ -1101,8 +1364,7 @@ export function PerfilForm({
             </Button>
             {!readOnly && (
               <Button variant="primary" size="sm" className="save-action-button" onClick={submit}>
-                Salvar
-              </Button>
+                {registrationSaveLabel(Boolean(initial) && !clone)}</Button>
             )}
           </div>
         </div>
@@ -1141,6 +1403,7 @@ export function PerfilForm({
               <PermissionSettings
                 form={form}
                 permissionGroups={permissionGroups}
+                unifyGeneralChat={unifyGeneralChat}
                 togglePermission={togglePermission}
                 togglePermissionGroup={togglePermissionGroup}
                 grantablePermissionIds={grantablePermissionIds}
@@ -1200,7 +1463,7 @@ function PerfilTabs({
   ];
 
   return (
-    <div className="flex flex-nowrap overflow-x-auto border-b border-border" role="tablist">
+    <div className="profile-editor-tabs flex w-full min-w-0 max-w-full flex-nowrap overflow-x-auto border-b border-border" role="tablist" aria-label="Seções do Perfil de Acesso">
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -1209,7 +1472,7 @@ function PerfilTabs({
           aria-selected={active === tab.id}
           onClick={() => onChange(tab.id)}
           className={cn(
-            "whitespace-nowrap border-b-2 px-4 py-2 text-sm transition",
+            "shrink-0 whitespace-nowrap border-b-2 px-4 py-2 text-sm transition",
             active === tab.id
               ? "border-primary text-primary"
               : "border-transparent text-muted-foreground hover:text-foreground",
@@ -1234,8 +1497,8 @@ function GeneralTab({
   onChange: (patch: Partial<PerfilFormData>) => void;
 }) {
   return (
-    <section className="space-y-4">
-      <div className="grid grid-cols-[minmax(7rem,1fr)_8.5rem] gap-3 md:gap-4 md:grid-cols-[minmax(0,1fr)_9rem]">
+    <section className="space-y-3">
+      <div className="grid grid-cols-[minmax(7rem,1fr)_8.5rem] gap-3 md:gap-3 md:grid-cols-[minmax(0,1fr)_9rem]">
         <Field label="Nome *" error={error || undefined}>
           <Input
             value={form.name}
@@ -1484,12 +1747,14 @@ function ScopeSettings({
 function PermissionSettings({
   form,
   permissionGroups,
+  unifyGeneralChat = false,
   togglePermission,
   togglePermissionGroup,
   grantablePermissionIds,
 }: {
   form: PerfilFormData;
   permissionGroups: typeof PERMISSION_GROUPS;
+  unifyGeneralChat?: boolean;
   togglePermission: (
     group: (typeof PERMISSION_GROUPS)[number],
     id: string,
@@ -1498,14 +1763,57 @@ function PermissionSettings({
   togglePermissionGroup: (group: (typeof PERMISSION_GROUPS)[number], checked: boolean) => void;
   grantablePermissionIds: string[];
 }) {
+  const [selectedModule, setSelectedModule] = React.useState<string>("geral");
+  const modules = permissionModuleTabs(permissionGroups);
+  const unifiedGroups = unifyGeneralChat
+    ? unifiedGeneralChatPermissionGroups(permissionGroups)
+    : [];
+  const accessModules = unifyGeneralChat
+    ? [
+        ...(unifiedGroups.length
+          ? [{ id: "unificado", label: "Acessos", groups: unifiedGroups }]
+          : []),
+        ...modules.filter((module) => module.id !== "geral" && module.id !== "chat"),
+      ]
+    : modules;
+  const activeModule =
+    accessModules.find((module) => module.id === selectedModule) ?? accessModules[0];
+  const showModuleTabs = accessModules.length > 1;
   return (
     <div className="space-y-6">
       <section>
+        {showModuleTabs && (
+          <div
+            role="tablist"
+            aria-label="Módulos de acesso"
+            className="mb-5 flex gap-1 overflow-x-auto border-b border-border"
+          >
+            {accessModules.map((module) => (
+            <button
+              key={module.id}
+              type="button"
+              role="tab"
+              id={`access-module-${module.id}`}
+              aria-controls={`access-module-panel-${module.id}`}
+              aria-selected={activeModule?.id === module.id}
+              onClick={() => setSelectedModule(module.id)}
+              className="-mb-px shrink-0 border-b-2 border-transparent px-4 py-2.5 text-sm text-muted-foreground transition hover:text-foreground aria-selected:border-primary aria-selected:text-primary"
+            >
+              {module.label}
+            </button>
+            ))}
+          </div>
+        )}
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
           Permissões
         </h3>
-        <div className="space-y-4">
-          {permissionGroups.map((group) => (
+        <div
+          role="tabpanel"
+          id={`access-module-panel-${activeModule?.id ?? "empty"}`}
+          aria-labelledby={showModuleTabs && activeModule ? `access-module-${activeModule.id}` : undefined}
+          className="space-y-3"
+        >
+          {activeModule?.groups.map((group) => (
             <PermissionGroupBlock
               key={group.title}
               group={group}
@@ -1575,7 +1883,7 @@ function PermissionGroupBlock({
   togglePermissionGroup,
   grantablePermissionIds,
 }: {
-  group: { title: string; tab: PermissionTab; items: PermissionField[] };
+  group: (typeof PERMISSION_GROUPS)[number];
   selectedIds: string[];
   togglePermission: (
     group: (typeof PERMISSION_GROUPS)[number],
@@ -1593,11 +1901,11 @@ function PermissionGroupBlock({
   const parentSelected = !!parentId && selectedIds.includes(parentId);
   const canToggleAll =
     grantableIds.length > 0 &&
-    !!parentId &&
-    (grantablePermissionIds.includes(parentId) || parentSelected);
+    (group.independent ||
+      (!!parentId && (grantablePermissionIds.includes(parentId) || parentSelected)));
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-surface-1">
+    <div role="group" aria-label={group.title} className="overflow-hidden rounded-xl border border-border bg-surface-1">
       <div className="flex items-center justify-between gap-3 bg-primary/[0.06] px-4 py-2.5">
         <p className="text-xs font-semibold uppercase tracking-wide text-foreground">
           {group.title}
@@ -1612,7 +1920,6 @@ function PermissionGroupBlock({
       </div>
       <div className="grid sm:grid-cols-2">
         {group.items.map((permission, index) => {
-          const isChild = index > 0;
           const isLastOddItem = group.items.length % 2 === 1 && index === group.items.length - 1;
           return (
             <div
@@ -1626,9 +1933,8 @@ function PermissionGroupBlock({
                 label={permission.label}
                 description={permission.description}
                 checked={selectedIds.includes(permission.id)}
-                disabled={
-                  !grantablePermissionIds.includes(permission.id) || (isChild && !parentSelected)
-                }
+                disabled={permissionControlDisabled({ group, permissionId: permission.id,
+                  selectedIds, grantablePermissionIds })}
                 onChange={(checked) => togglePermission(group, permission.id, checked)}
               />
             </div>
@@ -1657,7 +1963,7 @@ function PermissionSwitch({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-4",
+        "flex items-center justify-between gap-3",
         compact ? "min-h-0 p-0" : "min-h-14 px-4 py-2.5",
       )}
     >
@@ -1788,25 +2094,25 @@ export function WorkScheduleEditor({
         </label>
       </div>
       <div className="overflow-hidden rounded-lg border border-border sm:overflow-x-auto">
-        <table className="w-full table-fixed border-collapse text-sm sm:min-w-[580px]">
+        <DataTable className="w-full table-fixed border-collapse text-sm sm:min-w-[580px]">
           <colgroup>
-            <col className="w-[20%] sm:w-[42%]" />
-            <col className="w-[23%] sm:w-[18%]" />
-            <col className="w-[23%] sm:w-[18%]" />
-            <col className="w-[34%] sm:w-[22%]" />
+            <col className="w-[18%] sm:w-[42%]" />
+            <col className="w-[calc(41%_-_66px)] sm:w-[18%]" />
+            <col className="w-[calc(41%_-_66px)] sm:w-[18%]" />
+            <col className="w-[132px] sm:w-[22%]" />
           </colgroup>
-          <thead className="bg-surface-1 text-[10px] uppercase tracking-[0.08em] text-muted-foreground sm:text-[11px] sm:tracking-widest">
-            <tr>
-              <th className="px-1 py-2 text-left font-semibold sm:px-3 sm:py-3">
+          <DataTableHead className="bg-surface-1 text-[10px] uppercase tracking-[0.08em] text-muted-foreground sm:text-[11px] sm:tracking-widest">
+            <DataTableRow>
+              <DataTableHeaderCell className="px-1 py-2 text-left font-semibold sm:px-3 sm:py-3">
                 <span className="sm:hidden">Dia</span>
                 <span className="hidden sm:inline">Dia da semana</span>
-              </th>
-              <th className="!px-0 py-2 text-center font-semibold sm:!px-2 sm:py-3">Início</th>
-              <th className="!px-0 py-2 text-center font-semibold sm:!px-2 sm:py-3">Fim</th>
-              <th className="!pl-1 !pr-0 py-2 text-center sm:!px-2 sm:py-3" aria-label="Ações" />
-            </tr>
-          </thead>
-          <tbody>
+              </DataTableHeaderCell>
+              <DataTableHeaderCell className="!px-0 py-2 text-center font-semibold sm:!px-2 sm:py-3">Início</DataTableHeaderCell>
+              <DataTableHeaderCell className="!px-0 py-2 text-center font-semibold sm:!px-2 sm:py-3">Fim</DataTableHeaderCell>
+              <DataTableHeaderCell className="!pl-0 !pr-2 py-2 text-center sm:!px-2 sm:py-3" aria-label="Ações" />
+            </DataTableRow>
+          </DataTableHead>
+          <DataTableBody>
             {WEEK_DAYS.map((day, dayIndex) => {
               const item = value.days[day];
               const errors =
@@ -1825,8 +2131,8 @@ export function WorkScheduleEditor({
               const firstActiveDay = WEEK_DAYS.find((candidate) => value.days[candidate].active);
               return (
                 <React.Fragment key={day}>
-                  <tr className={`transition hover:bg-surface-1/60 ${dayError ? "" : dayBorder}`}>
-                    <td className="py-3 pl-1 pr-0.5 align-top text-xs sm:px-3 sm:text-sm">
+                  <DataTableRow className={`transition hover:bg-surface-1/60 ${dayError ? "" : dayBorder}`}>
+                    <DataTableCell className="py-3 pl-1 pr-0.5 align-top text-xs sm:px-3 sm:text-sm">
                       <div className="flex items-center gap-1 sm:gap-2">
                         <input
                           type="checkbox"
@@ -1848,8 +2154,8 @@ export function WorkScheduleEditor({
                           </span>
                         </p>
                       </div>
-                    </td>
-                    <td className="!px-0 py-2 align-top text-center sm:!px-2">
+                    </DataTableCell>
+                    <DataTableCell className="!px-0 py-2 align-top text-center sm:!px-2">
                       <div className="flex flex-col gap-2">
                         {item.periods.map((period, periodIndex) => {
                           const error = errors[periodIndex];
@@ -1882,13 +2188,13 @@ export function WorkScheduleEditor({
                                   start: formatWorkHourDraft(event.target.value),
                                 })
                               }
-                              className={`!h-9 !min-h-9 w-full min-w-0 px-1 !text-[13px] text-center sm:!h-10 sm:!min-h-10 sm:px-3 sm:!text-sm ${error ? "!border-destructive" : ""}`}
+                              className={`!h-9 !min-h-9 mx-auto !w-4/5 sm:!w-full min-w-0 px-1 !text-[13px] text-center sm:px-3 sm:!text-sm ${error ? "!border-destructive" : ""}`}
                             />
                           );
                         })}
                       </div>
-                    </td>
-                    <td className="!px-0 py-2 align-top text-center sm:!px-2">
+                    </DataTableCell>
+                    <DataTableCell className="!px-0 py-2 align-top text-center sm:!px-2">
                       <div className="flex flex-col gap-2">
                         {item.periods.map((period, periodIndex) => {
                           const error = errors[periodIndex];
@@ -1916,19 +2222,20 @@ export function WorkScheduleEditor({
                                   end: formatWorkHourDraft(event.target.value),
                                 })
                               }
-                              className={`!h-9 !min-h-9 w-full min-w-0 px-1 !text-[13px] text-center sm:!h-10 sm:!min-h-10 sm:px-3 sm:!text-sm ${error ? "!border-destructive" : ""}`}
+                              className={`!h-9 !min-h-9 mx-auto !w-4/5 sm:!w-full min-w-0 px-1 !text-[13px] text-center sm:px-3 sm:!text-sm ${error ? "!border-destructive" : ""}`}
                             />
                           );
                         })}
                       </div>
-                    </td>
-                    <td className="!pl-1 !pr-0 py-2 align-top text-center sm:!px-2">
+                    </DataTableCell>
+                    <DataTableCell className="!pl-0 !pr-2 py-2 align-top text-center sm:!px-2">
                       <div className="flex flex-col gap-2">
                         {item.periods.map((period, periodIndex) => (
                           <div
                             key={period.id}
-                            className="grid h-9 grid-cols-3 items-center gap-0.5 sm:h-10 sm:gap-1"
-                          >
+                            data-record-actions
+                            className="flex h-9 items-center justify-center gap-1"
+                          ><RecordActionGroup>
                             {enabled && selectedDay === day && item.active && (
                               <>
                                 <Button
@@ -1938,7 +2245,7 @@ export function WorkScheduleEditor({
                                   onClick={() => removePeriod(day, period.id)}
                                   title="Excluir horário"
                                   aria-label={`Excluir período ${periodIndex + 1} de ${day}`}
-                                  className="trash-action"
+                                  className="record-action-button trash-action"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </Button>
@@ -1949,6 +2256,7 @@ export function WorkScheduleEditor({
                                       variant="ghost"
                                       size="sm"
                                       onClick={() => copyDayToAll(day)}
+                                      className="record-action-button duplicate-action-button"
                                       title="Copiar para todos"
                                       aria-label={`Copiar horários de ${day} para todos os dias ativos`}
                                     >
@@ -1961,23 +2269,23 @@ export function WorkScheduleEditor({
                                       onClick={() => addPeriod(day)}
                                       title="Incluir novo horário"
                                       aria-label={`Incluir horário em ${day}`}
-                                      className="group hover:text-primary"
+                                      className="record-action-button new-hour-action group"
                                     >
-                                      <Plus className="h-3.5 w-3.5 transition-colors group-hover:text-primary" />
+                                      <Plus className="h-3.5 w-3.5 transition-colors" />
                                     </Button>
                                   </>
                                 )}
                               </>
                             )}
-                          </div>
+                          </RecordActionGroup></div>
                         ))}
                       </div>
-                    </td>
-                  </tr>
+                    </DataTableCell>
+                  </DataTableRow>
                   {dayError && (
-                    <tr className={dayBorder}>
-                      <td className="p-0" aria-hidden="true" />
-                      <td colSpan={3} className="px-2 pb-2 pt-0">
+                    <DataTableRow className={dayBorder}>
+                      <DataTableCell className="p-0" aria-hidden="true" />
+                      <DataTableCell colSpan={3} className="px-2 pb-2 pt-0">
                         <p
                           id={dayErrorId}
                           role="alert"
@@ -1985,14 +2293,14 @@ export function WorkScheduleEditor({
                         >
                           {dayError}
                         </p>
-                      </td>
-                    </tr>
+                      </DataTableCell>
+                    </DataTableRow>
                   )}
                 </React.Fragment>
               );
             })}
-          </tbody>
-        </table>
+          </DataTableBody>
+        </DataTable>
       </div>
     </section>
   );

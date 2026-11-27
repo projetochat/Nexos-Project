@@ -1,3 +1,4 @@
+import { unexpectedDependency } from "../../test-support/unexpected-dependency";
 import { describe, expect, it, vi } from "vitest";
 import {
   ConversationStatus,
@@ -96,6 +97,9 @@ describe("ConversationsController contact variable context", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
 
     expect(
@@ -112,6 +116,9 @@ describe("ConversationsController contact variable context", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
     const value = {
       ...conversation("tenant-a"),
@@ -119,7 +126,7 @@ describe("ConversationsController contact variable context", () => {
       groupImageUrl: "https://example.test/group.jpg",
     };
 
-    expect(controller["serialize"](value as never, current()).contact.avatar_url).toBe(
+    expect(controller["serialize"](value as never, current()).contact?.avatar_url).toBe(
       "https://example.test/group.jpg",
     );
   });
@@ -130,6 +137,9 @@ describe("ConversationsController contact variable context", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
     const value = conversation("tenant-a");
     value.contact.customerDepartmentId = null as never;
@@ -148,6 +158,9 @@ describe("ConversationsController contact variable context", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
     const value = {
       ...conversation("tenant-a"),
@@ -168,6 +181,9 @@ describe("ConversationsController contact variable context", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
 
     expect(
@@ -184,6 +200,9 @@ describe("ConversationsController contact variable context", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
     const base = conversation("tenant-a");
     const value = {
@@ -242,6 +261,9 @@ describe("ConversationsController contact variable context", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
     const base = conversation("tenant-a");
     const value = {
@@ -274,6 +296,24 @@ describe("ConversationsController contact variable context", () => {
     }
   });
 
+  it("projects customer template fields only with permission and same-tenant active links", () => {
+    const controller = new ConversationsController({} as never, {} as never, {} as never, {} as never, {} as never);
+    const base = conversation("tenant-a");
+    const customer = { id: "customer-a", tenantId: "tenant-a", name: "Cliente", archivedAt: null, customFieldValues: [
+      { tenantId: "tenant-a", customerId: "customer-a", fieldId: "field-customer", fieldTable: "CUSTOMERS", value: "Corporativo", field: { tenantId: "tenant-a", table: "CUSTOMERS", archivedAt: null, label: "Plano", variableKey: "plano", type: "TEXT", mask: null } },
+      { tenantId: "other", customerId: "customer-a", fieldId: "foreign", fieldTable: "CUSTOMERS", value: "foreign-secret", field: { tenantId: "other", table: "CUSTOMERS", archivedAt: null, label: "Código", variableKey: "codigo", type: "TEXT", mask: null } },
+    ] };
+    const value = { ...base, contact: { ...base.contact, customer } };
+    expect(controller["serialize"](value as never, current(["contacts.additional_fields.read"]))).toMatchObject({ contact: { customer: { customFieldValues: [{ fieldId: "field-customer", variableKey: "plano", value: "Corporativo" }] } } });
+    const denied = controller["serialize"](value as never, current(["contacts.read"]));
+    expect(denied.contact?.customer).not.toHaveProperty("customFields");
+    expect(JSON.stringify(denied)).not.toContain("Corporativo");
+    for (const invalid of [{ ...customer, tenantId: "other" }, { ...customer, archivedAt: new Date() }]) {
+      const result = controller["serialize"]({ ...value, contact: { ...value.contact, customer: invalid } } as never, current(["contacts.additional_fields.read"]));
+      expect(result.contact?.customer).toBeNull();
+    }
+  });
+
   it("applies the same authorization to list and detail endpoints", async () => {
     const base = conversation("tenant-a");
     const value = {
@@ -297,6 +337,7 @@ describe("ConversationsController contact variable context", () => {
       },
     };
     const prisma = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       conversation: {
         findMany: vi.fn().mockResolvedValue([value]),
         findFirst: vi.fn().mockResolvedValue(value),
@@ -310,6 +351,9 @@ describe("ConversationsController contact variable context", () => {
       {} as never,
       {} as never,
       { enqueueMissing: vi.fn() } as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
 
     const listed = await controller.list({} as never, current(["conversations.read"]));
@@ -360,6 +404,9 @@ describe("ConversationsController contact variable context", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
 
     const result = await controller["pendingScheduledConversationIds"](
@@ -383,6 +430,9 @@ describe("ConversationsController contact variable context", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
 
     await expect(controller["pendingScheduledConversationIds"]([], "tenant-a")).resolves.toEqual(
@@ -395,6 +445,7 @@ describe("ConversationsController contact variable context", () => {
 describe("ConversationsController transfer options", () => {
   it("returns only active attendants and departments allowed for the conversation instance", async () => {
     const prisma = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       tenantMembership: {
         findMany: vi.fn().mockResolvedValue([
           { id: "admin", role: { key: "tenant_admin", metadata: {} } },
@@ -417,8 +468,16 @@ describe("ConversationsController transfer options", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
-    vi.spyOn(controller as never, "findVisibleConversation" as never).mockResolvedValue({
+    vi.spyOn(
+      controller as unknown as {
+        findVisibleConversation: ConversationsController["findVisibleConversation"];
+      },
+      "findVisibleConversation",
+    ).mockResolvedValue({
       connectionId: "connection-a",
     } as never);
 
@@ -452,6 +511,7 @@ describe("ConversationsController connection selection", () => {
       status: MessagingConnectionStatus.CONNECTED,
     };
     const prisma = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       messagingConnection: {
         findFirst: vi.fn().mockResolvedValue(selectedConnection),
       },
@@ -461,6 +521,9 @@ describe("ConversationsController connection selection", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
 
     await expect(
@@ -497,6 +560,7 @@ describe("ConversationsController connection selection", () => {
       serviceEnabled: true,
     };
     const prisma = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       messagingConnection: {
         findFirst: vi.fn().mockResolvedValue(selectedConnection),
       },
@@ -506,6 +570,9 @@ describe("ConversationsController connection selection", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
 
     await expect(
@@ -527,6 +594,7 @@ describe("ConversationsController connection selection", () => {
 
   it("rejects assigning a conversation to an attendant outside its Chat scope", async () => {
     const prisma = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       tenantMembership: {
         findFirst: vi.fn().mockResolvedValue({
           role: {
@@ -545,6 +613,9 @@ describe("ConversationsController connection selection", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
 
     await expect(
@@ -560,6 +631,7 @@ describe("ConversationsController connection selection", () => {
 
   it("uses the profile favorite only for its linked instance", async () => {
     const prisma = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       department: { findFirst: vi.fn().mockResolvedValue({ id: "department-favorite" }) },
     };
     const controller = new ConversationsController(
@@ -567,6 +639,9 @@ describe("ConversationsController connection selection", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
     const current = {
       tenantId: "tenant-a",
@@ -592,6 +667,7 @@ describe("ConversationsController connection selection", () => {
 
   it("requires the administrator to select a department explicitly", async () => {
     const prisma = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       department: { findFirst: vi.fn().mockResolvedValue({ id: "department-favorite" }) },
     };
     const controller = new ConversationsController(
@@ -599,6 +675,9 @@ describe("ConversationsController connection selection", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
     const current = {
       tenantId: "tenant-a",
@@ -625,6 +704,7 @@ describe("ConversationsController connection selection", () => {
 
   it("uses the valid profile favorite when starting an unassigned passive conversation", async () => {
     const prisma = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       department: { findFirst: vi.fn().mockResolvedValue({ id: "department-favorite" }) },
     };
     const controller = new ConversationsController(
@@ -632,6 +712,9 @@ describe("ConversationsController connection selection", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
     const current = {
       tenantId: "tenant-a",
@@ -654,6 +737,7 @@ describe("ConversationsController connection selection", () => {
 
   it("prefers the current favorite over the passive conversation's previous department", async () => {
     const prisma = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       department: {
         findFirst: vi.fn().mockResolvedValue({ id: "department-favorite" }),
       },
@@ -663,6 +747,9 @@ describe("ConversationsController connection selection", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
     const current = {
       tenantId: "tenant-a",
@@ -738,6 +825,7 @@ describe("ConversationsController active conversation creation", () => {
 
   it("rejects a new conversation for an inactive contact without creating history", async () => {
     const tx = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       $queryRaw: vi.fn().mockResolvedValue([{ id: "contact-a" }]),
       contact: {
         findFirst: vi.fn().mockResolvedValue({ ...contact, active: false }),
@@ -745,12 +833,18 @@ describe("ConversationsController active conversation creation", () => {
       },
       conversation: { findFirst: vi.fn(), create: vi.fn() },
     };
-    const prisma = { $transaction: vi.fn((callback) => callback(tx)) };
+    const prisma = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
+      $transaction: vi.fn((callback) => callback(tx)),
+    };
     const controller = new ConversationsController(
       prisma as never,
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
 
     await expect(
@@ -764,6 +858,7 @@ describe("ConversationsController active conversation creation", () => {
 
   it("locks the tenant contact and revalidates a changed profile before inserting", async () => {
     const tx = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       $queryRaw: vi.fn().mockResolvedValue([{ id: "contact-a" }]),
       contact: { findFirst: vi.fn().mockResolvedValue(contact), update: vi.fn() },
       messagingConnection: { findFirst: vi.fn().mockResolvedValue(connection) },
@@ -779,12 +874,18 @@ describe("ConversationsController active conversation creation", () => {
         }),
       },
     };
-    const prisma = { $transaction: vi.fn((callback) => callback(tx)) };
+    const prisma = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
+      $transaction: vi.fn((callback) => callback(tx)),
+    };
     const controller = new ConversationsController(
       prisma as never,
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
 
     await expect(
@@ -810,7 +911,8 @@ describe("ConversationsController active conversation creation", () => {
         } as never,
       ),
     ).rejects.toThrow("O perfil do atendente não permite esta instância no Chat.");
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(3);
+    expect(tx.$queryRaw.mock.calls[0][0].text).toContain("FROM tenants");
     expect(tx.conversation.create).not.toHaveBeenCalled();
   });
 
@@ -818,6 +920,7 @@ describe("ConversationsController active conversation creation", () => {
     const now = new Date("2026-10-05T12:00:00.000Z");
     let stored: unknown = null;
     const tx = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       $queryRaw: vi.fn().mockResolvedValue([{ id: "contact-a" }]),
       contact: { findFirst: vi.fn().mockResolvedValue(contact), update: vi.fn() },
       messagingConnection: { findFirst: vi.fn().mockResolvedValue(connection) },
@@ -864,6 +967,7 @@ describe("ConversationsController active conversation creation", () => {
     };
     let queue = Promise.resolve();
     const prisma = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       $transaction: vi.fn((callback) => {
         const result = queue.then(() => callback(tx));
         queue = result.then(
@@ -880,6 +984,9 @@ describe("ConversationsController active conversation creation", () => {
       messages as never,
       realtime as never,
       { enqueueMissing: vi.fn() } as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
     const dto = {
       contactId: "contact-a",
@@ -920,6 +1027,7 @@ describe("ConversationsController active conversation creation", () => {
       instanceIds: ["connection-personal", "connection-a"],
     };
     const tx = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       $queryRaw: vi.fn().mockResolvedValue([{ id: "contact-a" }]),
       contact: { findFirst: vi.fn().mockResolvedValue(personalContact), update: vi.fn() },
       messagingConnection: { findFirst: vi.fn().mockResolvedValue(connection) },
@@ -930,7 +1038,10 @@ describe("ConversationsController active conversation creation", () => {
         update: vi.fn(),
       },
     };
-    const prisma = { $transaction: vi.fn((callback) => callback(tx)) };
+    const prisma = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
+      $transaction: vi.fn((callback) => callback(tx)),
+    };
     const messages = { createSystemMessage: vi.fn() };
     const realtime = { publishConversationCreated: vi.fn(), publishConversationUpdated: vi.fn() };
     const controller = new ConversationsController(
@@ -938,6 +1049,9 @@ describe("ConversationsController active conversation creation", () => {
       messages as never,
       realtime as never,
       { enqueueMissing: vi.fn() } as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
     vi.spyOn(
       controller as unknown as { serialize: (value: unknown) => unknown },
@@ -994,6 +1108,7 @@ describe("ConversationsController active conversation creation", () => {
       protocol: "000002",
     };
     const tx = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       $queryRaw: vi.fn().mockResolvedValue([{ id: "contact-a" }]),
       contact: {
         findFirst: vi.fn().mockResolvedValue({
@@ -1018,7 +1133,10 @@ describe("ConversationsController active conversation creation", () => {
         update: vi.fn(),
       },
     };
-    const prisma = { $transaction: vi.fn((callback) => callback(tx)) };
+    const prisma = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
+      $transaction: vi.fn((callback) => callback(tx)),
+    };
     const messages = { createSystemMessage: vi.fn().mockResolvedValue(undefined) };
     const realtime = { publishConversationCreated: vi.fn(), publishConversationUpdated: vi.fn() };
     const controller = new ConversationsController(
@@ -1026,6 +1144,9 @@ describe("ConversationsController active conversation creation", () => {
       messages as never,
       realtime as never,
       { enqueueMissing: vi.fn() } as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
     vi.spyOn(
       controller as unknown as { serialize: (value: unknown) => unknown },
@@ -1098,6 +1219,8 @@ describe("ConversationsController department transfer scope", () => {
       updatedAt: new Date("2026-10-02T12:00:00.000Z"),
     };
     const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([{id:"conversation-a"}]),
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       tenantMembership: {
         findFirst: vi.fn().mockResolvedValue({
           role: input?.assigneeRole ?? {
@@ -1119,6 +1242,7 @@ describe("ConversationsController department transfer scope", () => {
       },
     };
     const prisma = {
+      tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       department: {
         findFirst: vi
           .fn()
@@ -1140,6 +1264,9 @@ describe("ConversationsController department transfer scope", () => {
       messages as never,
       realtime as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
     vi.spyOn(
       controller as unknown as {
@@ -1207,6 +1334,18 @@ describe("ConversationsController department transfer scope", () => {
     expect(context.messages.createSystemMessage).not.toHaveBeenCalled();
     expect(context.realtime.publishAssignmentUpdated).not.toHaveBeenCalled();
     expect(context.realtime.publishConversationUpdated).not.toHaveBeenCalled();
+  });
+
+  it("rechecks assignment after acquiring the conversation lock and never rewrites stale assignment/status", async () => {
+    const context = setup();
+    const lookup = vi.mocked((context.controller as any).findVisibleConversation);
+    lookup.mockReset().mockResolvedValueOnce(conversation).mockResolvedValueOnce({...conversation,assignedMembershipId:"new-assignee",status:ConversationStatus.ABERTA});
+    await context.controller.transferDepartment(conversation.id,{departmentId:"department-target"},current as never);
+    expect(context.tx.$queryRaw).toHaveBeenCalledTimes(2);
+    expect(context.tx.$queryRaw.mock.calls[0][0].text).toContain("FROM tenants");
+    expect(context.tx.$queryRaw.mock.calls[1][0].text).toContain("FOR UPDATE");
+    expect(context.tx.tenantMembership.findFirst).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({id:"new-assignee"})}));
+    expect(context.tx.conversation.update).toHaveBeenCalledWith(expect.objectContaining({data:{departmentId:"department-target"}}));
   });
 
   it("transfers when actor and assigned attendant can access the target department", async () => {

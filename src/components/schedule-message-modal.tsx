@@ -1,3 +1,4 @@
+import {registrationSaveLabel} from "@/lib/registration-button";
 import { sanitizeServiceHourDraft, formatServiceHourDraft } from "@/lib/time-input";
 import { displayDateTime } from "@/lib/format";
 import * as React from "react";
@@ -35,7 +36,7 @@ export function ScheduleMessageModal({
   conversationId: string;
   initialContent: string;
   identifier: string;
-  customFields?: Array<{ label: string; variableKey: string }>;
+  customFields?: Array<{ label: string; variableKey: string; table?: "CONTACTS"|"CUSTOMERS" }>;
   onSaved?: (mode: "create" | "edit") => void | Promise<void>;
 }) {
   const queryClient = useQueryClient();
@@ -388,7 +389,7 @@ export function ScheduleMessageModal({
                   busy || (!content.trim() && !attachment) || !scheduleAt || scheduleTimeInvalid
                 }
               >
-                {busy ? "Salvando..." : editing ? "Salvar alterações" : "Agendar"}
+                {busy ? "Salvando..." : editing ? registrationSaveLabel(true) : "Agendar"}
               </Button>
             </div>
           </form>

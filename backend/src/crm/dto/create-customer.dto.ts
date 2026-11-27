@@ -3,17 +3,31 @@ import {
   IsEmail,
   IsHexColor,
   IsIn,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
   Length,
   MaxLength,
+  ValidateIf,
 } from "class-validator";
 
 export const CUSTOMER_PERSON_TYPES = ["PHYSICAL", "LEGAL"] as const;
 export const CUSTOMER_STATUSES = ["ACTIVE", "PROSPECT", "SUSPENDED", "CANCELLED"] as const;
 
 export class CreateCustomerDto {
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  isCustomer?: boolean;
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  isSupplier?: boolean;
+
+  @IsOptional()
+  @IsObject()
+  customFields?: Record<string,string|number|boolean|null>;
+
   @IsOptional()
   @IsUUID()
   cityId?: string;

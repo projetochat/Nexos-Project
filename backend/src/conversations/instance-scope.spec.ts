@@ -1,3 +1,4 @@
+import { unexpectedDependency } from "../../test-support/unexpected-dependency";
 import { describe, expect, it, vi } from "vitest";
 import { ConversationsController } from "./conversations.controller";
 import { MessagesService } from "./messages.service";
@@ -22,6 +23,9 @@ describe("chat instance isolation", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
     const buildWhere = controller["buildWhere"].bind(controller);
     for (const tab of ["ativas", "standby", "fila", "leads"] as const) {
@@ -41,6 +45,9 @@ describe("chat instance isolation", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+        "ConversationsController.argument5",
+      ),
     );
     const where = await controller["buildWhere"](
       { ...current, permissions: [] },

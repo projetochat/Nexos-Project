@@ -2,8 +2,7 @@ import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Book, MessageCircle, Video, Mail, ChevronRight } from "lucide-react";
 import { AppShell, PageContainer } from "@/components/app-shell";
-import { ClearFiltersButton } from "@/components/clear-filters-button";
-import { SectionHeader, Card, Button, Badge, SearchInput } from "@/components/ui-kit";
+import { SectionHeader, Card, Button, Badge, SearchInput } from "@/components/trixus-library";
 
 export const Route = createFileRoute("/ajuda")({
   component: AjudaPage,
@@ -49,12 +48,11 @@ function AjudaPage() {
                 placeholder="Ex: como criar uma etiqueta"
                 className="min-w-0 flex-1 rounded-xl shadow-card"
               />
-              {query.trim() && <ClearFiltersButton onClick={() => setQuery("")} />}
             </div>
           </div>
         </Card>
 
-        <div className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {CATEGORIES.map((c) => {
             const Icon = c.icon;
             return (
@@ -62,9 +60,9 @@ function AjudaPage() {
                 <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-brand/10 text-primary">
                   <Icon className="h-5 w-5" />
                 </div>
-                <p className="mt-4 text-sm font-semibold">{c.title}</p>
+                <p className="mt-3 text-sm font-semibold">{c.title}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{c.desc}</p>
-                <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
+                <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
                   <Badge tone="default" dot={false}>
                     {c.articles} artigos
                   </Badge>
@@ -75,10 +73,10 @@ function AjudaPage() {
           })}
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
           <Card>
             <p className="text-sm font-semibold">Mais buscados</p>
-            <ul className="mt-4 divide-y divide-border">
+            <ul className="mt-3 divide-y divide-border">
               {POPULAR.map((p) => (
                 <li key={p}>
                   <a className="flex items-center justify-between py-3 text-sm transition hover:text-primary">
@@ -95,7 +93,7 @@ function AjudaPage() {
             <p className="mt-1 text-xs text-muted-foreground">
               Fale com nossa equipe. Tempo médio de resposta: 3 min.
             </p>
-            <div className="mt-4 space-y-2">
+            <div className="mt-3 space-y-2">
               <Button variant="primary" className="w-full">
                 <MessageCircle className="h-3.5 w-3.5" /> Iniciar chat
               </Button>

@@ -1,3 +1,5 @@
+import { TasksModule } from "./tasks/tasks.module";
+import { LoginMetricsModule } from "./login-metrics/login-metrics.module";
 import { SchedulesModule } from "./schedules/schedules.module";
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
@@ -24,6 +26,7 @@ import { TicketsModule } from "./tickets/tickets.module";
 import { UsersModule } from "./users/users.module";
 import { validateEnvironment } from "./config/environment";
 import { AiModule } from "./ai/ai.module";
+import { SubscriptionsModule } from "./subscriptions/subscriptions.module";
 
 @Module({
   imports: [
@@ -33,6 +36,8 @@ import { AiModule } from "./ai/ai.module";
       validate: validateEnvironment,
     }),
     PrismaModule,
+    SubscriptionsModule,
+    LoginMetricsModule,
     AuthModule,
     UsersModule,
     DepartmentsModule,
@@ -54,6 +59,7 @@ import { AiModule } from "./ai/ai.module";
     CampaignsModule,
     HealthModule,
     SchedulesModule,
+    TasksModule,
     AiModule,
   ],
 })

@@ -45,7 +45,7 @@ export function MessageTrafficWidget({
   const totals = messageTrafficSummary(data, contactsTotal);
   return (
     <Card className={`h-full min-w-0 ${maximized ? "flex flex-col" : ""}`}>
-      <p className="mb-4 text-xs uppercase tracking-widest text-muted-foreground">{title}</p>
+      <p className="mb-3 text-xs uppercase tracking-widest text-muted-foreground">{title}</p>
       <div
         className={maximized ? "flex min-h-0 flex-1 flex-col justify-center" : ""}
         data-message-traffic-visual

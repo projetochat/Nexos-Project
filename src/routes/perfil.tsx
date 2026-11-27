@@ -1,9 +1,16 @@
+import {settingsRestoredMessage} from "@/lib/settings-restored-message";
+import { useSidebarHoverPreference } from "@/lib/sidebar-hover-preference";
+import { ChoiceIndicator } from "@/components/trixus-library/choice-indicator";
+import { ColorInput } from "@/components/trixus-library/color-input";
 import { usePhotoCropper } from "@/hooks/use-photo-cropper";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { createFileRoute } from "@tanstack/react-router";
 import {
-  Bell,
+  SlidersHorizontal,
+  Building2,
+  CreditCard,
+  Info,
   Camera,
   Check,
   Eye,
@@ -11,6 +18,7 @@ import {
   Image as ImageIcon,
   MoreVertical,
   Paperclip,
+  Pencil,
   Palette,
   RotateCcw,
   Search,
@@ -22,16 +30,21 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, PageContainer } from "@/components/app-shell";
-import { ConfirmDialog, Modal } from "@/components/modal";
-import { SectionHeader, Card, Button, Field, Input, Avatar, Badge } from "@/components/ui-kit";
+import { ConfirmDialog, Modal } from "@/components/trixus-library";
+import { SectionHeader, Card, Button, Field, Input, Avatar, Badge } from "@/components/trixus-library";
 import { organizationApi } from "@/lib/trixus-api";
-import { ROLE_META, useSession } from "@/lib/session";
+import { ROLE_META } from "@/lib/session";
 import {
+  capturePresentedSessionUpdater,
+  usePresentedSession as useSession,
+} from "@/lib/unified-session-runtime";
+import {
+  NOTIFICATION_QUEUES,
   inboxNotificationSoundEnabled,
   inboxTagNotificationSoundEnabled,
-  applyInboxNotificationSoundPreference,
   inboxNotificationQueues,
   setInboxNotificationQueues,
+  setInboxNotificationSoundEnabled,
   setInboxTagNotificationSoundEnabled,
 } from "@/lib/inbox-notification-sound";
 import { Switch } from "@/components/ui/switch";
@@ -52,13 +65,21 @@ import {
 } from "@/lib/chat-appearance";
 import { requiredFieldClassName, showRequiredFieldsToast } from "@/lib/required-fields";
 
+import { EmpresaSettings } from "@/routes/configuracoes.empresa";
+import { FinanceiroSettings } from "@/components/company-financial-settings";
+
 export const Route = createFileRoute("/perfil")({
+  validateSearch: (search: Record<string, unknown>): { aba?: "empresa" | "financeiro" } => ({ aba: search.aba === "empresa" || search.aba === "financeiro" ? search.aba : undefined }),
   component: PerfilPage,
 });
 
 function PerfilPage() {
   const user = useSession((state) => state.user);
-  const [tab, setTab] = React.useState<"general" | "notifications" | "appearance">("general");
+  const [sidebarHoverEnabled, setSidebarHoverEnabled] = useSidebarHoverPreference(user?.id);
+  const { aba } = Route.useSearch();
+  const canViewCompany = user?.roleKey === "tenant_admin";
+  const [tab, setTab] = React.useState<"appearance" | "preferences" | "empresa" | "financeiro">(canViewCompany && aba ? aba : "preferences");
+  React.useEffect(() => { if (aba && canViewCompany) setTab(aba); else if (!canViewCompany) setTab(current => current === "empresa" || current === "financeiro" ? "preferences" : current); }, [aba, canViewCompany]);
   const [soundEnabled, setSoundEnabled] = React.useState(() =>
     inboxNotificationSoundEnabled(useSession.getState().user?.id),
   );
@@ -70,10 +91,22 @@ function PerfilPage() {
   const [notificationQueues, setNotificationQueues] = React.useState(() =>
     inboxNotificationQueues(useSession.getState().user?.id),
   );
+  const [savedNotifications, setSavedNotifications] = React.useState(() => ({
+    sound: inboxNotificationSoundEnabled(useSession.getState().user?.id),
+    tags: inboxTagNotificationSoundEnabled(useSession.getState().user?.id),
+    queues: inboxNotificationQueues(useSession.getState().user?.id),
+  }));
+  const notificationsDirty = soundEnabled !== savedNotifications.sound || tagSoundEnabled !== savedNotifications.tags ||
+    NOTIFICATION_QUEUES.some(({id})=>notificationQueues.includes(id)!==savedNotifications.queues.includes(id));
+  React.useEffect(() => {
+    const saved = { sound: inboxNotificationSoundEnabled(user?.id), tags: inboxTagNotificationSoundEnabled(user?.id), queues: inboxNotificationQueues(user?.id) };
+    setSoundEnabled(saved.sound); setTagSoundEnabled(saved.tags); setNotificationQueues(saved.queues); setSavedNotifications(saved);
+  }, [user?.id]);
   const [photoMenuOpen, setPhotoMenuOpen] = React.useState(false);
   const [cameraOpen, setCameraOpen] = React.useState(false);
   const [photoPreviewOpen, setPhotoPreviewOpen] = React.useState(false);
   const [savingPassword, setSavingPassword] = React.useState(false);
+  const [passwordModalOpen, setPasswordModalOpen] = React.useState(false);
   const [savingAppearance, setSavingAppearance] = React.useState(false);
   const [requiredPasswordErrors, setRequiredPasswordErrors] = React.useState({
     currentPassword: false,
@@ -108,6 +141,23 @@ function PerfilPage() {
   const photoButtonRef = React.useRef<HTMLButtonElement>(null);
   const roleMeta = user ? ROLE_META[user.role] : null;
   const displayName = user?.nome ?? "Usuário";
+  const impersonating = useSession(state => state.impersonating);
+  const canEditOwnName = user?.roleKey === "tenant_admin" && !impersonating;
+  const [profileName, setProfileName] = React.useState(displayName);
+  const [savingName, setSavingName] = React.useState(false);
+  const [nameModalOpen, setNameModalOpen] = React.useState(false);
+  React.useEffect(() => setProfileName(displayName), [displayName]);
+  const saveName = async () => {
+    if (!canEditOwnName || savingName || !profileName.trim()) return;
+    const updateSession = capturePresentedSessionUpdater();
+    setSavingName(true);
+    try {
+      const updated = await organizationApi.updateMyProfile({ name: profileName.trim() });
+      updateSession(state => ({user: state.user ? {...state.user, nome: updated.user.name} : state.user}));
+      setNameModalOpen(false);
+    } catch (error) {toast.error((error as Error).message || "Não foi possível atualizar o nome.");}
+    finally {setSavingName(false);}
+  };
   const initialsScope = user?.empresaNome ?? roleMeta?.scope ?? "Trixus";
   const newPasswordMatchesCurrent =
     Boolean(currentPassword) && Boolean(newPassword) && currentPassword === newPassword;
@@ -119,8 +169,6 @@ function PerfilPage() {
   const passwordConfirmationError = "A confirmação da senha não confere.";
 
   React.useEffect(() => {
-    setSoundEnabled(inboxNotificationSoundEnabled(user?.id));
-    setNotificationQueues(inboxNotificationQueues(user?.id));
     setChatBubbleColor(user?.chatBubbleColor ?? DEFAULT_CHAT_BUBBLE_COLOR);
     setChatBubbleTextColor(user?.chatBubbleTextColor ?? DEFAULT_CHAT_BUBBLE_TEXT_COLOR);
     setCustomerBubbleColor(user?.customerBubbleColor ?? DEFAULT_CUSTOMER_BUBBLE_COLOR);
@@ -138,6 +186,7 @@ function PerfilPage() {
   ]);
 
   const saveAppearance = async (reset = false) => {
+    const updateSession = capturePresentedSessionUpdater();
     if (!user || savingAppearance) return;
     const background = reset
       ? DEFAULT_CHAT_BUBBLE_COLOR
@@ -173,7 +222,7 @@ function PerfilPage() {
       );
       setChatBackgroundColor(updated.user.chatBackgroundColor ?? DEFAULT_CHAT_BACKGROUND_COLOR);
       setChatBackgroundMode(updated.user.chatBackgroundMode === "COLOR" ? "color" : "image");
-      useSession.setState((state) => ({
+      updateSession((state) => ({
         user: state.user
           ? {
               ...state.user,
@@ -187,7 +236,7 @@ function PerfilPage() {
           : state.user,
       }));
       toast.success(
-        reset ? "Aparência restaurada para o padrão Trixus." : "Aparência do Chat atualizada.",
+        reset ? settingsRestoredMessage("Aparência") : "Aparência do Chat atualizada.",
       );
     } catch (error) {
       toast.error((error as Error).message || "Não foi possível salvar a aparência do Chat.");
@@ -198,33 +247,45 @@ function PerfilPage() {
 
   const changeNotificationQueues = (queues: QueueId[]) => {
     if (!user) return;
-    setInboxNotificationQueues(user.id, queues);
+    setSoundEnabled(queues.length > 0);
     setNotificationQueues(queues);
   };
 
   const changeSoundPreference = (enabled: boolean) => {
     if (!user) return;
-    const queues = applyInboxNotificationSoundPreference(user.id, enabled);
+    const queues = enabled ? NOTIFICATION_QUEUES.map(({id})=>id) : [];
     setSoundEnabled(enabled);
+    setTagSoundEnabled(enabled);
     setNotificationQueues(queues);
-    toast.success(enabled ? "Aviso sonoro ativado." : "Aviso sonoro desativado.");
   };
 
   const changeTagSoundPreference = (enabled: boolean) => {
     if (!user) return;
-    setInboxTagNotificationSoundEnabled(user.id, enabled);
     setTagSoundEnabled(enabled);
-    toast.success(
-      enabled ? "Aviso sonoro de etiquetas ativado." : "Aviso sonoro de etiquetas desativado.",
-    );
+
+  };
+
+  const cancelNotifications = () => {
+    setSoundEnabled(savedNotifications.sound); setTagSoundEnabled(savedNotifications.tags); setNotificationQueues([...savedNotifications.queues]);
+  };
+  const saveNotifications = () => {
+    if (!user || !notificationsDirty) return;
+    try {
+      setInboxNotificationQueues(user.id, notificationQueues);
+      setInboxNotificationSoundEnabled(user.id, soundEnabled);
+      setInboxTagNotificationSoundEnabled(user.id, tagSoundEnabled);
+      setSavedNotifications({sound:soundEnabled,tags:tagSoundEnabled,queues:[...notificationQueues]});
+      toast.success("Preferências de notificações salvas.");
+    } catch { toast.error("Não foi possível salvar as preferências de notificações."); }
   };
 
   const changeSidebarPreference = async (checked: boolean) => {
+    const updateSession = capturePresentedSessionUpdater();
     if (!user || savingSidebarPreference) return;
     setSavingSidebarPreference(true);
     try {
       const updated = await organizationApi.updateMyProfile({ keepSidebarCollapsed: checked });
-      useSession.setState((state) => ({
+      updateSession((state) => ({
         user: state.user
           ? {
               ...state.user,
@@ -232,7 +293,6 @@ function PerfilPage() {
             }
           : state.user,
       }));
-      toast.success("Preferência do menu atualizada.");
     } catch (error) {
       toast.error((error as Error).message || "Não foi possível atualizar a preferência do menu.");
     } finally {
@@ -241,11 +301,12 @@ function PerfilPage() {
   };
 
   const saveAvatarUrl = async (avatarUrl: string | null) => {
+    const updateSession = capturePresentedSessionUpdater();
     if (!user) return;
     setSavingAvatar(true);
     try {
       const updated = await organizationApi.updateMyProfile({ avatarUrl });
-      useSession.setState((state) => ({
+      updateSession((state) => ({
         user: state.user
           ? {
               ...state.user,
@@ -267,6 +328,14 @@ function PerfilPage() {
   const saveAvatar = (file: File | undefined) => {
     photoCrop.choose(file);
     if (inputRef.current) inputRef.current.value = "";
+  };
+
+  const closePasswordModal = () => {
+    if (savingPassword) return;
+    setPasswordModalOpen(false);
+    setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
+    setShowNewPassword(false); setShowConfirmPassword(false);
+    setRequiredPasswordErrors({currentPassword:false,newPassword:false,confirmPassword:false});
   };
 
   const savePassword = async () => {
@@ -311,6 +380,8 @@ function PerfilPage() {
         newPassword: false,
         confirmPassword: false,
       });
+      setPasswordModalOpen(false);
+      setShowNewPassword(false); setShowConfirmPassword(false);
       toast.success("Senha atualizada.");
     } catch (error) {
       toast.error((error as Error).message || "Não foi possível alterar a senha.");
@@ -322,10 +393,10 @@ function PerfilPage() {
   return (
     <AppShell>
       <PageContainer>
-        <SectionHeader title="Seu Perfil" />
+        <SectionHeader title="Meu Perfil" />
 
-        <div className="grid items-stretch gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
-          <Card className="flex h-full flex-col items-center text-center">
+        <div className="grid min-w-0 grid-cols-1 items-stretch gap-3 lg:grid-cols-[320px_minmax(0,1fr)]">
+          <Card className="flex min-w-0 max-w-full self-start flex-col items-center text-center">
             <div className="relative">
               <button
                 ref={photoButtonRef}
@@ -395,77 +466,43 @@ function PerfilPage() {
                 onChange={(event) => saveAvatar(event.target.files?.[0])}
               />
             </div>
-            <p className="mt-4 text-base font-semibold">{displayName}</p>
-            <p className="text-xs text-muted-foreground">
-              {roleMeta?.label ?? "Perfil"} · {initialsScope}
-            </p>
-            <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-              <Badge tone="success">Online</Badge>
-              <Badge tone="brand" dot={false}>
-                {roleMeta?.label ?? "Usuário"}
-              </Badge>
-            </div>
-            <div className="mt-6 w-full border-t border-border pt-4 text-left">
-              <dl className="space-y-2 text-xs">
-                <div className="flex justify-between">
-                  <dt className="text-muted-foreground">Empresa</dt>
-                  <dd className="text-right font-medium">{user?.empresaNome ?? "Trixus"}</dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt className="text-muted-foreground">Permissões</dt>
-                  <dd className="font-mono font-semibold">{user?.permissions?.length ?? 0}</dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt className="text-muted-foreground">E-mail</dt>
-                  <dd className="truncate pl-3 text-right">{user?.email ?? "-"}</dd>
-                </div>
-              </dl>
-            </div>
+            <div className="mt-3 flex justify-center"><Badge tone="success">Online</Badge></div>
+            <section className="mt-5 w-full border-t border-border pt-4 text-left" aria-label="Meu Perfil">
+                <dl className="space-y-2 text-xs">
+                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Empresa</dt><dd className="min-w-0 break-words text-right font-medium">{user?.empresaNome ?? "-"}</dd></div>
+                  <div className="flex items-center justify-between gap-3"><dt className="text-muted-foreground">Nome</dt><dd className="flex min-w-0 items-center justify-end gap-1 text-right font-medium"><span className="min-w-0 break-words">{displayName}</span>{canEditOwnName && <button type="button" title="Alterar nome" aria-label="Alterar nome" className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition hover:bg-surface-2 hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary" onClick={()=>{setProfileName(displayName);setNameModalOpen(true)}}><Pencil aria-hidden="true" className="h-3.5 w-3.5" /></button>}</dd></div>
+                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Perfil</dt><dd className="min-w-0 break-words text-right font-medium">{roleMeta?.label ?? "Usuário"}</dd></div>
+                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">E-mail</dt><dd className="min-w-0 break-all text-right">{user?.email ?? "-"}</dd></div>
+                </dl>
+              <div className="mt-3 flex justify-end gap-2">
+                <Button type="button" variant="secondary" className="hover:bg-gradient-brand hover:!text-white hover:!border-transparent hover:brightness-110" onClick={() => setPasswordModalOpen(true)}>Alterar senha</Button>
+              </div>
+                {canEditOwnName && <div data-profile-info-alert className="mt-5 flex items-center gap-3 text-left rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200"><Info aria-hidden="true" className="!h-[25px] !w-[25px] shrink-0"/><div className="min-w-0"><p className="font-semibold">Este usuário possui acesso a todas as funcionalidades do plano contratado.</p></div></div>}
+              <p className="mt-3 border-t border-border pt-3 text-center text-[11px] font-semibold tracking-[0.16em] text-muted-foreground">V 1.0</p>
+            </section>
           </Card>
 
-          <Card className="h-full">
-            <div className="mb-5 flex border-b border-border text-sm">
-              <ProfileTabButton active={tab === "general"} onClick={() => setTab("general")}>
-                Dados pessoais
-              </ProfileTabButton>
-              <ProfileTabButton
-                active={tab === "notifications"}
-                onClick={() => setTab("notifications")}
-              >
-                <Bell className="h-4 w-4" /> Notificações
+          <Card className="h-full min-w-0 max-w-full" data-profile-preferences-panel>
+            <div className="mb-3 flex w-full min-w-0 max-w-full overflow-x-auto border-b border-border text-sm">
+              <ProfileTabButton active={tab === "preferences"} onClick={() => setTab("preferences")}>
+                <SlidersHorizontal className="h-4 w-4" /> Preferências
               </ProfileTabButton>
               <ProfileTabButton active={tab === "appearance"} onClick={() => setTab("appearance")}>
                 <Palette className="h-4 w-4" /> Aparência
               </ProfileTabButton>
+              {canViewCompany && <><ProfileTabButton active={tab === "financeiro"} onClick={() => setTab("financeiro")}><CreditCard className="h-4 w-4" /> Faturas</ProfileTabButton><ProfileTabButton active={tab === "empresa"} onClick={() => setTab("empresa")}><Building2 className="h-4 w-4" /> Empresa</ProfileTabButton></>}
             </div>
-            {tab === "general" ? (
-              <>
-                <p className="text-sm font-semibold">Dados Pessoais</p>
-                <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4">
-                  <Field label="Nome">
-                    <Input value={displayName} readOnly />
-                  </Field>
-                  <Field label="Perfil">
-                    <Input value={roleMeta?.label ?? "Usuário"} readOnly />
-                  </Field>
-                  <div className="col-span-2 md:col-span-1">
-                    <Field label="E-mail">
-                      <Input value={user?.email ?? ""} readOnly />
-                    </Field>
-                  </div>
-                  <div className="col-span-2 md:col-span-1">
-                    <Field label="Empresa">
-                      <Input value={user?.empresaNome ?? ""} readOnly />
-                    </Field>
-                  </div>
-                </div>
-                <div className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-border bg-surface-1 p-4">
+            {tab === "preferences" ? (
+              <section aria-label="Preferências" className="w-full min-w-0">
+                <h3 className="text-sm font-semibold">Menu Recolhido</h3>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-1 p-3">
                   <div>
                     <label htmlFor="profile-keep-sidebar-collapsed" className="text-sm font-medium">
                       Manter menu recolhido
                     </label>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Mantém o menu lateral recolhido por padrão neste usuário.
+                      Mantém o menu lateral recolhido por padrão. Pressione F7 para ativar/desativar.
                     </p>
                   </div>
                   <Switch
@@ -476,10 +513,128 @@ function PerfilPage() {
                     aria-label="Manter menu recolhido"
                   />
                 </div>
-                <section className="mt-5">
-                  <p className="text-sm font-semibold">Alterar senha</p>
-                  <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
-                    <div className="col-span-2 md:col-span-1">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-1 p-3">
+                  <label htmlFor="profile-sidebar-hover" className="text-sm font-medium">Abrir menu ao passar o mouse</label>
+                  <Switch id="profile-sidebar-hover" aria-label="Abrir menu ao passar o mouse"
+                    checked={sidebarHoverEnabled} disabled={!user?.keepSidebarCollapsed}
+                    onCheckedChange={setSidebarHoverEnabled} />
+                </div>
+                </div>
+                <h3 className="mt-3 border-t border-border pt-3 text-sm font-semibold">Notificações</h3>
+                <div className="mt-3 w-full min-w-0 rounded-xl border border-border p-3">
+                  <div className="flex items-center justify-between gap-3 pr-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary">
+                      {soundEnabled ? (
+                        <Volume2 className="h-4 w-4" />
+                      ) : (
+                        <VolumeX className="h-4 w-4" />
+                      )}
+                    </span>
+                    <div className="min-w-0 break-words">
+                      <h3 className="text-sm font-medium">
+                        Aviso sonoro de novas mensagens
+                      </h3>
+                      <p className="mt-1 hidden text-xs text-muted-foreground sm:block">
+                        Reproduz um som quando uma nova mensagem é recebida no atendimento.
+                      </p>
+                    </div>
+                  </div>
+                  <label htmlFor="profile-notification-sound" className="flex shrink-0 items-center gap-2 text-sm">Todos
+                  <Switch
+                    id="profile-notification-sound"
+                    checked={soundEnabled && tagSoundEnabled && NOTIFICATION_QUEUES.every(({id})=>notificationQueues.includes(id))}
+                    onCheckedChange={changeSoundPreference}
+                    aria-label="Todos - Aviso sonoro de novas mensagens"
+                  />
+                  </label>
+                  </div>
+                <fieldset className="mt-3 border-t border-border pt-4">
+                  <legend className="text-sm font-medium">Receber avisos nas abas</legend>
+                  <NotificationQueueToggles
+                    enabled
+                    selected={notificationQueues}
+                    onChange={changeNotificationQueues}
+                  />
+                </fieldset>
+                <div className="mt-3 flex w-full min-w-0 items-center justify-between gap-3 border-t border-border pt-3 pr-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary">
+                      {tagSoundEnabled ? (
+                        <Volume2 className="h-4 w-4" />
+                      ) : (
+                        <VolumeX className="h-4 w-4" />
+                      )}
+                    </span>
+                    <div className="min-w-0 break-words">
+                      <label
+                        htmlFor="profile-tag-notification-sound"
+                        className="text-sm font-medium"
+                      >
+                        Aviso sonoro de etiquetas
+                      </label>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Avisa sobre uma nova conversa passiva com etiqueta sonora ativa.
+                      </p>
+                    </div>
+                  </div>
+                  <Switch
+                    id="profile-tag-notification-sound"
+                    checked={tagSoundEnabled}
+                    onCheckedChange={changeTagSoundPreference}
+                    aria-label="Aviso sonoro de etiquetas"
+                  />
+                </div>
+                </div>
+                <div className="mt-3 flex justify-end gap-2 border-t border-border pt-3">
+                  <Button type="button" variant="secondary" onClick={cancelNotifications} disabled={!notificationsDirty}>Cancelar</Button>
+                  <Button type="button" onClick={saveNotifications} disabled={!user || !notificationsDirty}>Salvar alterações</Button>
+                </div>
+              </section>
+            ) : tab === "empresa" ? (canViewCompany && <EmpresaSettings/>) : tab === "financeiro" ? (canViewCompany && <FinanceiroSettings/>) : (
+              <section aria-labelledby="chat-appearance-title">
+                <ChatAppearancePanel
+                  chatBubbleColor={chatBubbleColor}
+                  chatBubbleTextColor={chatBubbleTextColor}
+                  customerBubbleColor={customerBubbleColor}
+                  customerBubbleTextColor={customerBubbleTextColor}
+                  chatBackgroundColor={chatBackgroundColor}
+                  chatBackgroundMode={chatBackgroundMode}
+                  saving={savingAppearance}
+                  onChatBubbleColorChange={setChatBubbleColor}
+                  onChatBubbleTextColorChange={setChatBubbleTextColor}
+                  onCustomerBubbleColorChange={setCustomerBubbleColor}
+                  onCustomerBubbleTextColorChange={setCustomerBubbleTextColor}
+                  onChatBackgroundColorChange={setChatBackgroundColor}
+                  onChatBackgroundModeChange={setChatBackgroundMode}
+                  onReset={() => setConfirmAppearanceReset(true)}
+                  onSave={() => void saveAppearance()}
+                />
+                <ConfirmDialog
+                  open={confirmAppearanceReset}
+                  title="Restaurar aparência?"
+                  description="As cores oficiais do Trixus serão restauradas para este usuário."
+                  confirmLabel="Restaurar"
+                  onClose={() => setConfirmAppearanceReset(false)}
+                  onConfirm={async () => {
+                    await saveAppearance(true);
+                    setConfirmAppearanceReset(false);
+                  }}
+                />
+              </section>
+            )}
+          </Card>
+        </div>
+        <Modal open={nameModalOpen && canEditOwnName} title="Alterar nome" size="sm"
+          onClose={()=>{if(!savingName){setNameModalOpen(false);setProfileName(displayName)}}} dismissible={!savingName}
+          footer={<div className="flex justify-end gap-2"><Button type="button" variant="secondary" disabled={savingName} onClick={()=>{setNameModalOpen(false);setProfileName(displayName)}}>Cancelar</Button><Button type="button" disabled={savingName || !profileName.trim() || profileName.trim()===displayName} onClick={()=>void saveName()}>{savingName ? "Salvando..." : "Salvar alterações"}</Button></div>}>
+          <Field label="Nome"><Input value={profileName} maxLength={120} onChange={event=>setProfileName(event.target.value)} /></Field>
+        </Modal>
+        <Modal open={passwordModalOpen} onClose={closePasswordModal} title="Alterar senha" size="sm"
+          dismissible={!savingPassword} initialFocus='input[autocomplete="current-password"]'
+          footer={<div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={closePasswordModal} disabled={savingPassword}>Cancelar</Button><Button type="button" onClick={() => void savePassword()} disabled={savingPassword}>{savingPassword ? "Salvando..." : "Salvar alterações"}</Button></div>}>
+                  <div className="grid grid-cols-1 gap-3">
+                    <div className="col-span-1">
                       <Field label="Senha atual *">
                         <Input
                           type="password"
@@ -543,129 +698,7 @@ function PerfilPage() {
                       />
                     </Field>
                   </div>
-                  <div className="mt-4 flex justify-end">
-                    <Button
-                      variant="primary"
-                      className="save-action-button"
-                      onClick={savePassword}
-                      disabled={savingPassword}
-                    >
-                      Salvar senha
-                    </Button>
-                  </div>
-                </section>
-              </>
-            ) : tab === "notifications" ? (
-              <section aria-labelledby="notification-preferences-title">
-                <p id="notification-preferences-title" className="text-sm font-semibold">
-                  Notificações
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Escolha como deseja receber avisos durante o atendimento.
-                </p>
-                <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-border bg-surface-1 p-4">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary">
-                      {soundEnabled ? (
-                        <Volume2 className="h-4 w-4" />
-                      ) : (
-                        <VolumeX className="h-4 w-4" />
-                      )}
-                    </span>
-                    <div>
-                      <label htmlFor="profile-notification-sound" className="text-sm font-medium">
-                        Aviso sonoro de novas mensagens
-                      </label>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Reproduz um som quando uma nova mensagem é recebida no atendimento.
-                      </p>
-                    </div>
-                  </div>
-                  <Switch
-                    id="profile-notification-sound"
-                    checked={soundEnabled}
-                    onCheckedChange={changeSoundPreference}
-                    aria-label="Aviso sonoro de novas mensagens"
-                  />
-                </div>
-                <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-border bg-surface-1 p-4">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary">
-                      {tagSoundEnabled ? (
-                        <Volume2 className="h-4 w-4" />
-                      ) : (
-                        <VolumeX className="h-4 w-4" />
-                      )}
-                    </span>
-                    <div>
-                      <label
-                        htmlFor="profile-tag-notification-sound"
-                        className="text-sm font-medium"
-                      >
-                        Aviso sonoro de etiquetas
-                      </label>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Avisa sobre uma nova conversa passiva com etiqueta sonora ativa.
-                      </p>
-                    </div>
-                  </div>
-                  <Switch
-                    id="profile-tag-notification-sound"
-                    checked={tagSoundEnabled}
-                    onCheckedChange={changeTagSoundPreference}
-                    aria-label="Aviso sonoro de etiquetas"
-                  />
-                </div>
-                <fieldset className="mt-4" disabled={!soundEnabled}>
-                  <legend className="text-sm font-medium">Receber avisos nas abas</legend>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Selecione as abas que devem emitir um aviso sonoro. As preferências são salvas
-                    automaticamente neste navegador.
-                  </p>
-                  <NotificationQueueToggles
-                    enabled={soundEnabled}
-                    selected={notificationQueues}
-                    onChange={changeNotificationQueues}
-                  />
-                </fieldset>
-              </section>
-            ) : (
-              <section aria-labelledby="chat-appearance-title">
-                <ChatAppearancePanel
-                  chatBubbleColor={chatBubbleColor}
-                  chatBubbleTextColor={chatBubbleTextColor}
-                  customerBubbleColor={customerBubbleColor}
-                  customerBubbleTextColor={customerBubbleTextColor}
-                  chatBackgroundColor={chatBackgroundColor}
-                  chatBackgroundMode={chatBackgroundMode}
-                  saving={savingAppearance}
-                  onChatBubbleColorChange={setChatBubbleColor}
-                  onChatBubbleTextColorChange={setChatBubbleTextColor}
-                  onCustomerBubbleColorChange={setCustomerBubbleColor}
-                  onCustomerBubbleTextColorChange={setCustomerBubbleTextColor}
-                  onChatBackgroundColorChange={setChatBackgroundColor}
-                  onChatBackgroundModeChange={setChatBackgroundMode}
-                  onReset={() => setConfirmAppearanceReset(true)}
-                  onSave={() => void saveAppearance()}
-                />
-                <ConfirmDialog
-                  open={confirmAppearanceReset}
-                  title="Restaurar aparência?"
-                  description="As cores oficiais do Trixus serão restauradas para este usuário."
-                  confirmLabel="Restaurar"
-                  onClose={() => setConfirmAppearanceReset(false)}
-                  onConfirm={async () => {
-                    await saveAppearance(true);
-                    setConfirmAppearanceReset(false);
-                  }}
-                />
-              </section>
-            )}
-          </Card>
-        </div>
-        <footer className="mt-6 border-t border-border pt-4 text-center text-[11px] font-semibold tracking-[0.16em] text-muted-foreground">
-          V 1.0
-        </footer>
+        </Modal>
         {photoCrop.dialog}
         <ProfileCameraModal
           open={cameraOpen}
@@ -751,8 +784,24 @@ function ChatAppearancePanel({
     onChatBackgroundModeChange(name === "Padrão" ? "image" : "color");
   };
 
+  const appearanceActions = (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+            <Button variant="ghost" onClick={onReset} disabled={saving}>
+              <RotateCcw className="mr-1.5 h-4 w-4" /> Restaurar padrão
+            </Button>
+            <Button
+              variant="primary"
+              className="save-action-button"
+              onClick={onSave}
+              disabled={saving || !colorsValid}
+            >
+              Salvar configuração
+            </Button>
+          </div>
+  );
+
   return (
-    <div>
+    <div data-profile-appearance>
       <p id="chat-appearance-title" className="text-sm font-semibold">
         Personalize a aparência das conversas
       </p>
@@ -761,32 +810,27 @@ function ChatAppearancePanel({
         aplicadas somente ao seu perfil.
       </p>
 
-      <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="space-y-4">
-          <div className="rounded-xl border border-border p-4">
+      <div className="profile-appearance-layout mt-3">
+        <div className="min-w-0 space-y-3">
+          <div className="rounded-xl border border-border p-3">
             <p className="text-sm font-semibold">Paletas de cores predefinidas</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Selecione uma paleta ou personalize manualmente.
-            </p>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+            <div className="mt-3 grid grid-cols-3 gap-2 lg:grid-cols-6">
               {Object.entries(CHAT_APPEARANCE_PALETTES).map(([name, colors]) => (
                 <button
                   key={name}
                   type="button"
                   aria-pressed={selectedPalette === name}
                   onClick={() => applyPalette(name, colors)}
-                  className={`relative min-h-20 rounded-lg border p-2 text-center transition hover:border-primary/60 ${
+                  className={`relative flex min-h-20 flex-col items-center justify-between rounded-lg border p-3 text-center transition hover:border-primary/60 ${
                     selectedPalette === name
                       ? "border-primary bg-primary/5 ring-1 ring-primary"
                       : "border-border bg-surface-1"
                   }`}
                 >
-                  {selectedPalette === name && (
-                    <Check className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-primary" />
-                  )}
+                  <ChoiceIndicator selected={selectedPalette === name} />
                   <span className="mx-auto flex w-fit overflow-hidden rounded-md border border-border">
-                    <span className="h-7 w-7" style={{ backgroundColor: colors[0] }} />
-                    <span className="h-7 w-7" style={{ backgroundColor: colors[2] }} />
+                    <span className="h-[24px] w-7" style={{ backgroundColor: colors[0] }} />
+                    <span className="h-[24px] w-7" style={{ backgroundColor: colors[2] }} />
                   </span>
                   <span className="mt-1.5 block text-[11px] font-medium leading-tight">{name}</span>
                 </button>
@@ -795,30 +839,57 @@ function ChatAppearancePanel({
                 type="button"
                 aria-pressed={!selectedPalette}
                 onClick={() => onChatBackgroundModeChange("color")}
-                className={`relative min-h-20 rounded-lg border p-2 text-center transition hover:border-primary/60 ${
+                className={`relative flex min-h-20 flex-col items-center justify-between rounded-lg border p-3 text-center transition hover:border-primary/60 ${
                   !selectedPalette
                     ? "border-primary bg-primary/5 ring-1 ring-primary"
                     : "border-border bg-surface-1"
                 }`}
               >
-                {!selectedPalette && (
-                  <Check className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-primary" />
-                )}
-                <span className="mx-auto flex h-7 w-14 items-center justify-center rounded-md border border-border bg-gradient-to-r from-blue-500 via-emerald-400 to-rose-500">
+                <ChoiceIndicator selected={!selectedPalette} />
+                <span className="mx-auto flex h-[24px] w-14 items-center justify-center rounded-md border border-border bg-gradient-to-r from-blue-500 via-emerald-400 to-rose-500">
                   <Palette className="h-4 w-4 text-white" />
                 </span>
-                <span className="mt-1.5 block text-[11px] font-medium">Personalizada</span>
+                <span className="mt-1.5 block text-[11px] font-medium leading-tight">Personalizada</span>
               </button>
             </div>
           </div>
 
           <div>
             <p className="mb-2 text-sm font-semibold">Cores das mensagens</p>
-            <div className="space-y-3">
+            <div className="profile-message-color-sections">
+              <div className="rounded-xl border border-border p-4">
+                <p className="text-sm font-semibold">Mensagens do cliente (lado esquerdo)</p>
+                <p className="text-xs text-muted-foreground">Cor das mensagens recebidas.</p>
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <ColorField
+                    label="Cor da mensagem"
+                    value={customerBubbleColor}
+                    onChange={onCustomerBubbleColorChange}
+                  />
+                  <ColorField
+                    label="Cor do texto"
+                    value={customerBubbleTextColor}
+                    onChange={onCustomerBubbleTextColorChange}
+                  />
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2" aria-label="Cores rápidas das mensagens do cliente">
+                  {CHAT_BUBBLE_PALETTE.map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      className="h-8 w-8 rounded-full border-2 border-white shadow ring-1 ring-border"
+                      style={{ backgroundColor: color }}
+                      aria-label={`Usar cor ${color} nas mensagens do cliente`}
+                      onClick={() => onCustomerBubbleColorChange(color)}
+                    />
+                  ))}
+                </div>
+              </div>
+
               <div className="rounded-xl border border-border p-4">
                 <p className="text-sm font-semibold">Minhas mensagens (lado direito)</p>
-                <p className="text-xs text-muted-foreground">Cor das mensagens que você envia.</p>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <p className="text-xs text-muted-foreground">Cor das mensagens enviadas.</p>
+                <div className="mt-3 grid grid-cols-2 gap-3">
                   <ColorField
                     label="Cor da mensagem"
                     value={chatBubbleColor}
@@ -844,29 +915,12 @@ function ChatAppearancePanel({
                 </div>
               </div>
 
-              <div className="rounded-xl border border-border p-4">
-                <p className="text-sm font-semibold">Mensagens do cliente (lado esquerdo)</p>
-                <p className="text-xs text-muted-foreground">Cor das mensagens recebidas.</p>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <ColorField
-                    label="Cor da mensagem"
-                    value={customerBubbleColor}
-                    onChange={onCustomerBubbleColorChange}
-                  />
-                  <ColorField
-                    label="Cor do texto"
-                    value={customerBubbleTextColor}
-                    onChange={onCustomerBubbleTextColorChange}
-                  />
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-border p-4">
+              <div className="rounded-xl border border-border p-4 lg:order-3 col-span-full">
                 <p className="text-sm font-semibold">Plano de fundo da conversa</p>
                 <p className="text-xs text-muted-foreground">
                   Use a imagem oficial do Chat ou substitua por uma cor sólida.
                 </p>
-                <div className="mt-3 grid gap-3 sm:grid-cols-[180px_minmax(0,1fr)]">
+                <div className="mt-3 grid min-w-0 grid-cols-2 items-stretch gap-3">
                   <button
                     type="button"
                     aria-pressed={chatBackgroundMode === "image"}
@@ -884,9 +938,7 @@ function ChatAppearancePanel({
                       <ImageIcon className="h-5 w-5 text-primary" />
                     </span>
                     <span className="mt-1.5 block text-xs font-medium">Imagem padrão</span>
-                    {chatBackgroundMode === "image" && (
-                      <Check className="absolute right-3 top-3 h-4 w-4 rounded-full bg-primary p-0.5 text-primary-foreground" />
-                    )}
+                    <ChoiceIndicator selected={chatBackgroundMode === "image"} />
                   </button>
                   <div
                     role="radio"
@@ -899,46 +951,18 @@ function ChatAppearancePanel({
                         onChatBackgroundModeChange("color");
                       }
                     }}
-                    className={`rounded-lg border p-3 text-left ${
+                    className={`relative rounded-lg border p-3 text-left ${
                       chatBackgroundMode === "color"
                         ? "border-primary ring-1 ring-primary"
                         : "border-border"
                     }`}
                   >
                     <span className="mb-2 flex items-center gap-2 text-xs font-medium">
-                      <span
-                        className={`h-3.5 w-3.5 rounded-full border ${
-                          chatBackgroundMode === "color"
-                            ? "border-4 border-primary"
-                            : "border-border"
-                        }`}
-                      />
+
                       Cor sólida
                     </span>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        type="color"
-                        value={normalizeHexColor(
-                          chatBackgroundColor,
-                          DEFAULT_CHAT_BACKGROUND_COLOR,
-                        )}
-                        onChange={(event) => {
-                          onChatBackgroundColorChange(event.target.value.toUpperCase());
-                          onChatBackgroundModeChange("color");
-                        }}
-                        className="h-9 w-12 p-1"
-                        aria-label="Cor do plano de fundo"
-                      />
-                      <Input
-                        value={chatBackgroundColor}
-                        maxLength={7}
-                        onChange={(event) => {
-                          onChatBackgroundColorChange(event.target.value.toUpperCase());
-                          onChatBackgroundModeChange("color");
-                        }}
-                        aria-label="Cor do plano de fundo hexadecimal"
-                      />
-                    </div>
+                    <ChoiceIndicator selected={chatBackgroundMode === "color"} />
+                    <ColorInput label="Cor do plano de fundo" value={chatBackgroundColor} onChange={value=>{onChatBackgroundColorChange(value);onChatBackgroundModeChange("color")}} />
                   </div>
                 </div>
               </div>
@@ -954,19 +978,7 @@ function ChatAppearancePanel({
             </p>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-            <Button variant="ghost" onClick={onReset} disabled={saving}>
-              <RotateCcw className="mr-1.5 h-4 w-4" /> Restaurar padrão
-            </Button>
-            <Button
-              variant="primary"
-              className="save-action-button"
-              onClick={onSave}
-              disabled={saving || !colorsValid}
-            >
-              Salvar configuração
-            </Button>
-          </div>
+          <div className="hidden sm:block">{appearanceActions}</div>
         </div>
 
         <ConversationAppearancePreview
@@ -977,6 +989,7 @@ function ChatAppearancePanel({
           chatBackgroundColor={chatBackgroundColor}
           chatBackgroundMode={chatBackgroundMode}
         />
+        <div className="sm:hidden">{appearanceActions}</div>
       </div>
     </div>
   );
@@ -1006,7 +1019,7 @@ function ConversationAppearancePreview({
     color: normalizeHexColor(customerBubbleTextColor, DEFAULT_CUSTOMER_BUBBLE_TEXT_COLOR),
   };
   return (
-    <aside className="mx-auto w-full max-w-sm overflow-hidden rounded-xl border border-border bg-surface-1 xl:sticky xl:top-4 xl:max-w-none">
+    <aside className="mx-auto flex w-full max-w-sm flex-col overflow-hidden rounded-xl border border-border bg-surface-1 xl:h-full xl:max-w-none">
       <div className="border-b border-border px-4 py-3">
         <p className="text-sm font-semibold">Preview da conversa</p>
         <p className="text-[11px] text-muted-foreground">
@@ -1024,7 +1037,7 @@ function ConversationAppearancePreview({
       </div>
       <div
         data-profile-chat-background={chatBackgroundMode}
-        className="inbox-message-background min-h-[370px] space-y-3 px-3 py-4"
+        className="inbox-message-background min-h-[370px] flex-1 space-y-3 px-3 py-4"
         style={chatBackgroundStyle(
           chatBackgroundMode === "color" ? chatBackgroundColor : null,
           chatBackgroundMode === "color" ? "COLOR" : "IMAGE",
@@ -1108,21 +1121,7 @@ function ColorField({
 }) {
   return (
     <Field label={label}>
-      <div className="flex items-center gap-2">
-        <Input
-          type="color"
-          value={normalizeHexColor(value, "#FFFFFF")}
-          onChange={(event) => onChange(event.target.value.toUpperCase())}
-          className="h-10 w-12 p-1"
-          aria-label={label}
-        />
-        <Input
-          value={value}
-          maxLength={7}
-          onChange={(event) => onChange(event.target.value.toUpperCase())}
-          aria-label={`${label} hexadecimal`}
-        />
-      </div>
+      <ColorInput label={label} value={value} onChange={onChange} />
     </Field>
   );
 }
@@ -1140,7 +1139,7 @@ function ProfileTabButton({
     <button
       type="button"
       onClick={onClick}
-      className={`flex items-center gap-1.5 border-b-2 px-4 py-2.5 font-medium transition ${
+      className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-2.5 font-medium transition ${
         active
           ? "border-primary text-primary"
           : "border-transparent text-muted-foreground hover:text-foreground"

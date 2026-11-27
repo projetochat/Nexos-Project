@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 const source = readFileSync(new URL("./-historico-page.tsx", import.meta.url), "utf8");
@@ -17,11 +17,11 @@ describe("metadados do Histórico de Conversas", () => {
   });
 });
 
-it("uses the persisted protocol to retain historical media access after first attendance", () => {
-  expect(source).toContain("mediaAccessAllowed={Boolean(active.protocolo?.trim())}");
+it("allows media for visible history without requiring a protocol", () => {
+  expect(source).toContain("mediaAccessAllowed");
 });
 
-it("passes the persisted protocol independently of active assignment in the inbox", () => {
+it("allows media for visible inbox conversations without requiring a protocol", () => {
   const inbox = readFileSync(new URL("./inbox.$conversationId.tsx", import.meta.url), "utf8");
-  expect(inbox).toContain("mediaAccessAllowed={Boolean(conv.protocolo?.trim())}");
+  expect(inbox).toContain("mediaAccessAllowed");
 });

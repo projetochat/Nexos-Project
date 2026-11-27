@@ -1,5 +1,6 @@
 import { PERMISSIONS, type PermissionKey } from "./permissions.constants";
 const CHAT_ONLY_PREFIXES = [
+  "dashboard.",
   "conversations.",
   "messages.",
   "leads.",
@@ -9,6 +10,7 @@ const CHAT_ONLY_PREFIXES = [
   "schedules.",
   "bot_flows.",
   "automations.",
+  "campaigns.",
 ];
 export const CHAT_MODULE_PERMISSION_IDS: PermissionKey[] = PERMISSIONS.filter((permission) =>
   CHAT_ONLY_PREFIXES.some((prefix) => permission.startsWith(prefix)),
@@ -20,5 +22,5 @@ export function chatModulePermissionAllowed(
 ) {
   if (features.chat) return true;
   if (CHAT_ONLY_PREFIXES.some((prefix) => permission.startsWith(prefix))) return false;
-  return features.campaigns || !permission.startsWith("connections.");
+  return !permission.startsWith("connections.");
 }

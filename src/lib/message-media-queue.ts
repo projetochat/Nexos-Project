@@ -19,15 +19,19 @@ export async function sendMediaQueue<T>(
   items: readonly T[],
   send: (item: T, index: number) => Promise<unknown>,
   onSent: (item: T, index: number) => void,
+  assertCurrent: () => void = () => {},
 ) {
   const failed: T[] = [];
   let firstError: unknown = null;
   for (let index = 0; index < items.length; index += 1) {
+    assertCurrent();
     const item = items[index]!;
     try {
       await send(item, index);
+      assertCurrent();
       onSent(item, index);
     } catch (error) {
+      assertCurrent();
       failed.push(item);
       firstError ??= error;
     }

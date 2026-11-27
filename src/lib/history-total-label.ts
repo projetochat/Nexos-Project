@@ -1,3 +1,2 @@
-export function historyTotalLabel(total: number) {
-  return total === 1 ? "1 registro encontrado." : `${total} registros encontrados.`;
-}
+import {recordCountLabel} from "./record-count-label";
+export function historyTotalLabel(total:number){return recordCountLabel(total)}

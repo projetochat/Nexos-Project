@@ -1,9 +1,12 @@
+import { Readable } from "node:stream";
 import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PERMISSIONS_KEY } from "../auth/permissions.decorator";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { TicketCategory, TicketPriority, TicketStatus } from "../generated/prisma";
 import { TicketsController } from "./tickets.controller";
+import { TicketAttachmentCleanupProcessor } from "./ticket-attachment-cleanup.processor";
+import { conversationVisibilityWhere } from "../conversations/conversation-visibility";
 import { TicketsService } from "./tickets.service";
 
 const current = {
@@ -39,6 +42,15 @@ describe("TicketsService tenant-wide temporary access policy", () => {
     prisma.ticket.create.mockResolvedValue(ticket());
     prisma.ticketHistory.create.mockResolvedValue({});
     const service = serviceWith(prisma);
+    const chatActor = {
+      ...current,
+      permissions: [
+        ...current.permissions,
+        "conversations.read",
+        "chat.conversations.view_all_active",
+      ],
+      connectionIds: ["connection-a"],
+    };
 
     await expect(
       service.create(
@@ -48,7 +60,7 @@ describe("TicketsService tenant-wide temporary access policy", () => {
           departmentId: "department-other",
           conversationId: "conversation-other-department",
         },
-        current,
+        chatActor,
       ),
     ).resolves.toMatchObject({ id: "ticket-a", protocol: "TKT-000014" });
 
@@ -57,7 +69,12 @@ describe("TicketsService tenant-wide temporary access policy", () => {
     });
     expect(prisma.departmentMembership.findMany).not.toHaveBeenCalled();
     expect(prisma.conversation.findFirst).toHaveBeenCalledWith({
-      where: { tenantId: "tenant-a", id: "conversation-other-department" },
+      where: {
+        AND: [
+          { tenantId: "tenant-a", id: "conversation-other-department", archivedAt: null },
+          conversationVisibilityWhere(chatActor),
+        ],
+      },
       include: { contact: { select: { id: true, customerId: true } } },
     });
     expect(prisma.ticket.create).toHaveBeenCalledWith(
@@ -78,6 +95,53 @@ describe("TicketsService tenant-wide temporary access policy", () => {
       where: { tenantId: "tenant-a" },
       data: { lastNumber: { increment: 1 } },
     });
+  });
+
+  it("rejects a text-only Chat source when the actor lacks Chat read permission", async () => {
+    const prisma = prismaMock();
+    prisma.department.findFirst.mockResolvedValue({ id: "department-a" });
+    await expect(
+      serviceWith(prisma).create(
+        {
+          title: "Origem protegida",
+          descriptionHtml: "<p>Somente texto</p>",
+          departmentId: "department-a",
+          conversationId: "hidden-conversation",
+        },
+        current,
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.conversation.findFirst).not.toHaveBeenCalled();
+    expect(prisma.ticket.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a Chat source excluded by the shared visibility predicate", async () => {
+    const prisma = prismaMock();
+    prisma.department.findFirst.mockResolvedValue({ id: "department-a" });
+    prisma.conversation.findFirst.mockResolvedValue(null);
+    const actor = { ...current, permissions: [...current.permissions, "conversations.read"] };
+    await expect(
+      serviceWith(prisma).create(
+        {
+          title: "Origem protegida",
+          descriptionHtml: "<p>Somente texto</p>",
+          departmentId: "department-a",
+          conversationId: "hidden-conversation",
+        },
+        actor,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.conversation.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          AND: [
+            { tenantId: actor.tenantId, id: "hidden-conversation", archivedAt: null },
+            conversationVisibilityWhere(actor),
+          ],
+        },
+      }),
+    );
+    expect(prisma.ticket.create).not.toHaveBeenCalled();
   });
 
   it("lists every non-archived ticket in the tenant without a department-membership filter", async () => {
@@ -574,7 +638,7 @@ describe("TicketsService PACK 11 workflow", () => {
       prisma.ticket.groupBy.mockResolvedValue([]);
 
       await serviceWith(prisma).summary(
-        {},
+        { page: 1, pageSize: 25 },
         { ...current, roleKey: "customer_portal", portalAccessId: accessId },
       );
 
@@ -625,6 +689,8 @@ describe("TicketsService PACK 11 workflow", () => {
 
     const result = await serviceWith(prisma).portalDashboard(
       {
+        page: 1,
+        pageSize: 25,
         createdFrom: "2026-10-01T00:00:00.000Z",
         createdTo: "2026-10-31T23:59:59.999Z",
       },
@@ -664,7 +730,7 @@ describe("TicketsService PACK 11 workflow", () => {
 
     await expect(
       serviceWith(prisma).portalDashboard(
-        {},
+        { page: 1, pageSize: 25 },
         { ...current, roleKey: "customer_portal", portalAccessId: "access-manager-dashboard" },
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
@@ -764,6 +830,107 @@ describe("TicketsService PACK 11 workflow", () => {
         where: expect.objectContaining({ id: "customer-department-contact" }),
       }),
     );
+  });
+
+  it.each(["FULL_ACCESS", "MANAGER", "COLLABORATOR"])(
+    "applies the D-012 department selection policy for %s",
+    async (profile) => {
+      const prisma = prismaMock();
+      prisma.customerPortalAccess.findFirst.mockResolvedValue({
+        active: true,
+        contactId: "contact-a",
+        customerId: "customer-a",
+        accessProfile: profile,
+        departmentId: "lotacao",
+        branchId: "branch-a",
+        customer: { name: "Cliente" },
+        contact: { name: "Contato", active: true },
+      });
+      prisma.customerDepartment.findFirst.mockResolvedValue({
+        id: profile === "FULL_ACCESS" ? "chosen" : "lotacao",
+        name: "Comercial",
+      });
+      prisma.customerBranch.findFirst.mockResolvedValue({ id: "branch-a", name: "Matriz" });
+      prisma.department.findFirst.mockResolvedValue({ id: "service-a", name: "Comercial" });
+      const service = serviceWith(prisma);
+      const result = await (
+        service as unknown as {
+          portalCreateContext(
+            actor: AuthenticatedUser,
+            selected?: string,
+          ): Promise<{ customerDepartmentId: string }>;
+        }
+      ).portalCreateContext(
+        { ...current, roleKey: "customer_portal", portalAccessId: "portal-a" },
+        "chosen",
+      );
+      expect(result.customerDepartmentId).toBe(profile === "FULL_ACCESS" ? "chosen" : "lotacao");
+      expect(prisma.customerDepartment.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: profile === "FULL_ACCESS" ? "chosen" : "lotacao",
+          tenantId: current.tenantId,
+          customerId: "customer-a",
+          active: true,
+          archivedAt: null,
+        },
+        select: { id: true, name: true },
+      });
+    },
+  );
+
+  it("lets Full obtain active department choices without requiring a department of lotação", async () => {
+    const prisma = prismaMock();
+    prisma.customerPortalAccess.findFirst.mockResolvedValue({
+      active: true,
+      contactId: "contact-a",
+      customerId: "customer-a",
+      accessProfile: "FULL_ACCESS",
+      departmentId: null,
+      branchId: "branch-a",
+      customer: { name: "Cliente" },
+      contact: { name: "Contato", active: true },
+    });
+    prisma.customerBranch.findFirst.mockResolvedValue({ id: "branch-a", name: "Matriz" });
+    prisma.customerDepartment.findMany.mockResolvedValue([{ id: "chosen", name: "Comercial" }]);
+    const actor = { ...current, roleKey: "customer_portal", portalAccessId: "portal-a" };
+    const service = serviceWith(prisma);
+    await expect(service.portalTicketCreateContext(actor)).resolves.toMatchObject({
+      department: null,
+      serviceDepartment: null,
+      accessProfile: "FULL_ACCESS",
+      departments: [{ id: "chosen", name: "Comercial" }],
+    });
+    expect(prisma.customerDepartment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenantId: current.tenantId,
+          customerId: "customer-a",
+          active: true,
+          archivedAt: null,
+        },
+      }),
+    );
+    await expect(
+      (
+        service as unknown as {
+          portalCreateContext(
+            actor: AuthenticatedUser,
+            selected?: string,
+          ): Promise<{ customerDepartmentId: string }>;
+        }
+      ).portalCreateContext(actor),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    prisma.customerDepartment.findFirst.mockResolvedValue(null);
+    await expect(
+      (
+        service as unknown as {
+          portalCreateContext(
+            actor: AuthenticatedUser,
+            selected?: string,
+          ): Promise<{ customerDepartmentId: string }>;
+        }
+      ).portalCreateContext(actor, "foreign-or-inactive"),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it("uses Atendimento for ticket routing when the customer department has no internal homonym", async () => {
@@ -2300,8 +2467,104 @@ describe("TicketsService dialog attachment association", () => {
   });
 });
 
+describe("attachment upload compensation after an uncertain commit", () => {
+  it.each(["confirmed", "unknown", "not-committed", "late-confirmed"])(
+    "never destroys a committed or unresolved object: %s",
+    async (outcome) => {
+      const prisma = prismaMock();
+      prisma.ticket.findFirst.mockResolvedValue(ticket());
+      const created = {
+        id: "attachment-a",
+        objectKey: "tenants/tenant-a/tickets/ticket-a/test.pdf",
+        status: "PENDING",
+      };
+      const attachmentDb = {
+        create: vi.fn().mockResolvedValue(created),
+        findUnique:
+          outcome === "unknown"
+            ? vi.fn().mockRejectedValue(new Error("db unavailable"))
+            : vi.fn().mockResolvedValue({ status: outcome === "confirmed" ? "READY" : "PENDING" }),
+        update: vi.fn().mockResolvedValue({ ...created, status: "REJECTED" }),
+        updateMany: vi.fn().mockResolvedValue({ count: outcome === "late-confirmed" ? 0 : 1 }),
+      };
+      Object.assign(prisma, { ticketAttachment: attachmentDb });
+      prisma.$transaction
+        .mockRejectedValueOnce(new Error("lost commit response"))
+        .mockImplementationOnce(async (callback: (tx: unknown) => unknown) => callback(prisma));
+      const cleanup = { process: vi.fn().mockResolvedValue(false) };
+      const service = serviceWith(prisma, cleanup);
+      const storage = {
+        provider: "LOCAL",
+        completeUpload: vi.fn(),
+        headObject: vi.fn().mockResolvedValue({ exists: true, sizeBytes: 14 }),
+        deleteObject: vi.fn(),
+      };
+      const entitlements = {
+        assertFeature: vi.fn(),
+        getUsage: vi.fn().mockResolvedValue({ storageBytes: 0 }),
+        assertWithinLimit: vi.fn(),
+      };
+      Object.assign(service, {
+        storage,
+        scanner: { scan: vi.fn().mockResolvedValue("CLEAN") },
+        entitlements,
+      });
+      const body = Buffer.from("%PDF-1.7\nproof");
+      storage.headObject.mockResolvedValue({ exists: true, sizeBytes: body.length });
+      const req = Object.assign(Readable.from([body]), {
+        headers: {
+          "content-type": "application/pdf",
+          "x-file-name": "proof.pdf",
+          "x-file-size": "1",
+        },
+      });
+      await expect(service.uploadAttachment("ticket-a", req as never, current)).rejects.toThrow();
+      expect(entitlements.assertWithinLimit).toHaveBeenLastCalledWith(
+        current.tenantId,
+        "maxStorageBytes",
+        0,
+        body.length,
+      );
+      expect(storage.deleteObject).not.toHaveBeenCalled();
+      if (outcome === "not-committed") {
+        expect(attachmentDb.updateMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { tenantId: current.tenantId, id: created.id, status: "PENDING" },
+            data: { status: "REJECTED", scanStatus: "CLEAN", deletedAt: expect.any(Date) },
+          }),
+        );
+        expect(prisma.outboxEvent.upsert).toHaveBeenCalledWith(
+          expect.objectContaining({
+            create: expect.objectContaining({
+              type: "ticket.attachments.cleanup.requested",
+              payload: expect.objectContaining({
+                objectKeys: [storage.completeUpload.mock.calls[0][0].objectKey],
+              }),
+            }),
+          }),
+        );
+        expect(cleanup.process).toHaveBeenCalledWith("cleanup-event");
+      } else if (outcome === "late-confirmed") {
+        expect(attachmentDb.updateMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { tenantId: current.tenantId, id: created.id, status: "PENDING" },
+          }),
+        );
+        expect(prisma.outboxEvent.upsert).not.toHaveBeenCalled();
+        expect(cleanup.process).not.toHaveBeenCalled();
+      } else {
+        expect(attachmentDb.updateMany).not.toHaveBeenCalled();
+        expect(cleanup.process).not.toHaveBeenCalled();
+      }
+    },
+  );
+});
+
 describe("persisted conversation images", () => {
-  const imageActor = { ...current, permissions: [...current.permissions, "conversations.read"] };
+  const imageActor: AuthenticatedUser = {
+    ...current,
+    permissions: [...current.permissions, "conversations.read"],
+  };
   function setup() {
     const prisma = prismaMock();
     prisma.department.findFirst.mockResolvedValue({ id: "department-a" });
@@ -2324,11 +2587,32 @@ describe("persisted conversation images", () => {
     const media = {
       readObject: vi.fn().mockResolvedValue(Buffer.from("89504e470d0a1a0a00000000", "hex")),
     };
+    let cleanupLease = new Date();
+    const cleanupDb = {
+      outboxEvent: {
+        updateMany: vi.fn().mockImplementation(async ({ data }) => {
+          if (data.processingAt) cleanupLease = data.processingAt;
+          return { count: 1 };
+        }),
+        findUnique: vi.fn().mockImplementation(async () => ({
+          id: "cleanup-event",
+          tenantId: current.tenantId,
+          status: "PROCESSING",
+          processingAt: cleanupLease,
+          payload: {
+            ticketId: storage.completeUpload.mock.calls[0][0].objectKey.split("/")[3],
+            objectKeys: storage.completeUpload.mock.calls.map(([input]) => input.objectKey),
+          },
+        })),
+        update: vi.fn(),
+      },
+    };
     const service = serviceWith(prisma);
     Object.assign(service, {
+      attachmentCleanup: new TicketAttachmentCleanupProcessor(cleanupDb as never, storage as never),
       storage,
       messagingMediaStorage: media,
-      scanner: { scan: vi.fn().mockResolvedValue("NOT_SCANNED") },
+      scanner: { scan: vi.fn().mockResolvedValue("CLEAN") },
       entitlements: {
         assertFeature: vi.fn(),
         getUsage: vi.fn().mockResolvedValue({ storageBytes: 0 }),
@@ -2337,7 +2621,7 @@ describe("persisted conversation images", () => {
     });
     const image = {
       id: "message-image",
-      mediaStorageKey: "tenants/tenant-a/image.png",
+      mediaStorageKey: "tenants/tenant-a/messages/conversation-a/image.png",
       mediaMimeType: "image/png",
       mediaFileName: "image.png",
       mediaChecksum: null,
@@ -2422,6 +2706,30 @@ describe("persisted conversation images", () => {
       ).join("");
     await expect(service.create(dto, imageActor)).rejects.toThrow("máximo 10");
     expect(storage.completeUpload).not.toHaveBeenCalled();
+  });
+
+  it("persists provisional object identities before writing and retains them on an unknown commit", async () => {
+    const { prisma, service, storage, dto } = setup();
+    prisma.$transaction.mockRejectedValue(new Error("commit response lost"));
+    prisma.ticket.findUnique.mockRejectedValue(new Error("database unavailable"));
+    await expect(service.create(dto, imageActor)).rejects.toThrow("commit response lost");
+    expect(storage.deleteObject).not.toHaveBeenCalled();
+    expect(prisma.outboxEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          type: "ticket.attachments.staging.v1",
+          payload: expect.objectContaining({
+            objectKeys: [storage.completeUpload.mock.calls[0][0].objectKey],
+          }),
+        }),
+      }),
+    );
+    expect(prisma.outboxEvent.create.mock.invocationCallOrder[0]).toBeLessThan(
+      storage.completeUpload.mock.invocationCallOrder[0],
+    );
+    expect(prisma.outboxEvent.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "PROCESSED" }) }),
+    );
   });
 
   it("compensates both a partial storage failure and a history failure", async () => {
@@ -2543,6 +2851,7 @@ function portalContactDelivery(overrides: Record<string, unknown> = {}) {
 
 function prismaMock() {
   return {
+    $queryRaw:vi.fn().mockResolvedValue([]),
     $transaction: vi.fn(),
     department: { findFirst: vi.fn() },
     departmentMembership: { findMany: vi.fn() },
@@ -2562,7 +2871,7 @@ function prismaMock() {
     },
     customer: { findFirst: vi.fn() },
     customerBranch: { findFirst: vi.fn(), findMany: vi.fn() },
-    customerDepartment: { findFirst: vi.fn(), findMany: vi.fn() },
+    customerDepartment: { findFirst: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
     tenantMembership: { findFirst: vi.fn(), update: vi.fn() },
     authSession: { updateMany: vi.fn() },
     user: { findUnique: vi.fn() },
@@ -2588,6 +2897,7 @@ function prismaMock() {
       count: vi.fn(),
       groupBy: vi.fn(),
       findFirst: vi.fn(),
+      findUnique: vi.fn().mockResolvedValue(null),
       update: vi.fn(),
       delete: vi.fn(),
     },
@@ -2600,7 +2910,11 @@ function prismaMock() {
     },
     ticketHistory: { create: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
     ticketAttachment: { create: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
-    outboxEvent: { create: vi.fn() },
+    outboxEvent: {
+      create: vi.fn().mockResolvedValue({ id: "staging-event" }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      upsert: vi.fn().mockResolvedValue({ id: "cleanup-event" }),
+    },
   };
 }
 

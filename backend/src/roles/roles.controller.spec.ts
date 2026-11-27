@@ -148,14 +148,14 @@ describe("RolesController permission delegation", () => {
     },
   );
 
-  it("allows shared connections with Campaigns and preserves existing Chat grants without permitting additions", async () => {
+  it("rejects new connections without Chat and preserves existing Chat grants without permitting additions", async () => {
     const getEntitlements = vi
       .fn()
       .mockResolvedValue({ features: { chat: false, campaigns: true, tickets: true } });
     const controller = new RolesController({} as never, {} as never, { getEntitlements } as never);
     await expect(
       controller["assertEnabledModulePermissions"](["connections.read"], "tenant-a"),
-    ).resolves.toBeUndefined();
+    ).rejects.toThrow("O módulo Chat está desabilitado");
     await expect(
       controller["assertEnabledModulePermissions"](
         ["conversations.read", "contacts.read"],

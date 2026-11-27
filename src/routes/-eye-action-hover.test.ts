@@ -4,13 +4,16 @@ import { describe, expect, it } from "vitest";
 const stylesSource = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 
 describe("hover global da ação de visualizar", () => {
-  it("aplica o azul primário somente a botões habilitados que contêm o ícone Eye", () => {
-    expect(stylesSource).toMatch(
-      /button:has\(svg\.lucide-eye\):hover:not\(:disabled\):not\(\[aria-disabled="true"\]\) \{[\s\S]*?border-color: color-mix\(in oklab, var\(--color-primary\) 45%, var\(--border\)\);[\s\S]*?background-color: color-mix\(in oklab, var\(--color-primary\) 12%, transparent\);[\s\S]*?color: var\(--color-primary\);[\s\S]*?\}/,
-    );
-    expect(stylesSource).toMatch(
-      /button:has\(svg\.lucide-eye\):hover:not\(:disabled\):not\(\[aria-disabled="true"\]\) svg\.lucide-eye \{[\s\S]*?color: currentColor;[\s\S]*?\}/,
-    );
+  it("aplica o azul aprovado somente à visualização de registros habilitados, preservando fotos e senhas", () => {
+    const rule = stylesSource.split('button:has(svg.lucide-eye):is(')[1]?.split('}')[0] ?? "";
+    expect(rule).toContain('[data-record-view="true"]');
+    expect(rule).toContain(':not([title*="foto" i])');
+    expect(rule).toContain(':not([title*="senha" i])');
+    expect(rule).toContain(':not(:disabled):not([aria-disabled="true"])');
+    expect(rule).toContain('#2e80ea 45%');
+    expect(rule).toContain('#2e80ea 12%');
+    expect(rule).toContain('color: #2e80ea');
+    expect(stylesSource).toMatch(/svg\.lucide-eye \{\s*color: currentColor;/);
   });
 
   it("não amplia o hover para EyeOff nem para botões sem o ícone Eye", () => {

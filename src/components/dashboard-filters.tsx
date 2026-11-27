@@ -1,3 +1,7 @@
+import {DateInput as DashboardDateInput} from "./trixus-library/date-input";
+export {DateInput as DashboardDateInput} from "./trixus-library/date-input";
+import { CustomerSearchSelect } from "@/components/customer-search-select";
+import { FilterGrid } from "@/components/filter-grid";
 import { selectableConnections } from "@/lib/connection-options";
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -10,14 +14,12 @@ import {
   SearchInput,
   Select,
 } from "@/components/ui-kit";
-import { ClearFiltersButton } from "@/components/clear-filters-button";
 import { connectionsApi, crmApi, organizationApi, type OperationalPeriod } from "@/lib/trixus-api";
 import {
   DASHBOARD_PERIOD_OPTIONS,
   datesForOperationalPeriod,
   type OperationalReportFilters,
 } from "@/lib/operational-filters";
-import { todayDateValue, shouldFillTodayFromShortcut } from "@/lib/date-shortcuts";
 import { sortByOptionLabel } from "@/lib/sort-options";
 import type { PlatformDashboardFilters } from "@/lib/platform-dashboard-api";
 import {
@@ -31,16 +33,28 @@ export function DashboardFiltersBar({
   onChange,
   showDepartment = true,
   showConversationType = false,
+  showCustomer = true,
+  customerLabel = "Cliente",
+  showInstance = true,
+  historicalInstances = false,
+  extraFilters,
+  extraFiltersApplied = false,
   closedByOptions,
   singleLine = false,
   search,
   onClear,
-  className = "mb-6",
+  className = "mb-3",
 }: {
   value: OperationalReportFilters;
   onChange: (patch: Partial<OperationalReportFilters>) => void;
   showDepartment?: boolean;
   showConversationType?: boolean;
+  showCustomer?:boolean;
+  customerLabel?:string;
+  showInstance?:boolean;
+  historicalInstances?:boolean;
+  extraFilters?:React.ReactNode;
+  extraFiltersApplied?:boolean;
   closedByOptions?: Array<{ membershipId: string; name: string }>;
   singleLine?: boolean;
   search?: { value: string; onChange: (value: string) => void; placeholder: string };
@@ -50,6 +64,7 @@ export function DashboardFiltersBar({
   const { data: customers } = useQuery({
     queryKey: ["operations", "filters", "customers"],
     queryFn: () => crmApi.listCustomers({ pageSize: 100 }),
+    enabled:showCustomer,
   });
   const { data: departments = [] } = useQuery({
     queryKey: ["operations", "filters", "departments"],
@@ -57,8 +72,9 @@ export function DashboardFiltersBar({
     enabled: showDepartment,
   });
   const { data: connections = [] } = useQuery({
-    queryKey: ["operations", "filters", "connections"],
-    queryFn: connectionsApi.listChatScope,
+    queryKey: ["operations", "filters", "connections", historicalInstances],
+    queryFn: historicalInstances ? connectionsApi.listHistoricalScope : connectionsApi.listChatScope,
+    enabled:showInstance,
   });
   const sortedCustomers = React.useMemo(
     () => sortByOptionLabel(customers?.items ?? [], (customer) => customer.nome),
@@ -69,8 +85,8 @@ export function DashboardFiltersBar({
     [departments],
   );
   const sortedConnections = React.useMemo(
-    () => sortByOptionLabel(selectableConnections(connections), (connection) => connection.name),
-    [connections],
+    () => sortByOptionLabel(historicalInstances ? connections : selectableConnections(connections), (connection) => connection.name),
+    [connections, historicalInstances],
   );
   const automaticDates = datesForOperationalPeriod(value.period);
   const isCustom = value.period === "custom";
@@ -78,7 +94,7 @@ export function DashboardFiltersBar({
   const end = value.end ?? automaticDates.end;
   const showClear = Boolean(
     onClear &&
-    (search?.value.trim() ||
+    (extraFiltersApplied||search?.value.trim() ||
       value.q?.trim() ||
       value.connectionId ||
       value.customerId ||
@@ -105,7 +121,7 @@ export function DashboardFiltersBar({
     <Card
       className={`p-4 ${singleLine ? "min-w-0 max-h-[50dvh] overflow-y-auto lg:max-h-none lg:overflow-y-visible" : ""} ${className}`}
     >
-      <div
+      <FilterGrid clearFilters={{active: showClear, onClear: () => onClear?.()}}
         className={
           singleLine
             ? `grid min-w-0 w-full grid-cols-2 gap-3 lg:grid-flow-col lg:grid-rows-1 lg:auto-cols-[minmax(128px,1fr)] lg:overflow-x-auto lg:pb-1 ${search ? "lg:grid-cols-[minmax(220px,1.6fr)]" : "lg:grid-cols-none"}`
@@ -136,7 +152,7 @@ export function DashboardFiltersBar({
             </Select>
           </FilterField>
         )}
-        <FilterField label="Instância">
+        {showInstance&&<FilterField label="Instância">
           <InstanceFilterSelect
             value={value.connectionId ?? ""}
             onChange={(connectionId) => onChange({ connectionId: connectionId || undefined })}
@@ -146,20 +162,11 @@ export function DashboardFiltersBar({
               color: connection.color,
             }))}
           />
-        </FilterField>
-        <FilterField label="Cliente">
-          <Select
-            value={value.customerId ?? ""}
-            onChange={(event) => onChange({ customerId: event.target.value || undefined })}
-          >
-            <option value="">Todos</option>
-            {sortedCustomers.map((customer) => (
-              <option key={customer.id} value={customer.id}>
-                {customer.nome}
-              </option>
-            ))}
-          </Select>
-        </FilterField>
+        </FilterField>}
+        {showCustomer&&<FilterField label={customerLabel}>
+          <CustomerSearchSelect value={value.customerId ?? ""} onChange={(id) => onChange({customerId:id || undefined})} options={sortedCustomers.map(customer=>({id:customer.id,name:customer.nome}))} allLabel="Todos" />
+        </FilterField>}
+        {extraFilters}
         {closedByOptions && (
           <FilterField label="Encerrado por">
             <Select
@@ -228,119 +235,12 @@ export function DashboardFiltersBar({
             onChange={(date) => onChange({ end: date })}
           />
         </FilterField>
-        {showClear && (
-          <div className="flex items-end">
-            <ClearFiltersButton onClick={() => onClear?.()} />
-          </div>
-        )}
-      </div>
+        
+      </FilterGrid>
     </Card>
   );
 }
 
-export function DashboardDateInput({
-  value,
-  readOnly,
-  mobilePlaceholder = "dd/mm/aaaa",
-  onChange,
-}: {
-  value: string;
-  readOnly: boolean;
-  mobilePlaceholder?: string;
-  onChange: (date: string) => void;
-}) {
-  const isMobile = useMobileViewport();
-  const nativeDateInputRef = React.useRef<HTMLInputElement>(null);
-  const [draft, setDraft] = React.useState(() => formatDateMask(value));
-
-  React.useEffect(() => setDraft(formatDateMask(value)), [value]);
-
-  const className = `dashboard-date-input min-w-0 px-2 text-center text-xs sm:px-3 sm:text-sm ${
-    readOnly ? "cursor-not-allowed text-muted-foreground" : ""
-  }`;
-  const openNativePicker = () => {
-    const input = nativeDateInputRef.current;
-    if (!input || readOnly) return;
-    input.focus({ preventScroll: true });
-    try {
-      if (typeof input.showPicker === "function") input.showPicker();
-      else input.click();
-    } catch {
-      // Some mobile browsers only allow the native date control to open from a direct touch.
-      input.click();
-    }
-  };
-
-  if (!isMobile) {
-    return (
-      <Input
-        ref={nativeDateInputRef}
-        type="date"
-        value={value}
-        readOnly={readOnly}
-        aria-readonly={readOnly}
-        title={
-          readOnly ? "Selecione o período personalizado para alterar a data" : "Selecionar data"
-        }
-        onClick={(event) => {
-          if (readOnly) event.preventDefault();
-        }}
-        onChange={(event) => onChange(event.target.value)}
-        className={className}
-      />
-    );
-  }
-
-  return (
-    <div className="relative min-w-0">
-      <Input
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        placeholder={mobilePlaceholder}
-        value={draft}
-        readOnly={readOnly}
-        aria-readonly={readOnly}
-        onKeyDown={(event) => {
-          if (readOnly || !shouldFillTodayFromShortcut(event.nativeEvent)) return;
-          event.preventDefault();
-          const today = todayDateValue();
-          setDraft(formatDateMask(today));
-          onChange(today);
-        }}
-        onChange={(event) => {
-          const next = maskDate(event.target.value);
-          setDraft(next);
-          const isoDate = dateMaskToIso(next);
-          if (isoDate) onChange(isoDate);
-        }}
-        onBlur={() => setDraft(formatDateMask(value))}
-        className={`${className} pr-9`}
-      />
-      <span
-        title={
-          readOnly ? "Selecione o período personalizado para alterar a data" : "Selecionar data"
-        }
-        aria-hidden="true"
-        className={`pointer-events-none absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground ${
-          readOnly ? "opacity-40" : ""
-        }`}
-      >
-        <CalendarDays className="h-4 w-4" strokeWidth={2} />
-      </span>
-      <input
-        ref={nativeDateInputRef}
-        type="date"
-        value={value}
-        disabled={readOnly}
-        tabIndex={-1}
-        aria-label="Selecionar data"
-        onChange={(event) => onChange(event.target.value)}
-        className="absolute right-1 top-1/2 z-10 h-8 w-8 -translate-y-1/2 cursor-pointer opacity-0 disabled:cursor-not-allowed"
-      />
-    </div>
-  );
-}
 
 export function PlatformDashboardFiltersBar({
   value,
@@ -361,7 +261,7 @@ export function PlatformDashboardFiltersBar({
   const isCustom = value.period === "custom";
   const start = value.start ?? automaticDates.start;
   const end = value.end ?? automaticDates.end;
-  const showClear = Boolean(value.clientId || value.tenantId || value.period !== "month");
+  const showClear = Boolean(value.clientId || value.tenantId || value.period !== "today");
   const sortedClients = React.useMemo(
     () => sortByOptionLabel(clients, (client) => client.name),
     [clients],
@@ -374,13 +274,30 @@ export function PlatformDashboardFiltersBar({
 
   return (
     <Card className={`p-4 ${className}`}>
-      <div
+      <FilterGrid clearFilters={{active: showClear, onClear}}
         className={`grid grid-cols-2 gap-3 ${
           showClear
             ? "lg:grid-cols-[1.2fr_1.2fr_1.05fr_0.9fr_0.9fr_auto]"
             : "lg:grid-cols-[1.2fr_1.2fr_1.05fr_0.9fr_0.9fr]"
         }`}
       >
+        <FilterField label="Cliente">
+          <Select
+            value={value.clientId ?? ""}
+            onChange={(event) =>
+              onChange(
+                platformClientSelectionPatch(event.target.value, value.tenantId, sortedTenants),
+              )
+            }
+          >
+            <option value="">Todos</option>
+            {sortedClients.map((client) => (
+              <option key={client.id} value={client.id}>
+                {client.name}
+              </option>
+            ))}
+          </Select>
+        </FilterField>
         <FilterField label="Tenant">
           <Select
             value={value.tenantId ?? ""}
@@ -395,23 +312,6 @@ export function PlatformDashboardFiltersBar({
               <option key={tenant.id} value={tenant.id}>
                 {tenant.name}
                 {tenant.clientName ? ` — ${tenant.clientName}` : " — Sem cliente"}
-              </option>
-            ))}
-          </Select>
-        </FilterField>
-        <FilterField label="Cliente">
-          <Select
-            value={value.clientId ?? ""}
-            onChange={(event) =>
-              onChange(
-                platformClientSelectionPatch(event.target.value, value.tenantId, sortedTenants),
-              )
-            }
-          >
-            <option value="">Todos</option>
-            {sortedClients.map((client) => (
-              <option key={client.id} value={client.id}>
-                {client.name}
               </option>
             ))}
           </Select>
@@ -447,12 +347,8 @@ export function PlatformDashboardFiltersBar({
             onChange={(date) => onChange({ end: date })}
           />
         </FilterField>
-        {showClear && (
-          <div className="flex items-end">
-            <ClearFiltersButton onClick={() => onClear?.()} />
-          </div>
-        )}
-      </div>
+        
+      </FilterGrid>
     </Card>
   );
 }
@@ -461,7 +357,7 @@ function useMobileViewport() {
   const [isMobile, setIsMobile] = React.useState(false);
 
   React.useEffect(() => {
-    const media = window.matchMedia("(max-width: 639px)");
+    const media = window.matchMedia("(max-width: 1023px)");
     const update = () => setIsMobile(media.matches);
     update();
     media.addEventListener("change", update);
@@ -469,33 +365,6 @@ function useMobileViewport() {
   }, []);
 
   return isMobile;
-}
-
-function formatDateMask(value: string) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  return match ? `${match[3]}/${match[2]}/${match[1]}` : "";
-}
-
-function maskDate(value: string) {
-  const digits = value.replace(/\D/g, "").slice(0, 8);
-  if (digits.length <= 2) return digits;
-  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
-}
-
-function dateMaskToIso(value: string) {
-  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
-  if (!match) return null;
-  const [, day, month, year] = match;
-  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
-  if (
-    date.getUTCFullYear() !== Number(year) ||
-    date.getUTCMonth() !== Number(month) - 1 ||
-    date.getUTCDate() !== Number(day)
-  ) {
-    return null;
-  }
-  return `${year}-${month}-${day}`;
 }
 
 function FilterField({
@@ -508,7 +377,7 @@ function FilterField({
   className?: string;
 }) {
   return (
-    <div className={className}>
+    <div data-filter-field className={className}>
       <label className="mb-1 block text-xs font-medium text-muted-foreground">{label}</label>
       {children}
     </div>

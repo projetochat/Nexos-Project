@@ -1,3 +1,4 @@
+import { technicalTelemetry } from "../common/technical-telemetry";
 import {
   roleChatDepartmentIds,
   roleChatPreferences,
@@ -7,7 +8,14 @@ import { conversationVisibilityWhere } from "../conversations/conversation-visib
 import { pendingLeadVisibilityWhere } from "../leads/lead-visibility";
 import { moduleAwarePermissions } from "../auth/effective-permissions";
 import type { PermissionKey } from "../auth/permissions.constants";
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import {
+  Inject,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnApplicationShutdown,
+  ServiceUnavailableException,
+} from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import Redis from "ioredis";
 import type { Namespace, Server } from "socket.io";
@@ -40,7 +48,11 @@ type RealtimeHealth = {
 };
 
 @Injectable()
-export class RealtimeService {
+export class RealtimeService implements OnModuleDestroy, OnApplicationShutdown {
+  private stopping = false;
+  private readonly pendingPublications = new Set<Promise<void>>();
+  private adapterInstalled = false;
+  private adapterClients: [Redis, Redis] | null = null;
   private readonly logger = new Logger(RealtimeService.name);
   private server: Server | Namespace | null = null;
   private readonly socketMemberships = new Map<string, RealtimeSocketContext>();
@@ -57,6 +69,10 @@ export class RealtimeService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
   ) {}
 
+  isPublishingAvailable() {
+    return !!this.server && !this.stopping && this.config.enabled;
+  }
+
   get config() {
     return realtimeConfig(this.configService);
   }
@@ -69,10 +85,12 @@ export class RealtimeService {
     const redisUrl = this.configService.get<string>("REDIS_URL") ?? "redis://localhost:6379";
     const pubClient = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: null });
     const subClient = pubClient.duplicate();
+    this.adapterClients = [pubClient, subClient];
     try {
       await Promise.all([pubClient.connect(), subClient.connect()]);
       const adapterTarget = this.adapterTarget(server);
       adapterTarget.adapter(createAdapter(pubClient, subClient));
+      this.adapterInstalled = true;
       this.adapter = "redis";
     } catch (error) {
       this.adapter = "redis_degraded";
@@ -81,6 +99,61 @@ export class RealtimeService {
         error: error instanceof Error ? error.message : "Redis adapter unavailable.",
       });
     }
+  }
+
+  /** A live dependency probe for independent processes; the legacy health contract is unchanged. */
+  async sharedAdapterReadiness() {
+    const clients = this.adapterClients;
+    if (!this.adapterInstalled || !clients?.every((client) => client.status === "ready"))
+      return false;
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const pong = await Promise.race([
+        clients[0].ping(),
+        new Promise<null>((resolve) => {
+          deadline = setTimeout(() => resolve(null), 1000);
+        }),
+      ]);
+      return pong === "PONG" && clients.every((client) => client.status === "ready");
+    } catch {
+      return false;
+    } finally {
+      if (deadline) clearTimeout(deadline);
+    }
+  }
+
+  async onModuleDestroy() {
+    this.stopping = true;
+    for (const timer of this.typingTimers.values()) clearTimeout(timer);
+    this.typingTimers.clear();
+    await Promise.allSettled([...this.pendingPublications]);
+    // Disconnect hooks still consume membership context and remove presence.
+  }
+
+  async onApplicationShutdown() {
+    // Socket.IO has queued unsubscribe commands. QUIT drains them before closing the connection.
+    const clients = this.adapterClients ?? [];
+    this.adapterClients = null;
+    this.adapterInstalled = false;
+    await Promise.all(
+      clients.map(async (client) => {
+        let timer: NodeJS.Timeout | undefined;
+        try {
+          if (client.status === "ready")
+            await Promise.race([
+              client.quit(),
+              new Promise<void>((resolve) => {
+                timer = setTimeout(resolve, 1000);
+              }),
+            ]);
+        } catch {
+          /* Shutdown must also complete when Redis is unavailable. */
+        } finally {
+          if (timer) clearTimeout(timer);
+          client.disconnect();
+        }
+      }),
+    );
   }
 
   private adapterTarget(server: Server | Namespace): Server {
@@ -124,9 +197,37 @@ export class RealtimeService {
 
   rejectConnection() {
     this.rejected += 1;
+    technicalTelemetry.event("realtime_connection_rejected");
   }
 
   private async currentConnectionScope(context: RealtimeSocketContext) {
+    // D-L07-SESSION-01: a silent ordinary socket must obey its own session lifetime.
+    // Do not inspect parentSessionId here: ADIADO-02 remains explicitly deferred.
+    if (!context.impersonationSessionId) {
+      if (!Number.isFinite(context.exp) || context.exp * 1000 <= Date.now()) {
+        technicalTelemetry.event("realtime_session_blocked");
+        return null;
+      }
+      if (context.sid) {
+        const session = await this.prisma.authSession.findFirst({
+          where: {
+            id: context.sid,
+            userId: context.userId,
+            tenantId: context.tenantId,
+            membershipId: context.membershipId,
+            portalAccessId: context.portalAccessId ?? null,
+            impersonationSessionId: null,
+            revokedAt: null,
+            expiresAt: { gt: new Date() },
+          },
+          select: { id: true },
+        });
+        if (!session) {
+          technicalTelemetry.event("realtime_session_blocked");
+          return null;
+        }
+      }
+    }
     const membership = await this.prisma.tenantMembership.findFirst({
       where: {
         id: context.membershipId,
@@ -214,6 +315,7 @@ export class RealtimeService {
         context.tenantId,
         membership.tenant.featureOverrides,
         effectiveRole,
+        membership.id,
       ),
       portalScope,
     };
@@ -234,7 +336,12 @@ export class RealtimeService {
     }));
   }
 
-  private async publishScoped<T>(room: string, event: RealtimeServerEvent, data: T) {
+  private async publishScoped<T>(
+    room: string,
+    event: RealtimeServerEvent,
+    data: T,
+    stable?: { eventId: string; occurredAt: Date },
+  ) {
     if (!this.server) return;
     const payload = data as {
       conversationId?: string;
@@ -252,6 +359,10 @@ export class RealtimeService {
         const requiredPermission = realtimeEventPermission(event);
         if (requiredPermission && !scope.permissions.includes(requiredPermission)) return;
         if (event.startsWith("ticket.") && scope.portalScope) {
+          // The prepared durable path preserves the Portal HTTP visibility of notes.
+          // Legacy publication is unchanged; it does not pass stable metadata.
+          const comment = (data as { comment?: { internal?: boolean } }).comment;
+          if (stable && event === "ticket.comment.created" && comment?.internal === true) return;
           if (!payload.ticketId) return;
           const ticket = await this.prisma.ticket.findFirst({
             where: {
@@ -293,39 +404,57 @@ export class RealtimeService {
           });
           if (!contact) return;
         }
-        socket.emit(event, realtimeEnvelope(event, data));
+        socket.emit(event, realtimeEnvelope(event, data, stable?.occurredAt, stable?.eventId));
       }),
     );
   }
 
+  /** Await authorization and transport work for durable intents; does not certify client receipt. */
+  async publishAwaitable<T>(
+    target: EmitTarget,
+    event: RealtimeServerEvent,
+    data: T,
+    stable: { eventId: string; occurredAt: Date },
+  ) {
+    if (this.stopping)
+      throw new ServiceUnavailableException({ code: "TICKET_EVENT_TRANSPORT_UNAVAILABLE" });
+    const task = (async () => {
+      if (
+        !this.server ||
+        !this.config.enabled ||
+        (this.config.redisAdapterEnabled && !(await this.sharedAdapterReadiness()))
+      )
+        throw new ServiceUnavailableException({ code: "TICKET_EVENT_TRANSPORT_UNAVAILABLE" });
+      await this.publishScoped(targetRoom(target), event, data, stable);
+    })();
+    this.pendingPublications.add(task);
+    try {
+      await task;
+    } finally {
+      this.pendingPublications.delete(task);
+    }
+  }
+
   publish<T>(target: EmitTarget, event: RealtimeServerEvent, data: T) {
     const server = this.server;
-    if (!server || !this.config.enabled) return;
+    if (this.stopping || !server || !this.config.enabled) return;
     const room = targetRoom(target);
-    const payload = data as { conversationId?: string; connectionId?: string; contactId?: string };
-    if (
-      payload.conversationId ||
-      payload.connectionId ||
-      payload.contactId ||
-      realtimeEventPermission(event)
-    ) {
-      void this.publishScoped(room, event, data).catch(() => {
+    // Every wire event, including presence and authorization, obeys current session scope.
+    const task = this.publishScoped(room, event, data)
+      .then(() => {
+        this.emitted += 1;
+      })
+      .catch((error) => {
         this.emitFailures += 1;
-      });
-      return;
-    }
-    try {
-      server.to(room).emit(event, realtimeEnvelope(event, data));
-      this.emitted += 1;
-    } catch (error) {
-      this.emitFailures += 1;
-      this.logger.warn({
-        event: "realtime.emit_failed",
-        roomType: room.split(":")[0],
-        realtimeEvent: event,
-        error: error instanceof Error ? error.message : "Emit failed.",
-      });
-    }
+        this.logger.warn({
+          event: "realtime.emit_failed",
+          roomType: room.split(":")[0],
+          realtimeEvent: event,
+          error: error instanceof Error ? error.message : "Emit failed.",
+        });
+      })
+      .finally(() => this.pendingPublications.delete(task));
+    this.pendingPublications.add(task);
   }
 
   publishPresence(

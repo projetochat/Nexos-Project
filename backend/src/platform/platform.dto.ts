@@ -19,7 +19,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from "class-validator";
-import { Type } from "class-transformer";
+import { Type, Transform } from "class-transformer";
 
 export class PlatformListQueryDto {
   @IsOptional()
@@ -74,6 +74,7 @@ export class PlatformListQueryDto {
 }
 
 export class PlatformDashboardQueryDto {
+  @IsOptional() @IsIn(["true"]) includeDrillDown?: "true";
   @IsOptional()
   @IsString()
   clientId?: string;
@@ -128,60 +129,22 @@ export class UpdatePlatformDashboardConfigurationDto {
 }
 
 export class CreatePlatformClientDto {
-  @IsOptional()
-  @IsUUID()
-  cityId?: string;
-
-  @IsString()
-  @IsNotEmpty()
-  name!: string;
-
-  @ValidateIf((dto: CreatePlatformClientDto) => dto.status !== "PROSPECTING")
-  @IsString()
-  @Matches(/^\d{14}$/)
-  document?: string;
-
+  @IsUUID() customerId!: string;
   @ValidateIf(
-    (dto: CreatePlatformClientDto) =>
-      dto.status !== "PROSPECTING" || Boolean(dto.responsibleName?.trim()),
+    (dto: CreatePlatformClientDto) => dto.status !== "PROSPECTING" || Boolean(dto.responsibleName),
   )
   @IsString()
   @IsNotEmpty()
   responsibleName?: string;
-
   @ValidateIf(
-    (dto: CreatePlatformClientDto) =>
-      dto.status !== "PROSPECTING" || Boolean(dto.responsibleEmail?.trim()),
+    (dto: CreatePlatformClientDto) => dto.status !== "PROSPECTING" || Boolean(dto.responsibleEmail),
   )
   @IsEmail()
   responsibleEmail?: string;
-
-  @ValidateIf((dto: CreatePlatformClientDto) => !dto.cityId)
-  @IsString()
-  @IsNotEmpty()
-  city?: string;
-
-  @ValidateIf((dto: CreatePlatformClientDto) => !dto.cityId)
-  @IsString()
-  @MaxLength(20)
-  state?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(80)
-  country?: string;
-
-  @IsOptional()
-  @IsISO8601()
-  registeredAt?: string;
-
+  @IsOptional() @IsISO8601() registeredAt?: string;
   @IsOptional()
   @IsIn(["ACTIVE", "SUSPENDED", "CANCELLED", "PROSPECTING"])
   status?: "ACTIVE" | "SUSPENDED" | "CANCELLED" | "PROSPECTING";
-
-  @IsOptional()
-  @IsString()
-  notes?: string;
 }
 
 export class UpdatePlatformClientDto {
@@ -268,6 +231,7 @@ export class CreateTenantDto {
   name!: string;
 
   @IsString()
+  @Transform(({ value }) => typeof value === "string" ? value.toLowerCase() : value)
   @Matches(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/)
   slug!: string;
 
@@ -380,6 +344,9 @@ export class UpdateTenantDto {
 }
 
 export class TenantModulesConfigurationDto {
+  @IsOptional()
+  @IsBoolean()
+  telemetry?:boolean;
   @IsOptional()
   @IsBoolean()
   chat?: boolean;
@@ -524,7 +491,26 @@ export class TerminateTenantDto extends ReasonDto {
   confirmSlug!: string;
 }
 
+export class PlanCompositionItemDto {
+  @IsUUID() itemId!: string;
+  @IsInt() @Min(0) @Max(1000000) quantity!: number;
+  @IsInt() @Min(0) @Max(2147483647) referencePriceCents!: number;
+}
+export class PlanCompositionProductDto {
+  @IsUUID() productId!: string;
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => PlanCompositionItemDto)
+  items!: PlanCompositionItemDto[];
+}
 export class CreatePlanDto {
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => PlanCompositionProductDto)
+  composition?: PlanCompositionProductDto[];
+  @IsOptional() @IsISO8601() effectiveAt?: string;
+
   @IsString()
   @IsNotEmpty()
   name!: string;
@@ -562,6 +548,18 @@ export class CreatePlanDto {
 }
 
 export class UpdatePlanDto {
+  @IsOptional() @IsInt() @Min(0) priceCents?: number;
+  @IsOptional() @IsIn(["MONTHLY", "YEARLY", "MANUAL"]) billingPeriod?:
+    | "MONTHLY"
+    | "YEARLY"
+    | "MANUAL";
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => PlanCompositionProductDto)
+  composition?: PlanCompositionProductDto[];
+  @IsOptional() @IsISO8601() effectiveAt?: string;
+
   @IsOptional()
   @IsString()
   name?: string;
@@ -631,7 +629,18 @@ export class CreateSubscriptionDto {
   reason?: string;
 }
 
+export class CreateCustomerSubscriptionDto extends CreateSubscriptionDto {
+  @IsOptional() @IsIn(["MONTHLY", "YEARLY"]) billingPeriod?: "MONTHLY" | "YEARLY";
+  @IsOptional() @IsString() @MinLength(3) @MaxLength(63)
+  @Transform(({ value }) => typeof value === "string" ? value.toLowerCase() : value)
+  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) tenantSlug?: string;
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(150) responsibleName?: string;
+  @IsOptional() @IsEmail() responsibleEmail?: string;
+  @IsUUID() requestId!: string;
+}
+
 export class UpdateSubscriptionDto {
+  @IsOptional() @IsBoolean() confirmContractChange?: boolean;
   @IsOptional()
   @IsString()
   planId?: string;

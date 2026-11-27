@@ -1,5 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
-import { spawnSync } from "node:child_process";
+import {
+  withMigrationExecutorLock,
+  assertMigrationExecutorIdle,
+} from "./migration-executor-lock.mjs";
+import { spawn } from "node:child_process";
 import { readFile, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { promisify } from "node:util";
 import { basename, dirname, relative, resolve, sep } from "node:path";
@@ -10,7 +14,9 @@ import {
   verifyPackagedLocationCatalog,
 } from "./location-catalog.mjs";
 export const MIGRATION_NAME = "20261005210000_contact_custom_field_identity";
-export const WRAPPER_VERSION = "3";
+export const WRAPPER_VERSION = "4";
+export const CUSTOMER_FIELDS_MIGRATION = "20261113210000_customer_custom_fields";
+export const CUSTOMER_FIELDS_CHECKSUM = "918b6a15a8fc9808140bc57a670f2542669b6a42af80cb592c95aa05eeccddf8";
 const backendDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const migrationFile = resolve(backendDir, "prisma", "migrations", MIGRATION_NAME, "migration.sql");
 const reconciliationManifestFile = resolve(backendDir, "prisma", "migration-reconciliations.json");
@@ -454,7 +460,8 @@ export function classifyMigrationHistory(rows, expectedChecksum) {
   return "NOT_APPLIED";
 }
 
-export function structuralDrift(catalog) {
+export function structuralDrift(catalog, scoped = false) {
+  const expectedColumns = scoped ? ["tenantId", "table", "variableKey"] : ["tenantId", "variableKey"];
   const drift = [];
   if (!catalog.column_exists) drift.push("COLUMN_MISSING");
   if (catalog.column_exists && !catalog.column_is_text) drift.push("COLUMN_TYPE_NOT_TEXT");
@@ -468,13 +475,13 @@ export function structuralDrift(catalog) {
   if (catalog.index_exists && catalog.index_expression) drift.push("INDEX_EXPRESSION");
   if (
     catalog.index_exists &&
-    (Number(catalog.index_key_count) !== 2 || Number(catalog.index_attribute_count) !== 2)
+    (Number(catalog.index_key_count) !== expectedColumns.length || Number(catalog.index_attribute_count) !== expectedColumns.length)
   ) {
     drift.push("INDEX_KEY_COUNT");
   }
   if (
     catalog.index_exists &&
-    JSON.stringify(catalog.index_columns ?? []) !== JSON.stringify(["tenantId", "variableKey"])
+    JSON.stringify(catalog.index_columns ?? []) !== JSON.stringify(expectedColumns)
   ) {
     drift.push("INDEX_COLUMNS");
   }
@@ -561,14 +568,14 @@ function migrationVariableKey(value) {
   return (meaningful.length > 0 ? meaningful : words).join("_");
 }
 
-async function applicationSemanticDrift(prisma, applied) {
+async function applicationSemanticDrift(prisma, applied, scoped = false) {
   const drift = new Set();
   const normalizedNames = new Set();
   const variableKeys = new Set();
   let cursor = "";
   while (true) {
     const rows = await prisma.$queryRawUnsafe(
-      `SELECT "id", "tenantId", "label"${applied ? ', "normalizedName", "variableKey"' : ""}
+      `SELECT "id", "tenantId", "label"${scoped ? ', "table"' : ""}${applied ? ', "normalizedName", "variableKey"' : ""}
        FROM "contact_custom_fields"
        WHERE "id" > $1
        ORDER BY "id"
@@ -576,13 +583,14 @@ async function applicationSemanticDrift(prisma, applied) {
       cursor,
     );
     for (const row of rows) {
+      if (scoped && !["CONTACTS", "CUSTOMERS"].includes(row.table)) drift.add("APPLICATION_INVALID_TABLE");
       const expectedName = canonicalNormalizedName(row.label);
       const expectedKey = canonicalVariableKey(row.label);
       const migrationKey = migrationVariableKey(row.label);
       // After creation this is a stable template identifier, not a mirror of the editable label.
       const stableKey = applied ? row.variableKey : expectedKey;
-      const nameIdentity = `${row.tenantId}\0${expectedName}`;
-      const keyIdentity = `${row.tenantId}\0${stableKey}`;
+      const nameIdentity = `${row.tenantId}\0${scoped ? row.table + "\0" : ""}${expectedName}`;
+      const keyIdentity = `${row.tenantId}\0${scoped ? row.table + "\0" : ""}${stableKey}`;
       if (normalizedNames.has(nameIdentity)) drift.add("APPLICATION_DUPLICATE_NAMES");
       if (variableKeys.has(keyIdentity)) drift.add("APPLICATION_DUPLICATE_KEYS");
       normalizedNames.add(nameIdentity);
@@ -619,6 +627,39 @@ export function anonymizeCollisionRows(rows, salt = randomBytes(32).toString("he
     affectedValues: Number(row.value_count),
     safeAlternatives: safeAlternatives(row.collision_type),
   }));
+}
+
+export async function inspectScopedFieldCatalog(prisma) {
+  const [state] = await prisma.$queryRawUnsafe(`
+    WITH expected(name, columns) AS (VALUES
+      ('contact_custom_fields_tenantId_table_variableKey_key', ARRAY['tenantId','table','variableKey']),
+      ('contact_custom_fields_tenantId_table_normalizedName_key', ARRAY['tenantId','table','normalizedName']),
+      ('contact_custom_fields_tenantId_id_table_key', ARRAY['tenantId','id','table'])
+    )
+    SELECT
+      (SELECT count(*)=3 FROM expected e JOIN pg_class c ON c.relname=e.name
+       JOIN pg_namespace n ON n.oid=c.relnamespace AND n.nspname='public'
+       JOIN pg_index i ON i.indexrelid=c.oid
+       WHERE i.indrelid='public.contact_custom_fields'::regclass
+         AND i.indisunique AND i.indisvalid AND i.indisready
+         AND i.indpred IS NULL AND i.indexprs IS NULL AND i.indnkeyatts=3 AND i.indnatts=3
+         AND ARRAY(SELECT a.attname::text FROM unnest(i.indkey) WITH ORDINALITY k(num,pos)
+           JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=k.num ORDER BY k.pos)=e.columns
+      ) AS indexes_valid,
+      (SELECT count(*)=1 FROM pg_attribute a
+       JOIN pg_type t ON t.oid=a.atttypid JOIN pg_namespace n ON n.oid=t.typnamespace
+       JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
+       WHERE a.attrelid='public.contact_custom_fields'::regclass AND a.attname='table'
+         AND a.attnotnull AND NOT a.attisdropped AND t.typname='CustomFieldTable' AND n.nspname='public'
+         AND pg_get_expr(d.adbin,d.adrelid)=$default$'CONTACTS'::"CustomFieldTable"$default$
+         AND (SELECT array_agg(enumlabel::text ORDER BY enumsortorder) FROM pg_enum WHERE enumtypid=t.oid)=ARRAY['CONTACTS','CUSTOMERS']
+      ) AS target_column_valid,
+      to_regclass('public."contact_custom_fields_tenantId_variableKey_key"') IS NULL
+      AND to_regclass('public."contact_custom_fields_tenantId_normalizedName_key"') IS NULL AS legacy_indexes_absent
+  `);
+  if (!state?.indexes_valid || !state.target_column_valid || !state.legacy_indexes_absent) {
+    throw safeError("CONTACT_CUSTOM_FIELD_SCOPE_STRUCTURAL_DRIFT");
+  }
 }
 
 export async function inspectContactCustomFieldIdentity(
@@ -725,6 +766,8 @@ export async function inspectContactCustomFieldIdentity(
         AND index_class.relname = 'contact_custom_fields_tenantId_variableKey_key'
     )
     SELECT
+      ${presence.history_exists ? `(SELECT coalesce(json_agg(h), '[]'::json) FROM (SELECT checksum, finished_at, rolled_back_at FROM _prisma_migrations WHERE migration_name = '${CUSTOMER_FIELDS_MIGRATION}') h)` : "'[]'::json"} AS customer_scope_history,
+      EXISTS(SELECT 1 FROM pg_attribute a JOIN target_table t ON t.oid=a.attrelid WHERE a.attname='table' AND a.attnum>0 AND NOT a.attisdropped) AS scope_column_exists,
       EXISTS(SELECT 1 FROM target_column) AS column_exists,
       COALESCE((SELECT is_text FROM target_column), false) AS column_is_text,
       COALESCE((SELECT is_not_null FROM target_column), false) AS column_not_null,
@@ -742,7 +785,22 @@ export async function inspectContactCustomFieldIdentity(
       COALESCE((SELECT attribute_count FROM named_index), 0) AS index_attribute_count,
       COALESCE((SELECT columns FROM named_index), ARRAY[]::name[]) AS index_columns
   `);
-  const catalogDrift = structuralDrift(catalog);
+  const scopeHistory = catalog.customer_scope_history ?? [];
+  const scopeState = classifyMigrationHistory(scopeHistory, CUSTOMER_FIELDS_CHECKSUM);
+  const scoped = scopeState === "COMPLETED_VALID";
+  if (!["NOT_APPLIED", "ROLLED_BACK", "COMPLETED_VALID"].includes(scopeState)) {
+    throw safeError(`CONTACT_CUSTOM_FIELD_SCOPE_${scopeState}`);
+  }
+  if (scoped || catalog.scope_column_exists) {
+    if (!scoped || !catalog.scope_column_exists) throw safeError("CONTACT_CUSTOM_FIELD_SCOPE_PARTIAL_STATE");
+    const packaged = await fileChecksum(resolve(backendDir, "prisma", "migrations", CUSTOMER_FIELDS_MIGRATION, "migration.sql"));
+    if (packaged !== CUSTOMER_FIELDS_CHECKSUM) throw safeError("CONTACT_CUSTOM_FIELD_SCOPE_PACKAGE_DRIFT");
+    await inspectScopedFieldCatalog(prisma);
+    // The scoped catalogue is checked independently below; these are the unchanged key column checks.
+    const columnDrift = structuralDrift(catalog).filter((code) => code.startsWith("COLUMN_"));
+    if (columnDrift.length) throw safeError("CONTACT_CUSTOM_FIELD_IDENTITY_STRUCTURAL_DRIFT",columnDrift);
+  }
+  const catalogDrift = scoped ? [] : structuralDrift(catalog);
 
   if (["NOT_APPLIED", "ROLLED_BACK"].includes(migrationState)) {
     if (catalog.column_exists || catalog.index_name_exists) {
@@ -765,12 +823,13 @@ export async function inspectContactCustomFieldIdentity(
   if (catalogDrift.length > 0) {
     throw safeError("CONTACT_CUSTOM_FIELD_IDENTITY_STRUCTURAL_DRIFT", catalogDrift);
   }
-  const [metrics] = await prisma.$queryRawUnsafe(semanticValidationQuery, nativeKeys);
+  const query = scoped ? semanticValidationQuery.replace('field."id",', 'field."table", field."id",').replace('GROUP BY "tenantId", "variableKey"', 'GROUP BY "tenantId", "table", "variableKey"') : semanticValidationQuery;
+  const [metrics] = await prisma.$queryRawUnsafe(query, nativeKeys);
   const dataDrift = semanticDrift(metrics);
   if (dataDrift.length > 0) {
     throw safeError("CONTACT_CUSTOM_FIELD_IDENTITY_SEMANTIC_DRIFT", dataDrift);
   }
-  const applicationDrift = await applicationSemanticDrift(prisma, true);
+  const applicationDrift = await applicationSemanticDrift(prisma, true, scoped);
   if (applicationDrift.length > 0) {
     throw safeError("CONTACT_CUSTOM_FIELD_IDENTITY_SEMANTIC_DRIFT", applicationDrift);
   }
@@ -814,6 +873,22 @@ async function loadLocationCatalog() {
 }
 
 async function main() {
+  const mode = parseMode(process.argv.slice(2));
+  if (mode === "help" || mode === "version") return executeMain();
+  if (!process.env.DATABASE_URL) throw safeError("DATABASE_URL_MISSING");
+  const { PrismaClient } = await import("../src/generated/prisma/index.js");
+  const database = new PrismaClient();
+  try {
+    if (mode === "preflight") {
+      await assertMigrationExecutorIdle(database);
+      return await executeMain();
+    }
+    return await withMigrationExecutorLock(database, executeMain);
+  } finally {
+    await database.$disconnect();
+  }
+}
+async function executeMain() {
   const mode = parseMode(process.argv.slice(2));
   if (mode === "help") {
     printHelp();
@@ -859,14 +934,23 @@ async function main() {
   }
 
   const prismaCli = resolve(backendDir, "node_modules", "prisma", "build", "index.js");
-  const result = spawnSync(
-    process.execPath,
-    [prismaCli, "migrate", "deploy", "--schema", "prisma/schema.prisma"],
-    { cwd: backendDir, env: process.env, stdio: "inherit" },
-  );
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    process.exitCode = result.status ?? 1;
+  const status = await new Promise((resolve, reject) => {
+    const child = spawn(
+      process.execPath,
+      [prismaCli, "migrate", "deploy", "--schema", "prisma/schema.prisma"],
+      { cwd: backendDir, env: process.env, stdio: "inherit" },
+    );
+    let failure;
+    child.once("error", (error) => {
+      failure = error;
+    });
+    child.once("close", (code) => {
+      if (failure) reject(failure);
+      else resolve(code ?? 1);
+    });
+  });
+  if (status !== 0) {
+    process.exitCode = Number(status);
     return;
   }
   const catalogLoad = await loadLocationCatalog();

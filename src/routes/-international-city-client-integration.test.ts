@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 const customerSource = readFileSync(new URL("./clientes.tsx", import.meta.url), "utf8");
-const platformSource = readFileSync(new URL("./admin.empresas.tsx", import.meta.url), "utf8");
 const apiSource = readFileSync(new URL("../lib/trixus-api.ts", import.meta.url), "utf8");
 const locationFieldsSource = readFileSync(
   new URL("../components/international-location-fields.tsx", import.meta.url),
@@ -12,7 +11,6 @@ const locationFieldsSource = readFileSync(
 describe("international city integration in client registration", () => {
   it.each([
     ["cliente da tenant", customerSource],
-    ["cliente da Platform", platformSource],
   ])("uses the shared async location selector in %s", (_label, source) => {
     expect(source).toContain("<InternationalLocationFields");
     expect(source).toContain("cityId:");
@@ -75,20 +73,18 @@ describe("international city integration in client registration", () => {
     expect(customerSource).not.toContain(
       'cityResultsPlacement={form.fullAddress ? "bottom" : "top"}',
     );
-    expect(platformSource).toContain('cityResultsPlacement="top"');
   });
 
   it("protects every derived state while keeping country editable on Platform", () => {
     expect(locationFieldsSource).toContain("lockDivision?: boolean");
     expect(locationFieldsSource).toContain("lockDivisionAndCountry?: boolean");
-    expect(locationFieldsSource).toContain('value={value.state || "-"}');
+    expect(locationFieldsSource).toContain('value={value.state || emptyDivisionLabel}');
+    expect(customerSource).toContain('emptyDivisionLabel=""');
     expect(locationFieldsSource).toContain('aria-label="UF definida pela cidade"');
     expect(locationFieldsSource).toContain(
       "disabled={disabled || lockDivisionAndCountry || countries.isPending}",
     );
     expect(customerSource).toContain("lockDivisionAndCountry");
-    expect(platformSource).not.toContain("lockDivisionAndCountry");
-    expect(platformSource).toContain("lockDivision");
   });
 
   it("reuses the centralized city autocomplete in customer branches", () => {
@@ -104,7 +100,6 @@ describe("international city integration in client registration", () => {
     expect(customerSource).toContain(
       "sm:grid-cols-[minmax(0,2.8225fr)_minmax(5rem,0.2625fr)_minmax(10.2rem,0.765fr)]",
     );
-    expect(platformSource).not.toContain("divisionCodeOnly");
   });
 
   it("uses border-only city validation in the normal client form", () => {
@@ -113,6 +108,5 @@ describe("international city integration in client registration", () => {
       'error={errorPresentation === "message" ? cityError : undefined}',
     );
     expect(customerSource).toContain('errorPresentation="border"');
-    expect(platformSource).toContain('errorPresentation="border"');
   });
 });

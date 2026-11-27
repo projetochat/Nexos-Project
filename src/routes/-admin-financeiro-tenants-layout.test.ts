@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+const indicatorSource = readFileSync(new URL("../components/indicator-card.tsx", import.meta.url), "utf8");
 const financeSource = readFileSync(new URL("./admin.financeiro.tsx", import.meta.url), "utf8");
 const tenantsSource = readFileSync(new URL("./admin.tenants.tsx", import.meta.url), "utf8");
 const tenantDetailSource = readFileSync(
@@ -34,29 +35,31 @@ describe("Platform Financeiro", () => {
       expect(financeSource).toContain(label);
     }
     expect(financeSource).toContain("min-w-[1260px] table-fixed");
-    expect(financeSource).toContain('<th className="px-4 py-3">Número</th>');
-    expect(financeSource).toContain(
-      '<td className="truncate px-4 py-3 font-mono" title={row.number}>',
-    );
-    expect(financeSource).toContain('className="whitespace-nowrap px-2 py-3 text-right">Vlr. Pago');
-    expect(financeSource).toContain('className="whitespace-nowrap px-2 py-3 text-center">Status');
-    expect(financeSource).toContain('className="max-w-[112rem]"');
+    expect(financeSource).toContain('<DataTableHeaderCell className="px-4 py-3">Número</DataTableHeaderCell>');
+    expect(financeSource).toMatch(/<DataTableCell\s+className="truncate px-4 py-3 font-mono"\s+title=\{row.number\}/);
+    expect(financeSource).toMatch(/className="whitespace-nowrap px-2 py-3 text-right">\s*Vlr. Pago/);
+    expect(financeSource).toMatch(/className="whitespace-nowrap px-2 py-3 text-center">\s*Status/);
+    expect(financeSource).toContain("<AdminContainer>");
     expect(financeSource).not.toContain("Possui Cupom");
     expect(financeSource).toContain("DASHBOARD_PERIOD_OPTIONS.map");
-    expect(financeSource).toContain('useState<FinancePeriod>("all")');
-    expect(financeSource).toContain('<option value="all">Todos</option>');
+    expect(financeSource).toContain('useState<FinancePeriod>("today")');
+    expect(financeSource).toContain('if (nextPeriod === "all")');
+    expect(financeSource).toContain('setStartDate("")');
+    expect(financeSource).toContain('setEndDate("")');
     expect(financeSource).toContain('className="hidden md:block"');
-    expect(financeSource.match(/className="grid grid-cols-2 gap-3 md:contents"/g)).toHaveLength(2);
-    expect(financeSource).toContain('"xl:grid-cols-[repeat(7,minmax(0,1fr))_auto]"');
+    expect(financeSource.match(/className="grid grid-cols-2 gap-3 md:contents"/g)).toHaveLength(3);
+    expect(financeSource).toContain('"xl:grid-cols-[repeat(8,minmax(0,1fr))_auto]"');
     expect(financeSource).toContain("data-platform-filter-grid");
     expect(financeSource).toContain(
       'className="col-span-2 flex justify-end xl:col-span-1 xl:items-end"',
     );
     expect(financeSource.match(/<DashboardDateInput/g)?.length).toBeGreaterThanOrEqual(4);
     expect(financeSource.match(/formatPlatformCurrency\(/g)?.length).toBeGreaterThanOrEqual(7);
-    expect(financeSource).toContain('className="mt-4 grid grid-cols-2 gap-3 xl:grid-cols-5"');
-    expect(financeSource).toContain("grid h-8 w-8 shrink-0 place-items-center rounded-lg");
-    expect(financeSource).toContain('<Icon className="h-4 w-4" />');
+    expect(financeSource).toContain('className="mt-3 grid grid-cols-2 gap-3 xl:grid-cols-5"');
+    expect(financeSource).toContain("<IndicatorCard");
+    expect(financeSource).toContain("icon={<Icon />}");
+    expect(indicatorSource).toContain("grid h-8 w-8");
+    expect(indicatorSource).toContain("[&_svg]:h-4 [&_svg]:w-4");
   });
 
   it("oferece visualização, edição, exclusão confirmada e os novos dados da fatura", () => {
@@ -72,7 +75,7 @@ describe("Platform Financeiro", () => {
 
 describe("Platform Tenants", () => {
   it("preserva a consulta e oferece credenciais e configuração individual da tenant", () => {
-    expect(tenantsSource).toContain("Consulta das tenants cadastradas.");
+    expect(tenantsSource).toContain("subtitle={recordCountLabel(data.total)}");
     expect(tenantsSource).toContain("Visualizar");
     expect(tenantsSource).not.toContain("Novo tenant");
     expect(tenantsSource).not.toContain("createTenant");
@@ -89,14 +92,14 @@ describe("Platform Tenants", () => {
     expect(tenantsSource).toContain("data-platform-filter-grid");
     expect(tenantsSource).toContain('<Field label="Busca">');
     expect(tenantsSource.indexOf("Dt./Hora")).toBeLessThan(
-      tenantsSource.indexOf("<th>Status</th>"),
+      tenantsSource.indexOf('label="Status"'),
     );
     expect(tenantsSource).toContain("tenant.responsibleEmail ?? client?.responsibleEmail");
-    expect(tenantsSource).toContain('<th className="!px-4 py-3 font-medium">Cliente</th>');
+    expect(tenantsSource).toMatch(/<DataTableHeaderCell className="!px-4 py-3 font-medium"[^>]*><ColumnSortButton label="Cliente"/);
     expect(tenantsSource).toContain(
-      '<td className="!px-4 py-3 font-medium">{client?.name ?? tenant.name}</td>',
+      '<DataTableCell className="!px-4 py-3 font-medium">{client?.name ?? tenant.name}</DataTableCell>',
     );
-    expect(tenantsSource).toContain('<td className="font-medium">{tenant.slug}</td>');
+    expect(tenantsSource).toContain('<DataTableCell className="font-medium">{tenant.slug}</DataTableCell>');
     expect(tenantsSource).toContain("formatTenantTableDate(tenant.createdAt)");
     expect(tenantsSource).toContain('day: "2-digit"');
     expect(tenantsSource).toContain('month: "2-digit"');

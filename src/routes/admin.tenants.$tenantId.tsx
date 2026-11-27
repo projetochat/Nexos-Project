@@ -1,8 +1,11 @@
+import { IndicatorCard } from "@/components/trixus-library";
+import {useParams as useRootParams} from "@tanstack/react-router";
+import {redirect as rootScreenRedirect} from "@tanstack/react-router";
 import * as React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AdminContainer } from "@/components/admin-shell";
-import { Modal } from "@/components/modal";
-import { Alert, Badge, Button, Card, SectionHeader } from "@/components/ui-kit";
+import { Modal } from "@/components/trixus-library";
+import { Alert, Badge, Button, Card, SectionHeader } from "@/components/trixus-library";
 import { fmtDate } from "@/lib/format";
 import {
   createImpersonationHandoff,
@@ -11,12 +14,13 @@ import {
 } from "@/lib/trixus-api";
 
 export const Route = createFileRoute("/admin/tenants/$tenantId")({
-  head: () => ({ meta: [{ title: "Tenant | Trixus" }] }),
+ beforeLoad: ({search,params})=>{throw rootScreenRedirect({to:"/assinaturas/tenants/$tenantId",search:search as never,params,replace:true});},
+  head: () => ({ meta: [{ title: "Trixus | App" }] }),
   component: TenantDetailPage,
 });
 
-function TenantDetailPage() {
-  const { tenantId } = Route.useParams();
+export function TenantDetailPage() {
+  const {tenantId}=useRootParams({strict:false}) as {tenantId:string};
   const [tenant, setTenant] = React.useState<PlatformTenantDetail | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [accessOpen, setAccessOpen] = React.useState(false);
@@ -100,7 +104,7 @@ function TenantDetailPage() {
               Acessar tenant
             </Button>
             <Link
-              to="/admin/tenants"
+              to="/assinaturas/tenants"
               className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-surface-2"
             >
               Voltar
@@ -108,7 +112,7 @@ function TenantDetailPage() {
           </div>
         }
       />
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <Metric label="Status">
           <TenantStatus value={tenant.status} />
         </Metric>
@@ -125,7 +129,7 @@ function TenantDetailPage() {
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card>
           <h2 className="text-sm font-semibold">Identificação</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <Info label="Cliente" value={client?.name ?? tenant.name} />
             <Info
               label="Responsável"
@@ -142,7 +146,7 @@ function TenantDetailPage() {
         </Card>
         <Card>
           <h2 className="text-sm font-semibold">Plano e limites</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <Info label="Plano" value={tenant.plan?.name ?? "Sem plano"} />
             <Info label="Assinatura" value={tenant.subscriptionStatus ?? "Não informada"} />
             <Info
@@ -159,7 +163,7 @@ function TenantDetailPage() {
         </Card>
         <Card>
           <h2 className="text-sm font-semibold">Utilização atual</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <Info label="Usuários ativos" value={String(tenant.usage.activeUsers)} />
             <Info label="Instâncias configuradas" value={String(tenant.usage.connections)} />
             <Info label="Contatos" value={String(tenant.usage.contacts)} />
@@ -168,7 +172,7 @@ function TenantDetailPage() {
         </Card>
         <Card>
           <h2 className="text-sm font-semibold">Configurações</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <Info label="Fuso horário" value={details.timezone} />
             <Info label="Idioma" value={details.locale} />
             <Info label="Ativada em" value={formatOptionalDate(details.activatedAt)} />
@@ -208,7 +212,7 @@ function TenantDetailPage() {
           O acesso é temporário e auditado. Durante a sessão, o Chat exibirá permanentemente o
           tenant, o ator real e o horário de expiração.
         </p>
-        <label htmlFor="tenant-access-reason" className="mt-4 block text-sm font-medium">
+        <label htmlFor="tenant-access-reason" className="mt-3 block text-sm font-medium">
           Motivo do acesso
         </label>
         <textarea
@@ -222,17 +226,17 @@ function TenantDetailPage() {
         />
         {accessMembership ? (
           <p className="mt-2 text-xs text-muted-foreground">
-            Perfil utilizado: {accessMembership.user.name} ({accessMembership.role.name}).
+            Perfil utilizado: {accessMembership.presentationName ?? "—"} ({accessMembership.role.name}).
           </p>
         ) : (
-          <div className="mt-4">
+          <div className="mt-3">
             <Alert tone="warning" title="Acesso indisponível">
               Este tenant não possui um usuário ativo disponível para o suporte.
             </Alert>
           </div>
         )}
         {accessError && (
-          <div className="mt-4">
+          <div className="mt-3">
             <Alert tone="destructive" title="Não foi possível iniciar o acesso">
               {accessError}
             </Alert>
@@ -253,10 +257,7 @@ function Metric({
   children?: React.ReactNode;
 }) {
   return (
-    <Card>
-      <p className="text-xs uppercase tracking-widest text-muted-foreground">{label}</p>
-      <div className="mt-2 text-2xl font-semibold">{children ?? value}</div>
-    </Card>
+    <IndicatorCard label={label} value={children ?? value} />
   );
 }
 function Info({ label, value }: { label: string; value: string }) {

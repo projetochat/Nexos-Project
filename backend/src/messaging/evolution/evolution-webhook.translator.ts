@@ -437,10 +437,33 @@ function extractMessageContent(message: Record<string, unknown> | null): {
       text: interactiveResponseText(interactiveResponse),
     };
   }
+  const template = readRecord(message, "templateMessage");
+  if (template) {
+    return {
+      type: MessageType.TEXT,
+      text: templateMessageText(template),
+      interactive: templateQuickReplyData(template),
+    };
+  }
+  const hydratedHsm = readNestedRecord(message, ["highlyStructuredMessage", "hydratedHsm"]);
+  if (hydratedHsm) return { type: MessageType.TEXT, text: templateMessageText(hydratedHsm) };
   const buttons = readRecord(message, "buttonsMessage");
-  if (buttons) return { type: MessageType.TEXT, text: interactiveButtonsText(buttons) };
+  if (buttons) {
+    return {
+      type: MessageType.TEXT,
+      text: interactiveButtonsText(buttons),
+      interactive: legacyQuickReplyData(buttons),
+    };
+  }
   const interactive = readRecord(message, "interactiveMessage");
-  if (interactive) return { type: MessageType.TEXT, text: nativeInteractiveText(interactive) };
+  if (interactive) {
+    const listData = nativeInteractiveListData(interactive);
+    return {
+      type: MessageType.TEXT,
+      text: nativeInteractiveText(interactive, listData?.kind !== "list"),
+      interactive: listData ?? nativeQuickReplyData(interactive),
+    };
+  }
   const image = readRecord(message, "imageMessage");
   if (image) {
     return {
@@ -622,6 +645,145 @@ function interactiveListData(
   };
 }
 
+function quickReplyData(labels: Array<string | null | undefined>): InboundMessageEvent["interactive"] {
+  const options = [
+    ...new Set(
+      labels
+        .map((label) => label?.trim())
+        .filter(
+          (label): label is string =>
+            !!label && label.length <= 200 && !/[\r\n\u0000-\u001f\u007f]/.test(label),
+        ),
+    ),
+  ]
+    .slice(0, 10)
+    .map((text) => ({ text }));
+  return options.length ? { kind: "quick-reply", options } : null;
+}
+
+function quickReplyLabel(value: unknown, depth = 0): string | null {
+  if (depth >= 5) return null;
+  if (typeof value === "string") return value.trim() || null;
+  const record = readRecord({ value }, "value");
+  if (!record) return null;
+  for (const key of ["hydratedContentText", "conversation", "text"]) {
+    const text = readString(record, key);
+    if (text?.trim()) return text.trim();
+  }
+  return quickReplyLabel(
+    readRecord(record, "hydratedHsm") ??
+      readRecord(record, "hydratedTemplate") ??
+      readRecord(record, "hydratedFourRowTemplate") ??
+      readRecord(record, "displayText"),
+    depth + 1,
+  );
+}
+
+function templateQuickReplyData(
+  template: Record<string, unknown>,
+  depth = 0,
+): InboundMessageEvent["interactive"] {
+  if (depth >= 6) return null;
+  const hydrated =
+    readRecord(template, "hydratedTemplate") ?? readRecord(template, "hydratedFourRowTemplate");
+  if (hydrated) {
+    return quickReplyData(
+      recordArray(hydrated.hydratedButtons).map((button) => {
+        const reply = readRecord(button, "quickReplyButton");
+        return quickReplyLabel(reply?.displayText);
+      }),
+    );
+  }
+
+  const nativeTemplate = readRecord(template, "interactiveMessageTemplate");
+  if (nativeTemplate) return nativeQuickReplyData(nativeTemplate);
+
+  const legacy = readRecord(template, "fourRowTemplate");
+  if (!legacy) return null;
+  return quickReplyData(
+    recordArray(legacy.buttons).map((button) => {
+      const reply = readRecord(button, "quickReplyButton");
+      return quickReplyLabel(reply?.displayText, depth + 1);
+    }),
+  );
+}
+
+function legacyQuickReplyData(buttons: Record<string, unknown>): InboundMessageEvent["interactive"] {
+  return quickReplyData(
+    recordArray(buttons.buttons).map((button) => {
+      if (Number(button.type) !== 1 && button.type !== "quick_reply") return null;
+      const reply = readRecord(button, "buttonText");
+      return quickReplyLabel(reply?.displayText);
+    }),
+  );
+}
+
+function nativeQuickReplyData(interactive: Record<string, unknown>): InboundMessageEvent["interactive"] {
+  const nativeFlow = readRecord(interactive, "nativeFlowMessage");
+  if (!nativeFlow) return null;
+  return quickReplyData(
+    recordArray(nativeFlow.buttons).map((button) => {
+      if (readString(button, "name") !== "quick_reply") return null;
+      const params = readString(button, "buttonParamsJson");
+      if (!params) return null;
+      try {
+        const parsed: unknown = JSON.parse(params);
+        const record = readRecord({ value: parsed }, "value");
+        return readString(record ?? {}, "display_text") ?? readString(record ?? {}, "title");
+      } catch {
+        return null;
+      }
+    }),
+  );
+}
+
+function templateMessageText(template: Record<string, unknown>, depth = 0): string | null {
+  if (depth >= 6) return null;
+  const hydrated =
+    readRecord(template, "hydratedTemplate") ?? readRecord(template, "hydratedFourRowTemplate");
+  if (!hydrated) {
+    const interactive = readRecord(template, "interactiveMessageTemplate");
+    if (interactive) return nativeInteractiveText(interactive);
+    const legacy = readRecord(template, "fourRowTemplate");
+    if (!legacy) return null;
+    const visibleHsm = (value: Record<string, unknown> | null) => {
+      const resolved = readRecord(value ?? {}, "hydratedHsm");
+      return resolved ? templateMessageText(resolved, depth + 1) : null;
+    };
+    const options = recordArray(legacy.buttons)
+      .map((button) =>
+        visibleHsm(
+          readNestedRecord(button, ["quickReplyButton", "displayText"]) ??
+            readNestedRecord(button, ["urlButton", "displayText"]) ??
+            readNestedRecord(button, ["callButton", "displayText"]),
+        ),
+      )
+      .filter((option): option is string => Boolean(option))
+      .map((option) => `• ${option}`);
+    return joinMessageParts([
+      visibleHsm(readRecord(legacy, "highlyStructuredMessage")),
+      visibleHsm(readRecord(legacy, "content")),
+      visibleHsm(readRecord(legacy, "footer")),
+      options.length ? `Opções:\n${options.join("\n")}` : null,
+    ]);
+  }
+  const options = recordArray(hydrated.hydratedButtons)
+    .map(
+      (button) =>
+        readNestedString(button, ["quickReplyButton", "displayText"]) ??
+        readNestedString(button, ["urlButton", "displayText"]) ??
+        readNestedString(button, ["callButton", "displayText"]),
+    )
+    .filter((option): option is string => Boolean(option))
+    .map((option) => `• ${option}`);
+  return joinMessageParts([
+    readString(hydrated, "hydratedTitleText"),
+    readString(hydrated, "hydratedContentText"),
+    readString(hydrated, "hydratedFooterText"),
+    options.length ? `Opções:\n${options.join("\n")}` : null,
+  ]);
+}
+
 function interactiveButtonsText(buttons: Record<string, unknown>) {
   const options = recordArray(buttons.buttons)
     .map(
@@ -639,17 +801,56 @@ function interactiveButtonsText(buttons: Record<string, unknown>) {
   ]);
 }
 
-function nativeInteractiveText(interactive: Record<string, unknown>) {
+function nativeInteractiveText(interactive: Record<string, unknown>, includeOptions = true) {
   const nativeFlow = readRecord(interactive, "nativeFlowMessage");
-  const options = recordArray(nativeFlow?.buttons)
-    .flatMap(nativeFlowButtonLabels)
-    .map((option) => `• ${option}`);
+  const options = includeOptions
+    ? recordArray(nativeFlow?.buttons).flatMap(nativeFlowButtonLabels).map((option) => `• ${option}`)
+    : [];
   return joinMessageParts([
     readNestedString(interactive, ["header", "title"]),
     readNestedString(interactive, ["body", "text"]),
     readNestedString(interactive, ["footer", "text"]),
     options.length ? `Opções:\n${options.join("\n")}` : null,
   ]);
+}
+
+function nativeInteractiveListData(
+  interactive: Record<string, unknown>,
+): Extract<NonNullable<InboundMessageEvent["interactive"]>, { kind: "list" }> | null {
+  const nativeFlow = readRecord(interactive, "nativeFlowMessage");
+  const listButton = recordArray(nativeFlow?.buttons).find((button) =>
+    ["single_select", "open_list"].includes(readString(button, "name") ?? ""),
+  );
+  const paramsJson = readString(listButton ?? {}, "buttonParamsJson");
+  if (!paramsJson) return null;
+
+  try {
+    const parsed: unknown = JSON.parse(paramsJson);
+    const params = readRecord({ value: parsed }, "value");
+    if (!params) return null;
+    const sections = recordArray(params.sections)
+      .map((section) => ({
+        title: readString(section, "title"),
+        options: recordArray(section.rows)
+          .map((row) => ({
+            title: readString(row, "title"),
+            description: readString(row, "description"),
+          }))
+          .filter((option): option is { title: string; description: string | null } =>
+            Boolean(option.title),
+          )
+          .map((option) => ({ title: option.title!, description: option.description ?? undefined })),
+      }))
+      .filter((section) => section.options.length > 0);
+    if (!sections.length) return null;
+    return {
+      kind: "list",
+      buttonText: readString(params, "buttonText") ?? "Clique para ver",
+      sections,
+    };
+  } catch {
+    return null;
+  }
 }
 
 function nativeFlowButtonLabels(button: Record<string, unknown>) {
@@ -748,6 +949,7 @@ function extractContextInfo(
     readNestedRecord(message, ["videoMessage", "contextInfo"]) ??
     readNestedRecord(message, ["documentMessage", "contextInfo"]) ??
     readNestedRecord(message, ["stickerMessage", "contextInfo"]) ??
+    readNestedRecord(message, ["templateMessage", "contextInfo"]) ??
     fallbackContext ??
     null
   );

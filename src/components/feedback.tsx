@@ -107,7 +107,7 @@ export function ErrorState({
 }) {
   return (
     <Card className="flex flex-col items-center justify-center py-14 text-center animate-fade-in">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-destructive/30 bg-destructive/10 text-destructive">
+      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-destructive/30 bg-destructive/10 text-destructive">
         <AlertTriangle className="h-5 w-5" />
       </div>
       <p className="text-base font-semibold">{title}</p>
@@ -140,9 +140,9 @@ export function OfflineBanner() {
   }, []);
   if (online) return null;
   return (
-    <div className="sticky top-0 z-40 flex items-center justify-center gap-2 border-b border-warning/30 bg-warning/10 px-4 py-2 text-xs font-medium text-warning animate-fade-in-soft">
-      <WifiOff className="h-3.5 w-3.5" />
-      Você está sem conexão. Alterações serão sincronizadas quando voltar a ficar online.
+    <div className="sticky top-0 z-40 flex items-center text-left gap-2 border-b border-warning/30 bg-warning/10 px-4 py-2 text-xs font-medium text-warning animate-fade-in-soft">
+      <WifiOff aria-hidden="true" className="h-[30px] w-[30px] shrink-0" />
+      <span className="min-w-0 flex-1">Você está sem conexão. Alterações serão sincronizadas quando voltar a ficar online.</span>
     </div>
   );
 }
@@ -195,7 +195,7 @@ export function OnboardingCard({
         className="absolute -right-16 -top-16 h-40 w-40 rounded-full bg-primary/20 blur-3xl"
         aria-hidden
       />
-      <div className="relative flex items-start gap-4">
+      <div className="relative flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-brand text-white shadow-glow">
           <Sparkles className="h-4 w-4" />
         </div>
@@ -234,7 +234,7 @@ export function TableRowsSkeleton({ rows = 6, cols = 5 }: { rows?: number; cols?
       {Array.from({ length: rows }).map((_, i) => (
         <div
           key={i}
-          className="grid items-center gap-4 px-4 py-3"
+          className="grid items-center gap-3 px-4 py-3"
           style={{ gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))` }}
         >
           {Array.from({ length: cols }).map((__, j) => (

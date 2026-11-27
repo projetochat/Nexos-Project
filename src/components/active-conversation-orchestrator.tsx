@@ -17,7 +17,7 @@ import {
   favoriteDepartmentForConnection,
 } from "@/lib/favorite-department";
 import { setInboxTab } from "@/lib/inbox-tab-state";
-import { useSession } from "@/lib/session";
+import { usePresentedSession as useSession } from "@/lib/unified-session-runtime";
 import {
   conversationApi,
   crmApi,
@@ -62,7 +62,7 @@ export function ActiveConversationOrchestrator({ request, onCancel, onOpened }: 
     allConnections,
     isLoading: connectionsLoading,
     error: connectionsError,
-  } = useConnectedMessagingConnections({ enabled: !!request && canStart });
+  } = useConnectedMessagingConnections({ enabled: !!request && canStart,includeMeta:true });
   const departmentsQuery = useQuery({
     queryKey: ["trixus", "chat-departments"],
     queryFn: organizationApi.listChatDepartments,
@@ -212,7 +212,7 @@ export function ActiveConversationOrchestrator({ request, onCancel, onOpened }: 
         onCancel();
         toast.success("Conversa iniciada");
         await navigate({
-          to: "/inbox/$conversationId",
+          to: "/chat/$conversationId",
           params: { conversationId: conversation.id },
         });
       } catch (error) {
@@ -237,7 +237,7 @@ export function ActiveConversationOrchestrator({ request, onCancel, onOpened }: 
       onOpened?.();
       onCancel();
       await navigate({
-        to: "/inbox/$conversationId",
+        to: "/chat/$conversationId",
         params: { conversationId: conversation.id },
       });
     },

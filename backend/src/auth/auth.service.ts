@@ -1,3 +1,14 @@
+import { recordMembershipAccess } from "./membership-last-access";
+import { reserveOriginalAdministratorProducts } from "../control/original-administrator-products.participant";
+import {ORIGINAL_ADMIN_PREFIX,readOriginalTenantAdministrator,assertOriginalAdministratorInvitationSender,claimOriginalTenantAdministratorForMembership} from "./original-tenant-administrator";
+import { isCentralPermission } from "./central-permissions";
+import { revokeTenantAuthentication } from "../control/tenant-identity-settings.participant";
+import { appendPlatformAudit } from "../control/audit-append.participant";
+import { linkLegacyContactPortal } from "../directory/legacy-portal-link.participant";
+import { AccessSessionVerifier } from "./access-session-verifier";
+import { TokenCodec } from "./token-codec";
+import { resolveRootTenantRegistry } from "./root-tenant-registry";
+import { enqueueLoginMetric, loginMetricProvenance } from "../login-metrics";
 import { moduleAwarePermissions } from "./effective-permissions";
 import {
   ForbiddenException,
@@ -11,6 +22,7 @@ import { ConfigService } from "@nestjs/config";
 import { JwtService, type JwtSignOptions } from "@nestjs/jwt";
 import { createHash, randomBytes } from "crypto";
 import { compare, hash } from "bcryptjs";
+import { isUUID } from "class-validator";
 import { Prisma } from "../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
 import { type AuthenticatedUser, JwtPayload } from "./auth.types";
@@ -70,6 +82,133 @@ export class AuthService {
 
   async loginTenant(dto: LoginDto) {
     return this.loginForSurface(dto, "tenant");
+  }
+
+  async operationalContext(current: AuthenticatedUser) {
+    if (
+      current.surface !== "platform" ||
+      current.platformRole === "USER" ||
+      current.tenantId ||
+      current.membershipId ||
+      current.portalAccessId ||
+      current.impersonationSessionId ||
+      !current.sid
+    ) {
+      throw new ForbiddenException({ code: "PLATFORM_CONTEXT_REQUIRED" });
+    }
+    const { tenantId: rootId } = await resolveRootTenantRegistry(this.config, this.prisma);
+    if (!rootId || !isUUID(rootId)) {
+      throw new ForbiddenException({ code: "ROOT_TENANT_NOT_CONFIGURED" });
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const parent = await tx.authSession.findFirst({
+        where: {
+          id: current.sid,
+          userId: current.userId,
+          tenantId: null,
+          membershipId: null,
+          portalAccessId: null,
+          impersonationSessionId: null,
+          parentSessionId: null,
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+          user: { status: "ACTIVE", platformRole: { not: "USER" } },
+        },
+        select: { id: true, expiresAt: true },
+      });
+      if (!parent) throw new UnauthorizedException("Sessão central expirada.");
+      const membership = await tx.tenantMembership.findFirst({
+        where: {
+          tenantId: rootId,
+          userId: current.userId,
+          status: "ACTIVE",
+          role: { active: true, key: { not: "customer_portal" } },
+          user: { status: "ACTIVE", platformRole: { not: "USER" } },
+          tenant: { status: { in: ["ACTIVE", "TRIAL"] } },
+        },
+        include: {
+          user: true,
+          tenant: true,
+          role: { include: { permissions: { select: { permissionId: true } } } },
+        },
+      });
+      if (!membership) throw new ForbiddenException({ code: "ROOT_MEMBERSHIP_REQUIRED" });
+      const permissions = await moduleAwarePermissions(
+        tx,
+        membership.tenantId,
+        membership.tenant.featureOverrides,
+        membership.role,
+        membership.id,
+      );
+      const sid = await this.createSession(
+        {
+          userId: current.userId,
+          tenantId: membership.tenantId,
+          membershipId: membership.id,
+          parentSessionId: parent.id,
+          expiresAt: parent.expiresAt,
+        },
+        tx,
+      );
+      const basePayload = {
+        sub: membership.userId,
+        tenantId: membership.tenantId,
+        membershipId: membership.id,
+        roleId: membership.roleId,
+        roleKey: membership.role.key,
+        platformRole: membership.user.platformRole,
+        iatMs: Date.now(),
+        sid,
+        parentSessionId: parent.id,
+        surface: "tenant" as const,
+        aud: "trixus-tenant" as const,
+      };
+      const result = {
+        accessToken: await this.signToken({ ...basePayload, typ: "access" }, "JWT_SECRET", "15m"),
+        refreshToken: await this.signToken(
+          { ...basePayload, typ: "refresh" },
+          "JWT_REFRESH_SECRET",
+          "7d",
+        ),
+        user: {
+          id: membership.user.id,
+          email: membership.user.email,
+          name: membershipDisplayName(membership),
+          avatarUrl: membership.user.avatarUrl,
+          keepSidebarCollapsed: membership.user.keepSidebarCollapsed,
+          chatBubbleColor: membership.user.chatBubbleColor,
+          chatBubbleTextColor: membership.user.chatBubbleTextColor,
+          customerBubbleColor: membership.user.customerBubbleColor,
+          customerBubbleTextColor: membership.user.customerBubbleTextColor,
+          chatBackgroundColor: membership.user.chatBackgroundColor,
+          chatBackgroundMode: membership.user.chatBackgroundMode,
+          roleId: membership.roleId,
+          roleKey: membership.role.key,
+          platformRole: membership.user.platformRole,
+        },
+        tenant: {
+          id: membership.tenant.id,
+          slug: membership.tenant.slug,
+          name: membership.tenant.name,
+        },
+        membership: { id: membership.id, role: membership.role.key, roleId: membership.roleId },
+        permissions,
+      };
+      await appendPlatformAudit(tx, {
+        data: {
+          actorUserId: current.userId,
+          actorPlatformRole: membership.user.platformRole,
+          action: "auth.root.operational_context",
+          targetType: "auth_session",
+          targetId: sid,
+          tenantId: membership.tenantId,
+          metadataJson: { parentSessionId: parent.id, membershipId: membership.id },
+        },
+      });
+      await recordMembershipAccess(tx, membership);
+      const access = await tx.tenantMembership.findUnique({where:{id:membership.id},select:{lastAccessAt:true}});
+      return {...result,membership:{...result.membership,lastAccessAt:access?.lastAccessAt ?? null}};
+    });
   }
 
   async loginPortal(dto: PortalLoginDto) {
@@ -135,9 +274,7 @@ export class AuthService {
       include: {
         memberships: {
           include: {
-            // The login response exposes the membership display name. Load the
-            // membership user explicitly so the fallback to its immutable name
-            // is available when no presentation name was configured.
+            // Names belong to the selected tenant membership.
             user: true,
             tenant: true,
             role: { include: { permissions: { select: { permissionId: true } } } },
@@ -158,64 +295,25 @@ export class AuthService {
     this.failedLoginAttempts.delete(identity);
 
     const requestedTenantSlug = dto.tenantSlug?.trim().toLowerCase();
-    if (surface === "platform" && user.platformRole === "USER") {
-      throw new ForbiddenException({
-        code: "PLATFORM_ACCESS_DENIED",
-        message: "Usuário sem papel ativo no plano de controle.",
-      });
-    }
     if (
       surface === "platform" ||
       (surface === "legacy" && !requestedTenantSlug && user.platformRole !== "USER")
     ) {
-      const sid = await this.createSession({ userId: user.id });
-      const basePayload = {
-        sub: user.id,
-        tenantId: "",
-        membershipId: "",
-        roleId: "",
-        roleKey: "platform_admin",
-        platformRole: user.platformRole,
-        iatMs: Date.now(),
-        sid,
-        surface: "platform" as const,
-        aud: "trixus-platform" as const,
-      };
-      return {
-        accessToken: await this.signToken({ ...basePayload, typ: "access" }, "JWT_SECRET", "15m"),
-        refreshToken: await this.signToken(
-          { ...basePayload, typ: "refresh" },
-          "JWT_REFRESH_SECRET",
-          "7d",
-        ),
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          avatarUrl: user.avatarUrl,
-          keepSidebarCollapsed: user.keepSidebarCollapsed,
-          chatBubbleColor: user.chatBubbleColor,
-          chatBubbleTextColor: user.chatBubbleTextColor,
-          customerBubbleColor: user.customerBubbleColor,
-          customerBubbleTextColor: user.customerBubbleTextColor,
-          chatBackgroundColor: user.chatBackgroundColor,
-          chatBackgroundMode: user.chatBackgroundMode,
-          roleId: "",
-          roleKey: "platform_admin",
-          platformRole: user.platformRole,
-        },
-        tenant: {
-          id: "platform",
-          slug: "platform",
-          name: "Trixus Platform",
-        },
-        membership: {
-          id: "",
-          role: "platform_admin",
-          roleId: "",
-        },
-        permissions: [],
-      };
+      const { tenantId: rootId } = await resolveRootTenantRegistry(this.config, this.prisma);
+      const rootMembership = user.memberships.find(
+        (item) =>
+          item.tenantId === rootId &&
+          item.status === "ACTIVE" &&
+          item.role.active &&
+          item.role.key !== "customer_portal" &&
+          ["ACTIVE", "TRIAL"].includes(item.tenant.status),
+      );
+      if (!rootMembership)
+        throw new ForbiddenException({
+          code: "CENTRAL_ROOT_MEMBERSHIP_REQUIRED",
+          message: "É necessário possuir vínculo ativo na raiz Trixus para acessar a Central.",
+        });
+      return this.issueTenantLogin(user, rootMembership);
     }
 
     const activeMemberships = user.memberships.filter(
@@ -454,12 +552,6 @@ export class AuthService {
     user: LoginUserWithMemberships,
     membership: LoginUserWithMemberships["memberships"][number],
   ) {
-    const permissions = await moduleAwarePermissions(
-      this.prisma,
-      membership.tenantId,
-      membership.tenant.featureOverrides,
-      membership.role,
-    );
     const pendingInitialPassword = await this.prisma.userInvitation.findFirst({
       where: {
         tenantId: membership.tenantId,
@@ -489,7 +581,7 @@ export class AuthService {
         user: {
           id: user.id,
           email: user.email,
-          name: membershipDisplayName(membership, user.name),
+          name: membershipDisplayName(membership),
         },
         tenant: {
           id: membership.tenant.id,
@@ -499,7 +591,17 @@ export class AuthService {
       };
     }
 
+    const loginProvenance = loginMetricProvenance(this.config);
     return this.prisma.$transaction(async (tx) => {
+      if (membership.role.key === "tenant_admin") await reserveOriginalAdministratorProducts(tx, { tenantId: membership.tenantId, membershipId: membership.id, userId: user.id });
+      const permissions = await moduleAwarePermissions(
+        tx,
+        membership.tenantId,
+        membership.tenant.featureOverrides,
+        membership.role,
+        membership.id,
+      );
+
       const sid = await this.createSession(
         {
           userId: user.id,
@@ -531,7 +633,7 @@ export class AuthService {
         user: {
           id: user.id,
           email: user.email,
-          name: membershipDisplayName(membership, user.name),
+          name: membershipDisplayName(membership),
           avatarUrl: user.avatarUrl,
           keepSidebarCollapsed: user.keepSidebarCollapsed,
           chatBubbleColor: user.chatBubbleColor,
@@ -556,8 +658,9 @@ export class AuthService {
         },
         permissions,
       };
-      await tx.platformAuditLog.create({
+      const loginAudit = await appendPlatformAudit(tx, {
         data: {
+          ...(loginProvenance ? { metadataJson: loginProvenance } : {}),
           action: "auth.tenant.login",
           targetType: "auth_session",
           targetId: sid,
@@ -565,7 +668,10 @@ export class AuthService {
           actorUserId: user.id,
         },
       });
-      return result;
+      await enqueueLoginMetric(tx, loginAudit, membership.tenant, this.config);
+      await recordMembershipAccess(tx, membership);
+      const access = await tx.tenantMembership.findUnique({where:{id:membership.id},select:{lastAccessAt:true}});
+      return {...result,membership:{...result.membership,lastAccessAt:access?.lastAccessAt ?? null}};
     });
   }
 
@@ -699,30 +805,11 @@ export class AuthService {
     this.assertSurfaceClaims(payload);
     await this.assertRefreshSession(payload);
 
-    if (!payload.membershipId && payload.platformRole !== "USER") {
-      const user = await this.prisma.user.findFirst({
-        where: { id: payload.sub, status: "ACTIVE", platformRole: { not: "USER" } },
+    if (!payload.membershipId && payload.surface === "platform") {
+      throw new UnauthorizedException({
+        code: "CENTRAL_LOGIN_REQUIRED",
+        message: "Entre novamente para acessar a Central na raiz Trixus.",
       });
-      if (!user) throw new UnauthorizedException("Sessão expirada.");
-      return {
-        accessToken: await this.signToken(
-          {
-            sub: user.id,
-            tenantId: "",
-            membershipId: "",
-            roleId: "",
-            roleKey: "platform_admin",
-            platformRole: user.platformRole,
-            iatMs: Date.now(),
-            sid: payload.sid,
-            typ: "access",
-            surface: "platform",
-            aud: "trixus-platform",
-          },
-          "JWT_SECRET",
-          "15m",
-        ),
-      };
     }
 
     const membership = await this.prisma.tenantMembership.findFirst({
@@ -799,6 +886,7 @@ export class AuthService {
           platformRole: membership.user.platformRole,
           iatMs: Date.now(),
           sid: payload.sid,
+          ...(payload.parentSessionId ? { parentSessionId: payload.parentSessionId } : {}),
           portalAccessId: payload.portalAccessId,
           typ: "access",
           impersonationSessionId: payload.impersonationSessionId,
@@ -897,12 +985,22 @@ export class AuthService {
     }
     const requestedName = dto.name?.trim();
     const tenantAdministratorName =
-      invitation.role.key === "tenant_admin"
+      invitation.role.key === "tenant_admin" && !invitation.invitedByMembershipId
         ? invitation.tenant.responsibleName?.trim()
         : undefined;
     const invitationName = invitationContact?.name || requestedName || tenantAdministratorName;
 
     await this.prisma.$transaction(async (tx) => {
+      let adminSender:string|null=null;
+      if(invitation.role.key==="tenant_admin"){
+        if(invitation.contactId||invitation.portalAccessId)throw new ForbiddenException("Convite Administrador não pode pertencer ao Portal.");
+        await tx.$queryRaw(Prisma.sql`SELECT id FROM "tenants" WHERE id=${invitation.tenantId} FOR UPDATE`);
+        await tx.$queryRaw(Prisma.sql`SELECT id FROM "user_invitations" WHERE id=${invitation.id} FOR UPDATE`);
+        const fresh=await tx.userInvitation.findFirst({where:{id:invitation.id,tokenHash,status:"PENDING",expiresAt:{gt:new Date()}},select:{id:true,roleId:true,invitedByMembershipId:true}});
+        if(!fresh||fresh.roleId!==invitation.roleId)throw new UnauthorizedException("Convite inválido ou expirado.");
+        adminSender=fresh.invitedByMembershipId;
+        if(adminSender)await assertOriginalAdministratorInvitationSender(tx,invitation.tenantId,adminSender);
+      }
       let user = await tx.user.findUnique({ where: { email: invitation.email } });
       if (user) {
         if (user.status !== "ACTIVE" || !(await compare(dto.password, user.passwordHash))) {
@@ -914,7 +1012,6 @@ export class AuthService {
         user = await tx.user.create({
           data: {
             email: invitation.email,
-            name: invitationName || invitation.email,
             passwordHash: await hash(dto.password, 12),
           },
         });
@@ -928,6 +1025,14 @@ export class AuthService {
             "Este e-mail já possui outro acesso nesta organização. Solicite o vínculo explícito ao administrador.",
           );
         }
+      }
+      if(invitation.role.key==="tenant_admin"&&!adminSender){
+        // Principal invitations from existing Control provisioning have no sender and no Portal/contact.
+        // A deleted secondary sender cannot enter this branch: creation already persisted an immutable original marker.
+        const marked=await tx.platformSetting.findUnique({where:{key:ORIGINAL_ADMIN_PREFIX+invitation.tenantId},select:{value:true}});
+        const original=await readOriginalTenantAdministrator(tx,invitation.tenantId);
+        const admins=await tx.tenantMembership.findMany({where:{tenantId:invitation.tenantId,role:{key:"tenant_admin"}},select:{id:true,userId:true},take:2});
+        if((marked&&(!original||original.userId!==user.id))||admins.length>1||(admins.length===1&&admins[0].userId!==user.id))throw new ForbiddenException("Convite principal não corresponde ao administrador original.");
       }
       let membership;
       if (invitation.portalAccessId) {
@@ -946,7 +1051,7 @@ export class AuthService {
                 tenantId: invitation.tenantId,
                 userId: user.id,
                 roleId: invitation.roleId,
-                presentationName: invitationName || null,
+                presentationName: invitationName || invitation.email,
                 status: "ACTIVE",
               },
             });
@@ -958,11 +1063,13 @@ export class AuthService {
             tenantId: invitation.tenantId,
             userId: user.id,
             roleId: invitation.roleId,
-            presentationName: invitationName || null,
+            presentationName: invitationName || invitation.email,
             status: "ACTIVE",
           },
         });
       }
+      if(invitation.role.key==="tenant_admin"&&!adminSender)await claimOriginalTenantAdministratorForMembership(tx,invitation.tenantId,membership.id,user.id);
+      if (invitation.role.key === "tenant_admin" && !adminSender) await reserveOriginalAdministratorProducts(tx, { tenantId: invitation.tenantId, membershipId: membership.id, userId: user.id });
       if (invitation.departmentIds.length && !invitation.portalAccessId) {
         await tx.departmentMembership.deleteMany({
           where: { tenantId: invitation.tenantId, membershipId: membership.id },
@@ -991,15 +1098,12 @@ export class AuthService {
           throw new UnauthorizedException("Convite de contato não está mais ativo.");
         }
       } else if (invitation.contactId) {
-        const linkedContact = await tx.contact.updateMany({
-          where: {
-            id: invitation.contactId,
-            tenantId: invitation.tenantId,
-            archivedAt: null,
-            active: true,
-          },
-          data: { portalMembershipId: membership.id, portalAccessActive: true },
-        });
+        const linkedContact = await linkLegacyContactPortal(
+          tx,
+          invitation.tenantId,
+          invitation.contactId,
+          membership.id,
+        );
         if (linkedContact.count !== 1) {
           throw new UnauthorizedException("Convite de contato não está mais ativo.");
         }
@@ -1199,11 +1303,8 @@ export class AuthService {
         where: { userId: membership.userId, revokedAt: null },
         data: { revokedAt: changedAt },
       });
-      await tx.tenant.update({
-        where: { id: membership.tenantId },
-        data: { authRevokedAt: changedAt },
-      });
-      await tx.platformAuditLog.create({
+      await revokeTenantAuthentication(tx, membership.tenantId, changedAt);
+      await appendPlatformAudit(tx, {
         data: {
           actorUserId: membership.userId,
           actorPlatformRole: membership.user.platformRole,
@@ -1240,12 +1341,14 @@ export class AuthService {
         role: { include: { permissions: { select: { permissionId: true } } } },
       },
     });
-    const permissions = await moduleAwarePermissions(
+    const contextualPermissions = await moduleAwarePermissions(
       this.prisma,
       membership.tenantId,
       membership.tenant.featureOverrides,
       membership.role,
+      membership.id,
     );
+    const permissions = contextualPermissions.filter((p) => !isCentralPermission(p));
     const sid = await this.createSession({
       userId: membership.userId,
       tenantId: membership.tenantId,
@@ -1304,38 +1407,11 @@ export class AuthService {
   }
 
   async me(current: AuthenticatedUser) {
-    if (!current.membershipId && current.platformRole !== "USER") {
-      if (current.surface !== "platform") {
-        throw new UnauthorizedException("Superfície de autenticação inválida.");
-      }
-      const user = await this.prisma.user.findFirst({
-        where: { id: current.userId, status: "ACTIVE", platformRole: { not: "USER" } },
+    if (!current.membershipId && current.surface === "platform") {
+      throw new UnauthorizedException({
+        code: "CENTRAL_LOGIN_REQUIRED",
+        message: "Entre novamente para acessar a Central na raiz Trixus.",
       });
-      if (!user) throw new UnauthorizedException("Sessão expirada.");
-      return {
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          avatarUrl: user.avatarUrl,
-          keepSidebarCollapsed: user.keepSidebarCollapsed,
-          chatBubbleColor: user.chatBubbleColor,
-          chatBubbleTextColor: user.chatBubbleTextColor,
-          customerBubbleColor: user.customerBubbleColor,
-          customerBubbleTextColor: user.customerBubbleTextColor,
-          chatBackgroundColor: user.chatBackgroundColor,
-          chatBackgroundMode: user.chatBackgroundMode,
-          roleId: "",
-          roleKey: "platform_admin",
-          roleName: "Dono",
-          platformRole: user.platformRole,
-        },
-        tenant: { id: "platform", slug: "platform", name: "Trixus Platform" },
-        membership: { id: "", role: "platform_admin", roleId: "" },
-        departments: [],
-        permissions: [],
-        capabilities: { canManageTenant: false, canOperateInbox: false },
-      };
     }
     if (current.surface !== "tenant") {
       throw new UnauthorizedException("Superfície de autenticação inválida.");
@@ -1426,12 +1502,17 @@ export class AuthService {
       };
       portalContactName = access.contact.name;
     }
-    const permissions = await moduleAwarePermissions(
+    const contextualPermissions = await moduleAwarePermissions(
       this.prisma,
       membership.tenantId,
       membership.tenant.featureOverrides,
       effectiveRole,
+      membership.id,
     );
+    const permissions =
+      current.impersonationSessionId || current.parentSessionId || current.portalAccessId
+        ? contextualPermissions.filter((p) => !isCentralPermission(p))
+        : contextualPermissions;
 
     return {
       user: {
@@ -1460,6 +1541,7 @@ export class AuthService {
         id: membership.id,
         role: effectiveRole.key,
         roleId: effectiveRole.id,
+        lastAccessAt: membership.lastAccessAt ?? null,
       },
       portalAccess,
       departments: current.portalAccessId
@@ -1481,18 +1563,11 @@ export class AuthService {
   }
 
   async verifyToken(token: string, secretName: "JWT_SECRET" | "JWT_REFRESH_SECRET") {
-    return this.jwt.verifyAsync<JwtPayload>(token, {
-      secret: this.requiredSecret(secretName),
-    });
+    return this.accessVerifier().verifyToken(token, secretName);
   }
 
   async assertAccessSession(payload: JwtPayload) {
-    this.assertSurfaceClaims(payload);
-    // Tokens issued before this migration have no sid. They receive only the
-    // remainder of their existing 15-minute access lifetime and cannot refresh.
-    if (!payload.sid) return;
-    await this.assertPersistedSession(payload);
-    if (payload.portalAccessId) await this.assertActivePortalContext(payload);
+    return this.accessVerifier().assertAccessSession(payload);
   }
 
   async logout(authorization?: string) {
@@ -1531,54 +1606,15 @@ export class AuthService {
   }
 
   private assertSurfaceClaims(payload: JwtPayload) {
-    const validPlatform =
-      payload.surface === "platform" &&
-      payload.aud === "trixus-platform" &&
-      !payload.tenantId &&
-      !payload.membershipId &&
-      payload.platformRole !== "USER";
-    const validTenant =
-      payload.surface === "tenant" &&
-      payload.aud === "trixus-tenant" &&
-      Boolean(payload.tenantId) &&
-      Boolean(payload.membershipId);
-    if (!validPlatform && !validTenant) {
-      throw new UnauthorizedException("Superfície de autenticação inválida.");
-    }
+    return this.accessVerifier().assertSurfaceClaims(payload);
   }
 
   private async assertPersistedSession(payload: JwtPayload) {
-    const session = await this.prisma.authSession.findFirst({
-      where: {
-        id: payload.sid,
-        userId: payload.sub,
-        tenantId: payload.tenantId || null,
-        membershipId: payload.membershipId || null,
-        portalAccessId: payload.portalAccessId ?? null,
-        impersonationSessionId: payload.impersonationSessionId ?? null,
-        revokedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-      select: { id: true },
-    });
-    if (!session) throw new UnauthorizedException("Sessão expirada.");
+    return this.accessVerifier().assertPersistedSession(payload);
   }
 
-  private async assertActivePortalContext(payload: JwtPayload) {
-    const access = await this.prisma.customerPortalAccess.findFirst({
-      where: {
-        id: payload.portalAccessId,
-        tenantId: payload.tenantId,
-        membershipId: payload.membershipId,
-        active: true,
-        contact: { active: true, archivedAt: null },
-        customer: { status: "ACTIVE", archivedAt: null },
-        branch: { status: "ACTIVE", archivedAt: null },
-        OR: [{ accessProfile: "FULL_ACCESS" }, { department: { active: true, archivedAt: null } }],
-      },
-      select: { id: true },
-    });
-    if (!access) throw new UnauthorizedException("Acesso ao Portal do Cliente inativo.");
+  private accessVerifier() {
+    return new AccessSessionVerifier(this.prisma, this.jwt, this.config);
   }
 
   private async createSession(
@@ -1588,6 +1624,8 @@ export class AuthService {
       membershipId?: string;
       portalAccessId?: string;
       impersonationSessionId?: string;
+      parentSessionId?: string;
+      expiresAt?: Date;
     },
     db: Pick<Prisma.TransactionClient, "authSession"> = this.prisma,
   ) {
@@ -1598,7 +1636,8 @@ export class AuthService {
         membershipId: input.membershipId,
         portalAccessId: input.portalAccessId,
         impersonationSessionId: input.impersonationSessionId,
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60_000),
+        ...(input.parentSessionId ? { parentSessionId: input.parentSessionId } : {}),
+        expiresAt: input.expiresAt ?? new Date(Date.now() + 7 * 24 * 60 * 60_000),
       },
       select: { id: true },
     });
@@ -1610,18 +1649,7 @@ export class AuthService {
     secretName: "JWT_SECRET" | "JWT_REFRESH_SECRET",
     expiresIn: JwtSignOptions["expiresIn"],
   ) {
-    return this.jwt.signAsync(payload, {
-      secret: this.requiredSecret(secretName),
-      expiresIn,
-    });
-  }
-
-  private requiredSecret(name: "JWT_SECRET" | "JWT_REFRESH_SECRET") {
-    const value = this.config.get<string>(name);
-    if (!value || value.startsWith("change-me")) {
-      throw new Error(`${name} must be configured with a non-placeholder value.`);
-    }
-    return value;
+    return new TokenCodec(this.jwt, this.config).sign(payload, secretName, expiresIn);
   }
 
   private invalidCredentials(email: string) {
@@ -1702,11 +1730,9 @@ function secureToken() {
 function membershipDisplayName(
   membership: {
     presentationName?: string | null;
-    user?: { name: string } | null;
   },
-  fallbackName?: string,
 ) {
-  return membership.presentationName?.trim() || membership.user?.name || fallbackName || "";
+  return membership.presentationName?.trim() || "";
 }
 
 function hashToken(token: string) {

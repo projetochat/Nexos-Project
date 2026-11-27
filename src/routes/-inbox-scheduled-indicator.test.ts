@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
-const source = readFileSync(new URL("./inbox.index.tsx", import.meta.url), "utf8");
+const source = readFileSync(new URL("../modules/chat/inbox.tsx", import.meta.url), "utf8");
 
 describe("Inbox scheduled-message indicator", () => {
   it("shows only a calendar-clock icon below the conversation timestamp", () => {

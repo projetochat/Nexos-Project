@@ -53,7 +53,11 @@ function serviceFixture(payload = tenantPayload()) {
     verifyAsync: vi.fn().mockResolvedValue(payload),
     signAsync: vi.fn().mockResolvedValue("signed-token"),
   };
-  const config = { get: vi.fn().mockReturnValue(secret) };
+  const config = {
+    get: vi.fn((key: string) =>
+      ["JWT_SECRET", "JWT_REFRESH_SECRET"].includes(key) ? secret : undefined,
+    ),
+  };
   return {
     service: new AuthService(prisma as never, jwt as never, config as never),
     prisma,

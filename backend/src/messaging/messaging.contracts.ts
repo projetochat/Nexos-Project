@@ -110,6 +110,9 @@ export type InboundMessageEvent = {
       title?: string | null;
       options: Array<{ title: string; description?: string | null }>;
     }>;
+  } | {
+    kind: "quick-reply";
+    options: Array<{ text: string }>;
   } | null;
   forwarded?: boolean;
   sticker?: boolean;

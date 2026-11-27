@@ -84,7 +84,10 @@ describe("work schedule editor", () => {
     const secondDelete = host.querySelector<HTMLButtonElement>(
       '[aria-label="Excluir período 2 de Segunda"]',
     )!;
-    expect(secondDelete.parentElement?.className).toContain("grid-cols-3");
+    expect(secondDelete.parentElement?.className).toContain("flex");
+    expect(secondDelete.closest("[data-record-actions]")?.className).toContain("justify-center");
+    expect(secondDelete.closest("[data-adaptive-record-actions]")).not.toBeNull();
+    expect(secondDelete.getAttribute("aria-label")).toBe("Excluir período 2 de Segunda");
 
     await act(async () =>
       host

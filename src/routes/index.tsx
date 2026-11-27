@@ -1,5 +1,18 @@
+import {WaitingCustomersCard} from "@/components/chat-waiting-alerts";
+import { DashboardGrid } from "@/components/trixus-library/dashboard-grid";
+import { DashboardDrillScroll, useDashboardDrillPages } from "@/components/trixus-library/dashboard-drill-scroll";
+import {RefreshButton,RefreshLoading,RefreshContent,useManualRefresh} from "@/components/trixus-library";
+import {dashboardAccess,firstAllowedDashboard} from "@/lib/dashboard-access";
+import { TelemetryDashboard } from "@/modules/telemetry/dashboard";
+import { SubscriptionsDashboard } from "@/modules/subscriptions/dashboard";
+import { DashboardSettingsButton } from "@/components/module-dashboard-settings";
+import { TicketsDashboard } from "@/modules/tickets/dashboard";
+import { tenantModules, useTenantEntitlements } from "@/hooks/use-tenant-entitlements";
+import { CentralDashboard } from "./admin.index";
+import { canAccessCentralRoute } from "@/lib/central-module";
+import { normalizePlatformDashboardSearch } from "@/lib/platform-dashboard-search";
 import * as React from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, redirect } from "@tanstack/react-router";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CheckCircle2,
@@ -8,7 +21,6 @@ import {
   PauseCircle,
   Play,
   RefreshCw,
-  Settings,
   UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -21,16 +33,16 @@ import {
   DashboardComponentRenderer,
   type DashboardVisualDatum,
 } from "@/components/dashboard-component-renderer";
-import { Button, Card, KPI, SectionHeader } from "@/components/ui-kit";
+import { Button, Card, KPI, Modal, SectionHeader } from "@/components/trixus-library";
 import { num, relativeTime } from "@/lib/format";
-import { crmApi, operationsApi } from "@/lib/trixus-api";
+import { conversationApi, crmApi, operationsApi } from "@/lib/trixus-api";
 import {
   DEFAULT_OPERATIONAL_FILTERS,
   datesForOperationalPeriod,
   type OperationalReportFilters,
 } from "@/lib/operational-filters";
-import { useQueuePrefs, type QueueId } from "@/lib/queue-prefs";
-import { useSession } from "@/lib/session";
+import { QUEUE_ICON_COLOR, useQueuePrefs, type QueueId } from "@/lib/queue-prefs";
+import { usePresentedSession as useSession } from "@/lib/unified-session-runtime";
 import { onRealtimeEvent } from "@/lib/realtime/client";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
@@ -41,7 +53,189 @@ import {
   type DashboardComponentConfig,
 } from "@/lib/dashboard-components";
 
-export const Route = createFileRoute("/")({ component: Dashboard });
+import {
+  recentConversationDestination,
+  recentConversationTab,
+  resolveRecentConversationDestination,
+} from "@/lib/dashboard-recent-location";
+import { setInboxTab } from "@/lib/inbox-tab-state";
+
+export const Route = createFileRoute("/")({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): ReturnType<typeof normalizePlatformDashboardSearch> & {
+    dashboard?: "chat" | "admin" | "tickets" | "subscriptions" | "telemetry";
+  } => ({
+    ...normalizePlatformDashboardSearch(search),
+    dashboard: ["admin", "chat", "tickets", "subscriptions", "telemetry"].includes(
+      String(search.dashboard),
+    )
+      ? (search.dashboard as "admin" | "chat" | "tickets" | "subscriptions" | "telemetry")
+      : undefined,
+  }),
+  beforeLoad: ({ search }) => {
+    const destinations = {
+      admin: "/dashboard-admin",
+      chat: "/dashboard-chat",
+      tickets: "/dashboard-chamados",
+      subscriptions: "/dashboard-assinaturas",
+      telemetry: "/dashboard-telemetria",
+    } as const;
+    if (search.dashboard) {
+      const { dashboard, ...filters } = search;
+      throw redirect({ to: destinations[dashboard], search: filters, replace: true });
+    }
+  },
+  component: DashboardHub,
+});
+
+function DashboardHub() {
+  return <DashboardHubView search={Route.useSearch()} />;
+}
+
+export function DashboardHubView({
+  search,
+  fixedDashboard,
+}: {
+  fixedDashboard?: "admin" | "chat" | "tickets" | "subscriptions" | "telemetry";
+  search: ReturnType<typeof normalizePlatformDashboardSearch> & {
+    dashboard?: "chat" | "admin" | "tickets" | "subscriptions" | "telemetry";
+  };
+}) {
+  const user = useSession((s) => s.user);
+  const navigate = useNavigate();
+  const entitlements = useTenantEntitlements();
+  const modules = tenantModules(
+    entitlements.data?.features,
+    Boolean(entitlements.data) && !entitlements.isError,
+  );
+  const permitted = dashboardAccess(user,modules);
+  const {admin: adminAllowed,chat:chatAllowed,tickets:ticketsAllowed,subscriptions:subscriptionsAllowed,telemetry:telemetryAllowed}=permitted;
+  const active = fixedDashboard ? (permitted[fixedDashboard] ? fixedDashboard : null) : search.dashboard ? (permitted[search.dashboard] ? search.dashboard : null) : firstAllowedDashboard(permitted);
+  const dashboardTabsRef = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const strip = dashboardTabsRef.current;
+    const selected = strip?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (!strip || !selected) return;
+    const bounds = strip.getBoundingClientRect();
+    const tab = selected.getBoundingClientRect();
+    // Adjust only this horizontal strip, never the page's vertical position.
+    if (tab.right > bounds.right) strip.scrollLeft += tab.right - bounds.right;
+    else if (tab.left < bounds.left) strip.scrollLeft -= bounds.left - tab.left;
+  }, [active, adminAllowed, chatAllowed, ticketsAllowed, subscriptionsAllowed, telemetryAllowed]);
+  const showDashboardTabs = Object.values(permitted).filter(Boolean).length > 1;
+  const navigation = showDashboardTabs ? (
+    <div
+      ref={dashboardTabsRef}
+      role="tablist"
+      aria-label="Dashboards"
+      className="mb-3 flex gap-2 overflow-x-auto border-b border-border"
+    >
+      {adminAllowed && (
+        <button
+          type="button"
+          role="tab"
+          aria-selected={active === "admin"}
+          aria-controls="dashboard-admin"
+          id="tab-dashboard-admin"
+          className="-mb-px border-b-2 border-transparent px-4 py-3 text-sm text-muted-foreground transition-colors hover:text-foreground aria-selected:border-primary aria-selected:text-primary"
+          onClick={() => void navigate({ to: "/dashboard-admin", search: {} })}
+        >
+          Admin
+        </button>
+      )}
+      {chatAllowed && (
+        <button
+          type="button"
+          role="tab"
+          aria-selected={active === "chat"}
+          aria-controls="dashboard-chat"
+          id="tab-dashboard-chat"
+          className="-mb-px border-b-2 border-transparent px-4 py-3 text-sm text-muted-foreground transition-colors hover:text-foreground aria-selected:border-primary aria-selected:text-primary"
+          onClick={() => void navigate({ to: "/dashboard-chat", search: {} })}
+        >
+          Chat
+        </button>
+      )}
+      {ticketsAllowed && (
+        <button
+          type="button"
+          role="tab"
+          aria-selected={active === "tickets"}
+          aria-controls="dashboard-tickets"
+          id="tab-dashboard-tickets"
+          className="-mb-px border-b-2 border-transparent px-4 py-3 text-sm text-muted-foreground transition-colors hover:text-foreground aria-selected:border-primary aria-selected:text-primary"
+          onClick={() => void navigate({ to: "/dashboard-chamados", search: {} })}
+        >
+          Chamados
+        </button>
+      )}
+      {telemetryAllowed && (
+        <button
+          type="button"
+          role="tab"
+          aria-selected={active === "telemetry"}
+          aria-controls="dashboard-telemetry"
+          id="tab-dashboard-telemetry"
+          className="-mb-px border-b-2 border-transparent px-4 py-3 text-sm text-muted-foreground aria-selected:border-primary aria-selected:text-primary"
+          onClick={() => void navigate({ to: "/dashboard-telemetria", search: {} })}
+        >
+          Telemetria
+        </button>
+      )}
+      {subscriptionsAllowed && (
+        <button
+          type="button"
+          role="tab"
+          aria-selected={active === "subscriptions"}
+          aria-controls="dashboard-subscriptions"
+          id="tab-dashboard-subscriptions"
+          className="-mb-px border-b-2 border-transparent px-4 py-3 text-sm text-muted-foreground transition-colors hover:text-foreground aria-selected:border-primary aria-selected:text-primary"
+          onClick={() => void navigate({ to: "/dashboard-assinaturas", search: {} })}
+        >
+          Assinaturas
+        </button>
+      )}
+    </div>
+  ) : null;
+  return (
+    <AppShell>
+      {entitlements.isPending ? <p className="p-6" role="status">Carregando dashboards...</p> : entitlements.isError ? <p className="p-6" role="alert">Não foi possível carregar os módulos disponíveis. Tente novamente.</p> : active === "telemetry" && telemetryAllowed ? (
+        <section role="tabpanel" id="dashboard-telemetry" aria-labelledby={showDashboardTabs ? "tab-dashboard-telemetry" : undefined}>
+          <TelemetryDashboard navigation={navigation} />
+        </section>
+      ) : active === "admin" && adminAllowed ? (
+        <section role="tabpanel" id="dashboard-admin" aria-labelledby={showDashboardTabs ? "tab-dashboard-admin" : undefined}>
+          <CentralDashboard
+            navigation={navigation}
+            search={search}
+            onSearch={(filters) =>
+              void navigate({ to: "/dashboard-admin", search: filters, replace: true })
+            }
+          />
+        </section>
+      ) : active === "subscriptions" && subscriptionsAllowed ? (
+        <section
+          role="tabpanel"
+          id="dashboard-subscriptions"
+          aria-labelledby={showDashboardTabs ? "tab-dashboard-subscriptions" : undefined}
+        >
+          <SubscriptionsDashboard navigation={navigation} />
+        </section>
+      ) : active === "tickets" && ticketsAllowed ? (
+        <section role="tabpanel" id="dashboard-tickets" aria-labelledby={showDashboardTabs ? "tab-dashboard-tickets" : undefined}>
+          <TicketsDashboard navigation={navigation} />
+        </section>
+      ) : active === "chat" && chatAllowed ? (
+        <section role="tabpanel" id="dashboard-chat" aria-labelledby={showDashboardTabs ? "tab-dashboard-chat" : undefined}>
+          <Dashboard navigation={navigation} />
+        </section>
+      ) : (
+        <p className="p-6">{fixedDashboard || search.dashboard ? "Seu perfil não possui acesso a este dashboard." : "Seu perfil não possui acesso a nenhum dashboard disponível."}</p>
+      )}
+    </AppShell>
+  );
+}
 
 const DASHBOARD_PERIODS = new Set([
   "today",
@@ -96,10 +290,24 @@ function loadDashboardFilters(storageKey: string): OperationalReportFilters {
   }
 }
 
-function Dashboard() {
+export function Dashboard({ navigation }: { navigation?: React.ReactNode } = {}) {
+  const navigate = useNavigate();
   const isMobile = useIsMobile();
   const queryClient = useQueryClient();
   const user = useSession((state) => state.user);
+  const recentNavigationRequest = React.useRef(0);
+  const recentNavigationScope = React.useRef("");
+  const currentRecentScope = `${user?.id ?? ""}:${user?.empresaId ?? ""}`;
+  if (recentNavigationScope.current !== currentRecentScope) {
+    recentNavigationScope.current = currentRecentScope;
+    recentNavigationRequest.current += 1;
+  }
+  React.useEffect(
+    () => () => {
+      recentNavigationRequest.current += 1;
+    },
+    [],
+  );
   const canCreateDashboard =
     user?.role === "admin" ||
     user?.role === "super_admin" ||
@@ -198,33 +406,25 @@ function Dashboard() {
       remoteComponentQueries[index]?.data?.items ?? [],
     ]),
   );
+  const [drillSelection, setDrillSelection] = React.useState<{ groupBy: string; segment: string; title: string; page: number; componentId: string; inline: boolean } | null>(null);
+  const canDrill = user?.roleKey === "tenant_admin" || user?.permissions?.includes("conversations.read");
+  const drillQuery = useDashboardDrillPages({
+    queryKey: ["operations", "dashboard", "drill", user?.empresaId, user?.id, user?.roleKey, user?.permissions, filters, drillSelection],
+    queryFn: ({ page }) => operationsApi.dashboardDrillDown({ ...filters, groupBy: drillSelection!.groupBy, segment: drillSelection!.segment, page }),
+    enabled: !!drillSelection && !!canDrill,
+  });
+  React.useEffect(() => { setDrillSelection(null); }, [user?.empresaId, user?.id, user?.roleKey, canDrill]);
   const data = query.data;
-  const [refreshing, setRefreshing] = React.useState(false);
-  const loadingCards = query.isLoading || refreshing;
-  const refreshDashboard = async () => {
-    if (refreshing) return;
-    setRefreshing(true);
-    try {
-      await Promise.all([
-        query.refetch({ throwOnError: true }),
-        ...remoteComponentQueries.map((componentQuery) =>
-          componentQuery.refetch({ throwOnError: true }),
-        ),
-        new Promise((resolve) => window.setTimeout(resolve, 600)),
-      ]);
-    } catch {
-      toast.error("Não foi possível atualizar o dashboard. Tente novamente.");
-    } finally {
-      setRefreshing(false);
-    }
-  };
+  const manualRefresh=useManualRefresh("Não foi possível atualizar o dashboard. Tente novamente.");
+  const refreshing=manualRefresh.refreshing;
+  const loadingCards=query.isLoading;
   const kpis = data?.kpis ?? {};
   const queuePrefs = useQueuePrefs();
 
   React.useEffect(
     () =>
       onRealtimeEvent((event) => {
-        if (event.event.startsWith("message.") || event.event.startsWith("conversation.")) {
+        if (event.event.startsWith("message.") || event.event.startsWith("conversation.") || event.event === "contact.updated" || event.event === "contact.tags.updated") {
           queryClient.invalidateQueries({ queryKey: ["operations", "dashboard"] });
         }
       }),
@@ -232,12 +432,14 @@ function Dashboard() {
   );
 
   const statusSerie = [
-    { nome: "Abertas", total: kpiValue(kpis.conversasAbertas) },
-    { nome: "Em atendimento", total: kpiValue(kpis.conversasEmAtendimento) },
-    { nome: "Aguardando", total: kpiValue(kpis.conversasAguardando) },
-    { nome: "Encerradas", total: kpiValue(kpis.conversasEncerradas) },
+    { id: "ABERTA", nome: "Abertas", total: kpiValue(kpis.conversasAbertas) },
+    { id: "EM_ANDAMENTO", nome: "Em atendimento", total: kpiValue(kpis.conversasEmAtendimento) },
+    { id: "AGUARDANDO", nome: "Aguardando", total: kpiValue(kpis.conversasAguardando) },
+    { id: "FECHADA", nome: "Encerradas", total: kpiValue(kpis.conversasEncerradas) },
   ];
-  const recent = (data?.recent ?? []).slice(0, 7);
+  const recent = (data?.recent ?? [])
+    .filter((conversation) => Boolean(conversation.protocolo?.trim()))
+    .slice(0, 10);
   const queueKpiById: Record<QueueId, [keyof typeof kpis, keyof typeof kpis]> = {
     ativas: ["contadorAtivasAtuais", "filaAtivas"],
     standby: ["contadorStandbyAtual", "filaStandby"],
@@ -250,6 +452,7 @@ function Dashboard() {
     fila: Clock,
     leads: UserPlus,
   };
+  const queueIconColor = { ...QUEUE_ICON_COLOR, fila: "text-amber-500", leads: "text-violet-800 dark:text-violet-400" };
   const queueCards = queuePrefs
     .filter((queue) => queue.enabled)
     .map((queue) => ({
@@ -294,7 +497,7 @@ function Dashboard() {
     }
     if (component.dataSource === "conversations") {
       if (component.groupBy === "conversationContact") {
-        return (remoteDataByGroup.get(component.groupBy) ?? []).slice(0, 10);
+        return (remoteDataByGroup.get(component.groupBy) ?? []).slice(0, 20);
       }
       const chartByGroup: Record<string, DashboardVisualDatum[]> = {
         status: statusSerie,
@@ -318,59 +521,60 @@ function Dashboard() {
     return [];
   };
 
+  const renderDrillDetails = () => !canDrill ? <p role="alert">Acesso ao detalhamento indisponível.</p> : <>{drillQuery.isLoading ? <p>Carregando…</p> : drillQuery.isError ? <p role="alert">Não foi possível carregar o detalhamento.</p> : <>
+            <p className="mb-3 text-xs text-muted-foreground">{drillQuery.data?.total ?? 0} conversas</p>
+            <DashboardDrillScroll {...drillQuery}><ul className="divide-y divide-border">{drillQuery.data?.items.map((conversation, index, items) => <React.Fragment key={conversation.id}>
+              {!conversation.protocolo?.trim() && (index === 0 || !!items[index - 1].protocolo?.trim()) && <li className="border-y border-border bg-surface-1 px-2 py-1.5 text-xs font-medium text-muted-foreground">Conversas sem protocolo</li>}
+              <li className="py-2 text-sm">
+              <Link {...recentConversationDestination(conversation)} onClick={(event) => {
+                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                const request = ++recentNavigationRequest.current;
+                const scope = recentNavigationScope.current;
+                void resolveRecentConversationDestination(conversation, conversationApi.get).then(destination => {
+                  if (request !== recentNavigationRequest.current || scope !== recentNavigationScope.current) return;
+                  if (destination.to === "/chat/$conversationId") setInboxTab(recentConversationTab(conversation));
+                  void navigate(destination);
+                });
+              }} className="text-primary hover:underline underline-offset-2">{conversation.protocolo?.trim() ? `#${conversation.protocolo}` : "Sem protocolo"}</Link> · {conversation.contact?.nome ?? "Contato"}
+            </li></React.Fragment>)}</ul></DashboardDrillScroll>
+            
+          </>}</>;
+
   return (
-    <AppShell>
-      <PageContainer className="max-w-none">
+    <>
+      <PageContainer className="chat-dashboard-mobile-values max-w-none">
         <SectionHeader
-          title="Dashboard"
-          subtitle="Panorama operacional."
-          subtitleClassName="hidden sm:block"
+          title="Dashboards"
+          unwrapTitle
           actions={
             <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => void refreshDashboard()}
-                disabled={query.isFetching || refreshing}
-                title="Atualizar indicadores"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${query.isFetching || refreshing ? "animate-spin" : ""}`}
-                />
-                {refreshing ? "Atualizando..." : "Atualizar"}
-              </Button>
+              <RefreshButton refresh={manualRefresh} fetching={query.isFetching} onRefresh={()=>Promise.all([query.refetch({throwOnError:true}),...remoteComponentQueries.map(component=>component.refetch({throwOnError:true}))])}/>
               {canEditDashboard && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setEditingDashboard(true)}
-                  title="Config. Dashboard"
-                  aria-label="Config. Dashboard"
-                >
-                  <Settings className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Config. Dashboard</span>
-                </Button>
+                <DashboardSettingsButton onClick={() => setEditingDashboard(true)} />
               )}
             </div>
           }
         />
 
+        {navigation}
         <DashboardFiltersBar
           value={filters}
           onChange={(patch) => setFilters((current) => ({ ...current, ...patch }))}
           onClear={() => setFilters(defaultDashboardFilters())}
         />
 
+        <RefreshContent refreshing={refreshing}>
         {loadingCards ? (
-          <div
+          <DashboardGrid
             role="status"
             aria-live="polite"
             aria-busy="true"
-            className="grid grid-cols-1 gap-4 md:grid-cols-4"
+            
           >
             <span className="sr-only">Carregando indicadores do dashboard...</span>
             {visibleComponents.map((component) => (
-              <div key={component.id} className={dashboardColumnClass(component.columns)}>
+              <div key={component.id} className={dashboardColumnClass(component.columns)} data-dashboard-columns={component.columns} data-dashboard-visualization={component.visualization}>
                 <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                   {component.title}
                 </p>
@@ -379,11 +583,11 @@ function Dashboard() {
                 </Card>
               </div>
             ))}
-          </div>
+          </DashboardGrid>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+          <DashboardGrid >
             {visibleComponents.map((component) => (
-              <div key={component.id} className={dashboardColumnClass(component.columns)}>
+              <div key={component.id} className={dashboardColumnClass(component.columns)} data-dashboard-columns={component.columns} data-dashboard-visualization={component.visualization}>
                 <DashboardMaximizeFrame title={component.title}>
                   {component.dataSource === "records" &&
                   component.groupBy === "queue" &&
@@ -393,7 +597,7 @@ function Dashboard() {
                       <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                         {component.title}
                       </p>
-                      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-6">
+                      <div data-card-grid data-chat-queue-counters className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-3 xl:grid-cols-6">
                         {queueCards.map((queue) => {
                           const Icon = queue.Icon;
                           return (
@@ -402,7 +606,7 @@ function Dashboard() {
                               label={queue.label}
                               value={num(queue.value)}
                               tone="info"
-                              icon={<Icon className="h-6 w-6" />}
+                              icon={<Icon className={`h-6 w-6 ${queueIconColor[queue.id]}`} />}
                             />
                           );
                         })}
@@ -410,14 +614,15 @@ function Dashboard() {
                           label="Fechadas"
                           value={num(closedConversations)}
                           tone="info"
-                          icon={<CheckCircle2 className="h-6 w-6" />}
+                          icon={<CheckCircle2 className="h-6 w-6 text-blue-600" />}
                         />
                         <KPI
                           label="Total"
                           value={num(totalConversations)}
                           tone="info"
-                          icon={<MessagesSquare className="h-6 w-6" />}
+                          icon={<MessagesSquare className="h-6 w-6 text-green-700 dark:text-green-400" />}
                         />
+                        <WaitingCustomersCard filters={{connectionId:filters.connectionId,customerId:filters.customerId,departmentId:filters.departmentId}}/>
                       </div>
                     </>
                   ) : component.dataSource === "messages" &&
@@ -436,38 +641,60 @@ function Dashboard() {
                     component.visualization === "table" &&
                     component.valueMode === "count" ? (
                     <Card className="h-full">
-                      <div className="mb-4">
+                      <div className="mb-3">
                         <p className="text-xs uppercase tracking-widest text-muted-foreground">
                           {component.title}
-                        </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          Últimas conversas movimentadas.
                         </p>
                       </div>
                       <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
                         {recent.map((conversation) => (
-                          <li
-                            key={conversation.id}
-                            className="flex items-center gap-3 px-3 py-2 text-sm"
-                          >
-                            <span className="h-2 w-2 rounded-full bg-primary" />
-                            <span className="min-w-0 flex-1 truncate">
-                              <Link
-                                to="/inbox/$conversationId"
-                                params={{ conversationId: conversation.id }}
-                                className="font-medium hover:underline"
-                              >
-                                {conversation.contact?.nome ?? "Contato"}
-                              </Link>
-                              <span className="ml-2 text-muted-foreground">
+                          <li key={conversation.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-sm hover:bg-surface-2">
+                            <Link
+                              {...recentConversationDestination(conversation)}
+                              onClick={(event) => {
+                                if (
+                                  event.button !== 0 ||
+                                  event.metaKey ||
+                                  event.ctrlKey ||
+                                  event.shiftKey ||
+                                  event.altKey
+                                )
+                                  return;
+                                event.preventDefault();
+                                const request = ++recentNavigationRequest.current;
+                                const scope = recentNavigationScope.current;
+                                void resolveRecentConversationDestination(
+                                  conversation,
+                                  conversationApi.get,
+                                ).then((destination) => {
+                                  if (
+                                    request !== recentNavigationRequest.current ||
+                                    scope !== recentNavigationScope.current
+                                  )
+                                    return;
+                                  if (destination.to === "/chat/$conversationId")
+                                    setInboxTab(recentConversationTab(conversation));
+                                  void navigate(destination);
+                                });
+                              }}
+                              className="shrink-0 font-mono text-xs font-medium text-primary hover:underline"
+                              aria-label={`Abrir conversa ${conversation.protocolo ? `protocolo ${conversation.protocolo}` : "sem protocolo"}`}
+                            >
+                              <span className="shrink-0 font-mono text-xs font-medium text-primary">
                                 {conversation.protocolo
                                   ? `#${conversation.protocolo}`
-                                  : conversation.status}
+                                  : "Sem protocolo"}
                               </span>
-                            </span>
-                            <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
-                              há {relativeTime(new Date(conversation.last_message_at).getTime())}
-                            </span>
+                            </Link>
+                              <span
+                                className="min-w-0 truncate font-medium"
+                                title={conversation.contact?.nome ?? "Contato"}
+                              >
+                                {shortRecentContactName(conversation.contact?.nome ?? "Contato")}
+                              </span>
+                              <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                                há {relativeTime(new Date(conversation.last_message_at).getTime())}
+                              </span>
                           </li>
                         ))}
                         {recent.length === 0 && (
@@ -484,6 +711,18 @@ function Dashboard() {
                       columns={component.columns}
                       valueMode={component.valueMode}
                       data={resolveDashboardData(component)}
+                      onDrillDown={canDrill && component.dataSource === "conversations" && component.visualization !== "cards" && component.visualization !== "line" && component.groupBy !== "recent" ? (item, context) => {
+                        if (item.id) setDrillSelection({ groupBy: component.groupBy, segment: item.id, title: `${component.title} — ${item.nome}`, page: 1, componentId: component.id, inline: !!context?.maximized });
+                      } : undefined}
+                      drillDown={drillSelection?.inline && drillSelection.componentId === component.id ? <>
+                        <div className="mb-4 flex items-center gap-3 pr-12"><Button variant="outline" onClick={() => setDrillSelection(null)}>Voltar ao gráfico</Button><h2 className="text-sm font-medium">{drillSelection.title}</h2></div>
+                        {renderDrillDetails()}
+                      </> : undefined}
+                      onDrillDownClose={() => setDrillSelection(null)}
+                      contactRanking={
+                        component.dataSource === "conversations" &&
+                        component.groupBy === "conversationContact"
+                      }
                       preserveOrder={
                         component.dataSource === "activity" ||
                         (component.dataSource === "conversations" &&
@@ -499,16 +738,19 @@ function Dashboard() {
               </div>
             ))}
             {visibleComponents.length === 0 && (
-              <Card className="md:col-span-4">
+              <Card className="col-span-full">
                 <p className="py-8 text-center text-sm text-muted-foreground">
                   Nenhum componente visível. Use “Config. Dashboard” para configurar a tela.
                 </p>
               </Card>
             )}
-          </div>
+          </DashboardGrid>
         )}
 
+        </RefreshContent>
+        <Modal open={!!drillSelection && !drillSelection.inline} onClose={() => setDrillSelection(null)} title={drillSelection?.title ?? "Detalhamento"} size="lg" className="!max-h-[70dvh] [&>div:nth-child(2)]:flex [&>div:nth-child(2)]:flex-col [&>div:nth-child(2)]:overflow-hidden [&_[role=region]]:min-h-0">{renderDrillDetails()}</Modal>
         <DashboardEditorModal
+          title="Config. Dashboard - Chat"
           open={editingDashboard}
           components={dashboardComponents}
           customFields={(customFieldsQuery.data ?? []).map((field) => ({
@@ -525,6 +767,7 @@ function Dashboard() {
                 columns={component.columns}
                 valueMode={component.valueMode}
                 data={resolveDashboardData(component)}
+                contactRanking
                 preserveOrder
                 preserveAllItems
               />
@@ -549,7 +792,7 @@ function Dashboard() {
           onClose={() => setEditingDashboard(false)}
         />
       </PageContainer>
-    </AppShell>
+    </>
   );
 }
 
@@ -563,4 +806,9 @@ function requiresRemoteDashboardData(component: DashboardComponentConfig) {
     component.groupBy === "ticketRequesterContact" ||
     (component.dataSource === "conversations" && component.groupBy === "conversationContact")
   );
+}
+
+function shortRecentContactName(name: string) {
+  const characters = Array.from(name);
+  return characters.length > 20 ? `${characters.slice(0, 19).join("")}…` : name;
 }

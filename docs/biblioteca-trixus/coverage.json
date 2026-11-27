@@ -1,0 +1,118 @@
+{
+  "date": "2026-11-16",
+  "consumerFiles": [
+    "src/modules/subscriptions/page.tsx",
+    "src/modules/subscriptions/dashboard.tsx",
+    "src/modules/tickets/page.tsx",
+    "src/modules/tickets/portal-dashboard.tsx",
+    "src/modules/tickets/dashboard.tsx",
+    "src/modules/directory/customers.tsx",
+    "src/modules/directory/contacts.tsx",
+    "src/modules/directory/departments.tsx",
+    "src/modules/directory/tags.tsx",
+    "src/modules/campaigns/page.tsx",
+    "src/modules/chat/history.tsx",
+    "src/modules/chat/queues.tsx",
+    "src/modules/chat/connections.tsx",
+    "src/modules/chat/groups.tsx",
+    "src/modules/chat/quick-replies.tsx",
+    "src/modules/chat/inbox.tsx",
+    "src/modules/chat/conversation.tsx",
+    "src/modules/telemetry/page.tsx",
+    "src/modules/telemetry/resources.tsx",
+    "src/modules/telemetry/dashboard.tsx",
+    "src/modules/telemetry/record-modal.tsx",
+    "src/modules/telemetry/customers.tsx",
+    "src/modules/telemetry/vehicles-workspace.tsx",
+    "src/modules/telemetry/lookup.tsx",
+    "src/modules/control/page.tsx",
+    "src/modules/control/tenant-policy-manager.tsx",
+    "src/routes/admin.assinaturas.tsx",
+    "src/routes/configuracoes.variaveis.tsx",
+    "src/routes/admin.tenants.tsx",
+    "src/routes/admin.financeiro.tsx",
+    "src/routes/login_.portal-cliente.tsx",
+    "src/routes/admin.monitoramento.tsx",
+    "src/routes/admin.configuracoes.tsx",
+    "src/routes/bi.tsx",
+    "src/routes/atendentes.tsx",
+    "src/routes/admin.logs.tsx",
+    "src/routes/configuracoes.integracoes.tsx",
+    "src/routes/admin.auditoria.tsx",
+    "src/routes/admin.licencas.tsx",
+    "src/routes/admin.tenants.$tenantId.tsx",
+    "src/routes/perfil.tsx",
+    "src/routes/impersonation.callback.tsx",
+    "src/routes/index.tsx",
+    "src/routes/agente-ia.tsx",
+    "src/routes/cadastros_.empresa.tsx",
+    "src/routes/admin.planos.tsx",
+    "src/routes/chat.automacoes.tsx",
+    "src/routes/admin.produtos.tsx",
+    "src/routes/chat.agendamentos.tsx",
+    "src/routes/configuracoes.controle-numeracao.tsx",
+    "src/routes/chat.fluxo-bot.tsx",
+    "src/routes/ajuda.tsx",
+    "src/routes/perfis.tsx",
+    "src/routes/admin.index.tsx",
+    "src/routes/configuracoes.padrao-cadastros.tsx",
+    "src/routes/configuracoes.empresa.tsx",
+    "src/routes/relatorios.tsx",
+    "src/routes/login.tsx",
+    "src/routes/configuracoes.campos-contato.tsx",
+    "src/routes/admin.suporte.tsx",
+    "src/routes/configuracoes.geral.tsx"
+  ],
+  "centralEntryOnlyIsNotFullMigration": true,
+  "actualConsolidations": {
+    "pagination": [
+      "Clientes",
+      "Agendamentos",
+      "Usuários/Atendentes",
+      "Veículos",
+      "Central de Alertas",
+      "Dicionário de Elementos"
+    ],
+    "recordActions": [
+      "Clientes",
+      "Contatos",
+      "Veículos",
+      "Produtos",
+      "Departamentos",
+      "Etiquetas",
+      "Planos",
+      "Mensagens Rápidas",
+      "Usuários/Atendentes",
+      "Perfis de Acesso",
+      "Grupos de WhatsApp",
+      "Dicionário de Elementos"
+    ],
+    "tablePrimitivesManifest": "tables-migration.json",
+    "dateTime": "Input date/datetime-local, filtros, Campos Adicionais, ImportDate e ui/input usam MaskedDateControl; salvamento impede descarte de rascunho inválido",
+    "readonly": "Clientes e Contatos usam ReadonlySection",
+    "spacing": "SectionStack e token 12px; 99 arquivos revisados"
+  },
+  "visualVerification": {
+    "desktop": [
+      "Clientes lista",
+      "Clientes cards",
+      "Chamados: 12px medidos entre filtros, indicadores, barra e registros",
+      "Prévia isolada da biblioteca, 1440×1100: filtros8, ações, datas e paginação"
+    ],
+    "tablet": [
+      "Prévia isolada da biblioteca, 834×1112: filtros4, indicadores4, ações e paginação"
+    ],
+    "mobile": [
+      "Prévia isolada da biblioteca, 430×932: filtros2, indicadores2, ações, datas e paginação"
+    ]
+  },
+  "validation": {
+    "frontendTypes": "passed",
+    "focusedTestsLastRun": 9,
+    "testFilesLastRun": 2
+  },
+  "remaining": [
+    "Componentes especializados conservam contratos próprios (fotos, chat, calendários e ações de negócio).",
+    "Prévia isolada não certifica cada tela autenticada em todos os dispositivos."
+  ]
+}

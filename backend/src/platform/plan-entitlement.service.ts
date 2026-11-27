@@ -1,5 +1,6 @@
 import { ConflictException, ForbiddenException, Inject, Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { readControlPolicy } from "../control/control-policy";
 
 export type Limits = {
   maxUsers: number;
@@ -12,6 +13,8 @@ export type Limits = {
 };
 
 export type Features = {
+  telemetry?: boolean;
+  subscriptions?: boolean;
   chat: boolean;
   campaigns: boolean;
   tickets: boolean;
@@ -30,6 +33,32 @@ export class PlanEntitlementService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   async getEntitlements(tenantId: string) {
+    const policy = await readControlPolicy(this.prisma, tenantId);
+    if (policy) {
+      const tenant = await this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: {
+          maxUsers: true,
+          maxConnections: true,
+          featureOverrides: true,
+          limitOverrides: true,
+        },
+      });
+      if (!tenant) throw new ForbiddenException({ code: "TENANT_NOT_OPERATIONAL" });
+      const limits = { ...policy.limits };
+      if (tenant.maxUsers != null) limits.maxUsers = tenant.maxUsers;
+      if (tenant.maxConnections != null) limits.maxConnections = tenant.maxConnections;
+      Object.assign(limits, coerceLimitOverrides(tenant.limitOverrides));
+      return {
+        ...policy.compatibility,
+        limits,
+        features: withChatCampaignDependency(
+          policy.rootAvailability
+            ? { ...policy.features }
+            : mergeFeatureOverrides(policy.features, tenant.featureOverrides),
+        ),
+      };
+    }
     const subscription = await this.prisma.tenantSubscription.findFirst({
       where: { tenantId, status: { in: ["TRIALING", "ACTIVE", "PAST_DUE", "SUSPENDED"] } },
       orderBy: { createdAt: "desc" },
@@ -67,7 +96,7 @@ export class PlanEntitlementService {
       planCode: subscription.plan.code,
       status: subscription.status,
       limits,
-      features,
+      features: withChatCampaignDependency(features),
     };
   }
 
@@ -152,10 +181,33 @@ export class PlanEntitlementService {
   }
 }
 
+/** Campanhas is a Chat screen; historical flags remain stored but do not gate access. */
+export function withChatCampaignDependency<T extends { chat: boolean; campaigns: boolean }>(
+  features: T,
+): T {
+  return { ...features, campaigns: features.chat };
+}
+
 export function mergeFeatureOverrides(base: Features, value: unknown): Features {
   const overrides = asRecord(value);
   return {
     ...base,
+    ...(base.telemetry !== undefined || typeof overrides.telemetry === "boolean"
+      ? {
+          telemetry:
+            typeof overrides.telemetry === "boolean"
+              ? overrides.telemetry
+              : base.telemetry === true,
+        }
+      : {}),
+    ...(base.subscriptions !== undefined || typeof overrides.subscriptions === "boolean"
+      ? {
+          subscriptions:
+            typeof overrides.subscriptions === "boolean"
+              ? overrides.subscriptions
+              : base.subscriptions === true,
+        }
+      : {}),
     chat: typeof overrides.chat === "boolean" ? overrides.chat : base.chat,
     campaigns: typeof overrides.campaigns === "boolean" ? overrides.campaigns : base.campaigns,
     tickets: typeof overrides.tickets === "boolean" ? overrides.tickets : base.tickets,
@@ -189,6 +241,8 @@ export function coerceLimits(value: unknown): Limits {
 export function coerceFeatures(value: unknown): Features {
   const raw = asRecord(value);
   return {
+    ...(typeof raw.telemetry === "boolean" ? { telemetry: raw.telemetry } : {}),
+    ...(typeof raw.subscriptions === "boolean" ? { subscriptions: raw.subscriptions } : {}),
     chat: raw.chat !== false,
     campaigns: raw.campaigns === true,
     tickets: raw.tickets !== false,

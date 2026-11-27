@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, Put, Query, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, Get, Inject, Param, Put, Query, Res, UseGuards } from "@nestjs/common";
 import {
   IsBoolean,
   IsIn,
@@ -8,6 +8,7 @@ import {
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
 } from "class-validator";
 import { Transform, Type } from "class-transformer";
@@ -114,6 +115,10 @@ class OperationalQueryDto {
   pageSize?: number;
 }
 
+class HistoryQueryDto extends OperationalQueryDto {
+  @IsOptional() @IsString() @MaxLength(16384) contactFilters?:string;
+}
+
 class ExportQueryDto extends OperationalQueryDto {
   @IsOptional()
   @IsIn(["csv", "xlsx", "pdf"])
@@ -121,6 +126,7 @@ class ExportQueryDto extends OperationalQueryDto {
 }
 
 class DashboardComponentQueryDto extends OperationalQueryDto {
+  @IsOptional() @IsString() @MaxLength(200) segment?: string;
   @IsString()
   groupBy!: string;
 }
@@ -148,6 +154,7 @@ export class OperationsController {
   }
 
   @Put("dashboard/configuration")
+  @RequirePermissions("dashboard.read")
   @RequireAnyPermission("dashboard.create", "dashboard.update", "dashboard.delete")
   updateDashboardConfiguration(
     @Body() dto: DashboardConfigurationDto,
@@ -162,12 +169,17 @@ export class OperationsController {
     @Query() query: DashboardComponentQueryDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
+    if (query.segment !== undefined) {
+      // PermissionsGuard has revalidated the current role, module and membership.
+      if (!current.permissions?.includes("conversations.read")) throw new ForbiddenException("Permissão insuficiente.");
+      return this.operations.dashboardDrillDown(current, { ...query, segment: query.segment });
+    }
     return this.operations.dashboardComponentData(current, query);
   }
 
   @Get("history/conversations")
   @RequirePermissions("history.read")
-  history(@Query() query: OperationalQueryDto, @CurrentUser() current: AuthenticatedUser) {
+  history(@Query() query: HistoryQueryDto, @CurrentUser() current: AuthenticatedUser) {
     return this.operations.history(current, query);
   }
 

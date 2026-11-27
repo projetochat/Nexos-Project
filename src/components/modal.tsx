@@ -1,6 +1,9 @@
+import { emphasizeQuotedNames } from "@/lib/quoted-name";
+import { WIZARD_MODAL } from "./wizard-library/styles";
+import { WizardAppearanceContext } from "./wizard-library/context";
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle } from "lucide-react";
+import { ConfirmationWarning } from "./trixus-library/confirmation-warning";
 import { Button, CloseButton } from "./ui-kit";
 
 export function Modal({
@@ -30,6 +33,7 @@ export function Modal({
   dismissible?: boolean;
   layerClassName?: string;
 }) {
+  const wizardAppearance = React.useContext(WizardAppearanceContext);
   const dialogRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     if (!open || !initialFocus) return;
@@ -87,29 +91,30 @@ export function Modal({
     <div className={`fixed inset-0 flex items-center justify-center p-2 sm:p-4 ${layerClassName}`}>
       <div
         data-modal-backdrop
-        className="absolute inset-0 bg-black/[0.315] backdrop-blur-sm"
+        className="absolute inset-0 bg-black/[0.4165875]"
         onClick={dismissible && closeOnBackdrop ? handleBackdropClick : undefined}
       />
       <div
+        data-wizard-library={wizardAppearance || undefined}
         role="dialog"
         ref={dialogRef}
         aria-modal="true"
-        className={`relative z-10 flex max-h-[calc(100dvh-1rem)] min-w-0 w-full ${widths[size]} flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl ${className ?? ""}`}
+        className={wizardAppearance ? `${WIZARD_MODAL.frame} ${WIZARD_MODAL.widths[size]} ${className ?? ""}` : `relative z-10 flex max-h-[calc(100dvh-1rem)] min-w-0 w-full ${wizardAppearance ? WIZARD_MODAL.widths[size] : widths[size]} flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl ${className ?? ""}`}
       >
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-4 py-3 sm:gap-4 sm:px-6 sm:py-4">
+        <div className={wizardAppearance ? WIZARD_MODAL.header : "flex shrink-0 items-start justify-between gap-3 border-b border-border px-4 py-3 sm:gap-3 sm:px-6 sm:py-4"}>
           <div className="min-w-0">
             <h2 className="truncate text-base font-semibold">{title}</h2>
             {description && (
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">{description}</p>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">{emphasizeQuotedNames(description)}</p>
             )}
           </div>
           {dismissible && <CloseButton onClick={onClose} />}
         </div>
-        <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+        <div className={wizardAppearance ? WIZARD_MODAL.body : "min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4 sm:px-6 sm:py-5"}>
           {children}
         </div>
         {footer && (
-          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-surface-1 px-4 py-3 sm:px-6">
+          <div className={wizardAppearance ? WIZARD_MODAL.footer : "flex shrink-0 items-center justify-end gap-2 border-t border-border bg-surface-1 px-4 py-3 sm:px-6"}>
             {footer}
           </div>
         )}
@@ -176,19 +181,20 @@ export function ConfirmDialog({
           <Button
             variant="ghost"
             size="sm"
-            className={deleteAction ? "h-8 rounded-lg sm:min-w-20" : undefined}
+            className={deleteAction ? "min-h-8 rounded-lg sm:min-w-20" : undefined}
             disabled={submitting}
             onClick={onClose}
           >
             {cancelLabel}
           </Button>
           <Button
-            variant={accent === "primary" ? "primary" : destructive ? "destructive" : "primary"}
+            variant={deleteAction || destructive && accent !== "primary" ? "destructive" : "primary"}
             size="sm"
             autoFocus={destructive || /excluir|remover/i.test(confirmLabel)}
             data-confirm-action
+            data-delete-confirm={deleteAction || undefined}
             disabled={submitting}
-            className={`${deleteAction ? "h-8 rounded-lg sm:min-w-20 " : ""}focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 focus:ring-offset-card`}
+            className={`${deleteAction ? "min-h-8 rounded-lg sm:min-w-20 " : ""}focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 focus:ring-offset-card`}
             onClick={() => void confirm()}
           >
             {submitting
@@ -198,23 +204,16 @@ export function ConfirmDialog({
         </>
       }
     >
-      <div className="flex gap-3">
-        {destructive && (
-          <div
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-              accent === "primary"
-                ? "bg-primary/15 text-primary"
-                : "bg-destructive/15 text-destructive"
-            }`}
-          >
-            <AlertTriangle className="h-4 w-4" />
-          </div>
-        )}
+      <div className="flex items-center gap-3 text-left">
+        {destructive ? <ConfirmationWarning tone={accent === "primary" ? "primary" : "destructive"}>
+          {typeof description === "string" ? <p className="whitespace-pre-line text-sm text-muted-foreground">{emphasizeQuotedNames(description)}</p> : description}
+        </ConfirmationWarning> : <>
         {typeof description === "string" ? (
-          <p className="whitespace-pre-line text-sm text-muted-foreground">{description}</p>
+          <p className="whitespace-pre-line text-sm text-muted-foreground">{emphasizeQuotedNames(description)}</p>
         ) : (
           <div className="min-w-0 text-sm text-muted-foreground">{description}</div>
         )}
+        </>}
       </div>
     </Modal>
   );

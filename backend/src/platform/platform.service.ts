@@ -1,5 +1,42 @@
+import {deleteTenantWithExclusiveLogins} from '../auth/provisioning/tenant-exclusive-login-cleanup.participant';
+import { subscriptionCreateOptions, subscriptionCommercialSnapshot, assertSubscriptionTenantSlugAvailable, requestedSubscriptionTenantSlug } from "./subscription-create-options";
+import { readOriginalAdministratorMembershipId } from "../auth/original-tenant-administrator";
+import { readTableDictionaryCustomFields } from "./table-dictionary-fields";
+import { TABLE_DICTIONARY_CATALOG } from "./table-dictionary.catalog";
+import { cleanupTenantTelemetry } from "../telemetry/telemetry-lifecycle.participant";
+import {
+  commercialCustomerSelection,
+  commercialCustomerView,
+  nullableCommercialCustomerView,
+  type CommercialClientSource,
+} from "./commercial-customer";
+import { resolveRootTenantRegistry, ROOT_TENANT_REGISTRY_KEY } from "../auth/root-tenant-registry";
+import { UnifiedRootClientsService, rootClientSelection } from "./unified-root-clients.service";
+import {
+  consumeImpersonationHandoff,
+  stopCurrentImpersonationSession,
+  createImpersonationSession,
+  stopImpersonationSession,
+} from "../auth/provisioning/impersonation.participant";
+import {
+  replaceOwnPlatformPassword,
+  provisionMissingAdministrator,
+  updateAdministratorIdentity,
+  revokeAdministratorCredentials,
+  provisionLegacyAdministrator,
+} from "../auth/provisioning/platform-administrator.participant";
+import { cleanupTenantTaskExecutions } from "../tasks/tenant-task-cleanup.participant";
+import { provisionSubscriptionAdministrator } from "../auth/provisioning/subscription-administrator";
+import { ControlTenantConfigurationService } from "../control/control-tenant-configuration.service";
+import { lockControlLifecycle } from "../control/control-lifecycle-lock";
+import { ControlTenantsService } from "../control/control-tenants.service";
+import { readControlPolicy } from "../control/control-policy";
+import { assertLegacyControlAuthority } from "../control/legacy-control-boundary";
+import { readProductLicenses } from "./product-license";
+import { prepareComposition, planSnapshot, recordContractRevision } from "./commercial-composition";
 import {
   BadRequestException,
+  ForbiddenException,
   ConflictException,
   HttpException,
   HttpStatus,
@@ -7,10 +44,13 @@ import {
   Injectable,
   NotFoundException,
   Optional,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { readUnifiedLoginCounts } from "../login-metrics";
+import { consolidateUnifiedLogins } from "./unified-login-volumetry";
 import { compare, hash } from "bcryptjs";
-import { createHash, randomBytes, timingSafeEqual } from "crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "crypto";
 import { CampaignDispatchQueue } from "../campaigns/campaign-dispatch.queue";
 import { readPositiveInteger } from "../campaigns/campaign-config";
 import { AuthService } from "../auth/auth.service";
@@ -39,7 +79,7 @@ import { RealtimeService } from "../realtime/realtime.service";
 import { FileStorageProvider } from "../tickets/storage/file-storage.provider";
 import { seedTenantRoles } from "./tenant-role-seed";
 import { initializeTenantOnboarding } from "../onboarding/onboarding.persistence";
-import { PlatformAuditService } from "./platform-audit.service";
+import { PlatformAuditService, sanitizeMetadata } from "./platform-audit.service";
 import {
   coerceFeatures,
   coerceLimitOverrides,
@@ -62,6 +102,7 @@ import type {
   CreatePlanDto,
   CreatePlatformClientDto,
   CreateSubscriptionDto,
+  CreateCustomerSubscriptionDto,
   CreateTenantDto,
   ExchangeImpersonationHandoffDto,
   InvoiceStatusDto,
@@ -218,7 +259,19 @@ export class PlatformService {
     @Optional()
     @Inject(LocationsService)
     private readonly locations?: LocationsService,
+    @Optional()
+    @Inject(ControlTenantsService)
+    private readonly controlTenants?: ControlTenantsService,
   ) {}
+
+  async tableDictionary(current: AuthenticatedUser) {
+    const customFields = await readTableDictionaryCustomFields(this.prisma,current.tenantId);
+    return {...TABLE_DICTIONARY_CATALOG,customFields};
+  }
+
+  private get tenantControlConfiguration() {
+    return new ControlTenantConfigurationService(this.prisma, this.audit, this.entitlements);
+  }
 
   async changeOwnPassword(dto: ChangePlatformPasswordDto, current: AuthenticatedUser) {
     assertBcryptPasswordLength(dto.currentPassword);
@@ -235,7 +288,7 @@ export class PlatformService {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${current.userId}))`;
       const user = await tx.user.findFirst({
-        where: { id: current.userId, status: "ACTIVE", platformRole: { not: "USER" } },
+        where: { id: current.userId, status: "ACTIVE" },
         select: { id: true, passwordHash: true },
       });
       if (!user) {
@@ -245,22 +298,12 @@ export class PlatformService {
         throw new BadRequestException("Senha atual inválida.");
       }
 
-      await tx.user.update({
-        where: { id: current.userId },
-        data: { passwordHash: await hash(dto.newPassword, 12) },
-      });
-      await tx.passwordResetToken.updateMany({
-        where: { userId: current.userId, usedAt: null },
-        data: { usedAt: changedAt },
-      });
-      const revokedSessions = await tx.authSession.updateMany({
-        where: { userId: current.userId, revokedAt: null },
-        data: { revokedAt: changedAt },
-      });
-      await tx.impersonationSession.updateMany({
-        where: { actorUserId: current.userId, status: "ACTIVE" },
-        data: { status: "STOPPED", stoppedAt: changedAt },
-      });
+      const revokedSessions = await replaceOwnPlatformPassword(
+        tx,
+        current.userId,
+        dto.newPassword,
+        changedAt,
+      );
       await tx.platformAuditLog.create({
         data: {
           actorUserId: current.userId,
@@ -277,12 +320,14 @@ export class PlatformService {
 
   async dashboard(query: PlatformDashboardQueryDto = {}) {
     const range = platformDashboardRange(query, PLATFORM_DASHBOARD_TIMEZONE);
-    const [clients, tenants] = await Promise.all([
-      this.prisma.platformClient.findMany({
-        orderBy: { name: "asc" },
-        select: { id: true, name: true, tenantId: true },
+    const { tenantId: rootTenantId } = await resolveRootTenantRegistry(this.config, this.prisma);
+    const [clientProfiles, candidateTenants] = await Promise.all([
+      this.prisma.customerCommercialProfile.findMany({
+        orderBy: { customer: { name: "asc" } },
+        include: { customer: { select: commercialCustomerSelection } },
       }),
       this.prisma.tenant.findMany({
+        where: rootTenantId ? { id: { not: rootTenantId } } : {},
         orderBy: { name: "asc" },
         select: {
           id: true,
@@ -291,12 +336,23 @@ export class PlatformService {
             where: { clientId: { not: null } },
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
             take: 1,
-            select: { client: { select: { id: true, name: true } } },
+            select: { client: { include: { customer: { select: commercialCustomerSelection } } } },
           },
-          platformClient: { select: { id: true, name: true } },
+          customerCommercialProfile: {
+            include: { customer: { select: commercialCustomerSelection } },
+          },
         },
       }),
     ]);
+    // Administrative metrics represent client tenants, never the registered platform root.
+    // customerTenantId is deliberately not filtered: every canonical client belongs to the root.
+    const tenants = candidateTenants.filter((tenant) => tenant.id !== rootTenantId);
+    const nonRootClientIds = new Set(tenants.map((tenant) =>
+      (tenant.subscriptions[0]?.client ?? tenant.customerCommercialProfile)?.id,
+    ));
+    const clients = clientProfiles
+      .filter((profile) => !rootTenantId || profile.tenantId !== rootTenantId || nonRootClientIds.has(profile.id))
+      .map(commercialCustomerView);
     const selectedClient = query.clientId
       ? clients.find((client) => client.id === query.clientId)
       : undefined;
@@ -306,7 +362,9 @@ export class PlatformService {
     const tenantClient = new Map(
       tenants.map((tenant) => [
         tenant.id,
-        tenant.subscriptions[0]?.client ?? tenant.platformClient,
+        nullableCommercialCustomerView(
+          tenant.subscriptions[0]?.client ?? tenant.customerCommercialProfile,
+        ),
       ]),
     );
     if (query.clientId && !selectedClient) {
@@ -333,25 +391,25 @@ export class PlatformService {
     const tenantWhere: Prisma.TenantWhereInput =
       selectedTenant || selectedClient
         ? { id: { in: tenantIds.length ? tenantIds : ["__platform_client_without_tenant__"] } }
-        : {};
+        : rootTenantId ? { id: { not: rootTenantId } } : {};
     const scopedTenantRelation =
       selectedTenant || selectedClient
         ? {
             tenantId: { in: tenantIds.length ? tenantIds : ["__platform_client_without_tenant__"] },
           }
-        : {};
+        : rootTenantId ? { tenantId: { not: rootTenantId } } : {};
     const invoiceWhere: Prisma.InvoiceWhereInput =
       selectedTenant || selectedClient
         ? {
             tenantId: { in: tenantIds.length ? tenantIds : ["__platform_client_without_tenant__"] },
           }
-        : {};
+        : rootTenantId ? { OR: [{ tenantId: null }, { tenantId: { not: rootTenantId } }] } : {};
     const subscriptionWhere: Prisma.TenantSubscriptionWhereInput =
       selectedTenant || selectedClient
         ? {
             tenantId: { in: tenantIds.length ? tenantIds : ["__platform_client_without_tenant__"] },
           }
-        : {};
+        : rootTenantId ? { OR: [{ tenantId: null }, { tenantId: { not: rootTenantId } }] } : {};
     const messageWhere: Prisma.MessageWhereInput = {
       ...scopedTenantRelation,
       direction: { in: [MessageDirection.INBOUND, MessageDirection.OUTBOUND] },
@@ -476,7 +534,7 @@ export class PlatformService {
     const percentageTotal = messageVolumeByClient.reduce((sum, item) => sum + item.total, 0);
     const messagePercentageByClient = exactPercentages(messageVolumeByClient, percentageTotal);
 
-    const volumetryWhere = selectedTenant || selectedClient ? scopedTenantRelation : {};
+    const volumetryWhere = scopedTenantRelation;
     const [
       instancesByTenant,
       contactsByTenant,
@@ -610,7 +668,7 @@ export class PlatformService {
         });
       }
     }
-    for (const tenant of tenants.filter((item) => tenantIds.includes(item.id))) {
+    for (const tenant of tenants.filter((item) => tenantIds.includes(item.id) && item.id !== rootTenantId)) {
       const client = tenantClient.get(tenant.id);
       const key = client?.id ?? "__without_client__";
       const current = clientVolumetryRows.get(key) ?? {
@@ -634,7 +692,48 @@ export class PlatformService {
       return totals;
     }, emptyClientVolumetryCounts());
 
+    const unifiedLogins = await readUnifiedLoginCounts(
+      this.prisma,
+      this.config,
+      tenants.filter(tenant => tenant.id !== rootTenantId).map(({ id, name }) => ({ id, name })),
+      range.start,
+      range.end,
+    );
+    const unifiedVolumetry = consolidateUnifiedLogins(
+      clientVolumetry,
+      clientVolumetryTotals,
+      tenants
+        .filter((tenant) => tenantIds.includes(tenant.id) && tenant.id !== rootTenantId)
+        .map((tenant) => ({
+          tenantId: tenant.id,
+          clientId: tenantClient.get(tenant.id)?.id ?? null,
+        })),
+      unifiedLogins,
+    );
+
+    let drillDown: {
+      messagesByTenant: Array<{tenantId:string;tenantName:string;clientId:string|null;total:number}>;
+      volumetryByTenant: Array<{tenantId:string;tenantName:string;clientId:string|null;counts:Omit<ClientVolumetryCounts,"logins"> & {logins:number|null}}>;
+      subscriptionsByTenant: Array<{planId:string;tenantId:string|null;tenantName:string;total:number}>;
+    } | undefined;
+    if(query.includeDrillDown === "true") {
+      const selectedTenants=tenants.filter(tenant=>tenantIds.includes(tenant.id) && tenant.id!==rootTenantId);
+      const messageCounts=new Map<string,number>();
+      for(const message of messages) messageCounts.set(message.tenantId,(messageCounts.get(message.tenantId)??0)+1);
+      const tenantRows=selectedTenants.map(tenant=>({clientId:tenant.id,clientName:tenant.name,...(countsByTenant.get(tenant.id)??emptyClientVolumetryCounts())}));
+      const tenantTotals=tenantRows.reduce((totals,row)=>{for(const metric of Object.keys(totals) as Array<keyof ClientVolumetryCounts>)totals[metric]+=row[metric];return totals;},emptyClientVolumetryCounts());
+      const unifiedTenants=consolidateUnifiedLogins(tenantRows,tenantTotals,selectedTenants.map(tenant=>({tenantId:tenant.id,clientId:tenant.id})),unifiedLogins);
+      const subscriptions=await this.prisma.tenantSubscription.groupBy({by:["planId","tenantId"],where:{AND:[subscriptionWhere,{plan:{status:{not:"ARCHIVED"}}}]},_count:{_all:true}});
+      drillDown={
+        messagesByTenant:selectedTenants.map(tenant=>({tenantId:tenant.id,tenantName:tenant.name,clientId:tenantClient.get(tenant.id)?.id??null,total:messageCounts.get(tenant.id)??0})),
+        volumetryByTenant:unifiedTenants.rows.map(row=>{const {clientId:tenantId,clientName:tenantName,...counts}=row;return {tenantId,tenantName,clientId:tenantClient.get(tenantId)?.id??null,counts};}),
+        subscriptionsByTenant:subscriptions.map(row=>({planId:row.planId,tenantId:row.tenantId,tenantName:selectedTenants.find(tenant=>tenant.id===row.tenantId)?.name??"Sem tenant",total:row._count._all})),
+      };
+    }
+
     return {
+      drillDownSupported: true,
+      ...(drillDown ? {drillDown} : {}),
       range: {
         start: range.start.toISOString(),
         end: range.end.toISOString(),
@@ -646,7 +745,7 @@ export class PlatformService {
           name: client.name,
           tenantId: client.tenantId,
         })),
-        tenants: tenants.map((tenant) => ({
+        tenants: tenants.filter(tenant => tenant.id !== rootTenantId).map((tenant) => ({
           id: tenant.id,
           name: tenant.name,
           clientId: tenantClient.get(tenant.id)?.id ?? null,
@@ -677,19 +776,21 @@ export class PlatformService {
         subscriptions: plan._count.subscriptions,
       })),
       operation: { openTickets, openInvoices, overdueInvoices },
-      clientVolumetry: { rows: clientVolumetry, totals: clientVolumetryTotals },
+      clientVolumetry: unifiedVolumetry,
       semantics: {
         filters:
-          "Cliente e tenant restringem todas as métricas; período restringe apenas métricas temporais.",
+          "Todas as métricas excluem a tenant raiz registrada. Cliente e tenant restringem as tenants clientes; período restringe apenas métricas temporais.",
         activeInstances: "archivedAt nulo, serviceEnabled true e status diferente de REMOVED.",
         messages:
           "INBOUND e OUTBOUND, exceto tipo SYSTEM, status FAILED e conversas arquivadas; America/Sao_Paulo.",
         logins:
-          "Logins internos concluídos registrados na auditoria a partir desta atualização; período America/Sao_Paulo. Exclui refresh, Portal do Cliente, Platform e impersonação; não reconstrói histórico anterior.",
+          unifiedLogins.status === "disabled"
+            ? "Logins internos concluídos registrados na auditoria deste ambiente; período America/Sao_Paulo. Exclui refresh, Portal do Cliente, Platform e impersonação; não reconstrói histórico anterior."
+            : "Logins internos consolidados entre Localhost, HML e produção a partir da instrumentação de cada origem; período America/Sao_Paulo e atualização eventual. Exclui refresh, Portal do Cliente, Platform e impersonação; ausência de cobertura ou ambiguidade não representa zero.",
         clientGrouping:
           "Tenant sem cliente é agrupada como Sem cliente; cliente sem tenant tem volume zero.",
         clientVolumetry:
-          "Cadastros vigentes são contados por tenant e consolidados por cliente; o período restringe somente Logins nesta tabela.",
+          "Cadastros vigentes são contados por tenant e consolidados por cliente, excluindo a tenant raiz registrada; o período restringe somente Logins nesta tabela.",
       },
       scope: { clientId: query.clientId ?? null, tenantId: query.tenantId ?? null, tenantIds },
       // Compatibilidade com consumidores anteriores durante a migração do Dashboard Platform.
@@ -718,7 +819,7 @@ export class PlatformService {
       ),
       version: stored?.version ?? 0,
       updatedAt: row?.updatedAt ?? null,
-      canUpdate: current.platformPermissions?.includes("platform.settings.update") === true,
+      canUpdate: current.platformPermissions?.includes("platform.dashboard.configure") === true,
     };
   }
 
@@ -785,7 +886,8 @@ export class PlatformService {
     return { ...result, canUpdate: true };
   }
 
-  async listClients(query: PlatformListQueryDto) {
+  async listClients(query: PlatformListQueryDto, actor?: AuthenticatedUser) {
+    const rootId = await this.unifiedClients.root(this.prisma, actor);
     const { page, pageSize, skip } = platformPagination(query);
     const q = trimmedSearch(query);
     const status = ["ACTIVE", "SUSPENDED", "CANCELLED", "PROSPECTING"].includes(query.status ?? "")
@@ -793,15 +895,18 @@ export class PlatformService {
       : undefined;
     const city = query.city?.trim();
     const state = query.state?.trim().toUpperCase();
-    const where: Prisma.PlatformClientWhereInput = {
+    const where: Prisma.CustomerCommercialProfileWhereInput = {
+      customerTenantId: rootId,
       ...(status ? { status } : {}),
-      ...(city ? { city: { equals: city, mode: "insensitive" } } : {}),
-      ...(state ? { state } : {}),
+      ...(city ? { customer: { city: { equals: city, mode: "insensitive" } } } : {}),
+      ...(state
+        ? { customer: { city: city ? { equals: city, mode: "insensitive" } : undefined, state } }
+        : {}),
       ...(q
         ? {
             OR: [
-              { name: { contains: q, mode: "insensitive" } },
-              { document: { contains: q.replace(/\D/g, "") } },
+              { customer: { name: { contains: q, mode: "insensitive" } } },
+              { customer: { document: { contains: q.replace(/\D/g, "") } } },
               { responsibleName: { contains: q, mode: "insensitive" } },
               { responsibleEmail: { contains: q, mode: "insensitive" } },
             ],
@@ -809,136 +914,99 @@ export class PlatformService {
         : {}),
     };
     const [items, total] = await this.prisma.$transaction([
-      this.prisma.platformClient.findMany({
+      this.prisma.customerCommercialProfile.findMany({
         where,
         skip,
         take: pageSize,
         orderBy: { registeredAt: "desc" },
         include: {
           tenant: { select: { id: true, name: true, slug: true, status: true } },
+          customer: { select: commercialCustomerSelection },
           _count: { select: { subscriptions: true } },
         },
       }),
-      this.prisma.platformClient.count({ where }),
+      this.prisma.customerCommercialProfile.count({ where }),
     ]);
-    return paginated(items, total, page, pageSize);
+    return paginated(items.map(commercialCustomerView), total, page, pageSize);
   }
 
+  async customerCommercialProfile(customerId: string, current: AuthenticatedUser) {
+    const owner = await this.unifiedClients.root(this.prisma, current);
+    const profile = await this.prisma.customerCommercialProfile.findUnique({
+      where: { customerTenantId_customerId: { customerTenantId: owner, customerId } },
+      include: { customer: { select: commercialCustomerSelection } },
+    });
+    if (!profile) throw new NotFoundException("Perfil comercial não encontrado para este cliente.");
+    return commercialCustomerView(profile);
+  }
+  async updateCustomerCommercialProfile(
+    customerId: string,
+    dto: UpdatePlatformClientDto,
+    current: AuthenticatedUser,
+  ) {
+    const profile = await this.customerCommercialProfile(customerId, current);
+    return this.updateClient(profile.id, dto, current);
+  }
+  private get unifiedClients() {
+    return new UnifiedRootClientsService(this.prisma, this.config);
+  }
+  async clientCustomerOptions(query: PlatformListQueryDto, current: AuthenticatedUser) {
+    return this.unifiedClients.options(query, current);
+  }
   async createClient(dto: CreatePlatformClientDto, current: AuthenticatedUser) {
-    const status = dto.status ?? "ACTIVE";
-    const responsibleName =
-      typeof dto.responsibleName === "string" ? dto.responsibleName.trim() : "";
-    const responsibleEmail =
-      typeof dto.responsibleEmail === "string" ? dto.responsibleEmail.toLowerCase().trim() : "";
-    const documentDigits =
-      typeof dto.document === "string" ? dto.document.replace(/\D/g, "") : undefined;
-    const document = documentDigits ? documentDigits : null;
-    if (status !== "PROSPECTING" && document?.length !== 14) {
-      throw new BadRequestException("Informe um CNPJ válido para o cliente.");
-    }
-    if (status !== "PROSPECTING" && !responsibleName) {
-      throw new BadRequestException("Informe o responsável pelo cliente.");
-    }
-    if (status !== "PROSPECTING" && !responsibleEmail) {
-      throw new BadRequestException("Informe o e-mail do responsável pelo cliente.");
-    }
-    if (status !== "PROSPECTING" && !isValidRequiredEmail(responsibleEmail)) {
-      throw new BadRequestException("Informe um e-mail válido para o responsável pelo cliente.");
-    }
-    if (document) {
-      const existing = await this.prisma.platformClient.findUnique({ where: { document } });
-      if (existing) throw new ConflictException("Já existe um cliente cadastrado com este CNPJ.");
-    }
-    const location = dto.cityId ? await this.locationService().resolveCity(dto.cityId) : null;
-    const client = await this.prisma.platformClient.create({
-      data: {
-        name: dto.name.trim(),
-        document,
-        responsibleName,
-        responsibleEmail,
-        cityId: location?.cityId,
-        city: location?.city ?? dto.city!.trim(),
-        state: location?.state ?? dto.state!.toUpperCase(),
-        country: location?.country ?? dto.country?.trim() ?? "Brasil",
-        registeredAt: dto.registeredAt ? new Date(dto.registeredAt) : new Date(),
-        status,
-        notes: nullable(dto.notes),
-      },
-    });
-    await this.audit.record({
-      actor: current,
-      action: "platform_client.created",
-      targetType: "platform_client",
-      targetId: client.id,
-      metadata: { document: client.document },
-    });
-    return client;
+    return this.unifiedClients.register(dto, current);
   }
 
   async updateClient(id: string, dto: UpdatePlatformClientDto, current: AuthenticatedUser) {
-    const existing = await this.prisma.platformClient.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundException("Cliente não encontrado.");
-    const document =
-      dto.document === undefined
-        ? existing.document
-        : typeof dto.document === "string"
-          ? nullable(dto.document.replace(/\D/g, ""))
-          : null;
-    const nextStatus = dto.status ?? existing.status;
-    const nextResponsibleName =
-      dto.responsibleName === undefined
-        ? existing.responsibleName
-        : typeof dto.responsibleName === "string"
-          ? dto.responsibleName.trim()
-          : "";
-    const nextResponsibleEmail =
-      dto.responsibleEmail === undefined
-        ? existing.responsibleEmail
-        : typeof dto.responsibleEmail === "string"
-          ? dto.responsibleEmail.toLowerCase().trim()
-          : "";
-    if (nextStatus !== "PROSPECTING" && document?.length !== 14) {
-      throw new BadRequestException("Informe um CNPJ válido para o cliente.");
-    }
-    if (nextStatus !== "PROSPECTING" && !nextResponsibleName) {
-      throw new BadRequestException("Informe o responsável pelo cliente.");
-    }
-    if (nextStatus !== "PROSPECTING" && !nextResponsibleEmail) {
-      throw new BadRequestException("Informe o e-mail do responsável pelo cliente.");
-    }
-    if (nextStatus !== "PROSPECTING" && !isValidRequiredEmail(nextResponsibleEmail)) {
-      throw new BadRequestException("Informe um e-mail válido para o responsável pelo cliente.");
-    }
-    if (document && document !== existing.document) {
-      const duplicate = await this.prisma.platformClient.findUnique({ where: { document } });
-      if (duplicate) throw new ConflictException("Já existe um cliente cadastrado com este CNPJ.");
-    }
-    const location =
-      typeof dto.cityId === "string" ? await this.locationService().resolveCity(dto.cityId) : null;
-    const client = await this.prisma.platformClient.update({
-      where: { id },
-      data: {
-        name: dto.name?.trim(),
-        document: dto.document === undefined ? undefined : document,
-        responsibleName: dto.responsibleName === undefined ? undefined : nextResponsibleName,
-        responsibleEmail: dto.responsibleEmail === undefined ? undefined : nextResponsibleEmail,
-        cityId: dto.cityId === undefined ? undefined : (location?.cityId ?? null),
-        city: location?.city ?? dto.city?.trim(),
-        state: location?.state ?? dto.state?.toUpperCase(),
-        country: location?.country ?? dto.country?.trim(),
-        registeredAt: dto.registeredAt ? new Date(dto.registeredAt) : undefined,
-        status: dto.status,
-        notes: nullable(dto.notes),
-      },
+    if (
+      ["name", "document", "cityId", "city", "state", "country", "notes"].some(
+        (key) => dto[key as keyof UpdatePlatformClientDto] !== undefined,
+      )
+    )
+      throw new BadRequestException(
+        "Edite os dados cadastrais em Cadastros → Geral → Clientes. A Central altera somente a relação comercial e o responsável pelo acesso.",
+      );
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ROOT_TENANT_REGISTRY_KEY}))`;
+      const existing = await tx.customerCommercialProfile.findUnique({ where: { id } });
+      if (!existing) throw new NotFoundException("Cliente não encontrado.");
+      const status = dto.status ?? existing.status;
+      const responsibleName =
+        dto.responsibleName === undefined ? existing.responsibleName : dto.responsibleName.trim();
+      const responsibleEmail =
+        dto.responsibleEmail === undefined
+          ? existing.responsibleEmail
+          : dto.responsibleEmail.trim().toLowerCase();
+      if (status !== "PROSPECTING" && (!responsibleName || !responsibleEmail))
+        throw new BadRequestException("Informe o responsável e o e-mail para o acesso da tenant.");
+      if (responsibleEmail && !isValidRequiredEmail(responsibleEmail))
+        throw new BadRequestException("Informe um e-mail válido para o responsável pelo acesso.");
+      if (status !== "PROSPECTING") {
+        const link = await this.unifiedClients.assertLinked(tx, id);
+        if (!link.customer.city || !link.customer.state)
+          throw new BadRequestException("Complete a cidade e a UF no cadastro Geral.");
+      }
+      const client = await tx.customerCommercialProfile.update({
+        where: { id },
+        data: {
+          responsibleName,
+          responsibleEmail,
+          status,
+          registeredAt: dto.registeredAt ? new Date(dto.registeredAt) : undefined,
+        },
+      });
+      await tx.platformAuditLog.create({
+        data: {
+          actorUserId: current.userId,
+          actorPlatformRole: current.platformRole,
+          action: "platform_client.updated",
+          targetType: "platform_client",
+          targetId: id,
+          tenantId: client.tenantId,
+        },
+      });
+      return client;
     });
-    await this.audit.record({
-      actor: current,
-      action: "platform_client.updated",
-      targetType: "platform_client",
-      targetId: id,
-      tenantId: client.tenantId ?? undefined,
-    });
-    return client;
   }
 
   private locationService() {
@@ -950,9 +1018,9 @@ export class PlatformService {
 
   async cancelClient(id: string, current: AuthenticatedUser) {
     return this.prisma.$transaction(async (tx) => {
-      const existing = await tx.platformClient.findUnique({ where: { id } });
+      const existing = await tx.customerCommercialProfile.findUnique({ where: { id } });
       if (!existing) throw new NotFoundException("Cliente não encontrado.");
-      const client = await tx.platformClient.update({
+      const client = await tx.customerCommercialProfile.update({
         where: { id },
         data: { status: "CANCELLED" },
       });
@@ -974,10 +1042,14 @@ export class PlatformService {
   async deleteClient(id: string, current: AuthenticatedUser) {
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ROOT_TENANT_REGISTRY_KEY}))`;
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
-        const existing = await tx.platformClient.findUnique({
+        const existing = await tx.customerCommercialProfile.findUnique({
           where: { id },
-          include: { _count: { select: { subscriptions: true } } },
+          include: {
+            _count: { select: { subscriptions: true } },
+            customer: { select: commercialCustomerSelection },
+          },
         });
         if (!existing) throw new NotFoundException("Cliente não encontrado.");
         if (existing._count.subscriptions > 0) {
@@ -986,7 +1058,11 @@ export class PlatformService {
           );
         }
 
-        await tx.platformClient.delete({ where: { id } });
+        if (existing.tenantId)
+          throw new ConflictException(
+            "O cliente possui uma tenant vinculada. Cancele a relação para preservar o histórico.",
+          );
+        await tx.customerCommercialProfile.delete({ where: { id } });
         await tx.platformAuditLog.create({
           data: {
             actorUserId: current.userId,
@@ -996,8 +1072,8 @@ export class PlatformService {
             targetId: id,
             tenantId: existing.tenantId,
             metadataJson: {
-              name: existing.name,
-              document: existing.document,
+              name: existing.customer.name,
+              document: existing.customer.document,
               previousStatus: existing.status,
             },
           },
@@ -1007,7 +1083,7 @@ export class PlatformService {
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
         throw new ConflictException(
-          "O cliente passou a possuir uma assinatura e não pode mais ser excluído.",
+          "O cliente possui vínculos comerciais ou operacionais e não pode mais ser excluído.",
         );
       }
       throw error;
@@ -1046,7 +1122,7 @@ export class PlatformService {
               { responsibleEmail: { contains: q, mode: "insensitive" } },
               {
                 subscriptions: {
-                  some: { client: { name: { contains: q, mode: "insensitive" } } },
+                  some: { client: { customer: { name: { contains: q, mode: "insensitive" } } } },
                 },
               },
               {
@@ -1056,8 +1132,16 @@ export class PlatformService {
                   },
                 },
               },
-              { platformClient: { name: { contains: q, mode: "insensitive" } } },
-              { platformClient: { responsibleName: { contains: q, mode: "insensitive" } } },
+              {
+                customerCommercialProfile: {
+                  customer: { name: { contains: q, mode: "insensitive" } },
+                },
+              },
+              {
+                customerCommercialProfile: {
+                  responsibleName: { contains: q, mode: "insensitive" },
+                },
+              },
             ],
           }
         : {}),
@@ -1074,13 +1158,11 @@ export class PlatformService {
             take: 1,
             include: {
               plan: true,
-              client: {
-                select: { id: true, name: true, responsibleName: true, responsibleEmail: true },
-              },
+              client: { include: { customer: { select: commercialCustomerSelection } } },
             },
           },
-          platformClient: {
-            select: { id: true, name: true, responsibleName: true, responsibleEmail: true },
+          customerCommercialProfile: {
+            include: { customer: { select: commercialCustomerSelection } },
           },
           _count: { select: { users: true, messagingConnections: true } },
         },
@@ -1104,9 +1186,7 @@ export class PlatformService {
           take: 3,
           include: {
             plan: true,
-            client: {
-              select: { id: true, name: true, responsibleName: true, responsibleEmail: true },
-            },
+            client: { include: { customer: { select: commercialCustomerSelection } } },
           },
         },
         users: {
@@ -1120,7 +1200,6 @@ export class PlatformService {
               select: {
                 id: true,
                 email: true,
-                name: true,
                 avatarUrl: true,
                 keepSidebarCollapsed: true,
                 status: true,
@@ -1162,11 +1241,12 @@ export class PlatformService {
       return await this.prisma.$transaction(
         async (tx) => {
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
+          await tx.$queryRaw(Prisma.sql`SELECT id FROM public.tenants WHERE id=${id} FOR UPDATE`);
           const tenant = await tx.tenant.findUnique({
             where: { id },
             include: {
               users: {
-                where: { status: "ACTIVE", role: { key: "tenant_admin" } },
+                where: { role: { key: "tenant_admin" } },
                 include: {
                   user: {
                     include: {
@@ -1183,13 +1263,15 @@ export class PlatformService {
               "As credenciais do administrador só podem ser gerenciadas em uma Tenant ativa.",
             );
           }
-          if (tenant.users.length > 1) {
+          const originalAdministratorId = await readOriginalAdministratorMembershipId(tx, id);
+          const originalAdministrator = tenant.users.find(member => member.id === originalAdministratorId);
+          if (tenant.users.length > 0 && !originalAdministrator) {
             throw new ConflictException(
-              "A Tenant possui mais de um administrador ativo. Revise os vínculos antes de alterar as credenciais.",
+              "O administrador original não pôde ser validado. Revise o vínculo antes de alterar as credenciais.",
             );
           }
 
-          if (tenant.users.length === 0) {
+          if (!originalAdministrator) {
             if (!passwordHash && this.tenantAdministratorInvitationEmailEnabled()) {
               throw new BadRequestException(
                 "Informe uma senha inicial ou utilize o fluxo de convite do administrador.",
@@ -1215,36 +1297,16 @@ export class PlatformService {
             }
             const initialPasswordHash =
               passwordHash ?? (await hash(DEFAULT_TENANT_ADMIN_PASSWORD, 12));
-            const administratorUser = await tx.user.create({
-              data: {
-                name: responsibleName,
-                email: responsibleEmail,
-                passwordHash: initialPasswordHash,
-                status: "ACTIVE",
-              },
-            });
-            const membership = await tx.tenantMembership.create({
-              data: {
-                tenantId: id,
-                userId: administratorUser.id,
-                roleId: administratorRole.id,
-                presentationName: responsibleName,
-                status: "ACTIVE",
-              },
-            });
-            const revokedInvitations = await tx.userInvitation.updateMany({
-              where: { tenantId: id, status: "PENDING" },
-              data: { status: "REVOKED", revokedAt: credentialsUpdatedAt },
-            });
-            await tx.userInvitation.create({
-              data: {
-                tenantId: id,
-                email: responsibleEmail,
-                roleId: administratorRole.id,
-                tokenHash: hashPlatformToken(randomBytes(32).toString("base64url")),
-                expiresAt: new Date("9999-12-31T23:59:59.999Z"),
-              },
-            });
+            const { administratorUser, membership, revokedInvitations } =
+              await provisionMissingAdministrator(
+                tx,
+                id,
+                administratorRole.id,
+                responsibleName,
+                responsibleEmail,
+                initialPasswordHash,
+                credentialsUpdatedAt,
+              );
             const updatedTenant = await tx.tenant.update({
               where: { id },
               data: {
@@ -1279,7 +1341,7 @@ export class PlatformService {
             };
           }
 
-          const administrator = tenant.users[0];
+          const administrator = originalAdministrator;
           const hasAnotherTenant = administrator.user.memberships.some(
             (membership) => membership.tenantId !== id && membership.status === "ACTIVE",
           );
@@ -1297,18 +1359,14 @@ export class PlatformService {
             throw new ConflictException("O e-mail informado já pertence a outro usuário.");
           }
 
-          await tx.user.update({
-            where: { id: administrator.userId },
-            data: {
-              name: responsibleName,
-              email: responsibleEmail,
-              ...(passwordHash ? { passwordHash } : {}),
-            },
-          });
-          await tx.tenantMembership.update({
-            where: { id: administrator.id },
-            data: { presentationName: responsibleName },
-          });
+          await updateAdministratorIdentity(
+            tx,
+            administrator.userId,
+            administrator.id,
+            responsibleName,
+            responsibleEmail,
+            passwordHash,
+          );
           const updatedTenant = await tx.tenant.update({
             where: { id },
             data: {
@@ -1319,14 +1377,7 @@ export class PlatformService {
             },
           });
           if (passwordHash) {
-            await tx.passwordResetToken.updateMany({
-              where: { userId: administrator.userId, usedAt: null },
-              data: { usedAt: credentialsUpdatedAt },
-            });
-            await tx.authSession.updateMany({
-              where: { userId: administrator.userId, revokedAt: null },
-              data: { revokedAt: credentialsUpdatedAt },
-            });
+            await revokeAdministratorCredentials(tx, administrator.userId, credentialsUpdatedAt);
           }
           await tx.platformAuditLog.create({
             data: {
@@ -1377,6 +1428,11 @@ export class PlatformService {
           where: { email: administratorEmail },
           include: { memberships: { select: { id: true } } },
         });
+        if (existingAdministrator && existingAdministrator.platformRole !== "USER") {
+          throw new ConflictException(
+            "O e-mail do administrador pertence a um acesso da plataforma e não pode ser reutilizado.",
+          );
+        }
         if (existingAdministrator?.memberships.length) {
           throw new ConflictException(
             "O e-mail do administrador já está vinculado a outra empresa.",
@@ -1407,19 +1463,14 @@ export class PlatformService {
       await initializeTenantOnboarding(tx, tenant.id);
       let membership: { id: string } | null = null;
       if (dto.admin && administratorEmail && passwordHash) {
-        const user = await tx.user.upsert({
-          where: { email: administratorEmail },
-          update: { name: dto.admin.name.trim(), passwordHash, status: "ACTIVE" },
-          create: {
-            email: administratorEmail,
-            name: dto.admin.name.trim(),
-            passwordHash,
-            status: "ACTIVE",
-          },
-        });
-        membership = await tx.tenantMembership.create({
-          data: { tenantId: tenant.id, userId: user.id, roleId: roles.tenant_admin.id },
-        });
+        membership = await provisionLegacyAdministrator(
+          tx,
+          tenant.id,
+          roles.tenant_admin.id,
+          administratorEmail,
+          dto.admin.name.trim(),
+          passwordHash,
+        );
       }
       const subscription = await tx.tenantSubscription.create({
         data: {
@@ -1433,9 +1484,12 @@ export class PlatformService {
           currentPeriodEnd: addDays(new Date(), settings.defaultSubscriptionPeriodDays),
           limitsSnapshot: coerceLimits(plan.limits),
           featuresSnapshot: coerceFeatures(plan.features),
+          ...(await this.contractFields(tx, plan)),
+          revision: 1,
           createdByUserId: current.userId,
         },
       });
+      await recordContractRevision(tx, subscription, current.userId, "subscription.created");
       await tx.subscriptionHistory.create({
         data: {
           subscriptionId: subscription.id,
@@ -1460,74 +1514,11 @@ export class PlatformService {
   }
 
   async updateTenant(id: string, dto: UpdateTenantDto, current: AuthenticatedUser) {
-    await this.requireTenant(id);
-    const tenant = await this.prisma.tenant.update({
-      where: { id },
-      data: {
-        name: dto.name?.trim(),
-        legalName: nullable(dto.legalName),
-        displayName: nullable(dto.displayName),
-        billingEmail: normalizeNullableEmail(dto.billingEmail),
-        technicalEmail: normalizeNullableEmail(dto.technicalEmail),
-        responsibleName: nullable(dto.responsibleName),
-        responsibleEmail: normalizeNullableEmail(dto.responsibleEmail),
-        responsiblePhone: nullable(dto.responsiblePhone),
-        responsibleTitle: nullable(dto.responsibleTitle),
-        notes: nullable(dto.notes),
-        maxUsers: dto.maxUsers,
-        maxConnections: dto.maxConnections,
-      },
-    });
-    await this.audit.record({
-      actor: current,
-      action: "tenant.updated",
-      targetType: "tenant",
-      targetId: id,
-      tenantId: id,
-    });
-    return tenant;
+    return this.tenantControlConfiguration.updateTenant(id, dto, current);
   }
 
   async tenantConfiguration(id: string) {
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        maxUsers: true,
-        maxConnections: true,
-        featureOverrides: true,
-        limitOverrides: true,
-      },
-    });
-    if (!tenant) throw new NotFoundException("Tenant não encontrado.");
-    const effective = await this.entitlements.getEntitlements(id);
-    const featureOverrides = jsonRecord(tenant.featureOverrides);
-    return {
-      tenantId: id,
-      modules: {
-        chat: effective.features.chat,
-        campaigns: effective.features.campaigns,
-        tickets: effective.features.tickets,
-      },
-      lockedModules: [],
-      limits: effective.limits,
-      overrides: {
-        modules: {
-          ...(typeof featureOverrides.chat === "boolean" ? { chat: featureOverrides.chat } : {}),
-          ...(typeof featureOverrides.campaigns === "boolean"
-            ? { campaigns: featureOverrides.campaigns }
-            : {}),
-          ...(typeof featureOverrides.tickets === "boolean"
-            ? { tickets: featureOverrides.tickets }
-            : {}),
-        },
-        limits: {
-          ...coerceLimitOverrides(tenant.limitOverrides),
-          ...(tenant.maxUsers == null ? {} : { maxUsers: tenant.maxUsers }),
-          ...(tenant.maxConnections == null ? {} : { maxConnections: tenant.maxConnections }),
-        },
-      },
-    };
+    return this.tenantControlConfiguration.tenantConfiguration(id);
   }
 
   async updateTenantConfiguration(
@@ -1535,76 +1526,7 @@ export class PlatformService {
     dto: UpdateTenantConfigurationDto,
     current: AuthenticatedUser,
   ) {
-    const disabledPermissionIds = [
-      ...(dto.modules?.campaigns === false ? CAMPAIGN_MODULE_PERMISSION_IDS : []),
-      ...(dto.modules?.tickets === false ? TICKET_MODULE_PERMISSION_IDS : []),
-    ];
-    await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(Prisma.sql`SELECT id FROM "tenants" WHERE id = ${id} FOR UPDATE`);
-      const existing = await tx.tenant.findUnique({
-        where: { id },
-        select: {
-          id: true,
-          featureOverrides: true,
-          limitOverrides: true,
-          maxUsers: true,
-          maxConnections: true,
-        },
-      });
-      if (!existing) throw new NotFoundException("Tenant não encontrado.");
-
-      const featureOverrides = jsonRecord(existing.featureOverrides);
-      if (dto.modules?.chat !== undefined) featureOverrides.chat = dto.modules.chat;
-      if (dto.modules?.campaigns !== undefined) {
-        featureOverrides.campaigns = dto.modules.campaigns;
-      }
-      if (dto.modules?.tickets !== undefined) featureOverrides.tickets = dto.modules.tickets;
-
-      const limitOverrides = jsonRecord(existing.limitOverrides);
-      let maxUsers = existing.maxUsers;
-      let maxConnections = existing.maxConnections;
-      for (const [key, value] of Object.entries(dto.limits ?? {})) {
-        if (key === "maxUsers") {
-          maxUsers = value == null ? null : Number(value);
-        } else if (key === "maxConnections") {
-          maxConnections = value == null ? null : Number(value);
-        } else if (value == null) {
-          delete limitOverrides[key];
-        } else {
-          limitOverrides[key] = Number(value);
-        }
-      }
-
-      await tx.tenant.update({
-        where: { id },
-        data: {
-          featureOverrides: featureOverrides as Prisma.InputJsonObject,
-          limitOverrides: limitOverrides as Prisma.InputJsonObject,
-          maxUsers,
-          maxConnections,
-        },
-      });
-      if (disabledPermissionIds.length > 0) {
-        await tx.rolePermission.deleteMany({
-          where: {
-            role: { tenantId: id },
-            permissionId: { in: disabledPermissionIds },
-          },
-        });
-      }
-    });
-    await this.audit.record({
-      actor: current,
-      action: "tenant.configuration.updated",
-      targetType: "tenant",
-      targetId: id,
-      tenantId: id,
-      metadata: {
-        modules: dto.modules ?? {},
-        limits: dto.limits ?? {},
-      },
-    });
-    return this.tenantConfiguration(id);
+    return this.tenantControlConfiguration.updateTenantConfiguration(id, dto, current);
   }
 
   async settings() {
@@ -1711,51 +1633,91 @@ export class PlatformService {
     for (let suffix = 2; await this.prisma.plan.findUnique({ where: { code } }); suffix += 1) {
       code = `${baseCode.slice(0, 58)}_${suffix}`;
     }
-    const plan = await this.prisma.plan.create({
-      data: {
-        code,
-        name: dto.name.trim(),
-        description: nullable(dto.description),
-        status: dto.status ?? "ACTIVE",
-        billingPeriod: dto.billingPeriod ?? "MANUAL",
-        priceCents: dto.priceCents,
-        trialDays: dto.trialDays ?? 0,
-        features: data.features,
-        limits: data.limits,
-      },
-    });
-    await this.audit.record({
-      actor: current,
-      action: "plan.created",
-      targetType: "plan",
-      targetId: plan.id,
-      metadata: { code: plan.code },
+    const plan = await this.prisma.$transaction(async (tx) => {
+      const composition =
+        dto.composition === undefined ? undefined : await prepareComposition(tx, dto.composition);
+      const created = await tx.plan.create({
+        data: {
+          code,
+          name: dto.name.trim(),
+          description: nullable(dto.description),
+          status: dto.status ?? "ACTIVE",
+          billingPeriod: dto.billingPeriod ?? "MANUAL",
+          priceCents: dto.priceCents,
+          trialDays: dto.trialDays ?? 0,
+          effectiveAt: dto.effectiveAt ? new Date(dto.effectiveAt) : undefined,
+          composition,
+          version: 1,
+          features: data.features,
+          limits: data.limits,
+        },
+      });
+      await tx.planVersion.create({
+        data: {
+          planId: created.id,
+          number: 1,
+          snapshot: planSnapshot(created),
+          actorUserId: current.userId,
+        },
+      });
+      await tx.platformAuditLog.create({
+        data: {
+          actorUserId: current.userId,
+          actorPlatformRole: current.platformRole,
+          action: "plan.created",
+          targetType: "plan",
+          targetId: created.id,
+          metadataJson: { code: created.code },
+        },
+      });
+      return created;
     });
     return plan;
   }
 
   async updatePlan(id: string, dto: UpdatePlanDto, current: AuthenticatedUser) {
-    const existing = await this.prisma.plan.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundException("Plano não encontrado.");
-    const plan = await this.prisma.plan.update({
-      where: { id },
-      data: {
-        name: dto.name?.trim(),
-        description: nullable(dto.description),
-        status: dto.status,
-        trialDays: dto.trialDays,
-        ...(dto.features || dto.limits
-          ? validatePlanConfig(dto.features ?? existing.features, dto.limits ?? existing.limits)
-          : {}),
-      },
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM "plans" WHERE id = ${id} FOR UPDATE`);
+      const existing = await tx.plan.findUnique({ where: { id } });
+      if (!existing) throw new NotFoundException("Plano não encontrado.");
+      const composition =
+        dto.composition === undefined ? undefined : await prepareComposition(tx, dto.composition);
+      const plan = await tx.plan.update({
+        where: { id },
+        data: {
+          name: dto.name?.trim(),
+          description: nullable(dto.description),
+          status: dto.status,
+          trialDays: dto.trialDays,
+          priceCents: dto.priceCents,
+          billingPeriod: dto.billingPeriod,
+          effectiveAt: dto.effectiveAt ? new Date(dto.effectiveAt) : undefined,
+          composition,
+          version: { increment: 1 },
+          ...(dto.features || dto.limits
+            ? validatePlanConfig(dto.features ?? existing.features, dto.limits ?? existing.limits)
+            : {}),
+        },
+      });
+      await tx.planVersion.create({
+        data: {
+          planId: id,
+          number: plan.version,
+          snapshot: planSnapshot(plan),
+          actorUserId: current.userId,
+        },
+      });
+      await tx.platformAuditLog.create({
+        data: {
+          actorUserId: current.userId,
+          actorPlatformRole: current.platformRole,
+          action: "plan.updated",
+          targetType: "plan",
+          targetId: id,
+        },
+      });
+      return plan;
     });
-    await this.audit.record({
-      actor: current,
-      action: "plan.updated",
-      targetType: "plan",
-      targetId: id,
-    });
-    return plan;
   }
 
   async archivePlan(id: string, current: AuthenticatedUser) {
@@ -1835,7 +1797,7 @@ export class PlatformService {
   async deletePlan(id: string, current: AuthenticatedUser) {
     const existing = await this.prisma.plan.findUnique({
       where: { id },
-      include: { _count: { select: { subscriptions: true } } },
+      include: { _count: { select: { subscriptions: true, versions: true } } },
     });
     if (!existing) throw new NotFoundException("Plano não encontrado.");
     if (existing._count.subscriptions > 0) {
@@ -1843,7 +1805,19 @@ export class PlatformService {
         "O plano possui assinaturas vinculadas e não pode ser excluído. Desative-o para impedir novas utilizações.",
       );
     }
-    await this.prisma.plan.delete({ where: { id } });
+    if (existing._count.versions > 0)
+      throw new ConflictException(
+        "O plano possui versões comerciais preservadas. Desative-o ou arquive-o para impedir novas utilizações.",
+      );
+    try {
+      await this.prisma.plan.delete({ where: { id } });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003")
+        throw new ConflictException(
+          "O plano possui histórico comercial e não pode ser excluído. Desative-o ou arquive-o.",
+        );
+      throw error;
+    }
     await this.audit.record({
       actor: current,
       action: "plan.deleted",
@@ -1862,8 +1836,9 @@ export class PlatformService {
     await this.requireTenant(tenantId);
     const plan = await this.activePlanOrThrow(dto.planId);
     const settings = await this.settings();
-    const client = await this.prisma.platformClient.findUnique({ where: { tenantId } });
+    const client = await this.prisma.customerCommercialProfile.findUnique({ where: { tenantId } });
     const subscription = await this.prisma.$transaction(async (tx) => {
+      await assertLegacyControlAuthority(tx, tenantId);
       await tx.tenantSubscription.updateMany({
         where: { tenantId, status: { in: activeSubscriptionStatuses } },
         data: { status: "CANCELLED", cancelledAt: new Date() },
@@ -1873,6 +1848,8 @@ export class PlatformService {
           tenantId,
           planId: plan.id,
           clientId: client?.id,
+          customerTenantId: client?.customerTenantId,
+          customerId: client?.customerId,
           status: "ACTIVE",
           startsAt: dto.startsAt ? new Date(dto.startsAt) : new Date(),
           currentPeriodStart: dto.startsAt ? new Date(dto.startsAt) : new Date(),
@@ -1888,9 +1865,12 @@ export class PlatformService {
           notes: nullable(dto.notes),
           limitsSnapshot: coerceLimits(plan.limits),
           featuresSnapshot: coerceFeatures(plan.features),
+          ...(await this.contractFields(tx, plan)),
+          revision: 1,
           createdByUserId: current.userId,
         },
       });
+      await recordContractRevision(tx, created, current.userId, "subscription.created");
       await tx.subscriptionHistory.create({
         data: {
           subscriptionId: created.id,
@@ -1913,25 +1893,103 @@ export class PlatformService {
     return subscription;
   }
 
-  async createClientSubscription(
-    clientId: string,
-    dto: CreateSubscriptionDto,
+  async createCustomerSubscription(
+    customerId: string,
+    dto: CreateCustomerSubscriptionDto,
     current: AuthenticatedUser,
   ) {
+    const createOptions = subscriptionCreateOptions(dto);
     const plan = await this.activePlanOrThrow(dto.planId);
     const settings = await this.settings();
-    const result = await this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${clientId}))`;
-      const client = await tx.platformClient.findUnique({ where: { id: clientId } });
-      if (!client) throw new NotFoundException("Cliente não encontrado.");
-      if (client.status === "CANCELLED") {
-        throw new BadRequestException("Não é possível assinar um cliente cancelado.");
+    const fingerprint = createHash("sha256")
+      .update(
+        JSON.stringify({
+          customerId,
+          responsibleName: dto.responsibleName?.trim() ?? null,
+          responsibleEmail: dto.responsibleEmail?.trim().toLowerCase() ?? null,
+          ...createOptions,
+          planId: dto.planId,
+          startsAt: dto.startsAt ?? null,
+          currentPeriodEnd: dto.currentPeriodEnd ?? null,
+          indefinite: dto.indefinite ?? false,
+          monthlyValueCents: dto.monthlyValueCents ?? plan.priceCents,
+          discountCents: dto.discountCents ?? 0,
+          couponCode: dto.couponCode ?? null,
+          notes: dto.notes ?? null,
+        }),
+      )
+      .digest("hex");
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ROOT_TENANT_REGISTRY_KEY}))`;
+      const owner = await this.unifiedClients.root(tx, current);
+      const previous = await tx.tenantSubscription.findUnique({
+        where: { creationRequestId: dto.requestId },
+        include: { client: { include: { customer: { select: commercialCustomerSelection } } } },
+      });
+      if (previous) {
+        if (
+          previous.createdByUserId !== current.userId ||
+          previous.customerTenantId !== owner ||
+          previous.customerId !== customerId ||
+          previous.creationRequestHash !== fingerprint
+        )
+          throw new ConflictException(
+            "Esta solicitação já foi utilizada com outros dados. Atualize antes de continuar.",
+          );
+        return { ...previous, client: nullableCommercialCustomerView(previous.client) };
       }
+      await tx.$queryRaw(
+        Prisma.sql`SELECT id FROM customers WHERE id=${customerId} AND "tenantId"=${owner} FOR UPDATE`,
+      );
+      const customer = await tx.customer.findFirst({
+        where: { id: customerId, tenantId: owner, archivedAt: null, status: { not: "CANCELLED" } },
+        select: rootClientSelection,
+      });
+      if (!customer)
+        throw new NotFoundException("Cliente não disponível no cadastro Geral da raiz.");
+      let profile = await tx.customerCommercialProfile.findUnique({
+        where: { customerTenantId_customerId: { customerTenantId: owner, customerId } },
+      });
+      if (profile?.status === "CANCELLED")
+        throw new BadRequestException("A relação comercial deste cliente está cancelada.");
+      if (!profile) {
+        const created = await this.unifiedClients.registerInTransaction(
+          tx,
+          {
+            customerId,
+            responsibleName: dto.responsibleName?.trim() ?? customer.responsibleContactName ?? "",
+            responsibleEmail: dto.responsibleEmail?.trim().toLowerCase() ?? customer.email ?? "",
+            status: "ACTIVE",
+          },
+          current,
+        );
+        profile = await tx.customerCommercialProfile.findUniqueOrThrow({
+          where: { id: created.id },
+        });
+      }
+      const responsibleName = dto.responsibleName?.trim() ?? profile.responsibleName;
+      const responsibleEmail = dto.responsibleEmail?.trim().toLowerCase() ?? profile.responsibleEmail;
+      if (!responsibleName || !isValidRequiredEmail(responsibleEmail)) throw new BadRequestException("Informe o contato responsável e um e-mail válido.");
+      if (responsibleName !== profile.responsibleName || responsibleEmail !== profile.responsibleEmail) {
+        if (!(current.platformPermissions ?? []).includes("platform.tenants.update")) throw new ForbiddenException("Você não possui acesso para alterar os dados do responsável deste cliente.");
+        profile = await tx.customerCommercialProfile.update({where:{id:profile.id}, data:{responsibleName,responsibleEmail}});
+        await tx.platformAuditLog.create({data:{actorUserId:current.userId,actorPlatformRole:current.platformRole,action:"customer.commercial.responsible.updated",targetType:"client",targetId:profile.id,tenantId:owner,metadataJson:{customerId,source:"subscription.create"}}});
+      }
+      if (!profile.responsibleName.trim() || !isValidRequiredEmail(profile.responsibleEmail))
+        throw new BadRequestException(
+          "Revise o responsável administrativo e o e-mail para acesso.",
+        );
       const startsAt = dto.startsAt ? new Date(dto.startsAt) : new Date();
+      if (dto.currentPeriodEnd && new Date(dto.currentPeriodEnd) < startsAt)
+        throw new BadRequestException("O fim do período não pode ser anterior ao início.");
+      await assertSubscriptionTenantSlugAvailable(tx, createOptions.tenantSlug);
+      const contract = await this.contractFields(tx, plan);
       const subscription = await tx.tenantSubscription.create({
         data: {
           tenantId: null,
-          clientId: client.id,
+          clientId: profile.id,
+          customerTenantId: owner,
+          customerId,
           planId: plan.id,
           status: "REGISTERING",
           startsAt,
@@ -1948,9 +2006,86 @@ export class PlatformService {
           notes: nullable(dto.notes),
           limitsSnapshot: coerceLimits(plan.limits),
           featuresSnapshot: coerceFeatures(plan.features),
+          ...contract,
+          commercialSnapshot: subscriptionCommercialSnapshot(contract.commercialSnapshot, createOptions),
+          revision: 1,
+          createdByUserId: current.userId,
+          creationRequestId: dto.requestId,
+          creationRequestHash: fingerprint,
+        },
+        include: { client: { include: { customer: { select: commercialCustomerSelection } } } },
+      });
+      await recordContractRevision(tx, subscription, current.userId, "subscription.created");
+      await tx.subscriptionHistory.create({
+        data: {
+          subscriptionId: subscription.id,
+          tenantId: null,
+          nextPlanId: plan.id,
+          nextStatus: subscription.status,
+          reason: dto.reason ?? "customer.subscription.created",
+          actorUserId: current.userId,
+        },
+      });
+      await tx.platformAuditLog.create({
+        data: {
+          actorUserId: current.userId,
+          actorPlatformRole: current.platformRole,
+          action: "customer.subscription.created",
+          targetType: "subscription",
+          targetId: subscription.id,
+          tenantId: owner,
+          metadataJson: { customerId, commercialProfileId: profile.id },
+        },
+      });
+      return { ...subscription, client: nullableCommercialCustomerView(subscription.client) };
+    });
+  }
+
+  async createClientSubscription(
+    clientId: string,
+    dto: CreateSubscriptionDto,
+    current: AuthenticatedUser,
+  ) {
+    const plan = await this.activePlanOrThrow(dto.planId);
+    const settings = await this.settings();
+    const result = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ROOT_TENANT_REGISTRY_KEY}))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${clientId}))`;
+      await this.unifiedClients.assertLinked(tx, clientId);
+      const client = await tx.customerCommercialProfile.findUnique({ where: { id: clientId } });
+      if (!client) throw new NotFoundException("Cliente não encontrado.");
+      if (client.status === "CANCELLED") {
+        throw new BadRequestException("Não é possível assinar um cliente cancelado.");
+      }
+      const startsAt = dto.startsAt ? new Date(dto.startsAt) : new Date();
+      const subscription = await tx.tenantSubscription.create({
+        data: {
+          tenantId: null,
+          clientId: client.id,
+          customerTenantId: client.customerTenantId,
+          customerId: client.customerId,
+          planId: plan.id,
+          status: "REGISTERING",
+          startsAt,
+          currentPeriodStart: startsAt,
+          currentPeriodEnd: dto.currentPeriodEnd
+            ? new Date(dto.currentPeriodEnd)
+            : dto.indefinite
+              ? new Date("9999-12-31T23:59:59.999Z")
+              : addDays(startsAt, settings.defaultSubscriptionPeriodDays),
+          indefinite: dto.indefinite ?? false,
+          monthlyValueCents: dto.monthlyValueCents ?? plan.priceCents,
+          discountCents: dto.discountCents ?? 0,
+          couponCode: nullable(dto.couponCode),
+          notes: nullable(dto.notes),
+          limitsSnapshot: coerceLimits(plan.limits),
+          featuresSnapshot: coerceFeatures(plan.features),
+          ...(await this.contractFields(tx, plan)),
+          revision: 1,
           createdByUserId: current.userId,
         },
       });
+      await recordContractRevision(tx, subscription, current.userId, "subscription.created");
       await tx.subscriptionHistory.create({
         data: {
           subscriptionId: subscription.id,
@@ -1990,15 +2125,17 @@ export class PlatformService {
       ...(city || state
         ? {
             client: {
-              ...(city ? { city: { equals: city, mode: "insensitive" as const } } : {}),
-              ...(state ? { state } : {}),
+              customer: {
+                ...(city ? { city: { equals: city, mode: "insensitive" as const } } : {}),
+                ...(state ? { state } : {}),
+              },
             },
           }
         : {}),
       ...(q
         ? {
             OR: [
-              { client: { name: { contains: q, mode: "insensitive" } } },
+              { client: { customer: { name: { contains: q, mode: "insensitive" } } } },
               { client: { responsibleName: { contains: q, mode: "insensitive" } } },
               { plan: { name: { contains: q, mode: "insensitive" } } },
             ],
@@ -2023,17 +2160,9 @@ export class PlatformService {
               billingPeriod: true,
             },
           },
-          client: {
-            select: {
-              id: true,
-              name: true,
-              responsibleName: true,
-              responsibleEmail: true,
-              city: true,
-              state: true,
-            },
-          },
+          client: { include: { customer: { select: commercialCustomerSelection } } },
           invoices: { orderBy: { createdAt: "desc" }, take: 1 },
+          _count: { select: { invoices: { where: { status: { in: ["PAID", "RELEASED"] } } } } },
         },
       })
       .then(async (items) => {
@@ -2049,7 +2178,7 @@ export class PlatformService {
         const summaryRows = grouped as unknown as Array<{ status: string; _count: { id: number } }>;
         return {
           ...paginated(
-            items.map((subscription) => serializeSubscription(subscription)),
+            items.map((subscription) => ({ ...serializeSubscription(subscription), financialActivationAllowed: subscription._count.invoices > 0 })),
             total,
             page,
             pageSize,
@@ -2065,13 +2194,14 @@ export class PlatformService {
       include: {
         tenant: true,
         plan: true,
-        client: true,
+        client: { include: { customer: { select: commercialCustomerSelection } } },
         history: { orderBy: { createdAt: "desc" }, take: 50 },
+        revisions: { orderBy: { number: "desc" }, take: 50 },
         invoices: { orderBy: { createdAt: "desc" }, take: 20 },
       },
     });
     if (!subscription) throw new NotFoundException("Assinatura não encontrada.");
-    return subscription;
+    return { ...subscription, client: nullableCommercialCustomerView(subscription.client) };
   }
 
   async updateSubscription(id: string, dto: UpdateSubscriptionDto, current: AuthenticatedUser) {
@@ -2080,26 +2210,51 @@ export class PlatformService {
       include: { plan: true },
     });
     if (!existing) throw new NotFoundException("Assinatura não encontrada.");
+    const changingPlan = Boolean(dto.planId && dto.planId !== existing.planId);
     let nextPlan = existing.plan;
-    if (dto.planId && dto.planId !== existing.planId) {
-      nextPlan = await this.activePlanOrThrow(dto.planId);
-      await this.assertDowngradeAllowed(existing.tenantId, nextPlan.limits);
+    if (changingPlan) {
+      if (dto.confirmContractChange !== true || !dto.reason?.trim())
+        throw new BadRequestException("Confirme a alteração contratual e informe o motivo.");
+      nextPlan = await this.activePlanOrThrow(dto.planId!);
     }
-    const limits = coerceLimits(nextPlan.limits);
+    const limits = coerceLimits(changingPlan ? nextPlan.limits : existing.limitsSnapshot);
     const updated = await this.prisma.$transaction(async (tx) => {
+      await assertLegacyControlAuthority(tx, existing.tenantId);
+      await tx.$queryRaw(
+        Prisma.sql`SELECT id FROM "tenant_subscriptions" WHERE id = ${id} FOR UPDATE`,
+      );
+      const locked = await tx.tenantSubscription.findUnique({ where: { id } });
+      if (!locked || locked.updatedAt.getTime() !== existing.updatedAt.getTime())
+        throw new ConflictException("A assinatura foi alterada. Atualize a tela.");
+      if (changingPlan)
+        await this.assertDowngradeAllowed(
+          existing.tenantId,
+          nextPlan.limits,
+          nextPlan.composition,
+          tx,
+        );
       const subscription = await tx.tenantSubscription.update({
         where: { id },
         data: {
           planId: nextPlan.id,
+          revision: { increment: 1 },
+          ...(changingPlan ? await this.contractFields(tx, nextPlan) : {}),
           status: dto.status,
-          limitsSnapshot: limits,
-          featuresSnapshot: coerceFeatures(nextPlan.features),
+          ...(changingPlan
+            ? { limitsSnapshot: limits, featuresSnapshot: coerceFeatures(nextPlan.features) }
+            : {}),
           monthlyValueCents: dto.monthlyValueCents,
           discountCents: dto.discountCents,
           couponCode: nullable(dto.couponCode),
           notes: nullable(dto.notes),
         },
       });
+      await recordContractRevision(
+        tx,
+        subscription,
+        current.userId,
+        dto.reason?.trim() || "subscription.changed",
+      );
       if (existing.tenantId) {
         await tx.tenant.update({
           where: { id: existing.tenantId },
@@ -2134,6 +2289,19 @@ export class PlatformService {
     return updated;
   }
 
+  async deleteSubscription(id: string, current: AuthenticatedUser) {
+    return this.prisma.$transaction(async tx => {
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM tenant_subscriptions WHERE id=${id} FOR UPDATE`);
+      const subscription = await tx.tenantSubscription.findUnique({where:{id}, include:{history:true,revisions:true,_count:{select:{invoices:true,financialEntries:true}}}});
+      if (!subscription) throw new NotFoundException("Assinatura não encontrada.");
+      if (subscription.tenantId || subscription._count.invoices || subscription._count.financialEntries) throw new ConflictException("Não é possível excluir a assinatura enquanto houver tenant ou financeiro vinculado.");
+      await tx.platformAuditLog.create({data:{actorUserId:current.userId,actorPlatformRole:current.platformRole,action:"subscription.deleted",targetType:"subscription",targetId:id,metadataJson:JSON.parse(JSON.stringify(subscription))}});
+      await tx.subscriptionRevision.deleteMany({where:{subscriptionId:id}});
+      await tx.tenantSubscription.delete({where:{id}});
+      return {id,deleted:true};
+    });
+  }
+
   async cancelSubscription(id: string, dto: CancelSubscriptionDto, current: AuthenticatedUser) {
     const existing = await this.prisma.tenantSubscription.findUnique({
       where: { id },
@@ -2156,6 +2324,7 @@ export class PlatformService {
       throw new ConflictException("A assinatura não pode ser cancelada no estado atual.");
     }
     const updated = await this.prisma.$transaction(async (tx) => {
+      await assertLegacyControlAuthority(tx, existing.tenantId);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
       const lockedSubscription = await tx.tenantSubscription.findUnique({ where: { id } });
       if (!lockedSubscription) throw new NotFoundException("Assinatura não encontrada.");
@@ -2230,7 +2399,10 @@ export class PlatformService {
   async generateSubscriptionFinance(id: string, current: AuthenticatedUser) {
     const existing = await this.prisma.tenantSubscription.findUnique({
       where: { id },
-      include: { invoices: true, client: true },
+      include: {
+        invoices: true,
+        client: { include: { customer: { select: commercialCustomerSelection } } },
+      },
     });
     if (!existing) throw new NotFoundException("Assinatura não encontrada.");
     if (existing.invoices.length) throw new ConflictException("Financeiro já gerado.");
@@ -2285,7 +2457,11 @@ export class PlatformService {
   async activateSubscription(id: string, current: AuthenticatedUser) {
     const existing = await this.prisma.tenantSubscription.findUnique({
       where: { id },
-      include: { client: true, plan: true, invoices: { orderBy: { createdAt: "desc" } } },
+      include: {
+        client: { include: { customer: { select: commercialCustomerSelection } } },
+        plan: true,
+        invoices: { orderBy: { createdAt: "desc" } },
+      },
     });
     if (!existing) throw new NotFoundException("Assinatura não encontrada.");
     if (existing.status === "ACTIVE") throw new ConflictException("A assinatura já está ativa.");
@@ -2295,6 +2471,13 @@ export class PlatformService {
       }
       const reactivatedAt = new Date();
       await this.prisma.$transaction(async (tx) => {
+        await assertLegacyControlAuthority(tx, existing.tenantId);
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ROOT_TENANT_REGISTRY_KEY}))`;
+        if (!existing.client)
+          throw new ConflictException(
+            "Associe o cliente ao cadastro Geral da raiz antes de reativar.",
+          );
+        await this.unifiedClients.assertLinked(tx, existing.client.id);
         await tx.tenantSubscription.update({
           where: { id },
           data: { status: "ACTIVE", suspensionReason: null },
@@ -2333,9 +2516,9 @@ export class PlatformService {
     const recreatingCancelledSubscription = existing.status === "CANCELLED";
     if (!recreatingCancelledSubscription) {
       if (!existing.invoices.length) throw new ConflictException("Financeiro ainda não gerado.");
-      const hasReleasedInvoice = existing.invoices.some((invoice) => invoice.released);
-      if (!hasReleasedInvoice || existing.status !== "FINANCE_RELEASED") {
-        throw new ConflictException("A ativação exige uma fatura com financeiro liberado.");
+      const hasReleasedInvoice = existing.invoices.some((invoice) => ["PAID", "RELEASED"].includes(invoice.status));
+      if (!hasReleasedInvoice) {
+        throw new ConflictException("A ativação exige uma fatura paga ou liberada.");
       }
     }
     if (!existing.client)
@@ -2356,11 +2539,13 @@ export class PlatformService {
     };
     try {
       tenant = await this.prisma.$transaction(async (tx) => {
+        await assertLegacyControlAuthority(tx, existing.tenantId);
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ROOT_TENANT_REGISTRY_KEY}))`;
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
         const lockedSubscription = await tx.tenantSubscription.findUnique({
           where: { id },
           include: {
-            client: true,
+            client: { include: { customer: { select: commercialCustomerSelection } } },
             plan: true,
             invoices: { orderBy: { createdAt: "desc" } },
           },
@@ -2372,15 +2557,22 @@ export class PlatformService {
         }
         if (
           !recreatingCancelled &&
-          (!lockedSubscription.invoices.some((invoice) => invoice.released) ||
-            lockedSubscription.status !== "FINANCE_RELEASED")
+          !lockedSubscription.invoices.some((invoice) => ["PAID", "RELEASED"].includes(invoice.status))
         ) {
-          throw new ConflictException("A ativação exige uma fatura com financeiro liberado.");
+          throw new ConflictException("A ativação exige uma fatura paga ou liberada.");
         }
         const refreshedClient = lockedSubscription.client;
         if (!refreshedClient) {
           throw new BadRequestException("A assinatura não possui cliente vinculado.");
         }
+        const canonicalLink = await this.unifiedClients.assertLinked(tx, refreshedClient.id);
+        if (
+          !canonicalLink.customer.city ||
+          !canonicalLink.customer.state
+        )
+          throw new ConflictException(
+            "Complete a cidade e a UF do cliente no cadastro Geral antes de liberar a tenant.",
+          );
         if (refreshedClient.status === "CANCELLED") {
           throw new ConflictException(
             "Não é possível ativar a assinatura de um cliente cancelado.",
@@ -2409,21 +2601,22 @@ export class PlatformService {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${refreshedClient.id}))`;
         const limits = coerceLimits(lockedSubscription.limitsSnapshot);
         const baseSlug =
-          normalizePlatformSlug(refreshedClient.name) ||
+          normalizePlatformSlug(refreshedClient.customer.name) ||
           `cliente-${refreshedClient.id.slice(0, 8)}`;
-        let slug =
-          baseSlug.length >= 3 ? baseSlug : `${baseSlug}-${refreshedClient.id.slice(0, 6)}`;
+        const requestedSlug = requestedSubscriptionTenantSlug(lockedSubscription.commercialSnapshot);
+        let slug = requestedSlug ?? (baseSlug.length >= 3 ? baseSlug : `${baseSlug}-${refreshedClient.id.slice(0, 6)}`);
         for (let suffix = 2; await tx.tenant.findUnique({ where: { slug } }); suffix += 1) {
+          if (requestedSlug) throw new ConflictException("O identificador da base já está em uso. Revise a assinatura antes de ativar.");
           slug = `${baseSlug.slice(0, 56)}-${suffix}`;
         }
         const created = await tx.tenant.create({
           data: {
-            name: refreshedClient.name,
-            legalName: refreshedClient.name,
-            displayName: refreshedClient.name,
+            name: refreshedClient.customer.name,
+            legalName: refreshedClient.customer.name,
+            displayName: refreshedClient.customer.name,
             slug,
             status: "ACTIVE",
-            document: refreshedClient.document,
+            document: refreshedClient.customer.document,
             billingEmail: refreshedClient.responsibleEmail,
             technicalEmail: refreshedClient.responsibleEmail,
             responsibleName: refreshedClient.responsibleName,
@@ -2435,101 +2628,19 @@ export class PlatformService {
         });
         const roles = await seedTenantRoles(tx, created.id);
         await initializeTenantOnboarding(tx, created.id);
-        const administratorEmail = refreshedClient.responsibleEmail.toLowerCase().trim();
-        const existingAdministrator = await tx.user.findUnique({
-          where: { email: administratorEmail },
-          select: {
-            id: true,
-            status: true,
-            platformRole: true,
-            memberships: {
-              select: {
-                tenant: {
-                  select: {
-                    subscriptions: { select: { clientId: true } },
-                  },
-                },
-              },
-            },
-          },
-        });
-        let administratorProvisioning:
-          | "invitation_email"
-          | "temporary_password"
-          | "existing_user_linked";
-        let passwordChangeRequired = false;
-        if (existingAdministrator) {
-          const linkedClientIds = new Set(
-            existingAdministrator.memberships.flatMap((membership) =>
-              membership.tenant.subscriptions
-                .map((subscription) => subscription.clientId)
-                .filter((clientId): clientId is string => Boolean(clientId)),
-            ),
-          );
-          const reusableOrphanedAdministrator =
-            recreatingCancelled && existingAdministrator.memberships.length === 0;
-          if (
-            existingAdministrator.status !== "ACTIVE" ||
-            existingAdministrator.platformRole !== "USER" ||
-            (!reusableOrphanedAdministrator &&
-              (linkedClientIds.size === 0 ||
-                [...linkedClientIds].some((clientId) => clientId !== refreshedClient.id)))
-          ) {
-            throw new ConflictException(
-              "O e-mail do administrador pertence a outro acesso e não pode ser reutilizado.",
-            );
-          }
-          await tx.tenantMembership.create({
-            data: {
-              tenantId: created.id,
-              userId: existingAdministrator.id,
-              roleId: roles.tenant_admin.id,
-              presentationName: refreshedClient.responsibleName,
-              status: "ACTIVE",
-            },
+        const { administratorProvisioning, passwordChangeRequired } =
+          await provisionSubscriptionAdministrator(tx, {
+            tenantId: created.id,
+            roleId: roles.tenant_admin.id,
+            clientId: refreshedClient.id,
+            responsibleEmail: refreshedClient.responsibleEmail,
+            responsibleName: refreshedClient.responsibleName,
+            recreatingCancelled,
+            invitationEmailEnabled,
+            invitationToken,
+            invitationExpiresAt,
+            temporaryPasswordHash,
           });
-          administratorProvisioning = "existing_user_linked";
-        } else if (invitationEmailEnabled) {
-          await tx.userInvitation.create({
-            data: {
-              tenantId: created.id,
-              email: administratorEmail,
-              roleId: roles.tenant_admin.id,
-              tokenHash: hashPlatformToken(invitationToken),
-              expiresAt: invitationExpiresAt,
-            },
-          });
-          administratorProvisioning = "invitation_email";
-        } else {
-          const administrator = await tx.user.create({
-            data: {
-              email: administratorEmail,
-              name: refreshedClient.responsibleName,
-              passwordHash: temporaryPasswordHash!,
-              status: "ACTIVE",
-            },
-          });
-          await tx.tenantMembership.create({
-            data: {
-              tenantId: created.id,
-              userId: administrator.id,
-              roleId: roles.tenant_admin.id,
-              presentationName: refreshedClient.responsibleName,
-              status: "ACTIVE",
-            },
-          });
-          await tx.userInvitation.create({
-            data: {
-              tenantId: created.id,
-              email: administratorEmail,
-              roleId: roles.tenant_admin.id,
-              tokenHash: hashPlatformToken(randomBytes(32).toString("base64url")),
-              expiresAt: new Date("9999-12-31T23:59:59.999Z"),
-            },
-          });
-          administratorProvisioning = "temporary_password";
-          passwordChangeRequired = true;
-        }
         await tx.tenantSubscription.update({
           where: { id },
           data: {
@@ -2604,33 +2715,36 @@ export class PlatformService {
     if (existing.status !== "ACTIVE" || !existing.tenantId) {
       throw new ConflictException("Somente assinaturas ativas podem ser suspensas.");
     }
-    await this.prisma.$transaction([
-      this.prisma.tenantSubscription.update({
-        where: { id },
-        data: { status: "SUSPENDED", suspensionReason: dto.reason.trim() },
-      }),
-      this.prisma.tenant.update({
-        where: { id: existing.tenantId },
-        data: {
-          status: "SUSPENDED",
-          suspendedAt: new Date(),
-          suspensionReason: dto.reason.trim(),
-          authRevokedAt: new Date(),
-        },
-      }),
-      this.prisma.subscriptionHistory.create({
-        data: {
-          subscriptionId: id,
-          tenantId: existing.tenantId,
-          previousPlanId: existing.planId,
-          nextPlanId: existing.planId,
-          previousStatus: "ACTIVE",
-          nextStatus: "SUSPENDED",
-          reason: dto.reason.trim(),
-          actorUserId: current.userId,
-        },
-      }),
-    ]);
+    await this.prisma.$transaction(async (tx) => {
+      await assertLegacyControlAuthority(tx, existing.tenantId);
+      await Promise.all([
+        tx.tenantSubscription.update({
+          where: { id },
+          data: { status: "SUSPENDED", suspensionReason: dto.reason.trim() },
+        }),
+        tx.tenant.update({
+          where: { id: existing.tenantId! },
+          data: {
+            status: "SUSPENDED",
+            suspendedAt: new Date(),
+            suspensionReason: dto.reason.trim(),
+            authRevokedAt: new Date(),
+          },
+        }),
+        tx.subscriptionHistory.create({
+          data: {
+            subscriptionId: id,
+            tenantId: existing.tenantId,
+            previousPlanId: existing.planId,
+            nextPlanId: existing.planId,
+            previousStatus: "ACTIVE",
+            nextStatus: "SUSPENDED",
+            reason: dto.reason.trim(),
+            actorUserId: current.userId,
+          },
+        }),
+      ]);
+    });
     await this.audit.record({
       actor: current,
       action: "subscription.suspended",
@@ -2673,7 +2787,11 @@ export class PlatformService {
             OR: [
               { number: { contains: q, mode: "insensitive" } },
               { reference: { contains: q, mode: "insensitive" } },
-              { subscription: { client: { name: { contains: q, mode: "insensitive" } } } },
+              {
+                subscription: {
+                  client: { customer: { name: { contains: q, mode: "insensitive" } } },
+                },
+              },
             ],
           }
         : {}),
@@ -2689,13 +2807,15 @@ export class PlatformService {
             id: true,
             name: true,
             slug: true,
-            platformClient: { select: { city: true, state: true } },
+            customerCommercialProfile: {
+              include: { customer: { select: commercialCustomerSelection } },
+            },
           },
         },
         subscription: {
           include: {
             plan: { select: { id: true, code: true, name: true, status: true } },
-            client: { select: { id: true, name: true, city: true, state: true } },
+            client: { include: { customer: { select: commercialCustomerSelection } } },
           },
         },
       },
@@ -2737,13 +2857,60 @@ export class PlatformService {
     };
   }
 
+  private async platformActorNames(userIds: Array<string | null>) {
+    const { tenantId } = await resolveRootTenantRegistry(this.config, this.prisma);
+    if (!tenantId) return new Map<string, string | null>();
+    const actors = await this.prisma.tenantMembership.findMany({
+      where: { tenantId, userId: { in: [...new Set(userIds.filter((id): id is string => Boolean(id)))] } },
+      select: { userId: true, presentationName: true },
+    });
+    return new Map(actors.map((actor) => [actor.userId, actor.presentationName]));
+  }
+
   async invoiceDetail(id: string) {
     const invoice = await this.prisma.invoice.findUnique({
       where: { id },
       include: { tenant: true, subscription: { include: { plan: true } } },
     });
     if (!invoice) throw new NotFoundException("Fatura não encontrada.");
-    return invoice;
+    // Only expose audit events for the invoice already authorized by this route.
+    // No snapshot, metadata, email or unrelated user information is returned.
+    const [audit, financialHistory] = await Promise.all([
+      this.prisma.platformAuditLog.findMany({
+        where: { targetType: "invoice", targetId: id, action: { in: ["invoice.created", "invoice.updated", "invoice.status.changed"] } },
+        select: { id: true, action: true, createdAt: true, actorUserId: true },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      }),
+      this.prisma.invoiceFinancialHistory.findMany({
+        where: { invoiceId: id },
+        select: { id: true, action: true, createdAt: true, actorUserId: true },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      }),
+    ]);
+    const names = await this.platformActorNames([
+      ...audit.map((event) => event.actorUserId),
+      ...financialHistory.map((event) => event.actorUserId),
+    ]);
+    const history = [
+      ...audit.map((event) => ({
+        id: event.id,
+        action: event.action === "invoice.created" ? "CREATED" : event.action === "invoice.updated" ? "UPDATED" : "STATUS_CHANGED",
+        createdAt: event.createdAt,
+        actorName: event.actorUserId ? names.get(event.actorUserId) ?? null : null,
+      })),
+      ...financialHistory.map((event) => ({
+        id: event.id, action: event.action, createdAt: event.createdAt,
+        actorName: names.get(event.actorUserId) ?? null,
+      })),
+    ].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
+    const created = history.find((event) => event.action === "CREATED");
+    const updated = history.filter((event) => event.action === "UPDATED" || event.action === "STATUS_CHANGED").at(-1);
+    return { ...invoice, history, audit: {
+      createdAt: invoice.createdAt,
+      updatedAt: invoice.updatedAt,
+      createdBy: created?.actorName ?? null,
+      updatedBy: updated?.actorName ?? null,
+    } };
   }
 
   async createInvoice(dto: CreateInvoiceDto, current: AuthenticatedUser) {
@@ -2832,7 +2999,7 @@ export class PlatformService {
   async updateInvoice(id: string, dto: UpdateInvoiceDto, current: AuthenticatedUser) {
     const existing = await this.prisma.invoice.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException("Fatura não encontrada.");
-    if (["VOID", "RELEASED"].includes(existing.status)) {
+    if (existing.status === "VOID") {
       throw new ConflictException("Fatura finalizada não pode ser alterada.");
     }
     const subtotalCents = dto.subtotalCents ?? existing.subtotalCents;
@@ -2878,31 +3045,17 @@ export class PlatformService {
   }
 
   async deleteInvoice(id: string, current: AuthenticatedUser) {
-    const existing = await this.prisma.invoice.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundException("Fatura não encontrada.");
-    if (!["DRAFT", "OPEN", "OVERDUE"].includes(existing.status)) {
-      throw new ConflictException("Somente faturas não pagas podem ser excluídas.");
-    }
-    await this.prisma.$transaction(async (tx) => {
-      await tx.invoice.delete({ where: { id } });
-      const remaining = await tx.invoice.count({
-        where: { subscriptionId: existing.subscriptionId },
-      });
-      if (!remaining) {
-        await tx.tenantSubscription.update({
-          where: { id: existing.subscriptionId },
-          data: { status: "REGISTERING" },
-        });
-      }
+    return this.prisma.$transaction(async tx => {
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM invoices WHERE id=${id} FOR UPDATE`);
+      const existing = await tx.invoice.findUnique({where:{id}});
+      if (!existing) throw new NotFoundException("Fatura não encontrada.");
+      if (existing.released || existing.releasedAt || existing.paidAt || existing.paidCents > 0 || existing.status === "PAID") throw new ConflictException("Não é permitido excluir um financeiro baixado ou liberado.");
+      await tx.platformAuditLog.create({data:{actorUserId:current.userId,actorPlatformRole:current.platformRole,action:"invoice.deleted",targetType:"invoice",targetId:id,tenantId:existing.tenantId,metadataJson:JSON.parse(JSON.stringify(existing))}});
+      await tx.invoice.delete({where:{id}});
+      const remaining = await tx.invoice.count({where:{subscriptionId:existing.subscriptionId}});
+      if (!remaining) await tx.tenantSubscription.update({where:{id:existing.subscriptionId},data:{status:"REGISTERING"}});
+      return {id,deleted:true};
     });
-    await this.audit.record({
-      actor: current,
-      action: "invoice.deleted",
-      targetType: "invoice",
-      targetId: id,
-      tenantId: existing.tenantId ?? undefined,
-    });
-    return { id, deleted: true };
   }
 
   listAudit(query: PlatformListQueryDto) {
@@ -2927,25 +3080,27 @@ export class PlatformService {
         take: pageSize,
         orderBy: { createdAt: "desc" },
         include: {
-          actor: { select: { id: true, email: true, name: true } },
+          actor: { select: { id: true, email: true } },
           tenant: { select: { id: true, slug: true, name: true } },
         },
       })
-      .then(async (items) =>
-        paginated(items, await this.prisma.platformAuditLog.count({ where }), page, pageSize),
-      );
+      .then(async (items) => {
+        const names = await this.platformActorNames(items.map((item) => item.actorUserId));
+        return paginated(items.map((item) => ({ ...item, actor: item.actor ? { ...item.actor, name: names.get(item.actor.id) ?? null } : null })), await this.prisma.platformAuditLog.count({ where }), page, pageSize);
+      });
   }
 
   async auditDetail(id: string) {
     const log = await this.prisma.platformAuditLog.findUnique({
       where: { id },
       include: {
-        actor: { select: { id: true, email: true, name: true } },
+        actor: { select: { id: true, email: true } },
         tenant: { select: { id: true, slug: true, name: true } },
       },
     });
     if (!log) throw new NotFoundException("Evento de auditoria não encontrado.");
-    return log;
+    const names = await this.platformActorNames([log.actorUserId]);
+    return { ...log, actor: log.actor ? { ...log.actor, name: names.get(log.actor.id) ?? null } : null };
   }
 
   async startImpersonation(dto: StartImpersonationDto, current: AuthenticatedUser) {
@@ -2981,7 +3136,7 @@ export class PlatformService {
     const session = await this.prisma.impersonationSession.findUnique({
       where: { handoffCodeHash: codeHash },
       include: {
-        actor: { select: { id: true, name: true, email: true } },
+        actor: { select: { id: true, email: true } },
         tenant: { select: { id: true, slug: true, name: true } },
       },
     });
@@ -3002,16 +3157,7 @@ export class PlatformService {
         message: "Acesso temporário inválido ou expirado.",
       });
     }
-    const consumed = await this.prisma.impersonationSession.updateMany({
-      where: {
-        id: session.id,
-        status: "ACTIVE",
-        handoffConsumedAt: null,
-        handoffExpiresAt: { gt: now },
-        expiresAt: { gt: now },
-      },
-      data: { handoffConsumedAt: now },
-    });
+    const consumed = await consumeImpersonationHandoff(this.prisma, session.id, now);
     if (consumed.count !== 1) {
       this.recordFailedHandoff(codeHash, now.getTime());
       throw new BadRequestException({
@@ -3020,6 +3166,7 @@ export class PlatformService {
       });
     }
     this.failedHandoffAttempts.delete(codeHash);
+    const actorNames = await this.platformActorNames([session.actorUserId]);
     const tokens = await this.auth.issueImpersonationTokens({
       actorPlatformUserId: session.actorUserId,
       impersonationSessionId: session.id,
@@ -3030,7 +3177,7 @@ export class PlatformService {
       impersonation: {
         id: session.id,
         expiresAt: session.expiresAt,
-        actorUser: session.actor,
+        actorUser: { ...session.actor, name: actorNames.get(session.actorUserId) ?? null },
         tenant: session.tenant,
       },
     };
@@ -3044,14 +3191,12 @@ export class PlatformService {
       });
     }
     const stoppedAt = new Date();
-    const stopped = await this.prisma.impersonationSession.updateMany({
-      where: {
-        id: current.impersonationSessionId,
-        actorUserId: current.actorPlatformUserId,
-        status: "ACTIVE",
-      },
-      data: { status: "STOPPED", stoppedAt },
-    });
+    const stopped = await stopCurrentImpersonationSession(
+      this.prisma,
+      current.impersonationSessionId,
+      current.actorPlatformUserId,
+      stoppedAt,
+    );
     if (stopped.count !== 1) {
       throw new BadRequestException({
         code: "IMPERSONATION_SESSION_INACTIVE",
@@ -3098,20 +3243,15 @@ export class PlatformService {
     if (!membership) throw new BadRequestException("Membership invalida para impersonação.");
     const ttl = readPositiveInteger(this.config, "TRIXUS_IMPERSONATION_TTL_MINUTES", 15);
     const session = await this.prisma.$transaction(async (tx) => {
-      await tx.impersonationSession.updateMany({
-        where: { actorUserId: current.userId, status: "ACTIVE" },
-        data: { status: "STOPPED", stoppedAt: new Date() },
-      });
-      return tx.impersonationSession.create({
-        data: {
-          actorUserId: current.userId,
-          tenantId: dto.tenantId,
-          impersonatedMembershipId: dto.membershipId,
-          reason: dto.reason.trim(),
-          expiresAt: new Date(Date.now() + ttl * 60_000),
-          ...handoff,
-        },
-      });
+      return createImpersonationSession(
+        tx,
+        current.userId,
+        dto.tenantId,
+        dto.membershipId,
+        dto.reason.trim(),
+        ttl,
+        handoff,
+      );
     });
     await this.audit.record({
       actor: current,
@@ -3130,10 +3270,7 @@ export class PlatformService {
       where: { id, actorUserId: current.userId },
     });
     if (!existing) throw new NotFoundException("Sessão de impersonação não encontrada.");
-    const session = await this.prisma.impersonationSession.update({
-      where: { id: existing.id },
-      data: { status: "STOPPED", stoppedAt: new Date() },
-    });
+    const session = await stopImpersonationSession(this.prisma, existing.id);
     await this.audit.record({
       actor: current,
       action: "impersonation.stopped",
@@ -3165,7 +3302,7 @@ export class PlatformService {
       .health()
       .then((result) => ({ status: result.ok ? "up" : "down", configured: result.configured }))
       .catch(() => ({ status: "down", configured: true }));
-    const realtime = this.realtime.health();
+    const realtime = await this.realtime.health();
     const evolution = evolutionConfigFromEnv();
     return {
       ok: database === "up",
@@ -3195,30 +3332,55 @@ export class PlatformService {
     current: AuthenticatedUser,
     action: string,
   ) {
-    const tenant = await this.requireTenant(id);
-    if (tenant.status !== next && !tenantTransitions[tenant.status].includes(next)) {
-      throw new ConflictException({ code: "TENANT_STATUS_TRANSITION_INVALID" });
-    }
-    const now = new Date();
-    const updated = await this.prisma.tenant.update({
-      where: { id },
-      data: {
-        status: next,
-        authRevokedAt: now,
-        suspensionReason: next === "SUSPENDED" ? reason : next === "ACTIVE" ? null : undefined,
-        suspendedAt: next === "SUSPENDED" ? now : next === "ACTIVE" ? null : undefined,
-        terminatedAt: next === "TERMINATED" ? now : undefined,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      await lockControlLifecycle(tx, id);
+      const tenant = await tx.tenant.findUnique({ where: { id } });
+      if (!tenant) throw new NotFoundException("Tenant não encontrado.");
+      if (await readControlPolicy(tx, id)) {
+        if (!this.controlTenants)
+          throw new ServiceUnavailableException({ code: "CONTROL_RUNTIME_REQUIRED" });
+        if (!["ACTIVE", "SUSPENDED", "TERMINATED"].includes(next))
+          throw new ConflictException({ code: "TENANT_STATUS_TRANSITION_INVALID" });
+        return this.controlTenants.transitionInTransaction(
+          tx,
+          id,
+          {
+            expectedStatus: tenant.status,
+            status: next as "ACTIVE" | "SUSPENDED" | "TERMINATED",
+            reason,
+            confirmSlug: tenant.slug,
+          },
+          current,
+          action,
+          true,
+        );
+      }
+      if (tenant.status !== next && !tenantTransitions[tenant.status].includes(next))
+        throw new ConflictException({ code: "TENANT_STATUS_TRANSITION_INVALID" });
+      const now = new Date();
+      const updated = await tx.tenant.update({
+        where: { id },
+        data: {
+          status: next,
+          authRevokedAt: now,
+          suspensionReason: next === "SUSPENDED" ? reason : next === "ACTIVE" ? null : undefined,
+          suspendedAt: next === "SUSPENDED" ? now : next === "ACTIVE" ? null : undefined,
+          terminatedAt: next === "TERMINATED" ? now : undefined,
+        },
+      });
+      await tx.platformAuditLog.create({
+        data: {
+          actorUserId: current.userId,
+          actorPlatformRole: current.platformRole,
+          action,
+          targetType: "tenant",
+          targetId: id,
+          tenantId: id,
+          metadataJson: sanitizeMetadata({ reason }) as Prisma.InputJsonValue,
+        },
+      });
+      return updated;
     });
-    await this.audit.record({
-      actor: current,
-      action,
-      targetType: "tenant",
-      targetId: id,
-      tenantId: id,
-      metadata: { reason },
-    });
-    return updated;
   }
 
   private async requireTenant(id: string) {
@@ -3227,18 +3389,97 @@ export class PlatformService {
     return tenant;
   }
 
+  private async contractFields(
+    tx: Prisma.TransactionClient,
+    plan: Awaited<ReturnType<PlatformService["activePlanOrThrow"]>>,
+  ) {
+    await tx.$queryRaw(Prisma.sql`SELECT id FROM "plans" WHERE id = ${plan.id} FOR SHARE`);
+    const locked = await tx.plan.findUnique({ where: { id: plan.id } });
+    if (
+      !locked ||
+      locked.status !== "ACTIVE" ||
+      (locked.effectiveAt && locked.effectiveAt > new Date())
+    )
+      throw new ConflictException("O plano não está disponível para contratação.");
+    if (locked.version !== plan.version || locked.updatedAt.getTime() !== plan.updatedAt.getTime())
+      throw new ConflictException("O plano foi alterado. Atualize a tela antes de contratar.");
+    if (!plan.version) return { commercialSnapshot: planSnapshot(plan) };
+    const version = await tx.planVersion.findUnique({
+      where: { planId_number: { planId: plan.id, number: plan.version } },
+    });
+    if (!version)
+      throw new ConflictException(
+        "Versão do plano indisponível. Atualize o plano antes de contratar.",
+      );
+    return {
+      planVersionId: version.id,
+      commercialSnapshot: version.snapshot as Prisma.InputJsonValue,
+      compositionSnapshot:
+        plan.composition === null ? Prisma.DbNull : (plan.composition as Prisma.InputJsonValue),
+    };
+  }
+
   private async activePlanOrThrow(id: string) {
     const plan = await this.prisma.plan.findFirst({ where: { id, status: "ACTIVE" } });
     if (!plan) throw new BadRequestException({ code: "PLAN_NOT_ACTIVE" });
+    if (plan.effectiveAt && plan.effectiveAt > new Date())
+      throw new BadRequestException({
+        code: "PLAN_NOT_EFFECTIVE",
+        message: "O plano ainda não entrou em vigor.",
+      });
     return plan;
   }
 
   private async deleteTenantDatabase(tx: Prisma.TransactionClient, tenantId: string) {
-    await tx.tenant.delete({ where: { id: tenantId } });
+    const root=await resolveRootTenantRegistry(this.config,tx);
+    if(!root.tenantId||root.tenantId===tenantId)throw new ConflictException({code:"ROOT_TENANT_DELETION_FORBIDDEN"});
+    await assertLegacyControlAuthority(tx, tenantId);
+    await cleanupTenantTaskExecutions(tx, tenantId);
+    await cleanupTenantTelemetry(tx, tenantId);
+    await deleteTenantWithExclusiveLogins(tx, tenantId);
   }
 
-  private async assertDowngradeAllowed(tenantId: string | null, nextLimits: unknown) {
+  private async assertDowngradeAllowed(
+    tenantId: string | null,
+    nextLimits: unknown,
+    composition?: unknown,
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
+  ) {
     if (!tenantId) return;
+    const licenses = readProductLicenses(composition);
+    if (!licenses.legacy) {
+      const [seats, connections] = await Promise.all([
+        db.productMembershipAccess.groupBy({
+          by: ["productId"],
+          where: {
+            tenantId,
+            active: true,
+            membership: { status: "ACTIVE", user: { status: "ACTIVE" } },
+          },
+          _count: true,
+        }),
+        db.productConnectionAccess.groupBy({
+          by: ["productId"],
+          where: {
+            tenantId,
+            active: true,
+            connection: { archivedAt: null, status: { not: "REMOVED" } },
+          },
+          _count: true,
+        }),
+      ]);
+      if (
+        seats.some((row) => {
+          const p = licenses.products.find((p) => p.productId === row.productId);
+          return !p || (!p.tenantLicense && row._count > p.users);
+        }) ||
+        connections.some((row) => {
+          const p = licenses.products.find((p) => p.productId === row.productId);
+          return !p || row._count > p.connections;
+        })
+      )
+        throw new ConflictException({ code: "PRODUCT_DOWNGRADE_ALLOCATION_EXCEEDED" });
+    }
     const usage = await this.entitlements.getUsage(tenantId);
     const limits = coerceLimits(nextLimits);
     const exceeded = Object.entries({
@@ -3249,7 +3490,11 @@ export class PlatformService {
       maxContacts: usage.contacts,
       maxCampaignRecipients: usage.campaignRecipientsThisPeriod,
       maxStorageBytes: usage.storageBytes,
-    }).filter(([key, value]) => value > limits[key as keyof typeof limits]);
+    }).filter(
+      ([key, value]) =>
+        (licenses.legacy || (key !== "maxUsers" && key !== "maxConnections")) &&
+        value > limits[key as keyof typeof limits],
+    );
     if (exceeded.length) {
       throw new ConflictException({ code: "PLAN_DOWNGRADE_LIMIT_EXCEEDED", details: exceeded });
     }
@@ -3355,9 +3600,11 @@ function normalizePlatformSlug(value: string) {
     .slice(0, 63);
 }
 
-function tenantStatusForSubscription(status: string): "TRIAL" | "ACTIVE" | "SUSPENDED" {
+function tenantStatusForSubscription(status: string): "TRIAL" | "ACTIVE" | "SUSPENDED" | undefined {
+  // Commercial delinquency alone must neither suspend nor reactivate a tenant.
+  if (status === "PAST_DUE") return undefined;
   if (status === "TRIALING") return "TRIAL";
-  if (["PAST_DUE", "SUSPENDED", "EXPIRED", "CANCELLED"].includes(status)) return "SUSPENDED";
+  if (["SUSPENDED", "EXPIRED", "CANCELLED"].includes(status)) return "SUSPENDED";
   return "ACTIVE";
 }
 
@@ -3447,20 +3694,10 @@ function serializeTenant(tenant: {
   subscriptions?: Array<{
     status: string;
     plan: { id: string; code: string; name: string } | null;
-    client?: {
-      id: string;
-      name: string;
-      responsibleName: string;
-      responsibleEmail: string;
-    } | null;
+    client?: CommercialClientSource | null;
   }>;
   _count?: { users?: number; messagingConnections?: number };
-  platformClient?: {
-    id: string;
-    name: string;
-    responsibleName: string;
-    responsibleEmail: string;
-  } | null;
+  customerCommercialProfile?: CommercialClientSource | null;
 }) {
   const subscription = tenant.subscriptions?.[0] ?? null;
   return {
@@ -3482,7 +3719,9 @@ function serializeTenant(tenant: {
     maxCampaigns: subscription
       ? coerceLimits((subscription as { limitsSnapshot?: unknown }).limitsSnapshot).maxCampaigns
       : 0,
-    client: subscription?.client ?? tenant.platformClient ?? null,
+    client: nullableCommercialCustomerView(
+      subscription?.client ?? tenant.customerCommercialProfile,
+    ),
     createdAt: tenant.createdAt,
     updatedAt: tenant.updatedAt,
   };
@@ -3530,6 +3769,7 @@ function serializeSubscription(subscription: {
   cancelledAt: Date | null;
   limitsSnapshot: unknown;
   featuresSnapshot: unknown;
+  commercialSnapshot?: unknown;
   createdByUserId: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -3542,21 +3782,18 @@ function serializeSubscription(subscription: {
     archivedAt: Date | null;
     billingPeriod: string;
   } | null;
-  client?: {
-    id: string;
-    name: string;
-    responsibleName: string;
-    responsibleEmail: string;
-    city: string;
-    state: string;
-  } | null;
+  client?: CommercialClientSource | null;
   invoices?: Array<{ status: string; paidCents: number; totalCents: number; released: boolean }>;
 }) {
   return {
     ...subscription,
+    client: nullableCommercialCustomerView(subscription.client),
     tenant: subscription.tenant,
     plan: subscription.plan,
-    type: subscription.plan?.billingPeriod ?? "MONTHLY",
+    type:
+      (subscription.commercialSnapshot as { billingPeriod?: string } | null)?.billingPeriod ??
+      subscription.plan?.billingPeriod ??
+      "MONTHLY",
     grossValueCents: subscription.monthlyValueCents ?? 0,
     netValueCents: Math.max(0, (subscription.monthlyValueCents ?? 0) - subscription.discountCents),
     latestInvoice: subscription.invoices?.[0] ?? null,
@@ -3593,12 +3830,12 @@ function serializeInvoice(invoice: {
     id: string;
     name: string;
     slug: string;
-    platformClient?: { city: string; state: string } | null;
+    customerCommercialProfile?: CommercialClientSource | null;
   } | null;
   subscription:
     | ({
         plan: { id: string; code: string; name: string; status: string } | null;
-        client?: { id: string; name: string; city: string; state: string } | null;
+        client?: CommercialClientSource | null;
       } & {
         id: string;
         tenantId: string | null;
@@ -3611,7 +3848,7 @@ function serializeInvoice(invoice: {
     ...invoice,
     tenant: invoice.tenant,
     subscription: invoice.subscription,
-    client: invoice.subscription?.client ?? null,
+    client: nullableCommercialCustomerView(invoice.subscription?.client),
     inconsistent: !invoice.subscription || !invoice.subscription.plan,
   };
 }

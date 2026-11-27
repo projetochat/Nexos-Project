@@ -10,6 +10,7 @@ describe("dashboard instance metrics", () => {
           .mockResolvedValueOnce([])
           .mockResolvedValueOnce([{ assignedMembershipId: "membership-a", _count: { _all: 2 } }])
           .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([])
           .mockResolvedValueOnce([]),
       },
       message: { findMany: vi.fn().mockResolvedValue([]) },
@@ -33,7 +34,7 @@ describe("dashboard instance metrics", () => {
       end: new Date("2026-10-01"),
     });
 
-    expect(result.byAgent).toEqual([{ nome: "Ana Atendente", total: 2 }]);
+    expect(result.byAgent).toEqual([{ id: "membership-a", nome: "Ana Atendente", total: 2 }]);
   });
 
   it("intersects the requested instance with the profile scope in conversation, message and lead totals", async () => {
@@ -110,4 +111,21 @@ describe("dashboard instance metrics", () => {
       }),
     });
   });
+});
+
+it("counts tagged conversations independently of active departments, preserving the period and access scope", async()=>{
+ const groupBy=vi.fn(async({by,where})=>by[0]==="contactId"&&!where.department?[{contactId:"contact-a",_count:{_all:4}}]:[]);
+ const prisma={conversation:{groupBy},message:{findMany:vi.fn(async()=>[])},department:{findMany:vi.fn(async()=>[])},tenantMembership:{findMany:vi.fn(async()=>[])},messagingConnection:{findMany:vi.fn(async()=>[])},contact:{findMany:vi.fn(async()=>[{id:"contact-a",customer:null,tags:[{tag:{id:"tag-a",name:"VIP",color:"#123456"}}]}])}};
+ const range={start:new Date("2026-11-18T03:00:00Z"),end:new Date("2026-11-19T03:00:00Z")};
+ const result=await new OperationsMetricsService(prisma as never).chartData("tenant-a",range,{allowedConnectionIds:["connection-a"],allowedDepartmentIds:["department-a"]});
+ expect(result.byTag).toEqual([{id:"tag-a",nome:"VIP",cor:"#123456",total:4,percentual:100}]);
+ const tagQuery=groupBy.mock.calls.find(([args])=>args.by[0]==="contactId"&&!args.where.department)![0];
+ expect(tagQuery.where).toMatchObject({tenantId:"tenant-a",createdAt:{gte:range.start,lt:range.end},archivedAt:null,AND:expect.arrayContaining([{connectionId:{in:["connection-a"]}},{departmentId:{in:["department-a"]}}])});
+ expect(result.byCustomer).toEqual([]);
+});
+it("keeps the customer totals for contacts whose conversations have no active department",async()=>{
+ const groupBy=vi.fn(async({by,where})=>by[0]==="contactId"&&!where.department?[{contactId:"a",_count:{_all:1}},{contactId:"b",_count:{_all:1}},{contactId:"c",_count:{_all:2}}]:[]);
+ const prisma={conversation:{groupBy},message:{findMany:vi.fn(async()=>[])},department:{findMany:vi.fn(async()=>[])},tenantMembership:{findMany:vi.fn(async()=>[])},messagingConnection:{findMany:vi.fn(async()=>[])},contact:{findMany:vi.fn(async()=>[{id:"a",customer:{id:"customer-a",name:"Cliente A",color:"#111111"},tags:[]},{id:"b",customer:{id:"customer-b",name:"Cliente B",color:"#222222"},tags:[]},{id:"c",customer:null,tags:[]}])}};
+ const result=await new OperationsMetricsService(prisma as never).chartData("tenant-a",{start:new Date("2026-11-18"),end:new Date("2026-11-19")});
+ expect(result.byCustomer).toEqual([{id:"customer-a",nome:"Cliente A",cor:"#111111",total:1},{id:"customer-b",nome:"Cliente B",cor:"#222222",total:1}]);
 });

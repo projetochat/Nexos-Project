@@ -1,3 +1,4 @@
+import { publicSetting } from "@/lib/public-runtime-config";
 export type AppSurface = "platform" | "tenant" | "unified" | "unknown";
 
 const DEFAULT_PLATFORM_APP_URL = "https://app.trixus.com.br";
@@ -15,11 +16,17 @@ function configuredOrigin(value: string | undefined, fallback: string) {
 }
 
 export function platformAppOrigin() {
-  return configuredOrigin(import.meta.env.VITE_TRIXUS_PLATFORM_APP_URL, DEFAULT_PLATFORM_APP_URL);
+  return configuredOrigin(
+    publicSetting("VITE_TRIXUS_PLATFORM_APP_URL", import.meta.env.VITE_TRIXUS_PLATFORM_APP_URL),
+    DEFAULT_PLATFORM_APP_URL,
+  );
 }
 
 export function tenantAppOrigin() {
-  return configuredOrigin(import.meta.env.VITE_TRIXUS_TENANT_APP_URL, DEFAULT_TENANT_APP_URL);
+  return configuredOrigin(
+    publicSetting("VITE_TRIXUS_TENANT_APP_URL", import.meta.env.VITE_TRIXUS_TENANT_APP_URL),
+    DEFAULT_TENANT_APP_URL,
+  );
 }
 
 function hostnameFromOrigin(origin: string) {
@@ -47,7 +54,9 @@ export function appSurfaceForHostname(hostname: string): AppSurface {
   if (normalized === platformHostname && normalized === tenantHostname) return "unified";
   if (normalized === platformHostname) return "platform";
   if (normalized === tenantHostname) return "tenant";
-  return import.meta.env.VITE_APP_MODE === "production" ? "unknown" : "unified";
+  return publicSetting("VITE_APP_MODE", import.meta.env.VITE_APP_MODE) === "production"
+    ? "unknown"
+    : "unified";
 }
 
 export function currentAppSurface(): AppSurface {
@@ -60,7 +69,7 @@ export function appTitleForHostname(_hostname: string) {
 }
 
 export function appTitleWithUnreadConversations(unreadConversations: number) {
-  const count = Math.max(0, Math.floor(unreadConversations));
+  const count = Number.isFinite(unreadConversations) ? Math.max(0, Math.floor(unreadConversations)) : 0;
   return count > 0 ? `(${count}) Trixus | App` : "Trixus | App";
 }
 

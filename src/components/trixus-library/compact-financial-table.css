@@ -1,0 +1,99 @@
+/* Exclusive to the financial list. Actions remain fully functional. */
+table[data-financial-compact-table] {
+  font-size: 12px;
+  line-height: 16px;
+}
+table[data-financial-compact-table] > thead > tr > th {
+  height: 32px;
+  padding: 6px 15.5px;
+  font-size: 10px;
+  line-height: 14px;
+}
+table[data-financial-compact-table] > tbody > tr > td {
+  height: 32px;
+  padding: 3px 15.5px;
+  font-size: 12px;
+  line-height: 16px;
+}
+table[data-financial-compact-table] button[data-record-control="true"][data-icon-only="true"] {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+}
+table[data-financial-compact-table] button[data-record-control="true"] > svg {
+  width: 13px;
+  height: 13px;
+}
+table[data-financial-compact-table] td > .flex:has(> button) {
+  gap: 5px;
+}
+
+/* Fit each column to its contents; Cliente receives the remaining width.
+   Adjacent cells contribute 15.5px each, giving a 31px content gutter. */
+table[data-financial-compact-table] {
+  table-layout: auto;
+}
+table[data-financial-compact-table] > :is(thead, tbody) > tr > :is(th, td) {
+  width: 1%;
+  white-space: nowrap;
+}
+table[data-financial-compact-table] > :is(thead, tbody) > tr > :is(th, td)[data-financial-column="name"] {
+  width: auto;
+  white-space: normal;
+}
+
+/* Natureza: expanded reading area, without changing the shared cell gutter. */
+table[data-financial-compact-table] > :is(thead, tbody) > tr > :is(th, td)[data-financial-column="category"] {
+  min-width: 139.4px;
+  width: 139.4px;
+}
+
+/* Tipo gains 16px of reading space, transferred from Natureza. */
+table[data-financial-compact-table] > :is(thead, tbody) > tr > :is(th, td)[data-financial-column="nature"] {
+  min-width: 120px;
+  width: 120px;
+}
+
+table[data-financial-compact-table] > tfoot > tr > td {
+  padding: 8px 15.5px;
+  border-top: 1px solid var(--border);
+  background: var(--control-background);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+/* Blue-gray bands exclusive to the financial table. */
+.financial-compact-surface {
+  --financial-table-band: var(--surface-2);
+  --listing-chrome-background: var(--financial-table-band);
+}
+.financial-compact-surface table[data-financial-compact-table] > thead > tr > th,
+.financial-compact-surface table[data-financial-compact-table] > tfoot > tr > td,
+.financial-compact-surface [data-listing-footer] {
+  background: var(--financial-table-band);
+}
+
+/* Financial rows only: hover is 50% lighter than the standard row hover. */
+@media (hover: hover) {
+  .financial-compact-surface table[data-financial-compact-table] > tbody > tr:has(> td:not([colspan])):hover,
+  .financial-compact-surface table[data-financial-compact-table] > tbody > tr:has(> td:not([colspan])):hover > td {
+    background-color: color-mix(in srgb, var(--surface-2) 50%, white 50%) !important;
+  }
+}
+
+/* Sort targets inherit the header band; no separate button surface. */
+.financial-compact-surface table[data-financial-compact-table] > thead button[aria-label^="Ordenar por"] {
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+.financial-table-scroll { scrollbar-width: thin; scrollbar-color: #94a3b8 var(--surface-1); }
+.financial-table-scroll::-webkit-scrollbar { height: 8px; }
+.financial-table-scroll::-webkit-scrollbar-track { background: var(--surface-1); }
+.financial-table-scroll::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }

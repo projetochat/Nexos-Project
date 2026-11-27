@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 const source = (name: string) => readFileSync(new URL(`./${name}.tsx`, import.meta.url), "utf8");
@@ -15,7 +15,7 @@ describe("PACK 10 D27 readonly actions for broad forms", () => {
       const contents = source(file);
 
       expect(contents).toContain(`includes("${permission}")`);
-      expect(contents).toContain("<Eye className=");
+      expect(contents).toMatch(/<Eye(?: className=|\s*\/?>)/);
       expect(contents).toContain(title);
       expect(contents).toContain("readOnly");
     },

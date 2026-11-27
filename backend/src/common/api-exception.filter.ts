@@ -9,6 +9,7 @@ import {
 import { Prisma } from "../generated/prisma";
 import { MessagingErrorCode, MessagingProviderError } from "../messaging/messaging.contracts";
 import { randomUUID } from "node:crypto";
+import { operationalRoute } from "./technical-telemetry";
 
 type ApiError = {
   status: number;
@@ -28,6 +29,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
       method?: string;
       originalUrl?: string;
       url?: string;
+      route?: { path?: unknown };
     }>();
     const response = context.getResponse();
     const requestId = request.headers["x-request-id"]?.toString() || randomUUID();
@@ -37,12 +39,11 @@ export class ApiExceptionFilter implements ExceptionFilter {
       JSON.stringify({
         requestId,
         method: request.method,
-        route: request.originalUrl ?? request.url,
+        route: operationalRoute(request),
         status: mapped.status,
         code: mapped.code,
         errorClass: error instanceof Error ? error.constructor.name : typeof error,
       }),
-      error instanceof Error ? error.stack : undefined,
     );
 
     response.status(mapped.status).json({

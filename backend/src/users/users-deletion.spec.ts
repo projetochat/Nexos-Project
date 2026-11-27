@@ -1,3 +1,4 @@
+import { resolve as resolveTestPath } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { UsersController } from "./users.controller";
@@ -48,6 +49,7 @@ function fixture(counts: Partial<Record<string, number>> = {}) {
     attachments: 0,
     campaigns: 0,
     otherMemberships: 0,
+    routing: 0,
     ...counts,
   };
   const conversationCount = vi
@@ -98,7 +100,7 @@ function fixture(counts: Partial<Record<string, number>> = {}) {
     },
     notification: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     platformAuditLog: { create: vi.fn().mockResolvedValue({}) },
-    $queryRaw: vi.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn().mockImplementation(async (sql) => String(sql.text).includes('AS "references"') ? [{references:BigInt(values.routing)}] : []),
   };
   const prisma = {
     ...tx,
@@ -109,6 +111,16 @@ function fixture(counts: Partial<Record<string, number>> = {}) {
 
 describe("physical attendant deletion", () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it("blocks deletion with routing references and preserves its audit", async () => {
+    const {prisma,tx} = fixture({routing:2});
+    const controller = new UsersController(prisma as never,{} as never);
+    const impact = await controller.deletionPreview("membership-agent",current as never);
+    expect(impact.blockedReason).toContain("Inative");
+    expect(impact.dependencies).toContainEqual(expect.objectContaining({id:"routing-references",count:2}));
+    await expect(controller.remove("membership-agent",{snapshotToken:impact.snapshotToken},current as never)).rejects.toThrow("Inative");
+    expect(tx.tenantMembership.delete).not.toHaveBeenCalled();
+  });
 
   it("previews the preserved operational records and blocks an in-progress conversation", async () => {
     const { prisma } = fixture({ open: 1 });
@@ -218,7 +230,10 @@ describe("physical attendant deletion", () => {
     );
 
     expect(result.status).toBe("changed");
-    expect(tx.$queryRaw).toHaveBeenCalledOnce();
+    const lockCalls = tx.$queryRaw.mock.calls.filter(([sql]) => sql.text.includes('FOR UPDATE'));
+    expect(lockCalls).toHaveLength(1);
+    expect(lockCalls[0][0].text).toContain('tenant_memberships');
+    expect(lockCalls[0][0].values).toEqual(['membership-agent', 'tenant-a']);
     expect(tx.tenantMembership.delete).not.toHaveBeenCalled();
     expect(tx.platformAuditLog.create).not.toHaveBeenCalled();
   });
@@ -327,9 +342,9 @@ describe("physical attendant deletion", () => {
 describe("attendant historical authorship migration", () => {
   it("backfills every name snapshot before replacing Restrict with SetNull", () => {
     const sql = readFileSync(
-      new URL(
+      resolveTestPath(
+        __dirname,
         "../../prisma/migrations/20261021170000_attendant_historical_authorship_snapshots/migration.sql",
-        import.meta.url,
       ),
       "utf8",
     );
@@ -350,9 +365,9 @@ describe("attendant historical authorship migration", () => {
 
   it("backfills the conversation assignee snapshot before a membership can be removed", () => {
     const sql = readFileSync(
-      new URL(
+      resolveTestPath(
+        __dirname,
         "../../prisma/migrations/20261021180000_conversation_assignee_name_snapshot/migration.sql",
-        import.meta.url,
       ),
       "utf8",
     );

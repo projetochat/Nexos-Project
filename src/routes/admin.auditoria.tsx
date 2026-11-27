@@ -1,28 +1,30 @@
+import { FilterGrid } from "@/components/trixus-library";
 import * as React from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { ShieldAlert } from "lucide-react";
-import { Avatar, Card, SearchInput, SectionHeader } from "@/components/ui-kit";
-import { ClearFiltersButton } from "@/components/clear-filters-button";
+import { Avatar, Card, EmptyState, SearchInput, SectionHeader } from "@/components/trixus-library";
 import { fmtDateTime } from "@/lib/format";
 import { platformApi, type PlatformAuditLog } from "@/lib/trixus-api";
 
 export const Route = createFileRoute("/admin/auditoria")({
-  head: () => ({ meta: [{ title: "Trixus" }] }),
+  head: () => ({ meta: [{ title: "Trixus | App" }] }),
   beforeLoad: () => {
-    throw redirect({ to: "/admin/configuracoes", search: { tab: "auditoria" } });
+    throw redirect({ to: "/configuracoes/auditoria" });
   },
 });
 
 export function AuditoriaSettingsContent() {
   const [q, setQ] = React.useState("");
   const [rows, setRows] = React.useState<PlatformAuditLog[]>([]);
+  const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     platformApi
       .auditLogs({ pageSize: 50 })
       .then((data) => setRows(data.items))
-      .catch((err) => setError((err as Error).message));
+      .catch((err) => setError((err as Error).message))
+      .finally(() => setLoading(false));
   }, []);
 
   const filtered = rows.filter((row) =>
@@ -44,16 +46,20 @@ export function AuditoriaSettingsContent() {
         }
       />
       <Card>
-        <div className="mb-4 flex max-w-[31.5rem] items-end gap-3">
+        <FilterGrid clearFilters={{active: Boolean(q.trim()), onClear: () => setQ("")}} className="mb-3 flex max-w-[31.5rem] items-end gap-3">
           <SearchInput
             value={q}
             onChange={setQ}
             placeholder="Ação, ator ou tenant..."
             className="min-w-0 flex-1"
           />
-          {q && <ClearFiltersButton onClick={() => setQ("")} />}
-        </div>
-        {error && <div className="mb-4 text-sm text-destructive">{error}</div>}
+        </FilterGrid>
+        {error && <div className="mb-3 text-sm text-destructive">{error}</div>}
+      </Card>
+      {loading ? <Card><p role="status">Carregando eventos...</p></Card> : !error && !filtered.length ? (
+        <EmptyState icon={<ShieldAlert className="h-5 w-5" />} title="Nenhum evento encontrado" description="Ajuste a busca para consultar as ações administrativas." />
+      ) : filtered.length > 0 ? (
+      <Card>
         <div className="divide-y divide-border">
           {filtered.map((row) => (
             <div key={row.id} className="flex items-center gap-3 py-3">
@@ -73,13 +79,9 @@ export function AuditoriaSettingsContent() {
               </div>
             </div>
           ))}
-          {!filtered.length && (
-            <div className="py-12 text-center text-sm text-muted-foreground">
-              Nenhum evento encontrado.
-            </div>
-          )}
         </div>
       </Card>
+      ) : null}
     </>
   );
 }

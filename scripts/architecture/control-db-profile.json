@@ -1,0 +1,531 @@
+{
+  "schemaVersion": 1,
+  "service": "control",
+  "scope": "current ControlModule: fourteen business routes plus liveness; bootstrap, lifecycle, policy, root, reconciliation and access validation",
+  "prismaSchemaSha256": "a7c8c39597eee9074ad672bcab1763896faeccf43cbda547e6b4a535d77a5557",
+  "activationApproved": false,
+  "requiresControlAuthorityAcknowledgement": true,
+  "tables": [
+    {
+      "model": "Tenant",
+      "table": "tenants",
+      "grants": {
+        "SELECT": [
+          "id",
+          "name",
+          "slug",
+          "legalName",
+          "displayName",
+          "status",
+          "timezone",
+          "locale",
+          "document",
+          "billingEmail",
+          "technicalEmail",
+          "responsibleName",
+          "responsibleEmail",
+          "responsiblePhone",
+          "responsibleTitle",
+          "notes",
+          "maxUsers",
+          "maxConnections",
+          "featureOverrides",
+          "limitOverrides",
+          "authRevokedAt",
+          "activatedAt",
+          "suspendedAt",
+          "terminatedAt",
+          "suspensionReason",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "name",
+          "legalName",
+          "displayName",
+          "slug",
+          "timezone",
+          "locale",
+          "status",
+          "activatedAt",
+          "technicalEmail",
+          "updatedAt",
+          "createdAt"
+        ],
+        "UPDATE": [
+          "status",
+          "authRevokedAt",
+          "suspensionReason",
+          "suspendedAt",
+          "terminatedAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "technical tenant lifecycle and atomic policy lock; read/insert for provisioning"
+    },
+    {
+      "model": "Department",
+      "table": "departments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "description",
+          "color",
+          "icon",
+          "active",
+          "inactivityClosureEnabled",
+          "inactivityTimeoutMinutes",
+          "inactivityClosureMessage",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "name",
+          "description",
+          "color",
+          "active",
+          "updatedAt",
+          "createdAt",
+          "icon",
+          "inactivityClosureEnabled"
+        ],
+        "UPDATE": [
+          "active",
+          "updatedAt"
+        ]
+      },
+      "reason": "same-transaction provisioning participant; not independent authority per tenant"
+    },
+    {
+      "model": "Permission",
+      "table": "permissions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "description",
+          "createdAt"
+        ],
+        "INSERT": [
+          "id",
+          "description",
+          "createdAt"
+        ]
+      },
+      "reason": "same-transaction provisioning participant; not independent authority per tenant"
+    },
+    {
+      "model": "Role",
+      "table": "roles",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "key",
+          "name",
+          "description",
+          "metadata",
+          "system",
+          "active",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "key",
+          "name",
+          "system",
+          "metadata",
+          "updatedAt",
+          "createdAt",
+          "active"
+        ],
+        "UPDATE": [
+          "name",
+          "system",
+          "updatedAt"
+        ]
+      },
+      "reason": "same-transaction provisioning participant; not independent authority per tenant"
+    },
+    {
+      "model": "RolePermission",
+      "table": "role_permissions",
+      "grants": {
+        "SELECT": [
+          "roleId",
+          "permissionId"
+        ],
+        "INSERT": [
+          "roleId",
+          "permissionId"
+        ]
+      },
+      "reason": "replace bootstrap profile permissions; DELETE is a global table capability, not scoped by SQL to newly created profiles",
+      "tableGrants": [
+        "DELETE"
+      ]
+    },
+    {
+      "model": "TenantOnboarding",
+      "table": "tenant_onboarding_states",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "status"
+        ],
+        "INSERT": [
+          "tenantId",
+          "status",
+          "currentStep",
+          "maxCompletedStep",
+          "version",
+          "startedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "same-transaction provisioning participant; not independent authority per tenant"
+    },
+    {
+      "model": "User",
+      "table": "users",
+      "grants": {
+        "SELECT": [
+          "id",
+          "email",
+          "status",
+          "platformRole"
+        ],
+        "INSERT": [
+          "id",
+          "email",
+          "passwordHash",
+          "status",
+          "updatedAt",
+          "createdAt"
+        ]
+      },
+      "reason": "create a new global identity and reject existing email; INSERT passwordHash, never SELECT hash or UPDATE existing identity"
+    },
+    {
+      "model": "TenantMembership",
+      "table": "tenant_memberships",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "userId",
+          "roleId",
+          "presentation_name",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "last_access_at"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "userId",
+          "roleId",
+          "updatedAt",
+          "createdAt",
+          "status"
+        ]
+      },
+      "reason": "same-transaction provisioning participant; not independent authority per tenant"
+    },
+    {
+      "model": "PlatformSetting",
+      "table": "platform_settings",
+      "grants": {
+        "SELECT": [
+          "key",
+          "value",
+          "updatedByUserId",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "key",
+          "value",
+          "updatedByUserId",
+          "updatedAt",
+          "createdAt"
+        ],
+        "UPDATE": [
+          "value",
+          "updatedByUserId",
+          "updatedAt"
+        ]
+      },
+      "reason": "same-transaction provisioning participant; not independent authority per tenant"
+    },
+    {
+      "model": "PlatformAuditLog",
+      "table": "platform_audit_logs",
+      "grants": {
+        "SELECT": [
+          "id",
+          "actorUserId",
+          "actorPlatformRole",
+          "action",
+          "targetType",
+          "targetId",
+          "tenantId",
+          "impersonationSessionId",
+          "requestId",
+          "ipHash",
+          "userAgentHash",
+          "metadataJson",
+          "createdAt"
+        ],
+        "INSERT": [
+          "id",
+          "actorUserId",
+          "actorPlatformRole",
+          "action",
+          "targetType",
+          "targetId",
+          "tenantId",
+          "metadataJson",
+          "createdAt"
+        ]
+      },
+      "reason": "same-transaction provisioning participant; not independent authority per tenant"
+    },
+    {
+      "model": "TenantSubscription",
+      "table": "tenant_subscriptions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "planId",
+          "clientId",
+          "status",
+          "startsAt",
+          "trialEndsAt",
+          "currentPeriodStart",
+          "currentPeriodEnd",
+          "cancelAtPeriodEnd",
+          "indefinite",
+          "monthlyValueCents",
+          "discountCents",
+          "couponCode",
+          "notes",
+          "cancelledAt",
+          "suspensionReason",
+          "limitsSnapshot",
+          "featuresSnapshot",
+          "compositionSnapshot",
+          "commercialSnapshot",
+          "planVersionId",
+          "revision",
+          "createdByUserId",
+          "createdAt",
+          "updatedAt",
+          "customerTenantId",
+          "customerId",
+          "creationRequestId",
+          "creationRequestHash"
+        ]
+      },
+      "reason": "current authentication or legacy entitlement fallback/import read; no write authority"
+    },
+    {
+      "model": "Plan",
+      "table": "plans",
+      "grants": {
+        "SELECT": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "status",
+          "billingPeriod",
+          "priceCents",
+          "currency",
+          "trialDays",
+          "features",
+          "limits",
+          "createdAt",
+          "updatedAt",
+          "archivedAt",
+          "composition",
+          "version",
+          "effectiveAt"
+        ]
+      },
+      "reason": "current authentication or legacy entitlement fallback/import read; no write authority"
+    },
+    {
+      "model": "AuthSession",
+      "table": "auth_sessions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "userId",
+          "tenantId",
+          "membershipId",
+          "portalAccessId",
+          "impersonationSessionId",
+          "parentSessionId",
+          "revokedAt",
+          "expiresAt"
+        ]
+      },
+      "reason": "current authentication or legacy entitlement fallback/import read; no write authority"
+    },
+    {
+      "model": "SQL:impersonation_sessions",
+      "table": "impersonation_sessions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "actorUserId",
+          "status",
+          "expiresAt"
+        ]
+      },
+      "reason": "authentication, reconciliation and allocation validation only; no domain writes"
+    },
+    {
+      "model": "SQL:customer_portal_accesses",
+      "table": "customer_portal_accesses",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "membershipId",
+          "active",
+          "contactId",
+          "customerId",
+          "branchId",
+          "departmentId",
+          "accessProfile"
+        ]
+      },
+      "reason": "authentication, reconciliation and allocation validation only; no domain writes"
+    },
+    {
+      "model": "SQL:contacts",
+      "table": "contacts",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "active",
+          "archivedAt"
+        ]
+      },
+      "reason": "authentication, reconciliation and allocation validation only; no domain writes"
+    },
+    {
+      "model": "SQL:customers",
+      "table": "customers",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "status",
+          "archivedAt"
+        ]
+      },
+      "reason": "authentication, reconciliation and allocation validation only; no domain writes"
+    },
+    {
+      "model": "SQL:customer_branches",
+      "table": "customer_branches",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "status",
+          "archivedAt"
+        ]
+      },
+      "reason": "authentication, reconciliation and allocation validation only; no domain writes"
+    },
+    {
+      "model": "SQL:customer_departments",
+      "table": "customer_departments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "active",
+          "archivedAt"
+        ]
+      },
+      "reason": "authentication, reconciliation and allocation validation only; no domain writes"
+    },
+    {
+      "model": "SQL:product_membership_access",
+      "table": "product_membership_access",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "productId",
+          "membershipId",
+          "active"
+        ]
+      },
+      "reason": "authentication, reconciliation and allocation validation only; no domain writes"
+    },
+    {
+      "model": "SQL:product_connection_access",
+      "table": "product_connection_access",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "productId",
+          "connectionId",
+          "active"
+        ]
+      },
+      "reason": "authentication, reconciliation and allocation validation only; no domain writes"
+    },
+    {
+      "model": "SQL:messaging_connections",
+      "table": "messaging_connections",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "status",
+          "archivedAt"
+        ]
+      },
+      "reason": "authentication, reconciliation and allocation validation only; no domain writes"
+    },
+    {
+      "model": "SQL:catalog_products",
+      "table": "catalog_products",
+      "grants": {
+        "SELECT": [
+          "id",
+          "moduleKey",
+          "status",
+          "archivedAt"
+        ]
+      },
+      "reason": "authentication, reconciliation and allocation validation only; no domain writes"
+    }
+  ],
+  "limitations": [
+    "No SQL row-level tenant, setting-key or actor isolation. Authorization is enforced by the current application guards.",
+    "Bootstrap residual authority includes profile/department updates, global role_permissions DELETE, identity/membership creation and arbitrary platform setting-key writes.",
+    "User email/id/status/platformRole are readable across identities; passwordHash and name are not readable and existing users cannot be updated.",
+    "Plan/subscription fallback projections and default provisioning/audit returns require broad scalar reads in those tables.",
+    "No activation or current environment permission changes are approved by this prepared profile.",
+    "The two explicitly deferred revocation findings are preserved and still gate Identity cutover."
+  ]
+}

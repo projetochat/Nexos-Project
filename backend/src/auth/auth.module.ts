@@ -1,14 +1,13 @@
+import { PlatformOperationalContextController } from "./platform-operational-context.controller";
 import { Module } from "@nestjs/common";
-import { JwtModule } from "@nestjs/jwt";
 import { AuthController } from "./auth.controller";
-import { AuthService } from "./auth.service";
 import { AuthSessionCleanupService } from "./auth-session-cleanup.service";
-import { PermissionsGuard } from "./permissions.guard";
+import { AuthCoreModule } from "./auth-core.module";
 
 @Module({
-  imports: [JwtModule.register({})],
-  controllers: [AuthController],
-  providers: [AuthService, AuthSessionCleanupService, PermissionsGuard],
-  exports: [AuthService, PermissionsGuard],
+  imports: [AuthCoreModule],
+  controllers: [AuthController, PlatformOperationalContextController],
+  providers: [AuthSessionCleanupService],
+  exports: [AuthCoreModule],
 })
 export class AuthModule {}

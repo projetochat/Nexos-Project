@@ -1,0 +1,42 @@
+import {MetaConfigurationController,MetaOAuthCallbackController} from '../messaging/meta/meta-configuration.controller';
+import {ChatKanbanController} from "../conversations/chat-kanban.controller";
+import {ChatKanbanService} from "../conversations/chat-kanban.service";
+import {BotFlowController} from "../bot-flows/bot-flow.controller";
+import {BotFlowService} from "../bot-flows/bot-flow.service";
+import {ChatWaitingController} from "../conversations/chat-waiting.controller";
+import {ChatWaitingService} from "../conversations/chat-waiting.service";
+import { OnboardingController } from "../onboarding/onboarding.controller";
+import { OnboardingService } from "../onboarding/onboarding.service";
+import { AiController } from "../ai/ai.controller";
+import { AiService } from "../ai/ai.service";
+import { AiProviderService } from "../ai/ai-provider.service";
+import { AiCredentialEncryptionService } from "../ai/ai-credential-encryption.service";
+import { DirectoryBridgeController } from "../messaging/directory-bridge.controller";
+import { Module } from "@nestjs/common";
+import { ChatPortsModule } from "./chat-ports.module";
+import { AccessValidationModule } from "../auth/access-validation.module";
+import { ConversationsController } from "../conversations/conversations.controller";
+import { ContactActionsController } from "../conversations/contact-actions.controller";
+import { MessagesController } from "../conversations/messages.controller";
+import { GroupsController } from "../conversations/groups.controller";
+import { LeadsController } from "../leads/leads.controller";
+import { QuickRepliesController } from "../quick-replies/quick-replies.controller";
+import { MessagingConnectionsController } from "../messaging/messaging-connections.controller";
+@Module({
+  imports: [ChatPortsModule, AccessValidationModule],
+  controllers: [MetaConfigurationController,MetaOAuthCallbackController,ChatKanbanController,BotFlowController,
+    OnboardingController,
+    AiController,
+    DirectoryBridgeController,
+    ChatWaitingController,
+    ConversationsController,
+    ContactActionsController,
+    MessagesController,
+    GroupsController,
+    LeadsController,
+    QuickRepliesController,
+    MessagingConnectionsController,
+  ],
+  providers: [ChatKanbanService,BotFlowService,ChatWaitingService,OnboardingService, AiService, AiProviderService, AiCredentialEncryptionService],
+})
+export class ChatApiModule {}

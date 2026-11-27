@@ -1,9 +1,9 @@
+import { TokenCodec } from "../auth/token-codec";
 import { Inject, Injectable } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "../prisma/prisma.service";
 import { PlanEntitlementService } from "../platform/plan-entitlement.service";
-import { JwtPayload } from "../auth/auth.types";
 import { moduleAwarePermissions } from "../auth/effective-permissions";
 import { Prisma } from "../generated/prisma";
 
@@ -76,7 +76,7 @@ export class RealtimeAuthService {
         userId: payload.sub,
       },
       include: {
-        user: true,
+        user: { select: { status: true, platformRole: true } },
         tenant: true,
         role: { include: { permissions: { select: { permissionId: true } } } },
         departments: { select: { departmentId: true } },
@@ -142,6 +142,7 @@ export class RealtimeAuthService {
         membership.tenantId,
         membership.tenant.featureOverrides,
         effectiveRole,
+        membership.id,
       ),
       sid: payload.sid,
       portalAccessId: payload.portalAccessId,
@@ -279,22 +280,12 @@ export class RealtimeAuthService {
 
   private async verifyAccessToken(token: string) {
     try {
-      return await this.jwt.verifyAsync<JwtPayload>(token, {
-        secret: this.requiredSecret("JWT_SECRET"),
-      });
+      return await new TokenCodec(this.jwt, this.config).verify(token, "JWT_SECRET");
     } catch (error) {
       if ((error as { name?: string }).name === "TokenExpiredError") {
         throw new RealtimeAuthError("REALTIME_TOKEN_EXPIRED");
       }
       throw new RealtimeAuthError("REALTIME_TOKEN_INVALID");
     }
-  }
-
-  private requiredSecret(name: "JWT_SECRET") {
-    const value = this.config.get<string>(name);
-    if (!value || value.startsWith("change-me")) {
-      throw new RealtimeAuthError("REALTIME_TOKEN_INVALID");
-    }
-    return value;
   }
 }

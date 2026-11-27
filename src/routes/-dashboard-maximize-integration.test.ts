@@ -4,9 +4,13 @@ import { describe, expect, it } from "vitest";
 const source = readFileSync(new URL("./index.tsx", import.meta.url), "utf8");
 
 describe("maximização dos componentes do dashboard principal", () => {
-  it("usa engrenagem no botão de configuração do Dashboard da tenant", () => {
-    expect(source).toContain('<Settings className="h-3.5 w-3.5" />');
-    expect(source).toContain('aria-label="Config. Dashboard"');
+  it("uses the shared accessible dashboard configuration control", () => {
+    expect(source).toContain("<DashboardSettingsButton");
+    const settingsSource=readFileSync(new URL("../components/module-dashboard-settings.tsx", import.meta.url),"utf8");
+    expect(settingsSource).toContain('label = "Config. Dashboard"');
+    expect(settingsSource).toContain("aria-label={label}");
+    expect(settingsSource).toContain('<Settings className="h-4 w-4" />');
+    expect(settingsSource).toContain('className="hidden sm:inline"');
   });
 
   it("reutiliza o frame de maximização em cada componente configurável", () => {

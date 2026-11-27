@@ -11,27 +11,28 @@ describe("tela administrativa de assinaturas", () => {
     ).toHaveLength(2);
   });
 
-  it("apresenta os filtros antes dos cards de indicadores", () => {
-    const filterCard = source.indexOf('<Card className="p-4 sm:p-4">');
-    const statusCardsGrid = source.indexOf(
-      '<div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">',
-    );
-
-    expect(filterCard).toBeGreaterThan(-1);
-    expect(statusCardsGrid).toBeGreaterThan(filterCard);
-    expect(source).toContain("xl:grid-cols-[minmax(220px,2.2fr)_1fr_.7fr_1.1fr_1fr_1fr_1fr_auto]");
-    expect(source).toContain("data-platform-filter-grid");
-    expect(source).toContain('className="col-span-2 flex justify-end xl:col-span-1 xl:items-end"');
+  it("apresenta filtros antes dos indicadores, com datas por último", () => {
+    const filterPanel = source.indexOf('data-platform-filter-grid');
+    const indicators = source.indexOf('{statusCards.map((card)');
+    expect(filterPanel).toBeGreaterThan(-1);
+    expect(indicators).toBeGreaterThan(filterPanel);
+    const filters = source.slice(filterPanel, indicators);
+    expect(filters.indexOf('label="Dt. Inicial"')).toBeGreaterThan(filters.indexOf('label="Período"'));
+    expect(filters.indexOf('label="Dt. Final"')).toBeGreaterThan(filters.indexOf('label="Dt. Inicial"'));
+    expect(filters).toContain('<ClearFiltersButton onClick={clearFilters} />');
+    expect(source).toContain('filterSubscriptionListing(rows');
+    expect(source).toContain('filtered.forEach(row =>');
   });
 
-  it("unifica cadastro e espera financeira no card Em andamento sem perder os filtros", () => {
+  it("separa cadastro e espera financeira sem perder os filtros", () => {
     const cardsSource = source.slice(
       source.indexOf("const statusCards"),
       source.indexOf("function AssinaturasAdmin"),
     );
     const cards = [
       "Trial",
-      "Em andamento",
+      "Em cadastro",
+      "Aguardando financeiro",
       "Financeiro liberado",
       "Ativo",
       "Suspensa",
@@ -44,14 +45,13 @@ describe("tela administrativa de assinaturas", () => {
       cursor = next + 1;
     }
 
-    expect(cardsSource).toContain('statuses: ["DRAFT", "PENDING_FINANCE"]');
-    expect(cardsSource).not.toContain('label: "Em cadastro"');
-    expect(cardsSource).not.toContain('label: "Aguardando financeiro"');
+    expect(cardsSource).toContain('statuses: ["DRAFT"]');
+    expect(cardsSource).toContain('statuses: ["PENDING_FINANCE"]');
     expect(source).toContain("const statusFilterOptions");
     expect(source).toContain('{ status: "DRAFT", label: "Em cadastro" }');
     expect(source).toContain('{ status: "PENDING_FINANCE", label: "Aguardando financeiro" }');
     expect(source).toContain("statusFilterOptions.map");
-    expect(source).toContain("item.statuses.includes(normalized)");
+    expect(source).toContain("item.statuses.includes(normalizeSubscriptionStatus(row.status))");
     expect(source).toContain("counts.get(card.key)");
   });
 
@@ -68,23 +68,21 @@ describe("tela administrativa de assinaturas", () => {
       "Status",
       "Ações",
     ]) {
-      expect(source).toContain(`>${column}</th>`);
+      expect(source).toContain(column === "Ações" ? `>${column}</RecordActionsHeader>` : `label="${column}"`);
     }
 
     expect(source).toContain('className="w-full min-w-[1100px] table-fixed text-xs xl:text-sm"');
-    expect(source).toContain('<th className="px-4 py-3">Cliente</th>');
-    expect(source).toContain('<td className="truncate px-4 py-3 font-medium" title={client.name}>');
+    expect(source).toContain('<ColumnSortButton label="Cliente"');
+    expect(source).toContain('<DataTableCell className="truncate px-4 py-3 font-medium" title={client.name}>');
     expect(listSource).toContain(
-      'className={viewMode === "list" ? "mt-4 overflow-hidden" : "hidden"}',
+      'className={viewMode === "list" ? "mt-3 overflow-hidden" : "hidden"}',
     );
     expect(listSource).toContain('data-platform-desktop-table className="overflow-x-auto"');
     expect(source).toContain("min-w-[1100px]");
     expect(source).not.toContain("min-w-[1500px]");
-    expect(source).toContain('className="max-w-[112rem]"');
-    expect(source).toContain("h-8 w-8 shrink-0");
-    expect(source).toContain(
-      'className="w-full text-xs uppercase tracking-widest text-muted-foreground"',
-    );
+    expect(source).toContain("<AdminContainer>");
+    expect(source).toContain("<IndicatorCard");
+    expect(source).toContain('iconClassName={card.color}');
     expect(source).not.toContain(
       'className="w-full text-[11px] font-medium leading-tight text-muted-foreground"',
     );
@@ -96,7 +94,7 @@ describe("tela administrativa de assinaturas", () => {
     expect(source).toContain('className="w-[12%]"');
     expect(source).toContain('className="w-[9%]"');
     expect(source).toContain('className="w-[5%]"');
-    expect(source).toContain('className="px-2 py-3 text-center leading-tight">Dt./Hr.');
+    expect(source).toContain('className="px-2 py-3 text-center leading-tight"><ColumnSortButton label="Dt./Hr."');
     expect(source).toContain('hour: "2-digit"');
     expect(source).toContain('minute: "2-digit"');
     expect(source).toContain("createPortal(menu, document.body)");
@@ -105,7 +103,7 @@ describe("tela administrativa de assinaturas", () => {
 
   it("mantém cards obrigatórios no mobile e permite alternar no desktop", () => {
     expect(source).toContain(
-      'const [viewMode, setViewMode] = React.useState<"cards" | "list">("list")',
+      'const [viewMode, setViewMode] = React.useState<"cards" | "list">("cards")',
     );
     expect(source).toContain('if (isMobile) {\n      setViewMode("cards");\n      return;');
     expect(source).toContain('className="mt-3 hidden justify-end gap-1 md:flex"');
@@ -118,7 +116,7 @@ describe("tela administrativa de assinaturas", () => {
   });
 
   it("mantém os cards sem balão externo e usa rodapé independente", () => {
-    expect(source).toContain('<thead className="bg-surface-2">');
+    expect(source).toContain('<DataTableHead className="bg-surface-2">');
     expect(source).toContain("<GridPaginationFooter");
     expect(source).toContain("visible={visibleRows.length}");
     expect(source).toContain("total={filtered.length}");
@@ -126,18 +124,20 @@ describe("tela administrativa de assinaturas", () => {
     expect(source).toContain("{visibleRows.map((row) => {");
     expect(source).toContain("{visibleRows.map((row) => (");
     expect(source).toContain("data-platform-card-shell");
-    expect(source).toContain('? "mt-4 space-y-3"');
+    expect(source).toContain('? "mt-3 space-y-3"');
     expect(source).toContain('className="overflow-hidden rounded-xl border border-border"');
     expect(source).not.toContain("md:bg-card md:shadow-card");
   });
 
   it("cria a assinatura sem permitir que o usuário envie um status manual", () => {
     const createCall = source.slice(
-      source.indexOf("platformApi.createClientSubscription"),
+      source.indexOf("platformApi.createCustomerSubscription"),
       source.indexOf('toast.success("Assinatura cadastrada.")'),
     );
+    expect(createCall).toContain('planId,');
     expect(createCall).not.toContain("status:");
-    expect(source).toContain('<StatusBadge status="REGISTERING" />');
+    expect(source).toContain('Em cadastro');
+    expect(source).toContain('rounded-full bg-sky-500');
     expect(source).not.toContain("setStatus(initial");
   });
 

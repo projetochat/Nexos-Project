@@ -3,15 +3,29 @@ import {
   IsEmail,
   IsHexColor,
   IsIn,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
   Length,
   MaxLength,
+  ValidateIf,
 } from "class-validator";
 import { CUSTOMER_PERSON_TYPES, CUSTOMER_STATUSES } from "./create-customer.dto";
 
 export class UpdateCustomerDto {
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  isCustomer?: boolean;
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  isSupplier?: boolean;
+
+  @IsOptional()
+  @IsObject()
+  customFields?: Record<string,string|number|boolean|null>;
+
   @IsOptional()
   @IsUUID()
   cityId?: string | null;

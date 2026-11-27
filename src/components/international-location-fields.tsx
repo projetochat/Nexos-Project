@@ -21,6 +21,7 @@ type Props = {
   lockDivision?: boolean;
   lockDivisionAndCountry?: boolean;
   divisionCodeOnly?: boolean;
+  emptyDivisionLabel?: string;
   errorPresentation?: "message" | "border";
 };
 
@@ -171,6 +172,7 @@ export function InternationalLocationFields({
   lockDivision = false,
   lockDivisionAndCountry = false,
   divisionCodeOnly = false,
+  emptyDivisionLabel = "-",
   errorPresentation = "message",
 }: Props) {
   const [search, setSearch] = React.useState(value.city);
@@ -232,7 +234,7 @@ export function InternationalLocationFields({
     <div
       className={
         className ??
-        "grid gap-4 sm:grid-cols-[minmax(0,2.335fr)_minmax(10rem,0.75fr)_minmax(10.2rem,0.765fr)]"
+        "grid gap-3 sm:grid-cols-[minmax(0,2.335fr)_minmax(10rem,0.75fr)_minmax(10.2rem,0.765fr)]"
       }
     >
       <Field label="Cidade *" error={errorPresentation === "message" ? cityError : undefined}>
@@ -295,7 +297,7 @@ export function InternationalLocationFields({
         error={stateError}
       >
         {lockDivision || lockDivisionAndCountry ? (
-          <Input value={value.state || "-"} disabled aria-label="UF definida pela cidade" />
+          <Input value={value.state || emptyDivisionLabel} disabled aria-label="UF definida pela cidade" />
         ) : (
           <Select
             value={value.divisionId}

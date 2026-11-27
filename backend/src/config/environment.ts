@@ -1,10 +1,11 @@
+import { JwtService } from "@nestjs/jwt";
+import { TokenCodec } from "../auth/token-codec";
 import { isAbsolute } from "node:path";
 
 type Environment = Record<string, unknown>;
 
 const REQUIRED_PRODUCTION_VALUES = [
   "DATABASE_URL",
-  "JWT_SECRET",
   "JWT_REFRESH_SECRET",
   "FRONTEND_ORIGIN",
   "TRIXUS_REALTIME_CORS_ORIGIN",
@@ -35,6 +36,8 @@ export function validateEnvironment(input: Environment): Environment {
 
   const errors: string[] = [];
   for (const name of REQUIRED_PRODUCTION_VALUES) {
+    if (name === "JWT_REFRESH_SECRET" && environment.TRIXUS_REFRESH_KEY_RING !== undefined)
+      continue;
     if (!environment[name]) errors.push(`${name} is required`);
   }
   if (
@@ -74,8 +77,38 @@ export function validateEnvironment(input: Environment): Environment {
     errors.push("TENANT_ADMIN_PROVISIONING_MODE must be invitation_email in production");
   }
 
-  validateSecret(environment.JWT_SECRET, "JWT_SECRET", errors);
-  validateSecret(environment.JWT_REFRESH_SECRET, "JWT_REFRESH_SECRET", errors);
+  if (environment.TRIXUS_JWT_ASYMMETRIC_ENABLED === "true") {
+    try {
+      new TokenCodec(new JwtService(), {
+        get: <T>(name: string) => environment[name] as T | undefined,
+      }).validate("issuer", true);
+    } catch {
+      errors.push("Invalid asymmetric Identity token configuration");
+    }
+  } else {
+    if (!environment.JWT_SECRET) errors.push("JWT_SECRET is required");
+    validateSecret(environment.JWT_SECRET, "JWT_SECRET", errors);
+    if (
+      Object.keys(environment).some(
+        (name) => name.startsWith("TRIXUS_REFRESH_") || name.startsWith("TRIXUS_JWT_"),
+      )
+    ) {
+      try {
+        new TokenCodec(new JwtService(), {
+          get: <T>(name: string) => environment[name] as T | undefined,
+        }).validate("issuer", true);
+      } catch {
+        errors.push("Invalid Identity refresh token configuration");
+      }
+    }
+  }
+  if (
+    environment.TRIXUS_JWT_ASYMMETRIC_ENABLED &&
+    !["true", "false"].includes(environment.TRIXUS_JWT_ASYMMETRIC_ENABLED)
+  )
+    errors.push("TRIXUS_JWT_ASYMMETRIC_ENABLED must be true or false");
+  if (!environment.TRIXUS_REFRESH_KEY_RING)
+    validateSecret(environment.JWT_REFRESH_SECRET, "JWT_REFRESH_SECRET", errors);
   validateAiEncryptionKey(environment.AI_CREDENTIALS_ENCRYPTION_KEY, errors);
   validateNonPlaceholder(environment.RESEND_API_KEY, "RESEND_API_KEY", errors);
   if (environment.TRIXUS_EXPOSE_LOCAL_TOKENS === "true") {

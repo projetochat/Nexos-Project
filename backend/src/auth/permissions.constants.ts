@@ -1,4 +1,31 @@
+import { CENTRAL_PERMISSIONS, isCentralPermission } from "./central-permissions";
+
 export const PERMISSIONS = [
+  ...CENTRAL_PERMISSIONS,
+  "telemetry.dashboard.read",
+  "telemetry.dashboard.configure",
+  "telemetry.ingest",
+  "telemetry.read",
+  "telemetry.configure",
+  "telemetry.treat",
+  "telemetry.communicate",
+  "subscriptions.dashboard.read",
+  "subscriptions.dashboard.configure",
+  "subscriptions.products.read",
+  "subscriptions.products.create",
+  "subscriptions.products.update",
+  "subscriptions.products.archive",
+  "subscriptions.plans.read",
+  "subscriptions.plans.create",
+  "subscriptions.plans.update",
+  "subscriptions.plans.archive",
+  "subscriptions.contracts.read",
+  "subscriptions.contracts.create",
+  "subscriptions.contracts.update",
+  "subscriptions.contracts.cancel",
+  "subscriptions.finance.read",
+  "subscriptions.finance.create",
+  "subscriptions.finance.settle",
   "dashboard.read",
   "dashboard.create",
   "dashboard.update",
@@ -47,10 +74,13 @@ export const PERMISSIONS = [
   "chat.agent_name.show",
   "chat.conversations.view_all_active",
   "chat.bulk_actions.execute",
+  "conversations.export",
   "automations.read",
   "automations.create",
   "automations.update",
   "automations.delete",
+  "tickets.dashboard.read",
+  "tickets.dashboard.configure",
   "tickets.read",
   "tickets.create",
   "tickets.update",
@@ -72,11 +102,17 @@ export const PERMISSIONS = [
   "ai_agents.update",
   "ai_agents.delete",
   "settings.manage",
+  "chat.configure",
+  "tickets.configure",
+  "telemetry.settings.configure",
 ] as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[number];
 
-export const TENANT_ADMIN_PERMISSIONS: PermissionKey[] = [...PERMISSIONS];
+// Universal tenant administrators never gain Root authority from their role alone.
+export const TENANT_ADMIN_PERMISSIONS: PermissionKey[] = PERMISSIONS.filter(
+  (key) => !isCentralPermission(key),
+);
 
 export const SUPERVISOR_PERMISSIONS: PermissionKey[] = [
   "dashboard.read",

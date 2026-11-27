@@ -14,8 +14,8 @@ vi.mock("@/components/active-conversation-orchestrator", () => ({
   ActiveConversationOrchestrator: () => null,
 }));
 vi.mock("@/lib/realtime/client", () => ({ onRealtimeEvent: () => () => {} }));
-vi.mock("@/lib/session", () => ({
-  useSession: (selector: (value: unknown) => unknown) =>
+vi.mock("@/lib/unified-session-runtime", () => ({
+  usePresentedSession: (selector: (value: unknown) => unknown) =>
     selector({
       user: {
         id: "synthetic-phone-viewer",
@@ -28,7 +28,10 @@ vi.mock("@/lib/trixus-api", () => ({
   messageApi: { list: api.messages },
   conversationApi: {},
 }));
-vi.mock("./inbox.$conversationId", () => ({ ContactPanel: () => null, MessageBubble: () => null }));
+vi.mock("@/modules/chat/conversation", () => ({
+  ContactPanel: () => null,
+  MessageBubble: () => null,
+}));
 import { HistoricoPage } from "./-historico-page";
 let root: Root;
 let host: HTMLDivElement;
@@ -127,3 +130,5 @@ it("keeps the phone hidden when the viewer lacks phone permission", async () => 
   expect(host.textContent).not.toContain("(11) 9123-4567");
   expect(host.textContent).not.toContain("(11) 99123-4567");
 });
+
+vi.mock("@/hooks/use-chat-filter-configuration",()=>({useChatFilterConfiguration:()=>({data:{configuration:{search:true,instances:true,customers:true,private:true,groups:true,unread:true}},refetch:vi.fn()}),useChatContactFilterCatalog:()=>({data:[],refetch:vi.fn()})}));

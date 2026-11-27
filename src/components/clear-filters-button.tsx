@@ -15,7 +15,7 @@ export function ClearFiltersButton({ onClick, className = "" }: ClearFiltersButt
       onClick={onClick}
       title="Limpar filtros"
       aria-label="Limpar filtros"
-      className={`min-h-10 w-10 px-0 ${className}`.trim()}
+      className={`record-action-button min-h-10 w-10 px-0 ${className}`.trim()}
     >
       <FilterX className="h-4 w-4" />
     </Button>

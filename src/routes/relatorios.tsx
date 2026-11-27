@@ -1,3 +1,6 @@
+import { ColumnSortButton, nextColumnSort, sortTableRecords, type ColumnSortState } from "@/components/trixus-library/column-sort";
+import { DataTable, DataTableHead, DataTableRow, DataTableHeaderCell, DataTableBody, DataTableCell } from "@/components/trixus-library";
+import {RefreshButton,RefreshLoading,RefreshContent,useManualRefresh} from "@/components/trixus-library";
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,7 +18,7 @@ import { Download, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, PageContainer } from "@/components/app-shell";
 import { ReportFiltersBar } from "@/components/report-filters";
-import { Avatar, Button, Card, KPI, SectionHeader } from "@/components/ui-kit";
+import { Avatar, Button, Card, KPI, SectionHeader } from "@/components/trixus-library";
 import { num } from "@/lib/format";
 import { operationsApi } from "@/lib/trixus-api";
 import {
@@ -25,7 +28,7 @@ import {
 import { onRealtimeEvent } from "@/lib/realtime/client";
 
 export const Route = createFileRoute("/relatorios")({
-  head: () => ({ meta: [{ title: "Trixus" }] }),
+  head: () => ({ meta: [{ title: "Trixus | App" }] }),
   component: Page,
 });
 
@@ -33,6 +36,7 @@ const COLORS = ["#2563eb", "#0f766e", "#9333ea", "#d97706", "#16a34a", "#dc2626"
 
 function Page() {
   const queryClient = useQueryClient();
+  const manualRefresh=useManualRefresh();
   const [filters, setFilters] = React.useState<OperationalReportFilters>(
     DEFAULT_OPERATIONAL_FILTERS,
   );
@@ -51,7 +55,8 @@ function Page() {
     [queryClient],
   );
   const kpis = data?.kpis ?? {};
-  const byAgent = data?.charts.byAgent ?? [];
+  const [columnSort,setColumnSort]=React.useState<ColumnSortState>(null);
+  const byAgent = sortTableRecords(data?.charts.byAgent ?? [],columnSort,(agent,field)=>field === "total" ? agent.total : agent.nome);
 
   const exportFile = async (format: "csv" | "xlsx" | "pdf") => {
     try {
@@ -76,16 +81,7 @@ function Page() {
           subtitle="Indicadores de atendimento consolidados a partir do banco Trixus."
           actions={
             <div className="flex flex-wrap gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => void query.refetch()}
-                disabled={query.isFetching}
-                title="Atualizar indicadores"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${query.isFetching ? "animate-spin" : ""}`} />
-                Atualizar
-              </Button>
+              <RefreshButton refresh={manualRefresh} fetching={query.isFetching} onRefresh={()=>query.refetch({throwOnError:true})}/>
               <Button variant="secondary" size="sm" onClick={() => exportFile("csv")}>
                 <Download className="h-3.5 w-3.5" /> CSV
               </Button>
@@ -104,7 +100,8 @@ function Page() {
           onChange={(patch) => setFilters((current) => ({ ...current, ...patch }))}
         />
 
-        <div className="mb-6 grid gap-4 md:grid-cols-3 xl:grid-cols-5">
+        <RefreshContent refreshing={manualRefresh.refreshing}>
+        <div data-card-grid className="mb-3 grid gap-3 md:grid-cols-3 xl:grid-cols-5">
           <KPI label="Abertas" value={num(numberKpi(kpis.conversasAbertas))} tone="info" />
           <KPI
             label="Em atendimento"
@@ -116,16 +113,16 @@ function Page() {
           <KPI label="Encerradas" value={num(numberKpi(kpis.conversasEncerradas))} tone="success" />
         </div>
 
-        <div className="mb-6 grid gap-4 lg:grid-cols-2">
+        <div className="mb-3 grid gap-3 lg:grid-cols-2">
           <ReportChart title="Conversas por departamento" data={data?.charts.byDepartment ?? []} />
           <ReportChart title="Conversas por atendente" data={byAgent} />
         </div>
 
-        <div className="mb-6 grid gap-4 lg:grid-cols-3">
+        <div className="mb-3 grid gap-3 lg:grid-cols-3">
           <ReportChart title="Conversas por cliente" data={data?.charts.byCustomer ?? []} />
           <ReportChart title="Conversas por instancia" data={data?.charts.byConnection ?? []} />
           <Card>
-            <p className="mb-4 text-sm font-semibold">Resumo do periodo</p>
+            <p className="mb-3 text-sm font-semibold">Resumo do periodo</p>
             <ul className="space-y-3 text-sm">
               <Summary label="Mensagens recebidas" value={numberKpi(kpis.mensagensRecebidas)} />
               <Summary label="Mensagens enviadas" value={numberKpi(kpis.mensagensEnviadas)} />
@@ -142,35 +139,36 @@ function Page() {
               Conversas agrupadas pela atribuicao operacional atual.
             </p>
           </div>
-          <table className="w-full table-fixed text-sm">
-            <thead className="bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2 font-medium">Atendente</th>
-                <th className="px-4 py-2 font-medium">Conversas</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
+          <DataTable className="w-full table-fixed text-sm">
+            <DataTableHead className="bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground">
+              <DataTableRow>
+                <DataTableHeaderCell aria-sort={columnSort?.field === "name" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-2 font-medium"><ColumnSortButton label="Atendente" direction={columnSort?.field === "name" ? columnSort.direction : undefined} onClick={()=>setColumnSort(previous=>nextColumnSort(previous,"name"))}/></DataTableHeaderCell>
+                <DataTableHeaderCell aria-sort={columnSort?.field === "total" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-2 font-medium"><ColumnSortButton label="Conversas" direction={columnSort?.field === "total" ? columnSort.direction : undefined} onClick={()=>setColumnSort(previous=>nextColumnSort(previous,"total"))}/></DataTableHeaderCell>
+              </DataTableRow>
+            </DataTableHead>
+            <DataTableBody className="divide-y divide-border">
               {byAgent.map((agent) => (
-                <tr key={agent.nome}>
-                  <td className="px-4 py-2">
+                <DataTableRow key={agent.nome}>
+                  <DataTableCell className="px-4 py-2">
                     <div className="flex items-center gap-2">
                       <Avatar name={agent.nome} size={22} />
                       <span>{agent.nome}</span>
                     </div>
-                  </td>
-                  <td className="px-4 py-2 font-mono">{agent.total}</td>
-                </tr>
+                  </DataTableCell>
+                  <DataTableCell className="px-4 py-2 font-mono">{agent.total}</DataTableCell>
+                </DataTableRow>
               ))}
               {!isLoading && byAgent.length === 0 && (
-                <tr>
-                  <td colSpan={2} className="px-4 py-6 text-center text-xs text-muted-foreground">
+                <DataTableRow>
+                  <DataTableCell colSpan={2} className="px-4 py-6 text-center text-xs text-muted-foreground">
                     Nenhum atendimento encontrado para o filtro atual.
-                  </td>
-                </tr>
+                  </DataTableCell>
+                </DataTableRow>
               )}
-            </tbody>
-          </table>
+            </DataTableBody>
+          </DataTable>
         </Card>
+        </RefreshContent>
       </PageContainer>
     </AppShell>
   );
@@ -185,7 +183,7 @@ function ReportChart({
 }) {
   return (
     <Card>
-      <p className="mb-4 text-sm font-semibold">{title}</p>
+      <p className="mb-3 text-sm font-semibold">{title}</p>
       {data.length === 0 ? (
         <div className="flex h-[260px] items-center justify-center text-xs text-muted-foreground">
           Sem dados para o periodo.

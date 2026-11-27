@@ -17,6 +17,7 @@ export class ListTicketsQueryDto {
   @IsOptional() @IsISO8601() createdFrom?: string;
   @IsOptional() @IsISO8601() createdTo?: string;
   @IsOptional() @IsString() sort?: string;
+  @IsOptional() @IsIn(["asc", "desc"]) sortDirection?: "asc" | "desc";
 
   @IsOptional()
   @Type(() => Number)

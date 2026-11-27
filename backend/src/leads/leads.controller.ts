@@ -55,7 +55,7 @@ const leadInclude = {
   contact: { include: { customer: true } },
   department: true,
   conversation: true,
-  assignedMembership: { include: { user: { select: { id: true, name: true, email: true } } } },
+  assignedMembership: { include: { user: { select: { id: true, email: true } } } },
 } satisfies Prisma.LeadInclude;
 
 @Controller("leads")
@@ -196,7 +196,7 @@ function serializeLead(lead: Prisma.LeadGetPayload<{ include: typeof leadInclude
       ? {
           membershipId: lead.assignedMembership.id,
           id: lead.assignedMembership.user.id,
-          nome: lead.assignedMembership.user.name,
+          nome: lead.assignedMembership.presentationName,
           email: lead.assignedMembership.user.email,
         }
       : null,

@@ -14,7 +14,8 @@ import {
 import { LogoMark, Avatar } from "./ui-kit";
 import { OfflineBanner, TopProgress } from "./feedback";
 import { useTheme } from "./theme-context";
-import { useSession, ROLE_META } from "@/lib/session";
+import { ROLE_META } from "@/lib/session";
+import { usePresentedSession as useSession } from "@/lib/unified-session-runtime";
 
 /* ============================================================
    Trixus · Operator Shell (Central de Atendimento)
@@ -29,10 +30,10 @@ type NavItem = {
 };
 
 const nav: NavItem[] = [
-  { to: "/inbox", label: "Inbox", icon: Inbox },
-  { to: "/mensagens-rapidas", label: "Rápidas", icon: MessageCircleMore },
-  { to: "/historico", label: "Histórico", icon: Clock },
-  { to: "/clientes", label: "Clientes", icon: Users },
+  { to: "/chat", label: "Inbox", icon: Inbox },
+  { to: "/chat/mensagens-rapidas", label: "Rápidas", icon: MessageCircleMore },
+  { to: "/chat/historico-conversas", label: "Histórico", icon: Clock },
+  { to: "/cadastros/clientes", label: "Clientes", icon: Users },
   { to: "/perfil", label: "Perfil", icon: User },
 ];
 
@@ -103,6 +104,7 @@ function ThemeModeMenuItem() {
       <span className="flex-1 text-left">{isDark ? "Modo Claro" : "Modo Escuro"}</span>
       <span
         aria-hidden="true"
+        data-toggle-track
         className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${isDark ? "bg-primary" : "bg-muted"}`}
       >
         <span
@@ -146,6 +148,7 @@ function RailNav() {
           <Link
             key={item.to}
             to={item.to}
+            activeOptions={{ exact: true }}
             title={item.label}
             className="group relative flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-surface-2 hover:text-foreground data-[status=active]:bg-surface-2 data-[status=active]:text-primary"
           >
@@ -172,6 +175,7 @@ function BottomNav() {
           <Link
             key={item.to}
             to={item.to}
+            activeOptions={{ exact: true }}
             className="flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium text-muted-foreground transition data-[status=active]:text-primary"
           >
             <Icon className="h-4 w-4" />

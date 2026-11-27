@@ -22,8 +22,8 @@ vi.mock("@/lib/trixus-api", async (original) => ({
   ...(await original<typeof import("@/lib/trixus-api")>()),
   crmApi: { listContactsForGroupPicker: api.picker, listTagsCatalog: api.tags },
 }));
-import { GroupDetailModal } from "./grupos";
-import { Route as TagsRoute } from "./etiquetas";
+import { GroupDetailModal } from "./chat.grupos";
+import { Route as TagsRoute } from "./chat.etiquetas";
 const TagsPage = (TagsRoute as unknown as { options: { component: React.ComponentType } }).options
   .component;
 let root: Root;
@@ -102,6 +102,13 @@ it.each([
         onGroupChange={vi.fn()}
       />,
     );
+    if (!pickerVisible) {
+      expect(document.body.textContent).toContain("Participantes");
+      expect(document.body.textContent).toContain("Pessoa sintética");
+      expect(document.querySelector('[aria-label="Contatos disponíveis"]')).toBeNull();
+      expect(api.picker).not.toHaveBeenCalled();
+      return;
+    }
     expect(document.body.textContent).toContain("Contatos selecionados");
     expect(document.body.textContent).toContain("Pessoa sintética");
     expect(document.body.textContent).toContain("Contatos disponíveis");
@@ -153,11 +160,20 @@ it("blocks the panel and hides retained candidates when group administration is 
     <GroupDetailModal group={group(false)} canManage onClose={vi.fn()} onGroupChange={vi.fn()} />,
   );
   const available = document.querySelector<HTMLElement>('[aria-label="Contatos disponíveis"]')!;
-  expect(available).not.toBeNull();
-  expect(available.querySelector("fieldset")?.disabled).toBe(true);
-  expect(available.textContent).not.toContain("Candidato sintético");
-  expect(available.textContent).not.toContain("Nenhum contato disponível.");
-  expect(available.querySelector('[aria-label="Adicionar Candidato sintético"]')).toBeNull();
+  expect(available).toBeNull();
+  expect(document.body.textContent).not.toContain("Candidato sintético");
+  expect(document.querySelector('[aria-label="Adicionar Candidato sintético"]')).toBeNull();
   expect(api.picker).toHaveBeenCalledOnce();
   expect(document.body.textContent).toContain("Pessoa sintética");
+});
+
+it('filters sound-enabled and disabled tags without treating a missing legacy flag as enabled',async()=>{
+ api.tags.mockResolvedValue([{id:'sound',nome:'Etiqueta sonora',cor:'#112233',ativo:true,notifyOnNewConversation:true},{id:'silent',nome:'Etiqueta silenciosa',cor:'#112233',ativo:true,notifyOnNewConversation:false},{id:'legacy',nome:'Etiqueta legada',cor:'#112233',ativo:true}]);
+ await render(<TagsPage/>);
+ const select=[...host.querySelectorAll<HTMLSelectElement>('select')].find(s=>[...s.options].some(o=>o.value==='enabled'))!;
+ expect(select.value).toBe('all');expect(host.textContent).toContain('Etiqueta sonora');expect(host.textContent).toContain('Etiqueta legada');
+ await React.act(()=>{select.value='enabled';select.dispatchEvent(new Event('change',{bubbles:true}));});
+ expect(host.textContent).toContain('Etiqueta sonora');expect(host.textContent).not.toContain('Etiqueta silenciosa');expect(host.textContent).not.toContain('Etiqueta legada');
+ await React.act(()=>{select.value='disabled';select.dispatchEvent(new Event('change',{bubbles:true}));});
+ expect(host.textContent).not.toContain('Etiqueta sonora');expect(host.textContent).toContain('Etiqueta silenciosa');expect(host.textContent).toContain('Etiqueta legada');
 });

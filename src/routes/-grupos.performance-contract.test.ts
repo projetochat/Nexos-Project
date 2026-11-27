@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 describe("Gerenciar Grupos performance contract", () => {
@@ -47,12 +47,12 @@ describe("Gerenciar Grupos performance contract", () => {
     expect(source).not.toContain(">Meu número</Badge>");
   });
 
-  it("renders cards without an outer balloon and keeps pagination in its own footer", () => {
+  it("renders all authorized group summary pages without a pagination footer", () => {
     const source = readFileSync(new URL("./grupos.tsx", import.meta.url), "utf8");
 
-    expect(source).toContain('className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3"');
-    expect(source).toContain('<div className="overflow-hidden rounded-xl border border-border">');
-    expect(source).toContain("<GridPaginationFooter");
+    expect(source).toContain('className="grid min-w-0 gap-3 sm:grid-cols-2 md:grid-cols-3 2xl:grid-cols-4"');
+    expect(source).toContain("loadPlatformPages");
+    expect(source).not.toContain("<GridPaginationFooter");
     expect(source).not.toContain('<Card padding={false} className="min-w-0 overflow-hidden">');
   });
 });

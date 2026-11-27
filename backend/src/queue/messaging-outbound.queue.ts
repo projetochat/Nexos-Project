@@ -12,6 +12,7 @@ export const OUTBOUND_PROVIDER_OUTCOME_UNKNOWN = "OUTBOUND_PROVIDER_OUTCOME_UNKN
 export type MessagingOutboundJob = {
   tenantId: string;
   messageId: string;
+  correlationId?: string;
 };
 
 export const OUTBOUND_JOB_OPTIONS: JobsOptions = {
@@ -50,6 +51,8 @@ export class RedisConnectionFactory {
 @Injectable()
 export class MessagingOutboundQueue implements OnModuleDestroy {
   private queue: Queue<MessagingOutboundJob> | null = null;
+  private connection: IORedis | null = null;
+  private stopping = false;
 
   constructor(@Inject(RedisConnectionFactory) private readonly redis: RedisConnectionFactory) {}
 
@@ -79,15 +82,31 @@ export class MessagingOutboundQueue implements OnModuleDestroy {
   }
 
   getQueue() {
+    if (this.stopping) throw new Error("Trixus queue is closing.");
     if (!this.redis.enabled()) throw new Error("Trixus queue is disabled.");
-    this.queue ??= new Queue<MessagingOutboundJob>(MESSAGING_OUTBOUND_QUEUE, {
-      connection: this.redis.createConnection("trixus-outbound-queue"),
-    });
+    if (!this.queue) {
+      const connection = this.redis.createConnection("trixus-outbound-queue");
+      try {
+        this.queue = new Queue<MessagingOutboundJob>(MESSAGING_OUTBOUND_QUEUE, { connection });
+      } catch (error) {
+        connection.disconnect();
+        throw error;
+      }
+      this.connection = connection;
+    }
     return this.queue;
   }
 
   async onModuleDestroy() {
-    await this.queue?.close();
+    this.stopping = true;
+    try {
+      await this.queue?.close();
+    } finally {
+      this.queue = null;
+      // BullMQ treats supplied IORedis as shared and leaves it to its owner.
+      this.connection?.disconnect();
+      this.connection = null;
+    }
   }
 }
 

@@ -1,3 +1,11 @@
+import {BotFlowRuntime} from "../bot-flows/bot-flow-runtime.service";
+import {Optional} from "@nestjs/common";
+import { readConversationRoutingState, assertRoutingAssignmentAccess, recordManualRoutingAssignment } from "./conversation-routing-access";
+import {readChatContactFilterCatalog} from "../crm/chat-contact-filter-catalog.participant";
+import {chatContactFiltersWhere,readChatFilterConfiguration,saveChatFilterConfiguration,UpdateChatFilterConfigurationDto} from "./chat-filter-configuration";
+import {PlanEntitlementService} from "../platform/plan-entitlement.service";
+import { linkConversationContactConnection } from "../directory/conversation-contact.participant";
+import { assertProductConnectionUse } from "../platform/product-connection-license.service";
 import {
   connectionIdAccess,
   conversationChatScopeAccess,
@@ -22,7 +30,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import type { AuthenticatedUser } from "../auth/auth.types";
-import { projectContactAdditionalFields } from "../auth/contact-additional-fields-access";
+import { canReadContactAdditionalFields, projectContactAdditionalFields } from "../auth/contact-additional-fields-access";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { RequireAnyPermission, RequirePermissions } from "../auth/permissions.decorator";
@@ -69,10 +77,17 @@ const ACTIVE_CONVERSATION_STATUSES: ConversationStatus[] = [
   ConversationStatus.AGUARDANDO,
 ];
 
+// Keep this projection within Chat's customer read boundary; do not select unrelated CRM flags.
+const conversationCustomerSelect = {
+  id: true, tenantId: true, name: true, email: true, phone: true,
+  notes: true, responsibleContactName: true, color: true, archivedAt: true,
+} satisfies Prisma.CustomerSelect;
+
 const conversationInclude = {
   contact: {
     include: {
-      customer: true,
+      customer: { select: conversationCustomerSelect },
+      contactProfile: {select:{id:true,tenantId:true,name:true,color:true,archivedAt:true}},
       customerDepartment: {
         select: { id: true, tenantId: true, name: true, active: true, archivedAt: true },
       },
@@ -90,7 +105,7 @@ const conversationInclude = {
   department: true,
   assignedMembership: {
     include: {
-      user: { select: { id: true, email: true, name: true } },
+      user: { select: { id: true, email: true, } },
       role: { select: { key: true } },
       departments: { select: { departmentId: true } },
     },
@@ -103,6 +118,22 @@ const conversationInclude = {
   },
 } satisfies Prisma.ConversationInclude;
 
+function conversationIncludeFor(current: AuthenticatedUser) {
+  if (!canReadContactAdditionalFields(current)) return conversationInclude;
+  return {
+    ...conversationInclude,
+    contact: {
+      ...conversationInclude.contact,
+      include: {
+        ...conversationInclude.contact.include,
+        customer: {
+          where: { tenantId: current.tenantId, archivedAt: null },
+          select: conversationCustomerSelect,
+        },
+      },
+    },
+  };
+}
 type ConversationWithRelations = Prisma.ConversationGetPayload<{
   include: typeof conversationInclude;
 }>;
@@ -117,6 +148,8 @@ export class ConversationsController {
     @Inject(ContactProfilePictureSyncService)
     private readonly profilePictures: ContactProfilePictureSyncService,
     @Inject(ConversationPurgeService) private readonly conversationPurge: ConversationPurgeService,
+    @Inject(PlanEntitlementService) private readonly entitlements:PlanEntitlementService,
+    @Optional() @Inject(BotFlowRuntime) private readonly botFlows?:BotFlowRuntime,
   ) {}
 
   @Get()
@@ -134,7 +167,7 @@ export class ConversationsController {
         skip,
         take: pageSize,
         orderBy: orderBy(sort, direction),
-        include: conversationInclude,
+        include: conversationIncludeFor(current),
       }),
       this.prisma.conversation.count({ where }),
       this.countTabs(countBase, current),
@@ -144,6 +177,7 @@ export class ConversationsController {
       current.tenantId,
     );
 
+    await this.populateCustomerAdditionalFields(items, current);
     this.profilePictures.enqueueMissing({
       tenantId: current.tenantId,
       contacts: items.flatMap((conversation) =>
@@ -185,6 +219,44 @@ export class ConversationsController {
     return { unreadCount: result._sum.unreadCount ?? 0 };
   }
 
+  // Shared Contacts preferences remain readable without licensing the Chat module.
+  @Get("contact-list-filter-configuration")
+  @RequirePermissions("contacts.read")
+  async contactsFilterConfiguration(@CurrentUser() current:AuthenticatedUser){
+    const settings=await readChatFilterConfiguration(this.prisma,current);
+    const instanceCount=await this.prisma.messagingConnection.count({where:{tenantId:current.tenantId,archivedAt:null}});
+    return {...settings,defaults:{...settings.defaults,instances:instanceCount>1,contactFields:["tags"]}};
+  }
+
+  @Get("contact-list-filter-catalog")
+  @RequirePermissions("contacts.read")
+  async contactsFilterCatalog(@CurrentUser() current:AuthenticatedUser){
+    await readChatFilterConfiguration(this.prisma,current);
+    return readChatContactFilterCatalog(this.prisma,current);
+  }
+
+  @Get("filter-configuration")
+  @RequireAnyPermission("conversations.read","history.read","chat.configure")
+  async filterConfiguration(@CurrentUser() current:AuthenticatedUser){
+    await this.entitlements.assertFeature(current.tenantId,"chat");
+    return readChatFilterConfiguration(this.prisma,current);
+  }
+
+  @Get("contact-filter-catalog")
+  @RequireAnyPermission("conversations.read","history.read","chat.configure")
+  async contactFilterCatalog(@CurrentUser() current:AuthenticatedUser){
+    await this.entitlements.assertFeature(current.tenantId,"chat");
+    await readChatFilterConfiguration(this.prisma,current);
+    return readChatContactFilterCatalog(this.prisma,current);
+  }
+
+  @Patch("filter-configuration")
+  @RequirePermissions("chat.configure")
+  async updateFilterConfiguration(@Body() dto:UpdateChatFilterConfigurationDto,@CurrentUser() current:AuthenticatedUser){
+    await this.entitlements.assertFeature(current.tenantId,"chat");
+    return saveChatFilterConfiguration(this.prisma,current,dto);
+  }
+
   @Get(":id")
   @RequirePermissions("conversations.read")
   async detail(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
@@ -195,7 +267,31 @@ export class ConversationsController {
         ? [{ ...conversation.contact, remoteJid: conversation.externalChatId }]
         : [],
     });
+    await this.populateCustomerAdditionalFields([conversation], current);
     return this.serialize(conversation, current);
+  }
+
+  @Get(":id/routing")
+  @RequirePermissions("conversations.read")
+  async routingDetails(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
+    await this.findVisibleConversation(id, current);
+    const state = await readConversationRoutingState(this.prisma, current.tenantId, id);
+    if (!state?.preferredMembershipId) return null;
+    const ids = [state.preferredMembershipId, state.substituteMembershipId].filter((value): value is string => Boolean(value));
+    const members = await this.prisma.tenantMembership.findMany({
+      where: { tenantId: current.tenantId, id: { in: ids } },
+      select: { id: true, presentationName: true, user: { select: { email: true } } },
+    });
+    const memberName = (membershipId: string | null) => members.find(member => member.id === membershipId)?.presentationName || members.find(member => member.id === membershipId)?.user.email || null;
+    return {
+      reason: state.reason,
+      preferredMembershipId: state.preferredMembershipId,
+      preferredName: memberName(state.preferredMembershipId),
+      substituteMembershipId: state.substituteMembershipId,
+      substituteName: memberName(state.substituteMembershipId),
+      preservePreferredSignature: state.preservePreferredSignature,
+      coverageEndsAt: state.coverageEndsAt,
+    };
   }
 
   @Get(":id/deletion-impact")
@@ -225,6 +321,7 @@ export class ConversationsController {
     const reuseVisibility = dto.reuseExistingOpen ? await this.visibilityWhere(current) : undefined;
 
     const result = await this.prisma.$transaction(async (tx) => {
+      if(assignToSelf)await tx.$queryRaw(Prisma.sql`SELECT id FROM tenants WHERE id=${current.tenantId} FOR SHARE`);
       const sourceGroup = dto.sourceGroupConversationId
         ? await tx.conversation.findFirst({
             where: {
@@ -276,16 +373,10 @@ export class ConversationsController {
           )
         : null;
       if (connection && !contact.instanceIds.includes(connection.id)) {
-        await tx.contact.update({
-          where: { tenantId_id: { tenantId: current.tenantId, id: contact.id } },
-          data: {
-            instance: contact.instance ?? connection.id,
-            instanceIds: [...new Set([...contact.instanceIds, connection.id])],
-          },
-        });
+        await linkConversationContactConnection(tx, current.tenantId, contact, connection.id);
       }
 
-      const existing = await tx.conversation.findFirst({
+      let existing = await tx.conversation.findFirst({
         where: {
           tenantId: current.tenantId,
           contactId: contact.id,
@@ -297,8 +388,13 @@ export class ConversationsController {
           status: { in: ACTIVE_CONVERSATION_STATUSES },
         },
         orderBy: { updatedAt: "desc" },
-        include: conversationInclude,
+        include: conversationIncludeFor(current),
       });
+      if (existing && assignToSelf && !dto.reuseExistingOpen) {
+        const existingId = existing.id;
+        await tx.$queryRaw(Prisma.sql`SELECT id FROM conversations WHERE "tenantId"=${current.tenantId} AND id=${existingId} FOR UPDATE`);
+        existing = await tx.conversation.findFirst({where:{tenantId:current.tenantId,id:existingId,archivedAt:null},include:conversationIncludeFor(current)});
+      }
       if (
         existing &&
         !existing.closedAt &&
@@ -316,6 +412,7 @@ export class ConversationsController {
           existing.status !== ConversationStatus.EM_ANDAMENTO ||
           !existing.protocol;
         if (!shouldAssign) return { conversation: existing, created: false, updated: false };
+        const routingAccess = await assertRoutingAssignmentAccess(tx, existing, current.membershipId, current);
         await this.assertAssignableMembership(
           tx,
           current.membershipId,
@@ -332,8 +429,9 @@ export class ConversationsController {
             protocol: existing.protocol ?? (await this.nextProtocol(tx, current.tenantId)),
             lastMessageAt: existing.lastMessageAt ?? now,
           },
-          include: conversationInclude,
+          include: conversationIncludeFor(current),
         });
+        await recordManualRoutingAssignment(tx, current.tenantId, existing.id, current.membershipId, current.membershipId, routingAccess);
         const passive = await hasPassiveStartLog(tx, current.tenantId, existing.id);
         await this.messages.createSystemMessage(
           tx,
@@ -379,7 +477,7 @@ export class ConversationsController {
           // timestamp exposed by the API instead of placing NULLs last.
           lastMessageAt: now,
         },
-        include: conversationInclude,
+        include: conversationIncludeFor(current),
       });
       if (sourceGroup?.participants.length) {
         await tx.conversationParticipant.createMany({
@@ -399,6 +497,10 @@ export class ConversationsController {
         });
       }
       if (assignToSelf) {
+        if (!sourceGroup && !dto.isGroup) {
+          const routingAccess = await assertRoutingAssignmentAccess(tx, { ...created, protocol: null, assignedMembershipId: null }, current.membershipId, current);
+          await recordManualRoutingAssignment(tx, current.tenantId, created.id, current.membershipId, current.membershipId, routingAccess);
+        }
         await this.messages.createSystemMessage(
           tx,
           created.id,
@@ -420,7 +522,7 @@ export class ConversationsController {
       }
       const conversation = await tx.conversation.findUniqueOrThrow({
         where: { id: created.id },
-        include: conversationInclude,
+        include: conversationIncludeFor(current),
       });
       return { conversation, created: true, updated: false };
     });
@@ -437,6 +539,7 @@ export class ConversationsController {
         reason: "assignment.updated",
       });
     }
+    await this.populateCustomerAdditionalFields([result.conversation], current);
     return this.serialize(result.conversation, current);
   }
 
@@ -452,7 +555,7 @@ export class ConversationsController {
     if (authorization === "individual" && !current.permissions?.includes(requiredPermission)) {
       throw new ForbiddenException("Permissão insuficiente.");
     }
-    const conversation = await this.findVisibleConversation(id, current);
+    let conversation = await this.findVisibleConversation(id, current);
     const targetMembershipId = dto.unassign
       ? null
       : dto.self
@@ -464,12 +567,22 @@ export class ConversationsController {
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM tenants WHERE id=${current.tenantId} FOR SHARE`);
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM conversations WHERE "tenantId"=${current.tenantId} AND id=${id} FOR UPDATE`);
+      conversation = await this.findVisibleConversation(id,current,tx);
+      const routingAccess = await assertRoutingAssignmentAccess(tx,conversation,targetMembershipId??null,current,dto.interventionReason);
+
+      if (targetMembershipId && conversation.connectionId) {
+        await assertProductConnectionUse(tx, current.tenantId, conversation.connectionId, "chat");
+      }
       const protocol =
         conversation.protocol ??
         (targetMembershipId ? await this.nextProtocol(tx, current.tenantId) : null);
       const departmentId = targetMembershipId
         ? dto.self
-          ? await this.resolveAssignedDepartmentId(
+          ? authorization === "bulk"
+            ? await this.resolveDepartmentId(dto.departmentId,current,conversation.connectionId!)
+            : await this.resolveAssignedDepartmentId(
               dto.departmentId,
               conversation.departmentId,
               conversation.connectionId,
@@ -511,8 +624,10 @@ export class ConversationsController {
           protocol,
           lastMessageAt: conversation.lastMessageAt ?? new Date(),
         },
-        include: conversationInclude,
+        include: conversationIncludeFor(current),
       });
+      await this.botFlows?.stop(tx,current.tenantId,conversation.id);
+      await recordManualRoutingAssignment(tx,current.tenantId,conversation.id,current.membershipId,targetMembershipId??null,routingAccess,dto.interventionReason);
       const targetName = targetMembershipId
         ? await this.membershipDisplayName(tx, targetMembershipId, current.tenantId)
         : null;
@@ -525,7 +640,7 @@ export class ConversationsController {
       );
       return tx.conversation.findUniqueOrThrow({
         where: { id: conversation.id },
-        include: conversationInclude,
+        include: conversationIncludeFor(current),
       });
     });
     this.realtime.publishAssignmentUpdated({
@@ -542,6 +657,7 @@ export class ConversationsController {
       reason: "assignment.updated",
     });
 
+    await this.populateCustomerAdditionalFields([updated], current);
     return this.serialize(updated, current);
   }
 
@@ -595,12 +711,16 @@ export class ConversationsController {
     @Body() dto: TransferDepartmentDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    const conversation = await this.findVisibleConversation(id, current);
+    let conversation = await this.findVisibleConversation(id, current);
     if (!conversation.connectionId) {
       throw new BadRequestException("Conversa sem instância vinculada.");
     }
     await this.assertDepartmentForConnection(dto.departmentId, conversation.connectionId, current);
     const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM tenants WHERE id=${current.tenantId} FOR SHARE`);
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM conversations WHERE "tenantId"=${current.tenantId} AND id=${id} FOR UPDATE`);
+      conversation = await this.findVisibleConversation(id, current, tx);
+      if (!conversation.connectionId) throw new BadRequestException("Conversa sem instância vinculada.");
       if (
         typeof (tx.department as Partial<Prisma.TransactionClient["department"]>).findFirst ===
         "function"
@@ -625,10 +745,8 @@ export class ConversationsController {
         where: { id: conversation.id },
         data: {
           departmentId: dto.departmentId,
-          assignedMembershipId: conversation.assignedMembershipId,
-          status: conversation.status,
         },
-        include: conversationInclude,
+        include: conversationIncludeFor(current),
       });
       const department = await tx.department.findUnique({
         where: { id: dto.departmentId },
@@ -642,7 +760,7 @@ export class ConversationsController {
       );
       return tx.conversation.findUniqueOrThrow({
         where: { id: saved.id },
-        include: conversationInclude,
+        include: conversationIncludeFor(current),
       });
     });
     this.realtime.publishAssignmentUpdated({
@@ -658,6 +776,7 @@ export class ConversationsController {
       conversationId: updated.id,
       reason: "department.updated",
     });
+    await this.populateCustomerAdditionalFields([updated], current);
     return this.serialize(updated, current);
   }
 
@@ -833,7 +952,9 @@ export class ConversationsController {
     @Body() dto: BulkStartConversationsDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    const conversationIds = await this.resolveBulkConversationIds(dto, current);
+    const conversationIds = await this.resolveBulkConversationIds(dto, current, {
+      startableOnly: true,
+    });
     return this.runBulkConversationAction(conversationIds, async (conversationId) => {
       await this.assign(
         conversationId,
@@ -851,15 +972,20 @@ export class ConversationsController {
     @CurrentUser() current: AuthenticatedUser,
   ) {
     const startedOnly = dto.action === "transfer";
+    const startableOnly = dto.action === "start";
     const countWhere = await this.buildBulkSelectionWhere(dto, current, {
       omitTab: true,
       startedOnly,
+      startableOnly,
     });
     const counts = await this.countTabs(countWhere, current);
     if (!dto.tab && !dto.tabs?.length && !dto.conversationIds?.length) {
-      return { counts, departments: [], agents: [] };
+      return { counts, departmentRequired: true, departments: [], agents: [] };
     }
-    const conversationIds = await this.resolveBulkConversationIds(dto, current, { startedOnly });
+    const conversationIds = await this.resolveBulkConversationIds(dto, current, {
+      startedOnly,
+      startableOnly,
+    });
     const conversations = await this.prisma.conversation.findMany({
       where: {
         AND: [
@@ -872,7 +998,7 @@ export class ConversationsController {
     const connectionIds = Array.from(
       new Set(conversations.map((conversation) => conversation.connectionId).filter(Boolean)),
     ) as string[];
-    if (connectionIds.length === 0) return { counts, departments: [], agents: [] };
+    if (connectionIds.length === 0) return { counts, departmentRequired: true, departments: [], agents: [] };
 
     const [departments, memberships] = await Promise.all([
       this.prisma.department.findMany({
@@ -898,13 +1024,17 @@ export class ConversationsController {
         select: {
           id: true,
           presentationName: true,
-          user: { select: { name: true } },
           role: { select: { key: true, metadata: true } },
         },
       }),
     ]);
+    const departmentRequired = current.roleKey === "tenant_admin" || connectionIds.some(connectionId=>{
+      const favorite=current.chatScopes?.find(scope=>scope.connectionId===connectionId)?.favoriteDepartmentId;
+      return !favorite || !departments.some(department=>department.id===favorite && department.connections.some(connection=>connection.connectionId===connectionId));
+    });
     return {
       counts,
+      departmentRequired,
       departments: departments
         .filter((department) => {
           const available = new Set(
@@ -923,7 +1053,7 @@ export class ConversationsController {
         )
         .map((membership) => ({
           id: membership.id,
-          name: membership.presentationName?.trim() || membership.user.name,
+          name: membership.presentationName?.trim() || "Atendente",
         }))
         .sort((left, right) => left.name.localeCompare(right.name, "pt-BR")),
     };
@@ -1019,7 +1149,7 @@ export class ConversationsController {
           closedAt: target === ConversationStatus.FECHADA ? new Date() : conversation.closedAt,
           lastMessageAt: conversation.lastMessageAt ?? new Date(),
         },
-        include: conversationInclude,
+        include: conversationIncludeFor(current),
       });
       await this.messages.createSystemMessage(
         tx,
@@ -1031,7 +1161,7 @@ export class ConversationsController {
       );
       return tx.conversation.findUniqueOrThrow({
         where: { id: updated.id },
-        include: conversationInclude,
+        include: conversationIncludeFor(current),
       });
     });
     this.realtime.publishConversationUpdated({
@@ -1050,6 +1180,7 @@ export class ConversationsController {
       });
     }
 
+    await this.populateCustomerAdditionalFields([updated], current);
     return this.serialize(updated, current);
   }
 
@@ -1077,10 +1208,10 @@ export class ConversationsController {
   private async resolveBulkConversationIds(
     selection: BulkConversationSelectionDto,
     current: AuthenticatedUser,
-    options: { startedOnly?: boolean } = {},
+    options: { startedOnly?: boolean; startableOnly?: boolean } = {},
   ) {
     if (selection.conversationIds?.length) {
-      if (!options.startedOnly) return selection.conversationIds;
+      if (!options.startedOnly && !options.startableOnly) return selection.conversationIds;
       const eligible = await this.prisma.conversation.findMany({
         where: {
           AND: [
@@ -1091,6 +1222,8 @@ export class ConversationsController {
               protocol: { not: null },
               status: { not: ConversationStatus.FECHADA },
             },
+            ...(options.startedOnly ? [{ protocol: { not: null } }] : []),
+            ...(options.startableOnly ? [bulkStartableConversationWhere()] : []),
             conversationVisibilityWhere(current),
           ],
         },
@@ -1114,7 +1247,7 @@ export class ConversationsController {
   private async buildBulkSelectionWhere(
     selection: BulkConversationSelectionDto,
     current: AuthenticatedUser,
-    options: { omitTab?: boolean; startedOnly?: boolean } = {},
+    options: { omitTab?: boolean; startedOnly?: boolean; startableOnly?: boolean } = {},
   ) {
     const selectedTabs = selection.tabs?.length ? selection.tabs : undefined;
     const baseWhere = await this.buildWhere(
@@ -1124,6 +1257,7 @@ export class ConversationsController {
         q: selection.q,
         source: selection.source,
         onlyUnread: selection.onlyUnread ? "true" : undefined,
+        contactFilters: selection.contactFilters,
       },
       { omitTab: options.omitTab || Boolean(selectedTabs) },
     );
@@ -1131,6 +1265,7 @@ export class ConversationsController {
     if (options.startedOnly) {
       filters.push({ protocol: { not: null }, status: { not: ConversationStatus.FECHADA } });
     }
+    if (options.startableOnly) filters.push(bulkStartableConversationWhere());
     if (!options.omitTab && selectedTabs) {
       filters.push({ OR: selectedTabs.map((tab) => tabWhere(tab, current)) });
     }
@@ -1161,6 +1296,7 @@ export class ConversationsController {
       await this.visibilityWhere(current),
       pendingLeadVisibilityWhere(current),
       this.searchWhere(query),
+      ...(query.contactFilters?[await chatContactFiltersWhere(this.prisma,current,query.contactFilters)]:[]),
     ];
 
     if (!options.omitTab) filters.push(tabWhere(query.tab, current));
@@ -1206,7 +1342,7 @@ export class ConversationsController {
       { department: { name: { contains: q, mode: "insensitive" } } },
       { connection: { name: { contains: q, mode: "insensitive" } } },
       { connection: { externalReference: { contains: q, mode: "insensitive" } } },
-      { assignedMembership: { user: { name: { contains: q, mode: "insensitive" } } } },
+      { assignedMembership: { presentationName: { contains: q, mode: "insensitive" } } },
       { contact: { customer: { name: { contains: q, mode: "insensitive" } } } },
     ];
     if (digits) {
@@ -1236,14 +1372,14 @@ export class ConversationsController {
       .then(([ativas, standby, fila, leads]) => ({ ativas, standby, fila, leads }));
   }
 
-  private async findVisibleConversation(id: string, current: AuthenticatedUser) {
+  private async findVisibleConversation(id: string, current: AuthenticatedUser, db: Pick<Prisma.TransactionClient,"conversation"> = this.prisma) {
     const where = await this.buildWhere(current, {
       page: 1,
       pageSize: 1,
     } as ListConversationsQueryDto);
-    const conversation = await this.prisma.conversation.findFirst({
+    const conversation = await db.conversation.findFirst({
       where: { AND: [where, { id }] },
-      include: conversationInclude,
+      include: conversationIncludeFor(current),
     });
     if (!conversation) throw new NotFoundException("Conversa não encontrada.");
     return conversation;
@@ -1323,7 +1459,7 @@ export class ConversationsController {
     connectionId: string | null | undefined,
     current: AuthenticatedUser,
     contact?: { instance: string | null; instanceIds: string[] },
-    db: Pick<Prisma.TransactionClient, "messagingConnection"> = this.prisma,
+    db: Prisma.TransactionClient = this.prisma,
   ) {
     // An explicit choice made in the UI must always win.  Including the
     // contact's other instances in this query made `findFirst` return the
@@ -1356,6 +1492,7 @@ export class ConversationsController {
       ) {
         throw new ForbiddenException("A instância selecionada não está vinculada ao contato.");
       }
+      await assertProductConnectionUse(db, current.tenantId, selectedConnection.id, "chat");
       return this.assertUsableConversationConnection(selectedConnection);
     }
 
@@ -1380,6 +1517,7 @@ export class ConversationsController {
     if (!connection && current.roleKey !== "tenant_admin")
       throw new ForbiddenException("Selecione uma instância permitida pelo perfil.");
     if (!connection) return null;
+    await assertProductConnectionUse(db, current.tenantId, connection.id, "chat");
     return this.assertUsableConversationConnection(connection);
   }
 
@@ -1391,10 +1529,10 @@ export class ConversationsController {
     serviceEnabled: boolean;
   }) {
     if (
-      connection.providerType !== MessagingProviderType.EVOLUTION ||
+      (connection.providerType!==MessagingProviderType.EVOLUTION&&connection.providerType!==MessagingProviderType.META_CLOUD) ||
       !connection.externalReference
     ) {
-      throw new BadRequestException("Selecione uma connection WhatsApp Evolution valida.");
+      throw new BadRequestException("Selecione uma instância WhatsApp válida.");
     }
     if (connection.status !== MessagingConnectionStatus.CONNECTED) {
       throw new BadRequestException("A connection WhatsApp precisa estar conectada.");
@@ -1492,11 +1630,10 @@ export class ConversationsController {
   ) {
     const membership = await tx.tenantMembership.findFirst({
       where: { id: membershipId, tenantId },
-      include: { user: { select: { name: true, email: true } } },
+      include: { user: { select: { email: true } } },
     });
     return (
       membership?.presentationName?.trim() ??
-      membership?.user.name ??
       membership?.user.email ??
       "atendente selecionado"
     );
@@ -1521,6 +1658,31 @@ export class ConversationsController {
     );
   }
 
+  private async populateCustomerAdditionalFields(conversations: ConversationWithRelations[], current: AuthenticatedUser) {
+    if (!canReadContactAdditionalFields(current)) return;
+    const customers = conversations.flatMap(item => {
+      const customer = item.contact?.customer;
+      return customer?.tenantId === current.tenantId && !customer.archivedAt ? [customer] : [];
+    });
+    const ids = [...new Set(customers.map(customer => customer.id))];
+    if (!ids.length) return;
+    type FieldValue = Parameters<typeof projectContactAdditionalFields>[1][number];
+    // A nested Prisma relation implicitly selects the value row's ID. Chat deliberately
+    // has only the five reviewed value columns, so load the bounded visible set explicitly.
+    const rows = await this.prisma.$queryRaw<Array<FieldValue & { customerId: string }>>(Prisma.sql`
+      SELECT v."tenantId", v."customerId", v."fieldId", v."field_table" AS "fieldTable", v."value",
+        json_build_object('tenantId', f."tenantId", 'table', f."table", 'archivedAt', f."archivedAt",
+          'label', f."label", 'variableKey', f."variableKey", 'type', f."type", 'mask', f."mask") AS "field"
+      FROM "customer_custom_field_values" v
+      JOIN "contact_custom_fields" f ON f."tenantId" = v."tenantId" AND f."id" = v."fieldId" AND f."table" = v."field_table"
+      WHERE v."tenantId" = ${current.tenantId} AND v."customerId" IN (${Prisma.join(ids)})
+        AND v."field_table" = 'CUSTOMERS'::"CustomFieldTable" AND f."archivedAt" IS NULL
+    `);
+    for (const customer of customers) {
+      (customer as typeof customer & { customFieldValues: FieldValue[] }).customFieldValues = rows.filter(row => row.customerId === customer.id);
+    }
+  }
+
   private serialize(conversation: ConversationWithRelations, current: AuthenticatedUser) {
     const additionalFields = projectContactAdditionalFields(
       conversation.tenantId,
@@ -1528,6 +1690,20 @@ export class ConversationsController {
       current,
       { serializeType: (type) => type.toLowerCase() },
     );
+    const linkedCustomer = conversation.contact?.customer as
+      | (NonNullable<typeof conversation.contact.customer> & {
+          customFieldValues?: Parameters<typeof projectContactAdditionalFields>[1];
+        })
+      | null;
+    const customerFields =
+      linkedCustomer?.tenantId === conversation.tenantId && !linkedCustomer.archivedAt
+        ? projectContactAdditionalFields(
+            conversation.tenantId,
+            linkedCustomer.customFieldValues ?? [],
+            current,
+            { table: "CUSTOMERS", serializeType: (type) => type.toLowerCase() },
+          )
+        : {};
     return {
       id: conversation.id,
       tenantId: conversation.tenantId,
@@ -1611,19 +1787,23 @@ export class ConversationsController {
                       cor: conversation.contact.contactDepartment.color,
                     }
                   : null,
+            contactProfile: conversation.contact.contactProfile?.tenantId===conversation.tenantId && !conversation.contact.contactProfile.archivedAt ? {id:conversation.contact.contactProfile.id,nome:conversation.contact.contactProfile.name,cor:conversation.contact.contactProfile.color} : null,
             nivel_gerencia: roleLabel(conversation.contact.companyRole),
             instancia: conversation.contact.instance,
-            customer: conversation.contact.customer
-              ? {
-                  id: conversation.contact.customer.id,
-                  nome: conversation.contact.customer.name,
-                  email: conversation.contact.customer.email,
-                  telefone: conversation.contact.customer.phone,
-                  notas: conversation.contact.customer.notes,
-                  contato_responsavel: conversation.contact.customer.responsibleContactName,
-                  cor: conversation.contact.customer.color,
-                }
-              : null,
+            customer:
+              conversation.contact.customer?.tenantId === conversation.tenantId &&
+              !conversation.contact.customer.archivedAt
+                ? {
+                    id: conversation.contact.customer.id,
+                    nome: conversation.contact.customer.name,
+                    email: conversation.contact.customer.email,
+                    telefone: conversation.contact.customer.phone,
+                    notas: conversation.contact.customer.notes,
+                    contato_responsavel: conversation.contact.customer.responsibleContactName,
+                    cor: conversation.contact.customer.color,
+                    ...customerFields,
+                  }
+                : null,
             tags: conversation.contact.tags.map((item) => ({
               id: item.tag.id,
               nome: item.tag.name,
@@ -1647,8 +1827,7 @@ export class ConversationsController {
             id: conversation.assignedMembership.user.id,
             membershipId: conversation.assignedMembership.id,
             nome:
-              conversation.assignedMembership.presentationName?.trim() ||
-              conversation.assignedMembership.user.name,
+              conversation.assignedMembership.presentationName?.trim(),
             email: conversation.assignedMembership.user.email,
           }
         : null,
@@ -1709,6 +1888,12 @@ function tabWhere(
   current: AuthenticatedUser,
 ): Prisma.ConversationWhereInput {
   return conversationQueueScope(tab);
+}
+
+function bulkStartableConversationWhere(): Prisma.ConversationWhereInput {
+  return {
+    OR: [conversationQueueScope("fila"), conversationQueueScope("leads")],
+  };
 }
 
 function parseStatus(status: "aberta" | "em_andamento" | "aguardando" | "fechada") {

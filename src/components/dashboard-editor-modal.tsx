@@ -1,3 +1,6 @@
+import {toast} from "sonner";
+import {settingsRestoredMessage} from "@/lib/settings-restored-message";
+import {registrationSaveLabel} from "@/lib/registration-button";
 import * as React from "react";
 import {
   ChartBar,
@@ -81,12 +84,15 @@ const VISUALIZATION_ICONS = {
 
 export function DashboardEditorModal({
   open,
+  title = "Config. Dashboard",
   components,
   customFields,
   resolveData,
   renderPreview,
   onPreviewConfigChange,
   onChange,
+  onSave,
+  persistRestore = false,
   onClose,
   canCreate = true,
   canUpdate = true,
@@ -98,12 +104,15 @@ export function DashboardEditorModal({
   nativeComponentIds,
 }: {
   open: boolean;
+  title?: string;
   components: DashboardComponentConfig[];
   customFields: Array<{ id: string; label: string }>;
   resolveData: (config: DashboardComponentConfig) => DashboardVisualDatum[];
   renderPreview?: (config: DashboardComponentConfig) => React.ReactNode;
   onPreviewConfigChange?: (config: DashboardComponentConfig | null) => void;
   onChange: (components: DashboardComponentConfig[]) => void;
+  onSave?: (components: DashboardComponentConfig[]) => Promise<void>;
+  persistRestore?: boolean;
   onClose: () => void;
   canCreate?: boolean;
   canUpdate?: boolean;
@@ -118,6 +127,8 @@ export function DashboardEditorModal({
   nativeComponentIds?: ReadonlySet<string>;
 }) {
   const [draft, setDraft] = React.useState(components);
+  const [saving, setSaving] = React.useState(false);
+  const [saveError, setSaveError] = React.useState("");
   const [configuring, setConfiguring] = React.useState<DashboardComponentConfig | null>(null);
   const [creating, setCreating] = React.useState(false);
   const [deleting, setDeleting] = React.useState<DashboardComponentConfig | null>(null);
@@ -127,18 +138,28 @@ export function DashboardEditorModal({
   const dragBlockedByControl = React.useRef(false);
   const protectedComponentIds = nativeComponentIds ?? DEFAULT_DASHBOARD_COMPONENT_IDS;
 
+  const previousOpen = React.useRef(false);
   React.useEffect(() => {
-    if (!open) return;
+    const justOpened = open && !previousOpen.current;
+    previousOpen.current = open;
+    if (!open || (onSave && !justOpened)) return;
     setDraft(components.map((item) => ({ ...item })));
     setConfiguring(null);
     setCreating(false);
     setDeleting(null);
     setRestoring(false);
-  }, [components, open]);
+    setSaveError("");
+  }, [components, open, onSave]);
 
-  const apply = React.useCallback((next: DashboardComponentConfig[]) => setDraft(next), []);
+  const apply = React.useCallback(
+    (next: DashboardComponentConfig[]) => {
+      if (!saving) setDraft(next);
+    },
+    [saving],
+  );
 
   const openConfiguration = (component: DashboardComponentConfig, isNew = false) => {
+    if (saving) return;
     setConfiguring({ ...component });
     setCreating(isNew);
   };
@@ -160,10 +181,27 @@ export function DashboardEditorModal({
     apply(reorderDashboardComponents(draft, id, target.id));
   };
 
-  const restoreDefaults = () => {
+  const restoreDefaults = async () => {
     const restored = restoreComponents(draft);
+    if (persistRestore && onSave) {
+      setRestoring(false);
+      setSaving(true);
+      setSaveError("");
+      try {
+        await onSave(restored);
+        setDraft(restored);
+        toast.success(settingsRestoredMessage(title));
+        onClose();
+      } catch (error) {
+        setSaveError(error instanceof Error ? error.message : "Não foi possível restaurar.");
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     setDraft(restored);
     onChange(restored);
+    toast.success(settingsRestoredMessage(title));
     onClose();
   };
 
@@ -178,14 +216,15 @@ export function DashboardEditorModal({
       <Modal
         open={open && !configuring}
         onClose={onClose}
-        title="Editar Dashboards"
+        dismissible={!saving}
+        title={title}
         description="Arraste e solte para definir a posição dos componentes."
         size="xl"
         className="sm:max-w-5xl"
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-3">
             {canUpdate ? (
-              <Button variant="ghost" onClick={() => setRestoring(true)}>
+              <Button variant="ghost" disabled={saving} onClick={() => setRestoring(true)}>
                 <RotateCcw className="h-4 w-4" />
                 Restaurar padrão
               </Button>
@@ -193,205 +232,228 @@ export function DashboardEditorModal({
               <span />
             )}
             <div className="ml-auto flex gap-2">
-              <Button variant="ghost" size="sm" onClick={onClose}>
+              <Button variant="ghost" size="sm" disabled={saving} onClick={onClose}>
                 Cancelar
               </Button>
               <Button
                 className="save-action-button"
-                onClick={() => {
-                  onChange(draft);
-                  onClose();
+                disabled={saving}
+                onClick={async () => {
+                  setSaveError("");
+                  setSaving(true);
+                  try {
+                    if (onSave) await onSave(draft);
+                    else onChange(draft);
+                    onClose();
+                  } catch (error) {
+                    setSaveError(
+                      error instanceof Error
+                        ? error.message
+                        : "Não foi possível salvar o dashboard.",
+                    );
+                  } finally {
+                    setSaving(false);
+                  }
                 }}
               >
-                Salvar
+                {saving ? "Salvando..." : registrationSaveLabel(true)}
               </Button>
             </div>
           </div>
         }
       >
-        {canCreate && (
-          <div className="mb-4 flex justify-end">
-            <Button onClick={() => openConfiguration(createComponent(), true)}>
-              <Plus className="h-4 w-4" />
-              Novo componente
-            </Button>
-          </div>
-        )}
-
-        <div
-          className="grid gap-3 md:grid-cols-2 xl:grid-cols-3"
-          aria-label="Componentes do dashboard"
-        >
-          {draft.map((component, index) => {
-            const Icon = VISUALIZATION_ICONS[component.visualization];
-            return (
-              <div
-                key={component.id}
-                data-dashboard-component-id={component.id}
-                role={canUpdate ? "group" : undefined}
-                tabIndex={canUpdate ? 0 : undefined}
-                draggable={canUpdate}
-                aria-label={canUpdate ? `Reordenar ${component.title}` : undefined}
-                onPointerDownCapture={(event) => {
-                  dragBlockedByControl.current = Boolean(
-                    (event.target as HTMLElement).closest("[data-dashboard-interactive]"),
-                  );
-                }}
-                onDragStart={(event) => {
-                  if (!canUpdate || dragBlockedByControl.current) {
-                    event.preventDefault();
-                    return;
-                  }
-                  event.dataTransfer.effectAllowed = "move";
-                  event.dataTransfer.setData("text/plain", component.id);
-                  setDraggingId(component.id);
-                }}
-                onDragOver={(event) => {
-                  if (canUpdate) event.preventDefault();
-                }}
-                onDrop={(event) => {
-                  if (!canUpdate) return;
-                  event.preventDefault();
-                  const sourceId = event.dataTransfer.getData("text/plain");
-                  reorder(sourceId, component.id);
-                  setDraggingId(null);
-                }}
-                onDragEnd={() => {
-                  dragBlockedByControl.current = false;
-                  setDraggingId(null);
-                }}
-                onPointerDown={(event) => {
-                  if (
-                    !canUpdate ||
-                    event.pointerType === "mouse" ||
-                    (event.target as HTMLElement).closest("[data-dashboard-interactive]")
-                  )
-                    return;
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                  touchDraggingId.current = component.id;
-                  setDraggingId(component.id);
-                }}
-                onPointerMove={(event) => {
-                  if (event.pointerType === "mouse" || touchDraggingId.current !== component.id)
-                    return;
-                  const target = document
-                    .elementFromPoint(event.clientX, event.clientY)
-                    ?.closest<HTMLElement>("[data-dashboard-component-id]")
-                    ?.dataset.dashboardComponentId;
-                  if (target) reorder(component.id, target);
-                }}
-                onPointerUp={(event) => {
-                  if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-                    event.currentTarget.releasePointerCapture(event.pointerId);
-                  }
-                  dragBlockedByControl.current = false;
-                  touchDraggingId.current = null;
-                  setDraggingId(null);
-                }}
-                onPointerCancel={(event) => {
-                  if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-                    event.currentTarget.releasePointerCapture(event.pointerId);
-                  }
-                  dragBlockedByControl.current = false;
-                  touchDraggingId.current = null;
-                  setDraggingId(null);
-                }}
-                onKeyDown={(event) => {
-                  if (event.target !== event.currentTarget) return;
-                  if (event.key === "ArrowUp") moveComponent(component.id, -1);
-                  if (event.key === "ArrowDown") moveComponent(component.id, 1);
-                }}
-                className={`grid min-h-32 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[1fr_auto] gap-x-3 gap-y-3 rounded-xl border border-border bg-surface-1 p-3 transition hover:border-primary/30 hover:bg-surface-2 ${
-                  canUpdate
-                    ? "touch-none cursor-grab outline-none focus-visible:ring-2 focus-visible:ring-primary active:cursor-grabbing"
-                    : ""
-                } ${draggingId === component.id ? "opacity-50" : ""}`}
-              >
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary sm:h-9 sm:w-9">
-                  <Icon className="h-4 w-4" />
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-foreground">{component.title}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {VISUALIZATION_LABELS[component.visualization]} · {component.columns} coluna
-                    {component.columns > 1 ? "s" : ""}
-                  </p>
-                </div>
-
-                {canUpdate ? (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none self-start text-muted-foreground"
-                  >
-                    <GripVertical className="h-4 w-4" />
-                  </div>
-                ) : (
-                  <span />
-                )}
-
-                <div className="col-span-3 flex items-center border-t border-border pt-3">
-                  <span className="mr-auto font-mono text-xs text-muted-foreground">
-                    {index + 1}
-                  </span>
-                  <span data-dashboard-interactive>
-                    <Switch
-                      aria-label={`Exibir ${component.title}`}
-                      checked={component.visible}
-                      disabled={!canUpdate}
-                      onCheckedChange={(visible) =>
-                        apply(
-                          draft.map((item) =>
-                            item.id === component.id ? { ...item, visible } : item,
-                          ),
-                        )
-                      }
-                    />
-                  </span>
-                  <div data-dashboard-interactive className="ml-2 flex shrink-0 gap-1.5">
-                    {canCreate && (
-                      <IconButton
-                        label="Duplicar"
-                        ariaLabel={`Duplicar ${component.title}`}
-                        primary
-                        onClick={() =>
-                          openConfiguration(duplicateDashboardComponent(component), true)
-                        }
-                      >
-                        <Copy className="h-4 w-4" />
-                      </IconButton>
-                    )}
-                    {canDelete && !protectedComponentIds.has(component.id) && (
-                      <IconButton
-                        label="Excluir"
-                        ariaLabel={`Excluir ${component.title}`}
-                        destructive
-                        onClick={() => setDeleting(component)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </IconButton>
-                    )}
-                    {canUpdate && (
-                      <IconButton
-                        label="Editar"
-                        ariaLabel={`Editar ${component.title}`}
-                        onClick={() => openConfiguration(component)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </IconButton>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-
-          {draft.length === 0 && (
-            <div className="rounded-xl border border-dashed border-border px-6 py-10 text-center text-sm text-muted-foreground">
-              Nenhum componente configurado. Use “Novo componente” para começar.
+        <fieldset disabled={saving} className="min-w-0 border-0 p-0">
+          {saveError && (
+            <p role="alert" className="mb-3 text-sm text-destructive">
+              {saveError}
+            </p>
+          )}
+          {canCreate && (
+            <div className="mb-3 flex justify-end">
+              <Button onClick={() => openConfiguration(createComponent(), true)}>
+                <Plus className="h-4 w-4" />
+                Novo componente
+              </Button>
             </div>
           )}
-        </div>
+
+          <div
+            className="grid gap-3 md:grid-cols-2 xl:grid-cols-3"
+            aria-label="Componentes do dashboard"
+          >
+            {draft.map((component, index) => {
+              const Icon = VISUALIZATION_ICONS[component.visualization];
+              return (
+                <div
+                  key={component.id}
+                  data-dashboard-component-id={component.id}
+                  role={canUpdate ? "group" : undefined}
+                  tabIndex={canUpdate ? 0 : undefined}
+                  draggable={canUpdate && !saving}
+                  aria-label={canUpdate ? `Reordenar ${component.title}` : undefined}
+                  onPointerDownCapture={(event) => {
+                    dragBlockedByControl.current = Boolean(
+                      (event.target as HTMLElement).closest("[data-dashboard-interactive]"),
+                    );
+                  }}
+                  onDragStart={(event) => {
+                    if (!canUpdate || dragBlockedByControl.current) {
+                      event.preventDefault();
+                      return;
+                    }
+                    event.dataTransfer.effectAllowed = "move";
+                    event.dataTransfer.setData("text/plain", component.id);
+                    setDraggingId(component.id);
+                  }}
+                  onDragOver={(event) => {
+                    if (canUpdate) event.preventDefault();
+                  }}
+                  onDrop={(event) => {
+                    if (!canUpdate) return;
+                    event.preventDefault();
+                    const sourceId = event.dataTransfer.getData("text/plain");
+                    reorder(sourceId, component.id);
+                    setDraggingId(null);
+                  }}
+                  onDragEnd={() => {
+                    dragBlockedByControl.current = false;
+                    setDraggingId(null);
+                  }}
+                  onPointerDown={(event) => {
+                    if (
+                      !canUpdate ||
+                      event.pointerType === "mouse" ||
+                      (event.target as HTMLElement).closest("[data-dashboard-interactive]")
+                    )
+                      return;
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    touchDraggingId.current = component.id;
+                    setDraggingId(component.id);
+                  }}
+                  onPointerMove={(event) => {
+                    if (event.pointerType === "mouse" || touchDraggingId.current !== component.id)
+                      return;
+                    const target = document
+                      .elementFromPoint(event.clientX, event.clientY)
+                      ?.closest<HTMLElement>("[data-dashboard-component-id]")
+                      ?.dataset.dashboardComponentId;
+                    if (target) reorder(component.id, target);
+                  }}
+                  onPointerUp={(event) => {
+                    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                      event.currentTarget.releasePointerCapture(event.pointerId);
+                    }
+                    dragBlockedByControl.current = false;
+                    touchDraggingId.current = null;
+                    setDraggingId(null);
+                  }}
+                  onPointerCancel={(event) => {
+                    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                      event.currentTarget.releasePointerCapture(event.pointerId);
+                    }
+                    dragBlockedByControl.current = false;
+                    touchDraggingId.current = null;
+                    setDraggingId(null);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget) return;
+                    if (event.key === "ArrowUp") moveComponent(component.id, -1);
+                    if (event.key === "ArrowDown") moveComponent(component.id, 1);
+                  }}
+                  className={`grid min-h-32 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[1fr_auto] gap-x-3 gap-y-3 rounded-xl border border-border bg-surface-1 p-3 transition hover:border-primary/30 hover:bg-surface-2 ${
+                    canUpdate
+                      ? "touch-none cursor-grab outline-none focus-visible:ring-2 focus-visible:ring-primary active:cursor-grabbing"
+                      : ""
+                  } ${draggingId === component.id ? "opacity-50" : ""}`}
+                >
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary sm:h-9 sm:w-9">
+                    <Icon className="h-4 w-4" />
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {component.title}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {VISUALIZATION_LABELS[component.visualization]} · {component.columns} coluna
+                      {component.columns > 1 ? "s" : ""}
+                    </p>
+                  </div>
+
+                  {canUpdate ? (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none self-start text-muted-foreground"
+                    >
+                      <GripVertical className="h-4 w-4" />
+                    </div>
+                  ) : (
+                    <span />
+                  )}
+
+                  <div className="col-span-3 flex items-center border-t border-border pt-3">
+                    <span className="mr-auto font-mono text-xs text-muted-foreground">
+                      {index + 1}
+                    </span>
+                    <span data-dashboard-interactive>
+                      <Switch
+                        aria-label={`Exibir ${component.title}`}
+                        checked={component.visible}
+                        disabled={!canUpdate || saving}
+                        onCheckedChange={(visible) =>
+                          apply(
+                            draft.map((item) =>
+                              item.id === component.id ? { ...item, visible } : item,
+                            ),
+                          )
+                        }
+                      />
+                    </span>
+                    <div data-dashboard-interactive className="ml-2 flex shrink-0 gap-1.5">
+                      {canCreate && (
+                        <IconButton
+                          label="Duplicar"
+                          ariaLabel={`Duplicar ${component.title}`}
+                          primary
+                          onClick={() =>
+                            openConfiguration(duplicateDashboardComponent(component), true)
+                          }
+                        >
+                          <Copy className="h-4 w-4" />
+                        </IconButton>
+                      )}
+                      {canDelete && !protectedComponentIds.has(component.id) && (
+                        <IconButton
+                          label="Excluir"
+                          ariaLabel={`Excluir ${component.title}`}
+                          destructive
+                          onClick={() => setDeleting(component)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </IconButton>
+                      )}
+                      {canUpdate && (
+                        <IconButton
+                          label="Editar"
+                          ariaLabel={`Editar ${component.title}`}
+                          onClick={() => openConfiguration(component)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </IconButton>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+
+            {draft.length === 0 && (
+              <div className="rounded-xl border border-dashed border-border px-6 py-10 text-center text-sm text-muted-foreground">
+                Nenhum componente configurado. Use “Novo componente” para começar.
+              </div>
+            )}
+          </div>
+        </fieldset>
       </Modal>
 
       <DashboardComponentConfigModal
@@ -438,7 +500,7 @@ export function DashboardEditorModal({
         title="Excluir componente"
         description={
           deleting
-            ? `Deseja excluir “${deleting.title}” do Dashboard? Esta ação removerá apenas este componente.`
+            ? <>Deseja excluir <strong className="font-semibold text-foreground">{`“${deleting.title}”`}</strong> do Dashboard? Esta ação removerá apenas este componente.</>
             : undefined
         }
         confirmLabel="Excluir"
@@ -536,17 +598,16 @@ function DashboardComponentConfigModal({
               onSave({ ...draft, title });
             }}
           >
-            {creating ? "Criar" : "Salvar"}
-          </Button>
+            {registrationSaveLabel(!creating)}</Button>
         </>
       }
     >
-      <div className="mb-4 flex items-center gap-3 rounded-lg border border-info/25 bg-info/10 px-3 py-2 text-xs text-info">
-        <Info className="h-5 w-5 shrink-0" />
+      <div className="mb-3 flex items-center gap-3 rounded-lg border border-info/25 bg-info/10 px-3 py-2 text-xs text-info">
+        <Info className="h-[30px] w-[30px] shrink-0" />
         <span>Todos os componentes criados respeitam o painel de filtro do dashboard.</span>
       </div>
 
-      <div className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:gap-3">
+      <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:gap-3">
         <div className="min-w-0" data-dashboard-component-title-field>
           <Field label="Título do componente *">
             <Input
@@ -575,7 +636,7 @@ function DashboardComponentConfigModal({
         </label>
       </div>
 
-      <fieldset className="mb-4">
+      <fieldset className="mb-3">
         <legend className="mb-2 text-xs font-medium text-muted-foreground">
           Tipo de visualização
         </legend>
@@ -603,7 +664,7 @@ function DashboardComponentConfigModal({
         </div>
       </fieldset>
 
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-3 lg:grid-cols-[280px_minmax(0,1fr)]">
         <div
           className="grid min-w-0 grid-cols-2 gap-3 lg:block lg:space-y-3"
           data-dashboard-mobile-config-grid

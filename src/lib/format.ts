@@ -46,7 +46,18 @@ export function displayDateTime(
   const date =
     value instanceof Date ? value : value == null || value === "" ? null : new Date(value);
   if (!date || !Number.isFinite(date.getTime())) return fallback;
-  return date.toLocaleString("pt-BR", options).replace(/,\s*(?=\d{1,2}:\d{2})/u, " ");
+  const resolved =
+    options && Object.keys(options).some((key) => key !== "timeZone")
+      ? options
+      : ({
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          ...options,
+        } as Intl.DateTimeFormatOptions);
+  return date.toLocaleString("pt-BR", resolved).replace(/,\s*(?=\d{1,2}:\d{2})/u, " ");
 }
 
 export function formatPlatformDateTime(value: string | number | Date) {

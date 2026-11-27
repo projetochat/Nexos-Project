@@ -1,3 +1,4 @@
+import { unexpectedDependency } from "../../test-support/unexpected-dependency";
 import { describe, expect, it, vi } from "vitest";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CrmController } from "./crm.controller";
@@ -27,7 +28,15 @@ function catalogItem(overrides: Record<string, unknown> = {}) {
 }
 
 function controllerWith(prisma: Record<string, unknown>) {
-  return new CrmController(prisma as never, {} as never, {} as never, {} as never, {} as never);
+  return new CrmController(
+    prisma as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    unexpectedDependency<ConstructorParameters<typeof CrmController>[5]>("CrmController.argument6"),
+    unexpectedDependency<ConstructorParameters<typeof CrmController>[6]>("CrmController.argument7"),
+  );
 }
 
 describe("contact catalog restoration", () => {

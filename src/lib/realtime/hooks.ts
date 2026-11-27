@@ -1,6 +1,11 @@
+import {
+  isUnifiedOperationalContextActive,
+  clearUnifiedSessionRuntime,
+} from "@/lib/unified-session-runtime";
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { hydrateSession, useSession } from "@/lib/session";
+import { hydrateSession } from "@/lib/session";
+import { usePresentedSession as useSession } from "@/lib/unified-session-runtime";
 import { invalidateConversationQueries } from "./invalidate-conversation";
 import { clearAuthorizationCache } from "@/lib/conversation-query-authorization";
 import {
@@ -24,6 +29,10 @@ let authorizationRefresh: Promise<void> | null = null;
 function refreshAuthorization(queryClient: ReturnType<typeof useQueryClient>) {
   if (authorizationRefresh) return authorizationRefresh;
   disconnectRealtime();
+  if (isUnifiedOperationalContextActive()) {
+    clearUnifiedSessionRuntime();
+    return clearAuthorizationCache(queryClient);
+  }
   authorizationRefresh = clearAuthorizationCache(queryClient)
     .then(() => hydrateSession({ preserveUserOnTransientError: true }))
     .then(async () => {

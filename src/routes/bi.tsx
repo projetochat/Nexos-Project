@@ -1,3 +1,4 @@
+import { IndicatorCard } from "@/components/trixus-library";
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,7 +15,7 @@ import {
 import { Activity, MessageSquare, TrendingUp, Users } from "lucide-react";
 import { AppShell, PageContainer } from "@/components/app-shell";
 import { ReportFiltersBar } from "@/components/report-filters";
-import { Badge, Card, KPI, SectionHeader } from "@/components/ui-kit";
+import { Badge, Card, KPI, SectionHeader } from "@/components/trixus-library";
 import { num } from "@/lib/format";
 import { operationsApi } from "@/lib/trixus-api";
 import {
@@ -24,7 +25,7 @@ import {
 import { onRealtimeEvent } from "@/lib/realtime/client";
 
 export const Route = createFileRoute("/bi")({
-  head: () => ({ meta: [{ title: "Trixus" }] }),
+  head: () => ({ meta: [{ title: "Trixus | App" }] }),
   component: Page,
 });
 
@@ -73,7 +74,7 @@ function Page() {
           onChange={(patch) => setFilters((current) => ({ ...current, ...patch }))}
         />
 
-        <div className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div data-card-grid className="mb-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <KPI label="Conversas abertas" value={num(kpiValue(kpis.conversasAbertas))} tone="info" />
           <KPI
             label="Em atendimento"
@@ -84,7 +85,7 @@ function Page() {
           <KPI label="Encerradas" value={num(kpiValue(kpis.conversasEncerradas))} tone="success" />
         </div>
 
-        <div className="mb-6 grid gap-4 lg:grid-cols-2">
+        <div className="mb-3 grid gap-3 lg:grid-cols-2">
           <BiChart title="Status das conversas" data={statusSerie} />
           <BiChart title="Conversas por departamento" data={data?.charts.byDepartment ?? []} />
           <BiChart title="Produtividade por atendente" data={data?.charts.byAgent ?? []} />
@@ -92,7 +93,7 @@ function Page() {
         </div>
 
         <Card>
-          <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="mb-3 flex items-center justify-between gap-3">
             <div>
               <p className="text-sm font-semibold">Resumo executivo</p>
               <p className="text-xs text-muted-foreground">
@@ -135,7 +136,7 @@ function BiChart({
 }) {
   return (
     <Card>
-      <p className="mb-4 text-sm font-semibold">{title}</p>
+      <p className="mb-3 text-sm font-semibold">{title}</p>
       {data.length === 0 ? (
         <div className="flex h-[260px] items-center justify-center text-xs text-muted-foreground">
           Sem dados para o filtro atual.
@@ -171,15 +172,7 @@ function BiChart({
 
 function Insight({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
   return (
-    <div className="flex min-h-24 flex-col rounded-lg border border-border bg-surface-1 p-4">
-      <div className="w-full text-xs uppercase tracking-widest text-muted-foreground">{label}</div>
-      <div className="mt-auto flex items-center justify-between gap-3 pt-2">
-        <p className="font-mono text-2xl font-semibold">{num(value)}</p>
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-info/15 text-info">
-          {icon}
-        </span>
-      </div>
-    </div>
+    <IndicatorCard label={label} value={num(value)} icon={icon} iconClassName="bg-info/15 text-info" />
   );
 }
 

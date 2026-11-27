@@ -36,7 +36,7 @@ export type DashboardPreferencesV2 = {
   components: DashboardComponentConfig[];
 };
 
-export const DASHBOARD_NATIVE_REVISION = 5;
+export const DASHBOARD_NATIVE_REVISION = 6;
 
 export type DashboardGroupingOption = {
   value: string;
@@ -55,11 +55,6 @@ export const DASHBOARD_SOURCE_OPTIONS: Array<{ value: DashboardDataSource; label
 const NATIVE_GROUPINGS: Record<DashboardDataSource, DashboardGroupingOption[]> = {
   records: [
     { value: "queue", label: "Status operacional", section: "native" },
-    {
-      value: "ticketRequesterContact",
-      label: "Contatos que abriram chamados",
-      section: "native",
-    },
   ],
   conversations: [
     { value: "status", label: "Status da conversa", section: "native" },
@@ -89,7 +84,7 @@ export const DEFAULT_DASHBOARD_COMPONENTS: DashboardComponentConfig[] = [
   component("messages", "Tráfego de mensagens", true, "line", 2, "messages", "hour", "count"),
   component(
     "ticketRequesterRanking",
-    "Top 10 contatos que mais abrem conversas",
+    "Ranking de Contatos",
     true,
     "table",
     1,
@@ -238,18 +233,29 @@ export function saveDashboardComponents(
 }
 
 export function parseDashboardPreferences(value: unknown): DashboardComponentConfig[] {
+  return parseDashboardPreferencesValue(value).map((item) =>
+    item.id === "ticketRequesterRanking" &&
+    item.dataSource === "conversations" &&
+    item.groupBy === "conversationContact" &&
+    (item.title === "Top 10 contatos que mais abrem conversas" ||
+      item.title === "RANKING DE CONTATOS")
+      ? { ...item, title: "Ranking de Contatos" }
+      : item,
+  );
+}
+
+function parseDashboardPreferencesValue(value: unknown): DashboardComponentConfig[] {
   if (value && typeof value === "object" && !Array.isArray(value)) {
     const candidate = value as Record<string, unknown>;
     if (candidate.version === 2 && Array.isArray(candidate.components)) {
-      const components = mergeNativeDashboardAdditions(
-        candidate.components
-          .map(normalizeComponent)
-          .filter((item): item is DashboardComponentConfig => item !== null),
-      );
+      const components = candidate.components
+        .map(normalizeComponent)
+        .filter((item): item is DashboardComponentConfig => item !== null);
       const nativeRevision = Number(candidate.nativeRevision) || 1;
-      return nativeRevision >= DASHBOARD_NATIVE_REVISION
+      // Migrate only saved entries; a newly added native component already uses current defaults.
+      return mergeNativeDashboardAdditions(nativeRevision >= DASHBOARD_NATIVE_REVISION
         ? components
-        : migrateNativeDashboardRevision(components, nativeRevision);
+        : migrateNativeDashboardRevision(components, nativeRevision));
     }
     return migrateLegacyPreferences(candidate);
   }

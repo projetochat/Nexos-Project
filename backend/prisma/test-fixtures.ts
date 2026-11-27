@@ -1,3 +1,4 @@
+import { nextCustomerRegistrationNumber } from "../src/common/registration-sequence";
 import { hash } from "bcryptjs";
 import { assertDisposableVerifyDatabase } from "../../scripts/verify-resource-safety.mjs";
 import {
@@ -273,6 +274,7 @@ async function seedHomologationMinimum() {
     admin.id,
     roles.tenant_admin.id,
     departments.map(({ id }) => id),
+    "Admin Homologacao",
   );
   await seedHomologationOperationalData(prisma, tenant.id, roles, departments);
   const client = await seedPlatformClient({
@@ -337,14 +339,12 @@ async function seedProductionStaging() {
     const user = await tx.user.upsert({
       where: { email: adminEmail },
       update: {
-        name: "Administrador Staging",
         passwordHash,
         status: "ACTIVE",
         platformRole: PlatformRole.USER,
       },
       create: {
         email: adminEmail,
-        name: "Administrador Staging",
         passwordHash,
         status: "ACTIVE",
         platformRole: PlatformRole.USER,
@@ -352,10 +352,11 @@ async function seedProductionStaging() {
     });
     const membership = await tx.tenantMembership.upsert({
       where: { tenantId_userId: { tenantId: savedTenant.id, userId: user.id } },
-      update: { roleId: roles.tenant_admin.id, status: "ACTIVE" },
+      update: { roleId: roles.tenant_admin.id, status: "ACTIVE", presentationName: "Administrador Staging" },
       create: {
         tenantId: savedTenant.id,
         userId: user.id,
+        presentationName: "Administrador Staging",
         roleId: roles.tenant_admin.id,
         status: "ACTIVE",
       },
@@ -509,16 +510,18 @@ async function seedDemoData() {
       adminA.id,
       acmeRoles.tenant_admin.id,
       acmeDepartments.map((d) => d.id),
+      "Ana Ribeiro",
     ),
-    seedMembership(acme.id, supervisorA.id, acmeRoles.supervisor.id, [acmeDepartments[0].id]),
-    seedMembership(acme.id, agentA.id, acmeRoles.agent.id, [acmeDepartments[0].id]),
+    seedMembership(acme.id, supervisorA.id, acmeRoles.supervisor.id, [acmeDepartments[0].id], "Pedro Camargo"),
+    seedMembership(acme.id, agentA.id, acmeRoles.agent.id, [acmeDepartments[0].id], "Camila Duarte"),
     seedMembership(
       orbit.id,
       adminB.id,
       orbitRoles.tenant_admin.id,
       orbitDepartments.map((d) => d.id),
+      "Bruna Martins",
     ),
-    seedMembership(orbit.id, agentB.id, orbitRoles.agent.id, [orbitDepartments[0].id]),
+    seedMembership(orbit.id, agentB.id, orbitRoles.agent.id, [orbitDepartments[0].id], "Otavio Silva"),
   ]);
 
   await Promise.all([seedCrm(acme.id, acmeDepartments), seedCrm(orbit.id, orbitDepartments)]);
@@ -777,7 +780,7 @@ async function seedHomologationOperationalData(
   const departmentIds = departments.map(({ id }) => id);
 
   await Promise.all(
-    HOMOLOGATION_CUSTOMERS.map((name, index) =>
+    HOMOLOGATION_CUSTOMERS.map(async (name, index) =>
       client.customer.upsert({
         where: { tenantId_id: { tenantId, id: `seed-customer-${normalizeSeedCatalogName(name)}` } },
         update: {
@@ -787,6 +790,7 @@ async function seedHomologationOperationalData(
         },
         create: {
           id: `seed-customer-${normalizeSeedCatalogName(name)}`,
+          registrationNumber: await nextCustomerRegistrationNumber(client, tenantId),
           tenantId,
           name,
           color: HOMOLOGATION_TAGS[index % HOMOLOGATION_TAGS.length].color,
@@ -842,20 +846,18 @@ async function seedHomologationOperationalData(
     const user = await client.user.upsert({
       where: { email: staff.email },
       update: {
-        name: staff.name,
         passwordHash: staffPasswordHash,
         status: "ACTIVE",
         platformRole: PlatformRole.USER,
       },
       create: {
         email: staff.email,
-        name: staff.name,
         passwordHash: staffPasswordHash,
         status: "ACTIVE",
         platformRole: PlatformRole.USER,
       },
     });
-    await seedMembershipWithClient(client, tenantId, user.id, roles[staff.role].id, departmentIds);
+    await seedMembershipWithClient(client, tenantId, user.id, roles[staff.role].id, departmentIds, staff.name);
   }
 }
 
@@ -875,8 +877,8 @@ async function seedUser(
 ) {
   return prisma.user.upsert({
     where: { email },
-    update: { name, passwordHash, status: "ACTIVE", platformRole },
-    create: { email, name, passwordHash, platformRole },
+    update: { passwordHash, status: "ACTIVE", platformRole },
+    create: { email, passwordHash, platformRole },
   });
 }
 
@@ -896,7 +898,6 @@ async function seedPlatformUser(input: {
     const user = await prisma.user.create({
       data: {
         email: input.email,
-        name: input.name,
         passwordHash: passwordHash!,
         status: "ACTIVE",
         platformRole: input.platformRole,
@@ -905,7 +906,6 @@ async function seedPlatformUser(input: {
     return { email: user.email, result: "created" as const };
   }
   const needsProfileUpdate =
-    existing.name !== input.name ||
     existing.status !== "ACTIVE" ||
     existing.platformRole !== input.platformRole;
   if (!needsProfileUpdate && !passwordHash) {
@@ -914,7 +914,6 @@ async function seedPlatformUser(input: {
   const user = await prisma.user.update({
     where: { id: existing.id },
     data: {
-      name: input.name,
       status: "ACTIVE",
       platformRole: input.platformRole,
       passwordHash,
@@ -928,8 +927,9 @@ async function seedMembership(
   userId: string,
   roleId: string,
   departmentIds: string[],
+  presentationName: string,
 ) {
-  return seedMembershipWithClient(prisma, tenantId, userId, roleId, departmentIds);
+  return seedMembershipWithClient(prisma, tenantId, userId, roleId, departmentIds, presentationName);
 }
 
 async function seedMembershipWithClient(
@@ -938,11 +938,12 @@ async function seedMembershipWithClient(
   userId: string,
   roleId: string,
   departmentIds: string[],
+  presentationName: string,
 ) {
   const membership = await client.tenantMembership.upsert({
     where: { tenantId_userId: { tenantId, userId } },
-    update: { roleId, status: "ACTIVE" },
-    create: { tenantId, userId, roleId, status: "ACTIVE" },
+    update: { roleId, status: "ACTIVE", presentationName },
+    create: { tenantId, userId, roleId, status: "ACTIVE", presentationName },
   });
   await client.departmentMembership.deleteMany({
     where: { tenantId, membershipId: membership.id },
@@ -975,23 +976,18 @@ async function seedPlatformClient(input: {
       notes: "Tenant vinculado ao cliente da seed local.",
     },
   });
-  return prisma.platformClient.upsert({
-    where: { tenantId: input.tenantId },
-    update: {
-      name: input.name,
-      document: input.document,
-      responsibleName: input.responsibleName,
-      responsibleEmail: input.responsibleEmail,
-      city: input.city,
-      state: input.state,
-      status: "ACTIVE",
-      notes: "Cliente criado pela seed local para validacao do fluxo Platform.",
-    },
-    create: {
-      ...input,
-      status: "ACTIVE",
-      notes: "Cliente criado pela seed local para validacao do fluxo Platform.",
-    },
+  const rootSetting=await prisma.platformSetting.findUnique({where:{key:"root_tenant_registry"}});
+  const rootId=(rootSetting?.value as {tenantId?:string}|undefined)?.tenantId;
+  if(!rootId)throw new Error("Configure explicitamente a raiz do recurso descartável antes de criar fixtures comerciais.");
+  const previous=await prisma.customerCommercialProfile.findUnique({where:{tenantId:input.tenantId}});
+  const common={name:input.name,document:input.document,responsibleContactName:input.responsibleName,email:input.responsibleEmail,city:input.city,state:input.state};
+  const customer=previous
+    ? await prisma.customer.update({where:{id:previous.customerId},data:common})
+    : await prisma.customer.create({data:{tenantId:rootId,registrationNumber:await nextCustomerRegistrationNumber(prisma,rootId),...common}});
+  return prisma.customerCommercialProfile.upsert({
+    where:{tenantId:input.tenantId},
+    update:{responsibleName:input.responsibleName,responsibleEmail:input.responsibleEmail,status:"ACTIVE"},
+    create:{tenantId:input.tenantId,customerTenantId:rootId,customerId:customer.id,responsibleName:input.responsibleName,responsibleEmail:input.responsibleEmail,status:"ACTIVE",linkedByUserId:"disposable-fixture"},
   });
 }
 
@@ -1117,6 +1113,7 @@ async function seedCrm(tenantId: string, departments: { id: string; name: string
       },
       create: {
         id: palette.customerA,
+        registrationNumber: await nextCustomerRegistrationNumber(prisma, tenantId),
         tenantId,
         name: isOrbit ? "Orbit Energia" : "Trixus Cafe",
         email: isOrbit ? "contato@orbitenergia.example" : "contato@trixuscafe.example",
@@ -1137,6 +1134,7 @@ async function seedCrm(tenantId: string, departments: { id: string; name: string
       },
       create: {
         id: palette.customerB,
+        registrationNumber: await nextCustomerRegistrationNumber(prisma, tenantId),
         tenantId,
         name: isOrbit ? "Orbit Varejo" : "Acme Varejo",
         email: isOrbit ? "ops@orbitvarejo.example" : "ops@acmevarejo.example",

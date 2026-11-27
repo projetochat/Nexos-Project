@@ -30,24 +30,26 @@ function setup(error?: Error) {
 
 describe("message media download", () => {
   it.each([null, undefined, "", "   "])(
-    "blocks media before first start for protocol %j",
+    "allows visible conversation media without protocol %j",
     async (protocol) => {
       const f = setup();
       vi.mocked(f.service.findVisibleConversation).mockResolvedValue({ protocol } as never);
-      await expect(
-        f.service.downloadMedia("conversation", "message", current),
-      ).rejects.toMatchObject({
-        status: 403,
-        response: {
-          code: "CONVERSATION_NOT_STARTED",
-          message: "Inicie o atendimento para acessar os arquivos.",
-        },
-      });
-      expect(f.db.message.findFirst).not.toHaveBeenCalled();
-      expect(f.storage.readObject).not.toHaveBeenCalled();
-      expect(f.db.message.updateMany).not.toHaveBeenCalled();
+      await expect(f.service.downloadMedia("conversation", "message", current)).resolves.toEqual(
+        expect.objectContaining({ body: f.bytes }),
+      );
+      expect(f.db.message.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+        where: { tenantId: "tenant-a", conversationId: "conversation", id: "message" },
+      }));
     },
   );
+
+  it("denies inaccessible conversations before reading media", async () => {
+    const f = setup();
+    vi.mocked(f.service.findVisibleConversation).mockRejectedValue(new Error("Conversation unavailable"));
+    await expect(f.service.downloadMedia("conversation", "message", current)).rejects.toThrow("Conversation unavailable");
+    expect(f.db.message.findFirst).not.toHaveBeenCalled();
+    expect(f.storage.readObject).not.toHaveBeenCalled();
+  });
 
   it.each(["ABERTA", "EM_ANDAMENTO", "AGUARDANDO", "FECHADA"])(
     "keeps started %s conversation media accessible",

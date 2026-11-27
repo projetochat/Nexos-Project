@@ -54,7 +54,6 @@ export async function ensurePlatformAdmin(
     await client.user.create({
       data: {
         email,
-        name: "Platform Admin",
         passwordHash: await hash(input.password, 12),
         status: "ACTIVE",
         platformRole: PlatformRole.ADMIN,

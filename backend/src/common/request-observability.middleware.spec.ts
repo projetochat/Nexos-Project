@@ -1,45 +1,35 @@
+import { afterEach, expect, it, vi } from "vitest";
 import { EventEmitter } from "node:events";
-import { describe, expect, it, vi } from "vitest";
+import { Logger } from "@nestjs/common";
 import { requestObservability } from "./request-observability.middleware";
+import { currentCorrelationId } from "./technical-telemetry";
 
-describe("requestObservability", () => {
-  it("preserves a safe correlation id and excludes query values", () => {
-    const response = new EventEmitter() as EventEmitter & {
-      statusCode: number;
-      setHeader: ReturnType<typeof vi.fn>;
-    };
-    response.statusCode = 200;
-    response.setHeader = vi.fn();
-    const next = vi.fn();
-    const request = {
-      headers: {} as Record<string, string>,
-      header: vi.fn().mockReturnValue("request-123"),
-      method: "GET",
-      path: "/api/operations/dashboard",
-    };
-    requestObservability(request as never, response as never, next);
-    expect(response.setHeader).toHaveBeenCalledWith("x-request-id", "request-123");
-    expect(request.headers["x-request-id"]).toBe("request-123");
-    expect(next).toHaveBeenCalledOnce();
-    response.emit("finish");
+afterEach(() => vi.restoreAllMocks());
+it("logs a matched route template without concrete URL/query or credentials and preserves async correlation", async () => {
+  const output = vi.spyOn(Logger.prototype, "log").mockImplementation(() => undefined);
+  const headers: Record<string, string> = {};
+  const request = {
+    headers,
+    header: () => "synthetic-request",
+    method: "GET",
+    path: "/messages/private-identifier",
+    originalUrl: "/messages/private-identifier?token=synthetic-secret",
+    route: undefined as { path: string } | undefined,
+  };
+  const response = Object.assign(new EventEmitter(), { statusCode: 200, setHeader: vi.fn() });
+  let pending: Promise<void> | undefined;
+  requestObservability(request as never, response as never, () => {
+    pending = Promise.resolve().then(() => {
+      expect(currentCorrelationId()).toBe("synthetic-request");
+    });
   });
-
-  it("replaces an unsafe request id", () => {
-    const response = new EventEmitter() as EventEmitter & {
-      statusCode: number;
-      setHeader: ReturnType<typeof vi.fn>;
-    };
-    response.statusCode = 200;
-    response.setHeader = vi.fn();
-    const request = {
-      headers: {} as Record<string, string>,
-      header: vi.fn().mockReturnValue("bad\nlog"),
-      method: "GET",
-      path: "/api/health",
-    };
-    requestObservability(request as never, response as never, vi.fn());
-    const generated = response.setHeader.mock.calls[0][1] as string;
-    expect(generated).toMatch(/^[0-9a-f-]{36}$/);
-    expect(request.headers["x-request-id"]).toBe(generated);
-  });
+  request.route = { path: "/messages/:id" };
+  await pending;
+  response.emit("finish");
+  const text = JSON.stringify(output.mock.calls);
+  expect(text).toContain("/messages/:id");
+  expect(text).not.toContain("private-identifier");
+  expect(text).not.toContain("synthetic-secret");
+  expect(response.setHeader).toHaveBeenCalledWith("x-request-id", "synthetic-request");
+  expect(currentCorrelationId()).toBeUndefined();
 });

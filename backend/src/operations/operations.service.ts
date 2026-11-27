@@ -21,10 +21,12 @@ import {
   canReadContactAdditionalFields,
   projectContactAdditionalFields,
 } from "../auth/contact-additional-fields-access";
-import { closedConversationWhere, OperationsMetricsService } from "./operations-metrics.service";
+import { closedConversationWhere, conversationMetricScope, OperationsMetricsService } from "./operations-metrics.service";
+import {historyContactFiltersWhere} from "../conversations/contact-list-filter-predicate";
 import { conversationVisibilityWhere } from "../conversations/conversation-visibility";
 
 type OperationalQuery = {
+  contactFilters?:string;
   period?:
     | "today"
     | "yesterday"
@@ -58,7 +60,7 @@ type OperationalQuery = {
 const conversationInclude = {
   contact: {
     include: {
-      customer: true,
+      customer: { select: { id: true, name: true, color: true } },
       customFieldValues: {
         where: { field: { archivedAt: null } },
         include: { field: true },
@@ -66,7 +68,7 @@ const conversationInclude = {
     },
   },
   department: true,
-  assignedMembership: { include: { user: { select: { id: true, name: true, email: true } } } },
+  assignedMembership: { include: { user: { select: { id: true, email: true } } } },
   connection: true,
 } satisfies Prisma.ConversationInclude;
 
@@ -83,7 +85,7 @@ const historyConversationInclude = {
     },
     include: {
       authorMembership: {
-        include: { user: { select: { id: true, name: true, email: true } } },
+        include: { user: { select: { id: true, email: true } } },
       },
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -168,10 +170,50 @@ export class OperationsService {
     };
   }
 
+  async dashboardDrillDown(current: AuthenticatedUser, query: OperationalQuery & { groupBy: string; segment: string }) {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: current.tenantId }, select: { timezone: true } });
+    const range = periodRange(query, "today", tenant?.timezone);
+    const scope = conversationMetricScope(current.tenantId, {
+      ...query, conversationAccess: conversationVisibilityWhere(current),
+      allowedConnectionIds: current.roleKey === "tenant_admin" ? undefined : (current.connectionIds ?? []),
+      allowedDepartmentIds: current.roleKey === "tenant_admin" ? undefined : (current.chatDepartmentIds ?? []),
+    });
+    const value = query.segment === "__none__" ? null : query.segment;
+    let segment: Prisma.ConversationWhereInput;
+    let period: Prisma.ConversationWhereInput = { createdAt: { gte: range.start, lt: range.end } };
+    switch (query.groupBy) {
+      case "status": {
+        const status = parseConversationStatus(query.segment);
+        if (!status) throw new BadRequestException("Situação inválida.");
+        segment = { status };
+        if (status === ConversationStatus.FECHADA) period = closedConversationWhere(current.tenantId, range);
+        if (status === ConversationStatus.EM_ANDAMENTO) period = {};
+        break;
+      }
+      case "department": segment = { departmentId: value }; break;
+      case "agent": segment = { assignedMembershipId: value }; break;
+      case "connection": segment = { connectionId: value }; break;
+      case "customer": segment = { contact: { customerId: value } }; break;
+      case "tag": segment = { contact: { tags: { some: { tagId: query.segment, tag: { archivedAt: null } } } } }; break;
+      case "conversationContact": segment = { contactId: query.segment, conversationType: ConversationType.DIRECT, isGroup: false, contact: { archivedAt: null } }; break;
+      default: throw new BadRequestException("Detalhamento indisponível.");
+    }
+    const where: Prisma.ConversationWhereInput = { AND: [scope, period, segment, { archivedAt: null }] };
+    const page = query.page ?? 1, pageSize = Math.min(query.pageSize ?? 25, 100);
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.conversation.findMany({ where, include: historyConversationInclude, orderBy: [{ protocol: { sort: "asc", nulls: "last" } }, { id: "asc" }], skip: (page - 1) * pageSize, take: pageSize }),
+      this.prisma.conversation.count({ where }),
+    ]);
+    return { items: items.map(item => serializeHistoryConversation(item, current)), total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
+  }
+
   async dashboardComponentData(
     current: AuthenticatedUser,
     query: OperationalQuery & { groupBy: string },
   ) {
+    if (query.groupBy === "ticketRequesterContact") {
+      throw new BadRequestException("Agrupamento descontinuado. Utilize o Ranking de Contatos por conversas.");
+    }
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: current.tenantId },
       select: { timezone: true },
@@ -221,7 +263,7 @@ export class OperationsService {
         where,
         _count: { _all: true },
         orderBy: [{ _count: { contactId: "desc" } }, { contactId: "asc" }],
-        take: 10,
+        take: 20,
       });
       const contacts = await this.prisma.contact.findMany({
         where: {
@@ -229,74 +271,57 @@ export class OperationsService {
           archivedAt: null,
           id: { in: rows.map((row) => row.contactId) },
         },
-        select: { id: true, name: true },
+        select: { id: true, name: true, customerId: true, customerDepartmentId: true },
       });
-      const names = new Map(contacts.map((contact) => [contact.id, contact.name]));
-      return {
-        items: rows.flatMap((row) => {
-          const name = names.get(row.contactId);
-          return name ? [{ nome: name, total: row._count._all }] : [];
-        }),
-      };
-    }
-
-    if (groupBy === "ticketRequesterContact") {
-      const conversationFilter: Prisma.ConversationWhereInput = {};
-      if (query.connectionId) conversationFilter.connectionId = query.connectionId;
-      if (query.conversationId) conversationFilter.id = query.conversationId;
-      if (query.conversationType === "contacts") {
-        conversationFilter.conversationType = ConversationType.DIRECT;
-      }
-      if (query.conversationType === "groups") {
-        conversationFilter.conversationType = ConversationType.GROUP;
-      }
-      const status = parseConversationStatus(query.status);
-      if (status) conversationFilter.status = status;
-
-      const ticketWhere: Prisma.TicketWhereInput = {
-        tenantId: current.tenantId,
-        archivedAt: null,
-        requesterContactId: { not: null },
-        requesterContact: { is: { archivedAt: null } },
-        ...(query.customerId ? { customerId: query.customerId } : {}),
-        ...(query.departmentId ? { departmentId: query.departmentId } : {}),
-        ...(query.assignedMembershipId ? { assignedMembershipId: query.assignedMembershipId } : {}),
-        ...(query.contactId ? { requesterContactId: query.contactId } : {}),
-        ...(Object.keys(conversationFilter).length > 0
-          ? { conversation: { is: conversationFilter } }
-          : {}),
-      };
-      const q = query.q?.trim();
-      if (q) {
-        ticketWhere.OR = [
-          { protocol: { contains: q, mode: "insensitive" } },
-          { title: { contains: q, mode: "insensitive" } },
-          { requesterContact: { name: { contains: q, mode: "insensitive" } } },
-          { requesterContact: { email: { contains: q, mode: "insensitive" } } },
-          { requesterContact: { phone: { contains: q, mode: "insensitive" } } },
-        ];
-      }
-
-      const rows = await this.prisma.ticket.groupBy({
-        by: ["requesterContactId"],
-        where: ticketWhere,
-        _count: { _all: true },
-        orderBy: [{ _count: { requesterContactId: "desc" } }, { requesterContactId: "asc" }],
-        take: 10,
-      });
-      const contactIds = rows.flatMap((row) =>
-        row.requesterContactId ? [row.requesterContactId] : [],
+      const customerIds = [
+        ...new Set(contacts.flatMap((contact) => (contact.customerId ? [contact.customerId] : []))),
+      ];
+      const customers = customerIds.length
+        ? await this.prisma.customer.findMany({
+            where: { tenantId: current.tenantId, id: { in: customerIds } },
+            select: { id: true, name: true },
+          })
+        : [];
+      const customerNames = new Map(customers.map((customer) => [customer.id, customer.name]));
+      const departmentLinks = contacts.flatMap((contact) =>
+        contact.customerId && contact.customerDepartmentId
+          ? [{ id: contact.customerDepartmentId, customerId: contact.customerId }]
+          : [],
       );
-      const contacts = await this.prisma.contact.findMany({
-        where: { tenantId: current.tenantId, archivedAt: null, id: { in: contactIds } },
-        select: { id: true, name: true },
-      });
-      const contactsById = new Map(contacts.map((contact) => [contact.id, contact.name]));
+      const departments = departmentLinks.length
+        ? await this.prisma.customerDepartment.findMany({
+            where: { tenantId: current.tenantId, OR: departmentLinks },
+            select: { id: true, customerId: true, name: true },
+          })
+        : [];
+      const departmentNames = new Map(
+        departments.map((department) => [
+          `${department.customerId}:${department.id}`,
+          department.name,
+        ]),
+      );
+      const contactsById = new Map(contacts.map((contact) => [contact.id, contact]));
       return {
         items: rows.flatMap((row) => {
-          if (!row.requesterContactId) return [];
-          const name = contactsById.get(row.requesterContactId);
-          return name ? [{ nome: name, total: row._count._all }] : [];
+          const contact = contactsById.get(row.contactId);
+          return contact?.name
+            ? [
+                {
+                  id: contact.id,
+                  nome: contact.name,
+                  cliente: contact.customerId
+                    ? (customerNames.get(contact.customerId) ?? null)
+                    : null,
+                  departamento:
+                    contact.customerId && contact.customerDepartmentId
+                      ? (departmentNames.get(
+                          `${contact.customerId}:${contact.customerDepartmentId}`,
+                        ) ?? null)
+                      : null,
+                  total: row._count._all,
+                },
+              ]
+            : [];
         }),
       };
     }
@@ -315,7 +340,7 @@ export class OperationsService {
       }
       const fieldId = groupBy.slice("custom:".length);
       const field = await this.prisma.contactCustomField.findFirst({
-        where: { id: fieldId, tenantId: current.tenantId, archivedAt: null },
+        where: { id: fieldId, tenantId: current.tenantId, table:"CONTACTS", archivedAt: null },
         select: { id: true },
       });
       if (!field) throw new BadRequestException("Campo personalizado inválido.");
@@ -504,6 +529,7 @@ export class OperationsService {
       AND: [
         conversationWhere(current.tenantId, query, range),
         conversationVisibilityWhere(current),
+        ...(query.contactFilters?[await historyContactFiltersWhere(this.prisma,current,query.contactFilters)]:[]),
       ],
     };
     let closedByOptions: Array<{ membershipId: string; name: string }> = [];
@@ -549,13 +575,13 @@ export class OperationsService {
                 tenantId: current.tenantId,
                 id: { in: authorIds },
               },
-              select: { id: true, presentationName: true, user: { select: { name: true } } },
+              select: { id: true, presentationName: true },
             })
           : [];
         closedByOptions = memberships
           .map((membership) => ({
             membershipId: membership.id,
-            name: membership.presentationName?.trim() || membership.user.name,
+            name: membership.presentationName?.trim() || "Atendente",
           }))
           .sort(
             (a, b) =>
@@ -608,13 +634,13 @@ export class OperationsService {
       this.prisma.message.findMany({
         where: { tenantId: current.tenantId, conversationId },
         include: {
-          authorMembership: { include: { user: { select: { name: true, email: true } } } },
+          authorMembership: { include: { user: { select: { email: true } } } },
         },
         orderBy: { createdAt: "asc" },
       }),
       this.prisma.ticket.findMany({
         where: { tenantId: current.tenantId, conversationId },
-        include: { createdByMembership: { include: { user: { select: { name: true } } } } },
+        include: { createdByMembership: true },
         orderBy: { createdAt: "asc" },
       }),
     ]);
@@ -655,7 +681,7 @@ export class OperationsService {
               ? "message.inbound"
               : "message.outbound",
         origin: message.direction.toLowerCase(),
-        user: message.authorMembership?.user.name ?? message.participantName ?? null,
+        user: message.authorMembership?.presentationName ?? message.participantName ?? null,
         description:
           message.direction === MessageDirection.SYSTEM
             ? (message.content ?? "")
@@ -665,7 +691,7 @@ export class OperationsService {
         at: ticket.createdAt,
         event: "ticket.created",
         origin: "ticket",
-        user: ticket.createdByMembership?.user.name ?? ticket.createdByNameSnapshot ?? null,
+        user: ticket.createdByMembership?.presentationName ?? ticket.createdByNameSnapshot ?? null,
         description: `Chamado ${ticket.protocol} criado`,
       })),
       ...(conversation.closedAt
@@ -675,9 +701,9 @@ export class OperationsService {
               event: "conversation.closed",
               origin: "system",
               user:
-                closureMessage?.authorMembership?.user.name ??
+                closureMessage?.authorMembership?.presentationName ??
                 closureMessage?.participantName ??
-                conversation.assignedMembership?.user.name ??
+                conversation.assignedMembership?.presentationName ??
                 conversation.assignedMembershipNameSnapshot ??
                 null,
               description: "Conversa encerrada",
@@ -1029,7 +1055,7 @@ export class OperationsService {
       byAgent: byAgent.map((row) => {
         const membership = memberships.find((item) => item.id === row.assignedMembershipId);
         return {
-          nome: membership?.presentationName?.trim() || membership?.user.name || "Sem atendente",
+          nome: membership?.presentationName?.trim() || "Sem atendente",
           total: row._count._all,
         };
       }),
@@ -1048,10 +1074,14 @@ export class OperationsService {
   ) {
     return this.prisma.conversation
       .findMany({
-        where: { tenantId, archivedAt: null, ...scope },
+        where: {
+          tenantId,
+          archivedAt: null,
+          AND: [scope, { protocol: { not: null } }, { NOT: { protocol: "" } }],
+        },
         include: conversationInclude,
-        orderBy: [{ lastMessageAt: "desc" }, { updatedAt: "desc" }],
-        take: 7,
+        orderBy: [{ lastMessageAt: "desc" }, { updatedAt: "desc" }, { id: "desc" }],
+        take: 10,
       })
       .then((items) => items.map((conversation) => serializeConversation(conversation, current)));
   }
@@ -1085,7 +1115,7 @@ function validateDashboardConfiguration(value: unknown) {
   }
   const nativeRevision =
     candidate.nativeRevision === undefined ? 1 : Number(candidate.nativeRevision);
-  if (!Number.isInteger(nativeRevision) || nativeRevision < 1 || nativeRevision > 5) {
+  if (!Number.isInteger(nativeRevision) || nativeRevision < 1 || nativeRevision > 6) {
     throw new BadRequestException("Revisão da configuração do dashboard inválida.");
   }
   if (candidate.components.length > 100) {
@@ -1150,7 +1180,7 @@ function validateDashboardConfiguration(value: unknown) {
     }
     return normalized;
   });
-  return { version: 2, nativeRevision: 5, components };
+  return { version: 2, nativeRevision: 6, components };
 }
 
 function conversationWhere(
@@ -1194,7 +1224,7 @@ function conversationWhere(
             assignedMembershipId: null,
             assignedMembershipNameSnapshot: { contains: q, mode: "insensitive" },
           },
-          { assignedMembership: { user: { name: { contains: q, mode: "insensitive" } } } },
+          { assignedMembership: { presentationName: { contains: q, mode: "insensitive" } } },
           { department: { name: { contains: q, mode: "insensitive" } } },
         ],
       },
@@ -1271,7 +1301,7 @@ function serializeConversation(
       ? {
           id: conversation.assignedMembership.user.id,
           membershipId: conversation.assignedMembership.id,
-          nome: conversation.assignedMembership.user.name,
+          nome: conversation.assignedMembership.presentationName,
           email: conversation.assignedMembership.user.email,
         }
       : null,
@@ -1301,7 +1331,7 @@ function serializeHistoryConversation(
       ? {
           id: closureMembership.user.id,
           membershipId: closureMembership.id,
-          nome: closureMembership.presentationName?.trim() || closureMembership.user.name,
+          nome: closureMembership.presentationName?.trim(),
           email: closureMembership.user.email,
         }
       : preservedCloserName
@@ -1315,7 +1345,7 @@ function serializeHistoryConversation(
           ? {
               id: fallbackMembership.user.id,
               membershipId: fallbackMembership.id,
-              nome: fallbackMembership.presentationName?.trim() || fallbackMembership.user.name,
+              nome: fallbackMembership.presentationName?.trim(),
               email: fallbackMembership.user.email,
             }
           : null,

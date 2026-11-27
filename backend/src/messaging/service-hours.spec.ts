@@ -8,11 +8,11 @@ import { MessagingConnectionsService } from "./messaging-connections.service";
 const hours = () =>
   SERVICE_DAYS.map((day, index) => ({ day, active: index < 5, start: "08:00", end: "18:00" }));
 describe("instance service hours", () => {
-  it("accepts daytime and overnight schedules and rejects equal or malformed hours", () => {
+  it("accepts daytime schedules and rejects reversed, equal or malformed hours", () => {
     expect(validateServiceHours(hours())).toEqual(hours());
     const overnight = hours();
     overnight[0] = { ...overnight[0], start: "22:00", end: "02:00" };
-    expect(validateServiceHours(overnight)[0]).toMatchObject({ start: "22:00", end: "02:00" });
+    expect(() => validateServiceHours(overnight)).toThrow("hora final não pode ser menor");
     for (const end of ["08:00", "24:00", "8:00", "18:60", ""]) {
       const rows = hours();
       rows[0].end = end;

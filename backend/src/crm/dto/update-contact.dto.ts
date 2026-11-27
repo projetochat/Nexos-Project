@@ -10,10 +10,17 @@ import {
   IsUUID,
   Length,
   MaxLength,
+  ValidateNested,
 } from "class-validator";
+import { Type } from "class-transformer";
+import { UpdateContactRoutingDto } from "./update-contact-routing.dto";
 import { CONTACT_COMPANY_ROLES, CUSTOMER_ACCESS_PROFILES } from "./create-contact.dto";
 
 export class UpdateContactDto {
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => UpdateContactRoutingDto)
+  routing?: UpdateContactRoutingDto;
   @IsOptional()
   @IsBoolean()
   active?: boolean;

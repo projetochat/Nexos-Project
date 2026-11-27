@@ -1,3 +1,4 @@
+import { unexpectedDependency } from "../../test-support/unexpected-dependency";
 import { describe, expect, it, vi } from "vitest";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CrmController } from "./crm.controller";
@@ -73,6 +74,7 @@ function setup(initialActive: boolean) {
     {} as never,
     {} as never,
     {} as never,
+    unexpectedDependency<ConstructorParameters<typeof CrmController>[6]>("CrmController.argument7"),
   );
   return { controller, prisma };
 }

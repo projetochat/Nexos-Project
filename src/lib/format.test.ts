@@ -4,8 +4,8 @@ import { displayDateTime, fmtDateTime, formatPlatformDateTime, num } from "./for
 describe("displayDateTime", () => {
   const value = "2026-10-26T08:00:05.000Z";
 
-  it("removes the separator before time while preserving default seconds", () => {
-    expect(displayDateTime(value, { timeZone: "UTC" })).toBe("26/10/2026 08:00:05");
+  it("uses the shared minute precision without seconds", () => {
+    expect(displayDateTime(value, { timeZone: "UTC" })).toBe("26/10/2026 08:00");
   });
 
   it("preserves explicit short precision and the configured timezone across midnight", () => {

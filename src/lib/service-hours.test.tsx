@@ -4,7 +4,13 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/components/app-shell", () => ({ AppShell: () => null }));
-import { GreetingMessageEditor, ServiceHoursTable } from "../routes/instancias";
+// Editor tests exercise cursor insertion and callback wiring, independently of the
+// vendor picker's lazy custom-element/layout lifecycle (not provided by jsdom).
+vi.mock("@/components/emoji-library", () => ({
+  EmojiLibrary: ({onSelect, disabled}: {onSelect: (emoji: string) => void; disabled?: boolean}) =>
+    <button type="button" aria-label="Inserir emoji 😊" disabled={disabled} onClick={() => onSelect("😊")}>😊</button>,
+}));
+import { GreetingMessageEditor, ServiceHoursTable } from "../routes/chat.instancias";
 import { sameServiceHours, serviceHoursError } from "./instance-validation";
 
 describe("service hours editor", () => {
@@ -68,10 +74,10 @@ describe("service hours editor", () => {
       expect(
         Array.from(host.querySelectorAll("colgroup col"), (column) => column.className),
       ).toEqual([
-        "w-[20%] sm:w-[30%]",
-        "w-[23%] sm:w-[20%]",
-        "w-[23%] sm:w-[20%]",
-        "w-[34%] sm:w-[30%]",
+        "w-[18%] sm:w-[30%]",
+        "w-[calc(41%_-_66px)] sm:w-[20%]",
+        "w-[calc(41%_-_66px)] sm:w-[20%]",
+        "w-[132px] sm:w-[30%]",
       ]);
       expect(host.querySelectorAll("thead th")).toHaveLength(4);
       expect(host.querySelector("table")?.className).not.toContain("min-w-[580px]");
@@ -92,8 +98,8 @@ describe("service hours editor", () => {
       const deleteButton = host.querySelector<HTMLButtonElement>(
         '[aria-label="Excluir período 1 de Terça"]',
       )!;
-      expect(deleteButton.closest("td")?.className).toContain("!pl-1");
-      expect(deleteButton.closest("td")?.className).toContain("!pr-0");
+      expect(deleteButton.closest("td")?.className).toContain("!pl-0");
+      expect(deleteButton.closest("td")?.className).toContain("!pr-2");
       expect(deleteButton.closest("td")?.className).toContain("sm:!px-2");
       const actionButtons = [
         deleteButton,
@@ -124,12 +130,12 @@ describe("service hours editor", () => {
       expect(start.getAttribute("aria-invalid")).toBe("true");
       expect(end.getAttribute("aria-invalid")).toBe("true");
       await type(start, "19:00");
-      expect(host.querySelector('[role="alert"]')).toBeNull();
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain("Hora final deve ser maior que a inicial.");
       await type(end, "20:00");
       expect(host.querySelector('[role="alert"]')).toBeNull();
       expect(start.getAttribute("aria-invalid")).toBe("false");
       await type(end, "07:00");
-      expect(host.querySelector('[role="alert"]')).toBeNull();
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain("Hora final deve ser maior que a inicial.");
       await act(async () =>
         host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(),
       );
@@ -425,13 +431,13 @@ describe("service hours editor", () => {
       host.remove();
     }
   });
-  it("accepts overnight periods and rejects equal endpoints", () => {
+  it("rejects reversed periods and equal endpoints", () => {
     expect(
       serviceHoursError([{ day: "Segunda", active: true, start: "08:00", end: "18:00" }]),
     ).toBe("");
     expect(
       serviceHoursError([{ day: "Segunda", active: true, start: "22:00", end: "02:00" }]),
-    ).toBe("");
+    ).toContain("Hora final deve ser maior que a inicial.");
     expect(
       serviceHoursError([{ day: "Segunda", active: true, start: "08:00", end: "08:00" }]),
     ).toContain("diferentes");
@@ -544,10 +550,7 @@ describe("service hours editor", () => {
       const addButton = host.querySelector<HTMLButtonElement>(
         '[aria-label="Incluir horário em Segunda"]',
       )!;
-      expect(addButton.className).toContain("hover:text-primary");
-      expect(addButton.querySelector("svg")?.getAttribute("class")).toContain(
-        "group-hover:text-primary",
-      );
+      expect(addButton.className).toContain("new-hour-action");
       await act(async () => addButton.click());
       expect(
         host.querySelector<HTMLInputElement>('[aria-label="Início do período 2 de Segunda"]')!
@@ -566,8 +569,8 @@ describe("service hours editor", () => {
       ).toContain("flex-col");
       expect(
         host.querySelector<HTMLButtonElement>('[aria-label="Excluir período 2 de Segunda"]')!
-          .parentElement?.className,
-      ).toContain("grid-cols-3");
+          .closest("[data-record-actions]")?.hasAttribute("data-record-actions"),
+      ).toBe(true);
     } finally {
       await act(async () => root.unmount());
       host.remove();

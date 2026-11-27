@@ -1,7 +1,30 @@
+import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
+import { LISTING_PERIOD_OPTIONS } from "@/lib/listing-period";
+import { ColumnSortButton, columnSortAria, nextColumnSort, sortTableRecords, type ColumnSortState } from "@/components/trixus-library/column-sort";
+import { loadPlatformPages } from "@/lib/load-platform-pages";
+import { filterSubscriptionListing } from "@/lib/subscription-listing-filter";
+import { subscriptionBillingDisplay } from "@/lib/subscription-billing-display";
+import {CatalogIcon} from "@/components/catalog-icon-picker";
+import { RecordCard } from "@/components/trixus-library";
+import { PANEL_SECTION_GAP } from "@/components/trixus-library";
+import { PresentationToggleButton } from "@/components/trixus-library";
+import { DataTable, DataTableHead, DataTableRow, DataTableHeaderCell, DataTableBody, DataTableCell } from "@/components/trixus-library";
+import { RefreshContent, useManualRefresh } from "@/components/trixus-library";
+import {RecordActionsHeader} from "@/components/trixus-library";
+import { FilterGrid } from "@/components/trixus-library";
+import {DASHBOARD_PERIOD_OPTIONS,datesForOperationalPeriod} from "@/lib/operational-filters";
+import type {OperationalPeriod} from "@/lib/trixus-api";
+import { ExportExcelButton } from "@/components/trixus-library";
+import { IndicatorCard } from "@/components/trixus-library";
+import {SearchableSelect} from "@/components/searchable-select";
+import {captureUnifiedSessionRequestGuard} from "@/lib/unified-session-runtime";
+import {redirect as rootScreenRedirect} from "@tanstack/react-router";
+import { CentralAction } from "@/components/central-action";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  Trash2,
   Ban,
   CircleCheck,
   ClipboardList,
@@ -15,6 +38,12 @@ import {
   Play,
   Plus,
   Timer,
+  Hourglass,
+  Mail,
+  Phone,
+  UserRound,
+  Building2,
+  CalendarDays,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AdminContainer } from "@/components/admin-shell";
@@ -22,17 +51,18 @@ import {
   Badge,
   Button,
   Card,
+  EmptyState,
   Field,
   Input,
   SearchInput,
   SectionHeader,
   Select,
   Textarea,
-} from "@/components/ui-kit";
-import { Modal } from "@/components/modal";
-import { DashboardDateInput } from "@/components/dashboard-filters";
-import { ClearFiltersButton } from "@/components/clear-filters-button";
-import { GridPaginationFooter } from "@/components/grid-pagination-footer";
+} from "@/components/trixus-library";
+import { Modal, ConfirmDialog } from "@/components/trixus-library";
+import { DateInput as DashboardDateInput } from "@/components/trixus-library";
+import { ClearFiltersButton } from "@/components/trixus-library";
+import { GridPaginationFooter } from "@/components/trixus-library";
 import { Switch } from "@/components/ui/switch";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
@@ -45,6 +75,7 @@ import {
   apiErrorMessageWithRequestId,
   platformApi,
   type PlatformClient,
+  type PlatformRootCustomerOption,
   type PlatformPlan,
   type PlatformSubscription,
   type PlatformSubscriptionDetail,
@@ -52,7 +83,8 @@ import {
 import { requiredFieldClassName, showRequiredFieldsToast } from "@/lib/required-fields";
 
 export const Route = createFileRoute("/admin/assinaturas")({
-  head: () => ({ meta: [{ title: "Trixus" }] }),
+ beforeLoad: ({search})=>{throw rootScreenRedirect({to:"/assinaturas",search:search as never,replace:true});},
+  head: () => ({ meta: [{ title: "Trixus | App" }] }),
   component: AssinaturasAdmin,
 });
 
@@ -64,7 +96,7 @@ type FlowStatus =
   | "ACTIVE"
   | "SUSPENDED"
   | "CANCELLED";
-type Period = "all" | "today" | "week" | "month" | "year" | "custom";
+type Period = OperationalPeriod | "all";
 
 const statusFilterOptions: Array<{ status: FlowStatus; label: string }> = [
   { status: "TRIALING", label: "Trial" },
@@ -92,11 +124,12 @@ const statusCards: Array<{
   },
   {
     key: "in-progress",
-    statuses: ["DRAFT", "PENDING_FINANCE"],
-    label: "Em andamento",
+    statuses: ["DRAFT"],
+    label: "Em cadastro",
     icon: ClipboardList,
     color: "text-info bg-info/10",
   },
+  { key: "pending-finance", statuses: ["PENDING_FINANCE"], label: "Aguardando financeiro", icon: Hourglass, color: "text-violet-600 bg-violet-50" },
   {
     key: "finance-released",
     statuses: ["FINANCE_RELEASED"],
@@ -127,14 +160,18 @@ const statusCards: Array<{
   },
 ];
 
-function AssinaturasAdmin() {
+export function AssinaturasAdmin() {
+  const manualRefresh = useManualRefresh();
   const isMobile = useIsMobile();
-  const [viewMode, setViewMode] = React.useState<"cards" | "list">("list");
+  const [viewMode, setViewMode] = React.useState<"cards" | "list">("cards");
   const viewModeTouched = React.useRef(false);
   const [rows, setRows] = React.useState<PlatformSubscription[]>([]);
   const [plans, setPlans] = React.useState<PlatformPlan[]>([]);
-  const [clients, setClients] = React.useState<PlatformClient[]>([]);
+  const [clients, setClients] = React.useState<Array<NonNullable<PlatformSubscription["client"]>>>([]);
   const [error, setError] = React.useState<string | null>(null);
+  const [exportLoads, setExportLoads] = React.useState(0);
+  const [hasLoaded, setHasLoaded] = React.useState(false);
+  const [deleting, setDeleting] = React.useState<PlatformSubscription | null>(null);
   const [creating, setCreating] = React.useState(false);
   const [dialog, setDialog] = React.useState<{
     kind: "suspend" | "cancel";
@@ -147,7 +184,7 @@ function AssinaturasAdmin() {
   const [city, setCity] = React.useState("");
   const [uf, setUf] = React.useState("");
   const [status, setStatus] = React.useState("");
-  const [period, setPeriod] = React.useState<Period>("all");
+  const [period, setPeriod] = React.useState<Period>("month");
   const [start, setStart] = React.useState("");
   const [end, setEnd] = React.useState("");
   const [page, setPage] = React.useState(1);
@@ -161,19 +198,19 @@ function AssinaturasAdmin() {
     if (!viewModeTouched.current) setViewMode("list");
   }, [isMobile]);
 
-  const load = React.useCallback(() => {
+  const load = React.useCallback((propagate = false) => {
+    setExportLoads(n => n + 1);
     setError(null);
-    Promise.all([
-      platformApi.subscriptions({ pageSize: 100 }),
-      platformApi.plans({ pageSize: 100 }),
-      platformApi.clients({ pageSize: 100 }),
+    return Promise.all([
+      loadPlatformPages(params => platformApi.subscriptions(params)),
+      loadPlatformPages(params => platformApi.plans(params)),
     ])
-      .then(([subscriptions, planList, clientList]) => {
-        setRows(subscriptions.items);
-        setPlans(planList.items);
-        setClients(clientList.items);
+      .then(([subscriptions, planList]) => {
+        setRows(subscriptions);
+        setPlans(planList);
+        setClients([...new Map(subscriptions.flatMap(row=>row.client?[[row.client.id,row.client] as const]:[])).values()]);
       })
-      .catch((loadError) => setError((loadError as Error).message));
+      .catch((loadError) => {setError((loadError as Error).message);if (propagate) throw loadError;}).finally(() => { setHasLoaded(true); setExportLoads(n => Math.max(0, n - 1)); });
   }, []);
   React.useEffect(() => void load(), [load]);
 
@@ -190,42 +227,30 @@ function AssinaturasAdmin() {
     () => [...new Set(clients.map((item) => item.state).filter(Boolean))].sort(),
     [clients],
   );
-  const counts = React.useMemo(() => {
-    const map = new Map(statusCards.map((item) => [item.key, 0]));
-    rows.forEach((row) => {
-      const normalized = normalizeSubscriptionStatus(row.status);
-      const card = statusCards.find((item) => item.statuses.includes(normalized));
-      if (card) map.set(card.key, (map.get(card.key) ?? 0) + 1);
-    });
-    return map;
-  }, [rows]);
   const range = React.useMemo(() => periodRange(period, start, end), [end, period, start]);
-  const filtered = rows.filter((row) => {
-    const client = getClient(row, clientsById);
-    const when = new Date(row.startsAt ?? row.currentPeriodStart).getTime();
-    return (
-      (!status || normalizeSubscriptionStatus(row.status) === status) &&
-      (!city || client.city === city) &&
-      (!uf || client.state === uf) &&
-      (!range.from || when >= range.from) &&
-      (!range.to || when <= range.to) &&
-      (!q.trim() ||
-        normalize(`${client.name} ${client.responsibleName} ${row.plan.name}`).includes(
-          normalize(q),
-        ))
-    );
+  const [columnSort,setColumnSort] = React.useState<ColumnSortState>(null);
+  const toggleColumnSort=(field:string)=>{setColumnSort(previous=>nextColumnSort(previous,field));setPage(1);};
+  const filtered = sortTableRecords(filterSubscriptionListing(rows, { status, city, uf, query: q, ...range },
+    row => getClient(row, clientsById), normalizeSubscriptionStatus),columnSort,(row,field)=>{
+      const client=getClient(row,clientsById), billing=subscriptionBillingDisplay(row);
+      switch(field){case "client":return client.name;case "responsible":return client.responsibleName;case "plan":return billing.planName;case "type":return billing.periodLabel;case "gross":return billing.grossCents;case "discount":return row.discountCents ?? 0;case "net":return Math.max(0,billing.grossCents-(row.discountCents??0));case "date":return row.startsAt ?? row.currentPeriodStart;default:return row.status;}
+    });
+  const counts = new Map(statusCards.map(item => [item.key, 0]));
+  filtered.forEach(row => {
+    const card = statusCards.find(item => item.statuses.includes(normalizeSubscriptionStatus(row.status)));
+    if (card) counts.set(card.key, (counts.get(card.key) ?? 0) + 1);
   });
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageSafe = Math.min(page, totalPages);
   const visibleRows = filtered.slice((pageSafe - 1) * pageSize, pageSafe * pageSize);
-  const hasActiveFilters = Boolean(q || city || uf || status || period !== "all" || start || end);
+  const hasActiveFilters = Boolean(q || city || uf || status || period !== "month");
 
   function clearFilters() {
     setQ("");
     setCity("");
     setUf("");
     setStatus("");
-    setPeriod("all");
+    setPeriod("month");
     setStart("");
     setEnd("");
     setPage(1);
@@ -240,7 +265,7 @@ function AssinaturasAdmin() {
   }, [page, pageSafe]);
 
   async function immediate(row: PlatformSubscription, kind: "finance" | "activate") {
-    const message = validateImmediateAction(normalizeSubscriptionStatus(row.status), kind);
+    const message = validateImmediateAction(kind === "activate" ? activationStatus(row) : normalizeSubscriptionStatus(row.status), kind);
     if (message) {
       toast.error(message);
       return false;
@@ -285,19 +310,20 @@ function AssinaturasAdmin() {
   );
 
   return (
-    <AdminContainer className="max-w-[112rem]">
+    <AdminContainer>
       <SectionHeader
         title="Assinaturas"
-        subtitle="Gerencie o ciclo das assinaturas, do cadastro à ativação."
-        subtitleClassName="hidden md:block"
-        actions={
-          <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
-            <Plus className="h-3.5 w-3.5" /> Nova assinatura
-          </Button>
+        subtitle={`${filtered.length} ${filtered.length === 1 ? "registro" : "registros"}.`}
+        actions={<>
+          <CentralAction permission="platform.subscriptions.create">
+            <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
+              <Plus className="h-3.5 w-3.5" /> Nova assinatura
+            </Button>
+          </CentralAction></>
         }
       />
-      <Card className="p-4 sm:p-4">
-        <div
+      <Card className="mt-3 p-4 sm:p-4">
+        <FilterGrid
           className={`grid grid-cols-2 gap-3 ${
             hasActiveFilters
               ? "xl:grid-cols-[minmax(220px,2.2fr)_1fr_.7fr_1.1fr_1fr_1fr_1fr_auto]"
@@ -339,13 +365,8 @@ function AssinaturasAdmin() {
             </Select>
           </Filter>
           <Filter label="Período">
-            <Select value={period} onChange={(e) => setPeriod(e.target.value as Period)}>
-              <option value="all">Todos</option>
-              <option value="today">Hoje</option>
-              <option value="week">Essa semana</option>
-              <option value="month">Esse mês</option>
-              <option value="year">Esse ano</option>
-              <option value="custom">Personalizado</option>
+            <Select value={period} onChange={(e) => { const next = e.target.value as Period; setPeriod(next); if(next === "all") { setStart(""); setEnd(""); } }}>
+              {LISTING_PERIOD_OPTIONS.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}
             </Select>
           </Filter>
           <Filter label="Dt. Inicial">
@@ -369,33 +390,25 @@ function AssinaturasAdmin() {
               <ClearFiltersButton onClick={clearFilters} />
             </div>
           )}
-        </div>
+        </FilterGrid>
       </Card>
-      <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <RefreshContent refreshing={manualRefresh.refreshing}><div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
         {statusCards.map((card) => {
           const Icon = card.icon;
           return (
-            <Card key={card.key} className="flex min-h-24 flex-col p-3 sm:p-3">
-              <div className="w-full text-xs uppercase tracking-widest text-muted-foreground">
-                {card.label}
-              </div>
-              <div className="mt-auto flex items-center justify-between gap-2 pt-2">
-                <div className="text-xl font-semibold">{counts.get(card.key) ?? 0}</div>
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${card.color}`}
-                >
-                  <Icon className="h-4 w-4" />
-                </span>
-              </div>
-            </Card>
+            <IndicatorCard key={card.key} label={card.label}
+              value={counts.get(card.key) ?? 0} icon={<Icon />} iconClassName={card.color} />
           );
         })}
-      </div>
-      <div
+      </div></RefreshContent>
+      <RefreshContent refreshing={manualRefresh.refreshing}>
+
+      <div data-listing-toolbar
         className="mt-3 hidden justify-end gap-1 md:flex"
         aria-label="Visualização das assinaturas"
       >
-        <Button
+        <ExportExcelButton fileName="assinaturas" headers={["Cliente","Responsável","Plano","Valor bruto","Desconto","Valor líquido","Início","Situação"]} rows={visibleRows.map(row=>{const client=getClient(row,clientsById);return [client.name,client.responsibleName,subscriptionBillingDisplay(row).planName,formatPlatformCurrency(subscriptionBillingDisplay(row).grossCents),formatPlatformCurrency(row.discountCents),formatPlatformCurrency(Math.max(0,(subscriptionBillingDisplay(row).grossCents)-(row.discountCents ?? 0))),formatSubscriptionDate(row.startsAt ?? row.currentPeriodStart),row.status]})} disabled={exportLoads > 0 || Boolean(error)} />
+          <PresentationToggleButton mode="cards" data-presentation-toggle
           type="button"
           variant={viewMode === "cards" ? "primary" : "secondary"}
           size="icon"
@@ -404,11 +417,8 @@ function AssinaturasAdmin() {
           onClick={() => {
             viewModeTouched.current = true;
             setViewMode("cards");
-          }}
-        >
-          <LayoutGrid className="h-4 w-4" />
-        </Button>
-        <Button
+          }} />
+        <PresentationToggleButton mode="list" data-presentation-toggle
           type="button"
           variant={viewMode === "list" ? "primary" : "secondary"}
           size="icon"
@@ -417,13 +427,12 @@ function AssinaturasAdmin() {
           onClick={() => {
             viewModeTouched.current = true;
             setViewMode("list");
-          }}
-        >
-          <List className="h-4 w-4" />
-        </Button>
+          }} />
       </div>
-      {error && <div className="mt-4 text-sm text-destructive">{error}</div>}
-      <div data-platform-card-shell className={viewMode === "cards" ? "mt-4 space-y-3" : "hidden"}>
+      {error && <div className="mt-3 text-sm text-destructive">{error}</div>}
+      {!filtered.length ? (!hasLoaded || exportLoads > 0 ? <Card className={PANEL_SECTION_GAP}><p role="status">Carregando registros...</p></Card> : !error ? <div className={PANEL_SECTION_GAP}><EmptyState icon={<ClipboardList className="h-5 w-5" />} title="Nenhuma assinatura encontrada" description="Ajuste os filtros ou cadastre uma assinatura." /></div> : null) : (
+        <>
+      <div data-platform-card-shell className={viewMode === "cards" ? "mt-3 space-y-3" : "hidden"}>
         <div
           data-platform-mobile-list
           className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
@@ -440,13 +449,9 @@ function AssinaturasAdmin() {
               onActivate={() => setActivationTarget(row)}
               onSuspend={() => setDialog({ kind: "suspend", row })}
               onCancel={() => setDialog({ kind: "cancel", row })}
+              onDelete={() => setDeleting(row)}
             />
           ))}
-          {!filtered.length && (
-            <div className="col-span-full py-10 text-center text-sm text-muted-foreground">
-              Nenhuma assinatura encontrada.
-            </div>
-          )}
         </div>
         <div
           className="overflow-hidden rounded-xl border border-border"
@@ -455,9 +460,9 @@ function AssinaturasAdmin() {
           {paginationFooter}
         </div>
       </div>
-      <Card className={viewMode === "list" ? "mt-4 overflow-hidden" : "hidden"} padding={false}>
+      <Card className={viewMode === "list" ? "mt-3 overflow-hidden" : "hidden"} padding={false}>
         <div data-platform-desktop-table className="overflow-x-auto">
-          <table className="w-full min-w-[1100px] table-fixed text-xs xl:text-sm">
+          <DataTable className="w-full min-w-[1100px] table-fixed text-xs xl:text-sm">
             <colgroup>
               <col className="w-[13%]" />
               <col className="w-[13%]" />
@@ -470,86 +475,84 @@ function AssinaturasAdmin() {
               <col className="w-[9%]" />
               <col className="w-[5%]" />
             </colgroup>
-            <thead className="bg-surface-2">
-              <tr className="border-b border-border text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                <th className="px-4 py-3">Cliente</th>
-                <th className="px-2 py-3">Contato responsável</th>
-                <th className="px-2 py-3">Plano</th>
-                <th className="px-2 py-3">Tipo</th>
-                <th className="px-2 py-3 text-right leading-tight">Vlr. mensal (bruto)</th>
-                <th className="px-2 py-3 text-right leading-tight">Vlr. desconto</th>
-                <th className="px-2 py-3 text-right leading-tight">Vlr. líquido</th>
-                <th className="px-2 py-3 text-center leading-tight">Dt./Hr.</th>
-                <th className="px-2 py-3">Status</th>
-                <th className="px-2 py-3 text-center">Ações</th>
-              </tr>
-            </thead>
-            <tbody>
+            <DataTableHead className="bg-surface-2">
+              <DataTableRow className="border-b border-border text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <DataTableHeaderCell aria-sort={columnSort?.field === "client" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3"><ColumnSortButton label="Cliente" direction={columnSort?.field === "client" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("client")}/></DataTableHeaderCell>
+                <DataTableHeaderCell aria-sort={columnSort?.field === "responsible" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-2 py-3"><ColumnSortButton label="Contato responsável" direction={columnSort?.field === "responsible" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("responsible")}/></DataTableHeaderCell>
+                <DataTableHeaderCell aria-sort={columnSort?.field === "plan" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-2 py-3"><ColumnSortButton label="Plano" direction={columnSort?.field === "plan" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("plan")}/></DataTableHeaderCell>
+                <DataTableHeaderCell aria-sort={columnSort?.field === "type" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-2 py-3"><ColumnSortButton label="Tipo" direction={columnSort?.field === "type" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("type")}/></DataTableHeaderCell>
+                <DataTableHeaderCell aria-sort={columnSort?.field === "gross" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-2 py-3 text-right leading-tight"><ColumnSortButton label="Vlr. mensal (bruto)" direction={columnSort?.field === "gross" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("gross")}/></DataTableHeaderCell>
+                <DataTableHeaderCell aria-sort={columnSort?.field === "discount" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-2 py-3 text-right leading-tight"><ColumnSortButton label="Vlr. desconto" direction={columnSort?.field === "discount" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("discount")}/></DataTableHeaderCell>
+                <DataTableHeaderCell aria-sort={columnSort?.field === "net" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-2 py-3 text-right leading-tight"><ColumnSortButton label="Vlr. líquido" direction={columnSort?.field === "net" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("net")}/></DataTableHeaderCell>
+                <DataTableHeaderCell aria-sort={columnSort?.field === "date" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-2 py-3 text-center leading-tight"><ColumnSortButton label="Dt./Hr." direction={columnSort?.field === "date" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("date")}/></DataTableHeaderCell>
+                <DataTableHeaderCell aria-sort={columnSort?.field === "status" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-2 py-3"><ColumnSortButton label="Status" direction={columnSort?.field === "status" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("status")}/></DataTableHeaderCell>
+                <RecordActionsHeader className="px-2 py-3 text-center">Ações</RecordActionsHeader>
+              </DataTableRow>
+            </DataTableHead>
+            <DataTableBody>
               {visibleRows.map((row) => {
                 const plan = plansById.get(row.plan.id);
                 const client = getClient(row, clientsById);
-                const gross = row.monthlyValueCents ?? plan?.priceCents ?? 0;
+                const gross = subscriptionBillingDisplay(row).grossCents;
                 const discount = row.discountCents ?? 0;
                 return (
-                  <tr key={row.id} className="border-b border-border/60 hover:bg-surface-1">
-                    <td className="truncate px-4 py-3 font-medium" title={client.name}>
+                  <DataTableRow key={row.id} className="border-b border-border/60 hover:bg-surface-1">
+                    <DataTableCell className="truncate px-4 py-3 font-medium" title={client.name}>
                       {client.name}
-                    </td>
-                    <td
+                    </DataTableCell>
+                    <DataTableCell
                       className="truncate px-2 py-3"
                       title={client.responsibleName || "Não informado"}
                     >
                       {client.responsibleName}
-                    </td>
-                    <td className="truncate px-2 py-3" title={row.plan.name}>
-                      {row.plan.name}
-                    </td>
-                    <td className="px-2 py-3">
-                      {plan?.billingPeriod === "YEARLY" ? "Anual" : "Mensal"}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-3 text-right">
+                    </DataTableCell>
+                    <DataTableCell className="truncate px-2 py-3" title={subscriptionBillingDisplay(row).planName}>
+                      {subscriptionBillingDisplay(row).planName}
+                    </DataTableCell>
+                    <DataTableCell className="px-2 py-3">
+                      {subscriptionBillingDisplay(row).periodLabel}
+                    </DataTableCell>
+                    <DataTableCell className="whitespace-nowrap px-2 py-3 text-right">
                       {formatPlatformCurrency(gross)}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-3 text-right">
+                    </DataTableCell>
+                    <DataTableCell className="whitespace-nowrap px-2 py-3 text-right">
                       {formatPlatformCurrency(discount)}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-3 text-right font-medium">
+                    </DataTableCell>
+                    <DataTableCell className="whitespace-nowrap px-2 py-3 text-right font-medium">
                       {formatPlatformCurrency(Math.max(0, gross - discount))}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-3 text-center">
+                    </DataTableCell>
+                    <DataTableCell className="whitespace-nowrap px-2 py-3 text-center">
                       {formatSubscriptionDate(row.startsAt ?? row.currentPeriodStart)}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-3">
+                    </DataTableCell>
+                    <DataTableCell className="whitespace-nowrap px-2 py-3">
                       <StatusBadge status={row.status} />
-                    </td>
-                    <td className="px-2 py-3 text-center">
+                    </DataTableCell>
+                    <DataTableCell className="px-2 py-3 text-center">
                       <Actions
-                        status={normalizeSubscriptionStatus(row.status)}
+                        status={activationStatus(row)}
                         disabled={busyId === row.id}
                         onFinance={() => void immediate(row, "finance")}
                         onDetail={() => setDetailTarget(row)}
                         onActivate={() => setActivationTarget(row)}
                         onSuspend={() => setDialog({ kind: "suspend", row })}
                         onCancel={() => setDialog({ kind: "cancel", row })}
+              onDelete={() => setDeleting(row)}
                       />
-                    </td>
-                  </tr>
+                    </DataTableCell>
+                  </DataTableRow>
                 );
               })}
-            </tbody>
-          </table>
-          {!filtered.length && (
-            <div className="py-12 text-center text-sm text-muted-foreground">
-              Nenhuma assinatura encontrada.
-            </div>
-          )}
+            </DataTableBody>
+          </DataTable>
         </div>
         {paginationFooter}
       </Card>
+        </>
+      )}
+      </RefreshContent>
       <CreateForm
         open={creating}
         plans={plans}
-        clients={clients}
         onClose={() => setCreating(false)}
         onSaved={() => {
           setCreating(false);
@@ -564,6 +567,7 @@ function AssinaturasAdmin() {
           load();
         }}
       />
+      <ConfirmDialog open={!!deleting} title="Excluir assinatura?" description={<>Excluir a assinatura de <strong>"{deleting?.client?.name ?? deleting?.id}"</strong>? A exclusão será bloqueada se houver tenant ou financeiro vinculado.</>} destructive confirmLabel="Excluir" onClose={()=>setDeleting(null)} onConfirm={async()=>{if(!deleting)return;try{await platformApi.deleteSubscription(deleting.id);setDeleting(null);toast.success("Assinatura excluída.");await load();}catch(error){toast.error((error as Error).message);}}}/>
       <ActivationConfirmModal
         value={activationTarget}
         onClose={() => setActivationTarget(null)}
@@ -573,7 +577,12 @@ function AssinaturasAdmin() {
           return activated;
         }}
       />
-      <SubscriptionDetailModal value={detailTarget} onClose={() => setDetailTarget(null)} />
+      <SubscriptionDetailModal
+        value={detailTarget}
+        plans={plans}
+        onSaved={load}
+        onClose={() => setDetailTarget(null)}
+      />
     </AdminContainer>
   );
 }
@@ -588,33 +597,38 @@ function SubscriptionMobileCard({
   onActivate,
   onSuspend,
   onCancel,
+  onDelete,
 }: {
   row: PlatformSubscription;
   plan?: PlatformPlan;
-  client: { name: string; responsibleName: string };
+  client: ReturnType<typeof getClient>;
   disabled: boolean;
   onFinance: () => void;
   onDetail: () => void;
   onActivate: () => void;
   onSuspend: () => void;
   onCancel: () => void;
+  onDelete: () => void;
 }) {
-  const gross = row.monthlyValueCents ?? plan?.priceCents ?? 0;
+  const gross = subscriptionBillingDisplay(row).grossCents;
   const discount = row.discountCents ?? 0;
   return (
-    <article className="rounded-xl border border-border bg-surface-1 p-4">
+    <RecordCard as="article" className="min-w-0">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="truncate font-semibold">{client.name}</h2>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">{client.responsibleName}</p>
+          <h3 className="truncate !text-base !leading-6 font-semibold">{client.name}</h3>
+          <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground"><Building2 className="h-3.5 w-3.5" />{client.document || "Documento não informado"}</p>
+          <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground"><UserRound className="h-3.5 w-3.5" />{client.responsibleName}</p>
+          <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground"><Phone className="h-3.5 w-3.5" />{client.phone || "Telefone não informado"}</p>
+          <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground"><Mail className="h-3.5 w-3.5" />{client.responsibleEmail || "E-mail não informado"}</p>
         </div>
         <StatusBadge status={row.status} />
       </div>
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-y border-border/70 py-3 text-sm">
-        <MobileSubscriptionDetail label="Plano" value={row.plan.name} />
+      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 border-y border-border/70 py-3 text-sm">
+        <MobileSubscriptionDetail label="Plano" value={subscriptionBillingDisplay(row).planName} />
         <MobileSubscriptionDetail
           label="Tipo"
-          value={plan?.billingPeriod === "YEARLY" ? "Anual" : "Mensal"}
+          value={subscriptionBillingDisplay(row).periodLabel}
         />
         <MobileSubscriptionDetail label="Valor bruto" value={formatPlatformCurrency(gross)} />
         <MobileSubscriptionDetail label="Desconto" value={formatPlatformCurrency(discount)} />
@@ -627,18 +641,20 @@ function SubscriptionMobileCard({
           value={formatSubscriptionDate(row.startsAt ?? row.currentPeriodStart)}
         />
       </dl>
+      <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" />{formatSubscriptionDate(row.currentPeriodStart)} a {row.indefinite ? "Indeterminado" : formatSubscriptionDate(row.currentPeriodEnd)}</p>
       <div className="mt-3 flex justify-end">
         <SubscriptionCardActions
-          status={normalizeSubscriptionStatus(row.status)}
+          status={activationStatus(row)}
           disabled={disabled}
           onFinance={onFinance}
           onDetail={onDetail}
           onActivate={onActivate}
           onSuspend={onSuspend}
           onCancel={onCancel}
+          onDelete={onDelete}
         />
       </div>
-    </article>
+    </RecordCard>
   );
 }
 
@@ -650,6 +666,7 @@ function SubscriptionCardActions({
   onActivate,
   onSuspend,
   onCancel,
+  onDelete,
 }: {
   status: FlowStatus;
   disabled: boolean;
@@ -658,6 +675,7 @@ function SubscriptionCardActions({
   onActivate: () => void;
   onSuspend: () => void;
   onCancel: () => void;
+  onDelete: () => void;
 }) {
   const canGenerateFinance = status === "DRAFT" || status === "TRIALING";
   const canActivate = ["FINANCE_RELEASED", "SUSPENDED", "CANCELLED"].includes(status);
@@ -667,7 +685,7 @@ function SubscriptionCardActions({
     status === "SUSPENDED" || status === "CANCELLED" ? "Reativar assinatura" : "Ativar assinatura";
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-1" aria-label="Ações da assinatura">
+    <div data-record-actions className="flex flex-wrap items-center justify-end gap-1" aria-label="Ações da assinatura"><RecordActionGroup>
       <CardActionIcon
         icon={Eye}
         label="Detalhar"
@@ -675,35 +693,44 @@ function SubscriptionCardActions({
         disabled={disabled}
         onClick={onDetail}
       />
-      <CardActionIcon
-        icon={DollarSign}
-        label="Gerar financeiro"
-        tone="success"
-        disabled={disabled || !canGenerateFinance}
-        onClick={onFinance}
-      />
-      <CardActionIcon
-        icon={Play}
-        label={activateLabel}
-        tone="primary"
-        disabled={disabled || !canActivate}
-        onClick={onActivate}
-      />
-      <CardActionIcon
-        icon={Pause}
-        label="Suspender assinatura"
-        tone="destructive"
-        disabled={disabled || !canSuspend}
-        onClick={onSuspend}
-      />
-      <CardActionIcon
-        icon={Ban}
-        label="Cancelar assinatura"
-        tone="destructive"
-        disabled={disabled || !canCancel}
-        onClick={onCancel}
-      />
-    </div>
+      <CentralAction permission="platform.subscriptions.update">
+        <CardActionIcon
+          icon={DollarSign}
+          label="Gerar financeiro"
+          tone="success"
+          disabled={disabled || !canGenerateFinance}
+          onClick={onFinance}
+        />
+      </CentralAction>
+      <CentralAction permission="platform.subscriptions.update">
+        <CardActionIcon
+          icon={Play}
+          label={activateLabel}
+          tone="primary"
+          disabled={disabled || !canActivate}
+          onClick={onActivate}
+        />
+      </CentralAction>
+      <CentralAction permission="platform.subscriptions.update">
+        <CardActionIcon
+          icon={Pause}
+          label="Suspender assinatura"
+          tone="destructive"
+          disabled={disabled || !canSuspend}
+          onClick={onSuspend}
+        />
+      </CentralAction>
+      <CentralAction permission="platform.subscriptions.delete"><CardActionIcon icon={Trash2} label="Excluir assinatura" tone="destructive" disabled={disabled} onClick={onDelete}/></CentralAction>
+      <CentralAction permission="platform.subscriptions.cancel">
+        <CardActionIcon
+          icon={Ban}
+          label="Cancelar assinatura"
+          tone="destructive"
+          disabled={disabled || !canCancel}
+          onClick={onCancel}
+        />
+      </CentralAction>
+    </RecordActionGroup></div>
   );
 }
 
@@ -749,16 +776,14 @@ function MobileSubscriptionDetail({ label, value }: { label: string; value: Reac
   );
 }
 
-function CreateForm({
+export function CreateForm({
   open,
   plans,
-  clients,
   onClose,
   onSaved,
 }: {
   open: boolean;
   plans: PlatformPlan[];
-  clients: PlatformClient[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -766,12 +791,34 @@ function CreateForm({
     () => plans.filter((item) => item.status === "ACTIVE"),
     [plans],
   );
-  const eligibleClients = React.useMemo(
-    () => clients.filter((item) => item.status !== "CANCELLED"),
-    [clients],
-  );
+  const [customerOptions,setCustomerOptions]=React.useState<PlatformRootCustomerOption[]>([]);
+  const [customerQuery,setCustomerQuery]=React.useState("");
+  const [customerPage,setCustomerPage]=React.useState(1);
+  const [customerTotalPages,setCustomerTotalPages]=React.useState(1);
+  const [customersLoading,setCustomersLoading]=React.useState(false);
+  const [customersError,setCustomersError]=React.useState("");
+  const requestId=React.useRef("");
+  const eligibleClients=React.useMemo(()=>customerOptions.filter(option=>option.commercialProfile?.status!=="CANCELLED").map(option=>({
+    id:option.id,name:option.name,
+    responsibleName:option.commercialProfile?.responsibleName??option.responsibleContactName??"",
+    responsibleEmail:option.commercialProfile?.responsibleEmail??option.email??"",
+  })),[customerOptions]);
+  React.useEffect(()=>{
+    if(!open)return;
+    let active=true;const current=captureUnifiedSessionRequestGuard();
+    setCustomersLoading(true);setCustomersError("");setCustomerOptions([]);
+    platformApi.subscriptionCustomerOptions({q:customerQuery||undefined,page:customerPage,pageSize:100})
+      .then(result=>{current();if(active){setCustomerOptions(result.items);setCustomerTotalPages(result.totalPages);}})
+      .catch(error=>{if(active)setCustomersError((error as Error).message);})
+      .finally(()=>{if(active)setCustomersLoading(false);});
+    return()=>{active=false;};
+  },[open,customerQuery,customerPage]);
   const [clientId, setClientId] = React.useState("");
   const [planId, setPlanId] = React.useState("");
+  const [billingPeriod,setBillingPeriod]=React.useState<"MONTHLY"|"YEARLY"|"">("");
+  const [tenantSlug,setTenantSlug]=React.useState("");
+  const [responsibleName, setResponsibleName] = React.useState("");
+  const [responsibleEmail, setResponsibleEmail] = React.useState("");
   const [gross, setGross] = React.useState("0,00");
   const [discount, setDiscount] = React.useState("0,00");
   const [coupon, setCoupon] = React.useState(false);
@@ -784,18 +831,20 @@ function CreateForm({
   React.useEffect(() => {
     if (!open) return;
     setErrors({});
-    const plan = activePlans[0];
-    setClientId(eligibleClients[0]?.id ?? "");
-    setPlanId(plan?.id ?? "");
-    setGross(formatPlatformMoneyInput(plan?.priceCents ?? 0));
+    setClientId("");
+    setCustomerQuery("");setCustomerPage(1);requestId.current=crypto.randomUUID();
+    setPlanId("");setBillingPeriod("");setTenantSlug("");
+    setGross(formatPlatformMoneyInput(0));
     setDiscount("0,00");
     setCoupon(false);
     setStartsAt(new Date().toISOString().slice(0, 10));
     setEndsAt("");
     setIndefinite(true);
     setNotes("");
-  }, [activePlans, eligibleClients, open]);
-  const client = eligibleClients.find((item) => item.id === clientId);
+  }, [activePlans, open]);
+  const [chosenClient,setChosenClient]=React.useState<(typeof eligibleClients)[number]|null>(null);
+  const client = eligibleClients.find((item) => item.id === clientId) ?? (chosenClient?.id===clientId?chosenClient:undefined);
+  React.useEffect(() => { setResponsibleName(client?.responsibleName ?? ""); setResponsibleEmail(client?.responsibleEmail ?? ""); }, [client?.id]);
   const grossCents = parsePlatformMoneyToCents(gross);
   const discountCents = coupon ? parsePlatformMoneyToCents(discount) : 0;
   const net = Math.max(0, grossCents - discountCents);
@@ -803,24 +852,31 @@ function CreateForm({
     setErrors((current) => {
       const next = { ...current };
       if (client) delete next.clientId;
-      if (client?.responsibleName.trim()) delete next.responsibleName;
-      if (client?.responsibleEmail.trim()) delete next.responsibleEmail;
+      if (responsibleName.trim()) delete next.responsibleName;
+      if (responsibleEmail.trim()) delete next.responsibleEmail;
       if (planId) delete next.planId;
+      if (billingPeriod) delete next.billingPeriod;
+      if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(tenantSlug) && tenantSlug.length >= 3 && tenantSlug.length <= 63) delete next.tenantSlug;
       if (startsAt) delete next.startsAt;
       if (indefinite || endsAt) delete next.endsAt;
       if (grossCents > 0) delete next.gross;
       if (!coupon || discountCents > 0) delete next.discount;
       return Object.keys(next).length === Object.keys(current).length ? current : next;
     });
-  }, [client, coupon, discountCents, endsAt, grossCents, indefinite, planId, startsAt]);
+  }, [client, responsibleName, responsibleEmail, coupon, discountCents, endsAt, grossCents, indefinite, planId, startsAt, billingPeriod, tenantSlug]);
   async function save() {
+    if(saving||customersLoading||customersError)return;
     const nextErrors: Record<string, boolean> = {
       ...(!client ? { clientId: true } : {}),
-      ...(!client?.responsibleName.trim() ? { responsibleName: true } : {}),
-      ...(!client?.responsibleEmail.trim() ? { responsibleEmail: true } : {}),
+      ...(!responsibleName.trim() ? { responsibleName: true } : {}),
+      ...(!responsibleEmail.trim() ? { responsibleEmail: true } : {}),
       ...(!planId ? { planId: true } : {}),
+      ...(!billingPeriod ? {billingPeriod:true} : {}),
+      ...(!tenantSlug.trim() ? {tenantSlug:true} : {}),
       ...(!startsAt ? { startsAt: true } : {}),
       ...(!indefinite && !endsAt ? { endsAt: true } : {}),
+      ...(!gross.trim() ? { gross: true } : {}),
+      ...(coupon && !discount.trim() ? { discount: true } : {}),
     };
     if (Object.keys(nextErrors).length) {
       setErrors(nextErrors);
@@ -830,14 +886,19 @@ function CreateForm({
           ["responsibleName", "Contato responsável"],
           ["responsibleEmail", "E-mail do responsável"],
           ["planId", "Plano"],
+          ["billingPeriod", "Tipo"],
+          ["tenantSlug", "Nome da base da tenant"],
           ["startsAt", "Início do período"],
           ["endsAt", "Fim do período"],
+          ["gross", "Valor mensal (bruto)"],
+          ["discount", "Valor de desconto"],
         ]
           .filter(([key]) => nextErrors[key])
           .map(([, label]) => label),
       );
       return;
     }
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(tenantSlug) || tenantSlug.length < 3 || tenantSlug.length > 63) {setErrors(current=>({...current,tenantSlug:true}));return void toast.error("Informe o nome da base com 3 a 63 letras minúsculas, números ou hífens.");}
     if (grossCents <= 0) {
       setErrors({ gross: true });
       return void toast.error("Informe um valor mensal válido.");
@@ -854,8 +915,13 @@ function CreateForm({
       return void toast.error("O fim do período não pode ser anterior ao início.");
     setSaving(true);
     try {
-      await platformApi.createClientSubscription(clientId, {
+      await platformApi.createCustomerSubscription(clientId, {
+        requestId:requestId.current,
         planId,
+        billingPeriod:billingPeriod as "MONTHLY"|"YEARLY",
+        tenantSlug,
+        responsibleName: responsibleName.trim(),
+        responsibleEmail: responsibleEmail.trim().toLowerCase(),
         startsAt: new Date(`${startsAt}T12:00:00`).toISOString(),
         currentPeriodEnd: indefinite ? undefined : new Date(`${endsAt}T12:00:00`).toISOString(),
         indefinite,
@@ -875,8 +941,8 @@ function CreateForm({
     <Modal
       open={open}
       onClose={onClose}
-      title="Gerenciar Assinatura"
-      size="lg"
+      title="Nova Assinatura"
+      size="xl"
       footer={
         <>
           <Button variant="ghost" size="sm" onClick={onClose}>
@@ -885,7 +951,7 @@ function CreateForm({
           <Button
             variant="primary"
             className="save-action-button"
-            disabled={saving}
+            disabled={saving || customersLoading || Boolean(customersError)}
             onClick={() => void save()}
           >
             {saving ? "Salvando..." : "Salvar"}
@@ -893,36 +959,32 @@ function CreateForm({
         </>
       }
     >
-      <div className="grid gap-4 sm:grid-cols-6">
+      <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+        <section className="min-w-0 rounded-xl border border-border p-3">
+        <h3 className="mb-3 font-semibold">Dados da assinatura</h3>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
         <div className="sm:col-span-2">
           <Field label="Status *">
-            <div className="flex min-h-10 items-center rounded-lg border border-border bg-surface-1 px-3">
-              <StatusBadge status="REGISTERING" />
+            <div className="flex min-h-10 items-center rounded-lg border border-border bg-surface-1 px-3 [&>span]:!text-base [&>span>span:first-child]:!h-2.5 [&>span>span:first-child]:!w-2.5">
+              <span className="inline-flex items-center gap-2 text-base text-foreground"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-sky-500"/>Em cadastro</span>
             </div>
           </Field>
         </div>
         <div className="sm:col-span-4">
-          <Field label="Cliente *">
-            <Select
-              value={clientId}
-              onChange={(e) => setClientId(e.target.value)}
-              className={requiredFieldClassName(Boolean(errors.clientId))}
-              aria-invalid={Boolean(errors.clientId)}
-            >
-              {!eligibleClients.length && <option value="">Nenhum cliente disponível</option>}
-              {eligibleClients.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </Select>
+          <Field asLabel={false} label="Cliente *">
+            <SearchableSelect label="Cliente" value={clientId} options={eligibleClients} query={customerQuery} onQuery={value=>{setCustomerQuery(value);setCustomerPage(1)}} onChange={id=>{setClientId(id);setChosenClient(eligibleClients.find(item=>item.id===id)??null)}} selectedName={client?.name} disabled={saving} loading={customersLoading} error={customersError||undefined} placeholder="Buscar em Cadastros → Clientes..." invalid={Boolean(errors.clientId)} className={requiredFieldClassName(Boolean(errors.clientId))} footer={customerTotalPages>1?<div className="flex items-center justify-between gap-2 border-t border-border pt-1"><Button variant="ghost" size="sm" disabled={customersLoading||customerPage===1} onClick={()=>setCustomerPage(page=>page-1)}>Anterior</Button><span className="text-xs">Página {customerPage} de {customerTotalPages}</span><Button variant="ghost" size="sm" disabled={customersLoading||customerPage>=customerTotalPages} onClick={()=>setCustomerPage(page=>page+1)}>Próxima</Button></div>:undefined}/>
+            {customersError&&<p role="alert" className="text-xs text-destructive">{customersError}</p>}
           </Field>
+        </div>
+        <div className="col-span-2 sm:col-span-6">
+          <Field label="Nome da base da tenant *"><Input value={tenantSlug} onChange={event=>setTenantSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder="Ex.: goldtek" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={63} aria-invalid={Boolean(errors.tenantSlug)} className={requiredFieldClassName(Boolean(errors.tenantSlug))} /></Field>
         </div>
         <div className="sm:col-span-3">
           <Field label="Contato responsável *">
             <Input
-              disabled
-              value={client?.responsibleName ?? ""}
+              disabled={saving || !client}
+              value={responsibleName}
+              onChange={event => setResponsibleName(event.target.value)}
               className={requiredFieldClassName(Boolean(errors.responsibleName))}
               aria-invalid={Boolean(errors.responsibleName)}
             />
@@ -931,8 +993,10 @@ function CreateForm({
         <div className="sm:col-span-3">
           <Field label="E-mail do responsável *">
             <Input
-              disabled
-              value={client?.responsibleEmail ?? ""}
+              disabled={saving || !client}
+              type="email"
+              value={responsibleEmail}
+              onChange={event => setResponsibleEmail(event.target.value)}
               className={requiredFieldClassName(Boolean(errors.responsibleEmail))}
               aria-invalid={Boolean(errors.responsibleEmail)}
             />
@@ -948,10 +1012,11 @@ function CreateForm({
                 const id = e.target.value;
                 setPlanId(id);
                 const plan = activePlans.find((item) => item.id === id);
+                setBillingPeriod(plan?.billingPeriod === "YEARLY" ? "YEARLY" : plan?.billingPeriod === "MONTHLY" ? "MONTHLY" : "");
                 if (plan?.priceCents != null) setGross(formatPlatformMoneyInput(plan.priceCents));
               }}
             >
-              {!activePlans.length && <option value="">Nenhum plano ativo disponível</option>}
+              <option value="" disabled>{activePlans.length ? "Selecione o plano..." : "Nenhum plano ativo disponível"}</option>
               {activePlans.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
@@ -959,6 +1024,9 @@ function CreateForm({
               ))}
             </Select>
           </Field>
+        </div>
+        <div className="sm:col-span-3">
+          <Field label="Tipo *"><Select value={billingPeriod} onChange={event=>setBillingPeriod(event.target.value as "MONTHLY"|"YEARLY")} aria-invalid={Boolean(errors.billingPeriod)} className={requiredFieldClassName(Boolean(errors.billingPeriod))}><option value="" disabled>Selecione...</option><option value="MONTHLY">Mensal</option><option value="YEARLY">Anual</option></Select></Field>
         </div>
         <div className="sm:col-span-3">
           <Field label="Valor mensal (bruto) *">
@@ -1016,7 +1084,7 @@ function CreateForm({
             />
           </Field>
         </div>
-        <div className="sm:col-span-6">
+        <div className="col-span-2 sm:col-span-6">
           <Field label="Nota">
             <Textarea
               rows={4}
@@ -1026,6 +1094,9 @@ function CreateForm({
             />
           </Field>
         </div>
+      </div>
+        </section>
+        <SelectedPlanSummary plan={activePlans.find(item => item.id === planId)} />
       </div>
     </Modal>
   );
@@ -1039,6 +1110,7 @@ function Actions({
   onActivate,
   onSuspend,
   onCancel,
+  onDelete,
 }: {
   status: FlowStatus;
   disabled: boolean;
@@ -1047,6 +1119,7 @@ function Actions({
   onActivate: () => void;
   onSuspend: () => void;
   onCancel: () => void;
+  onDelete: () => void;
 }) {
   const [open, setOpen] = React.useState(false);
   const [position, setPosition] = React.useState({ top: 0, left: 0 });
@@ -1111,42 +1184,51 @@ function Actions({
         onClick={onDetail}
         onClose={() => setOpen(false)}
       />
-      <ActionButton
-        icon={DollarSign}
-        label="Gerar financeiro"
-        tone="success"
-        disabled={disabled || !canGenerateFinance}
-        onClick={onFinance}
-        onClose={() => setOpen(false)}
-      />
-      <ActionButton
-        icon={Play}
-        label={
-          status === "SUSPENDED" || status === "CANCELLED"
-            ? "Reativar assinatura"
-            : "Ativar assinatura"
-        }
-        tone="primary"
-        disabled={disabled || !canActivate}
-        onClick={onActivate}
-        onClose={() => setOpen(false)}
-      />
-      <ActionButton
-        icon={Pause}
-        label="Suspender assinatura"
-        tone="destructive"
-        disabled={disabled || !canSuspend}
-        onClick={onSuspend}
-        onClose={() => setOpen(false)}
-      />
-      <ActionButton
-        icon={Ban}
-        label="Cancelar assinatura"
-        disabled={disabled || !canCancel}
-        onClick={onCancel}
-        onClose={() => setOpen(false)}
-        tone="destructive"
-      />
+      <CentralAction permission="platform.subscriptions.update">
+        <ActionButton
+          icon={DollarSign}
+          label="Gerar financeiro"
+          tone="success"
+          disabled={disabled || !canGenerateFinance}
+          onClick={onFinance}
+          onClose={() => setOpen(false)}
+        />
+      </CentralAction>
+      <CentralAction permission="platform.subscriptions.update">
+        <ActionButton
+          icon={Play}
+          label={
+            status === "SUSPENDED" || status === "CANCELLED"
+              ? "Reativar assinatura"
+              : "Ativar assinatura"
+          }
+          tone="primary"
+          disabled={disabled || !canActivate}
+          onClick={onActivate}
+          onClose={() => setOpen(false)}
+        />
+      </CentralAction>
+      <CentralAction permission="platform.subscriptions.update">
+        <ActionButton
+          icon={Pause}
+          label="Suspender assinatura"
+          tone="destructive"
+          disabled={disabled || !canSuspend}
+          onClick={onSuspend}
+          onClose={() => setOpen(false)}
+        />
+      </CentralAction>
+      <CentralAction permission="platform.subscriptions.delete"><ActionButton icon={Trash2} label="Excluir assinatura" tone="destructive" disabled={disabled} onClick={onDelete} onClose={() => setOpen(false)}/></CentralAction>
+      <CentralAction permission="platform.subscriptions.cancel">
+        <ActionButton
+          icon={Ban}
+          label="Cancelar assinatura"
+          disabled={disabled || !canCancel}
+          onClick={onCancel}
+          onClose={() => setOpen(false)}
+          tone="destructive"
+        />
+      </CentralAction>
     </div>
   ) : null;
 
@@ -1357,7 +1439,7 @@ function ActivationConfirmModal({
       }
     >
       {value && (
-        <div className="space-y-4 text-sm">
+        <div className="space-y-3 text-sm">
           <div className="rounded-lg border border-border bg-surface-1 p-4">
             <div className="font-semibold">{value.client?.name ?? value.tenant?.name}</div>
             <div className="mt-1 text-muted-foreground">Plano {value.plan.name}</div>
@@ -1375,15 +1457,91 @@ function ActivationConfirmModal({
   );
 }
 
+function RevisionSummary({ snapshot }: { snapshot: Record<string, unknown> }) {
+  const sold = snapshot.commercialSnapshot as { name?: string } | null;
+  const products = Array.isArray(snapshot.compositionSnapshot)
+    ? (snapshot.compositionSnapshot as Array<{
+        productId: string;
+        productName: string;
+        items: Array<{ itemId: string; itemName: string; quantity: number }>;
+      }>)
+    : null;
+  return (
+    <div className="mt-2 space-y-2 rounded-lg bg-surface-1 p-3 text-sm">
+      <p>Plano: {sold?.name ?? "Original não registrado"}</p>
+      <p>
+        Valor negociado:{" "}
+        {typeof snapshot.monthlyValueCents === "number"
+          ? formatPlatformCurrency(snapshot.monthlyValueCents)
+          : "Não registrado"}
+      </p>
+      {products ? (
+        products.map((product) => (
+          <div key={product.productId}>
+            <p className="font-medium">{product.productName}</p>
+            {product.items.map((item) => (
+              <p key={item.itemId}>
+                {item.itemName}: {item.quantity}
+              </p>
+            ))}
+          </div>
+        ))
+      ) : (
+        <p>Composição original não registrada.</p>
+      )}
+    </div>
+  );
+}
+
 function SubscriptionDetailModal({
   value,
+  plans,
+  onSaved,
   onClose,
 }: {
   value: PlatformSubscription | null;
+  plans: PlatformPlan[];
+  onSaved: () => void;
   onClose: () => void;
 }) {
+  const [invoiceSort,setInvoiceSort]=React.useState<ColumnSortState>(null);
+  const [tab, setTab] = React.useState<"general" | "history">("general");
   const [detail, setDetail] = React.useState<PlatformSubscriptionDetail | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [editing, setEditing] = React.useState(false);
+  const [nextPlanId, setNextPlanId] = React.useState("");
+  const [changeReason, setChangeReason] = React.useState("");
+  const [confirmed, setConfirmed] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+  async function changeContract() {
+    if (
+      !detail ||
+      nextPlanId === detail.plan.id ||
+      !nextPlanId ||
+      !changeReason.trim() ||
+      !confirmed
+    )
+      return;
+    setSaving(true);
+    setError(null);
+    try {
+      await platformApi.updateSubscription(detail.id, {
+        planId: nextPlanId,
+        reason: changeReason.trim(),
+        confirmContractChange: confirmed,
+      });
+      setDetail(await platformApi.subscription(detail.id));
+      setEditing(false);
+      setConfirmed(false);
+      setChangeReason("");
+      onSaved();
+      toast.success("Alteração contratual registrada no histórico.");
+    } catch (e) {
+      setError(apiErrorMessageWithRequestId(e));
+    } finally {
+      setSaving(false);
+    }
+  }
 
   React.useEffect(() => {
     if (!value) {
@@ -1392,6 +1550,12 @@ function SubscriptionDetailModal({
       return;
     }
     let active = true;
+    setTab("general");
+    setInvoiceSort(null);
+    setEditing(false);
+    setConfirmed(false);
+    setChangeReason("");
+    setNextPlanId(value.plan.id);
     setDetail(null);
     setError(null);
     platformApi
@@ -1407,7 +1571,21 @@ function SubscriptionDetailModal({
     };
   }, [value]);
 
-  const gross = detail?.monthlyValueCents ?? detail?.plan.priceCents ?? 0;
+  // The detail endpoint intentionally supplies the latest 20 invoices, not a paginated ledger.
+  const orderedInvoices=sortTableRecords(detail?.invoices??[],invoiceSort,(invoice,field)=>{
+    switch(field){
+      case "Fatura":return invoice.number;
+      case "Referência":return invoice.reference || "—";
+      case "Vencimento":return invoice.dueAt ? Date.parse(invoice.dueAt) : 0;
+      case "Total":return invoice.totalCents;
+      case "Pago":return invoice.paidCents;
+      case "Liberada":return invoice.released?"Sim":"Não";
+      case "Status":return invoiceStatusLabel(invoice.status);
+      default:return "";
+    }
+  });
+  const gross = detail?.monthlyValueCents ?? 0;
+  const soldPlan = detail?.commercialSnapshot;
   const discount = detail?.discountCents ?? 0;
 
   return (
@@ -1432,10 +1610,15 @@ function SubscriptionDetailModal({
         <div className="rounded-lg bg-destructive/10 p-4 text-sm text-destructive">{error}</div>
       )}
       {detail && (
-        <div className="space-y-6">
+        <div className="space-y-3">
+          <div role="tablist" aria-label="Detalhes da assinatura" className="flex border-b border-border">
+            {([{id:"general",label:"Geral"},{id:"history",label:"Histórico"}] as const).map(item=><button key={item.id} role="tab" aria-selected={tab===item.id} className={`px-4 py-3 text-sm ${tab===item.id ? "border-b-2 border-primary text-primary" : "text-muted-foreground"}`} onClick={()=>setTab(item.id)}>{item.label}</button>)}
+          </div>
+          <div hidden={tab!=="general"} className="space-y-3">
           <DetailSection title="Cliente" subtitle="Dados cadastrais e contato responsável.">
             <DetailValue label="Nome" value={detail.client?.name ?? detail.tenant?.name ?? "—"} />
-            <DetailValue label="CNPJ" value={detail.client?.document ?? "Não informado"} />
+            <DetailValue label="CPF / CNPJ" value={detail.client?.document ?? "Não informado"} />
+            <DetailValue label="Telefone" value={detail.client?.phone ?? "Não informado"} />
             <DetailValue
               label="Responsável"
               value={detail.client?.responsibleName ?? detail.tenant?.responsibleName ?? "—"}
@@ -1461,21 +1644,42 @@ function SubscriptionDetailModal({
           </DetailSection>
 
           <DetailSection title="Plano" subtitle="Configuração contratada pela assinatura.">
-            <DetailValue label="Plano" value={detail.plan.name} />
-            <DetailValue label="Código" value={detail.plan.code} />
+            <DetailValue
+              label="Plano contratado"
+              value={soldPlan?.name ?? "Legado — nome original não registrado"}
+            />
+            <DetailValue
+              label="Código"
+              value={soldPlan?.code ?? "Não registrado no contrato legado"}
+            />
             <DetailValue label="Status" value={detail.plan.status} />
             <DetailValue
               label="Periodicidade"
-              value={detail.plan.billingPeriod === "YEARLY" ? "Anual" : "Mensal"}
+              value={
+                soldPlan
+                  ? soldPlan.billingPeriod === "YEARLY"
+                    ? "Anual"
+                    : soldPlan.billingPeriod === "MONTHLY"
+                      ? "Mensal"
+                      : "Manual"
+                  : "Não registrada no contrato legado"
+              }
             />
             <DetailValue
               label="Preço do plano"
-              value={formatPlatformCurrency(detail.plan.priceCents ?? 0)}
+              value={
+                soldPlan?.priceCents == null
+                  ? "Não registrado"
+                  : formatPlatformCurrency(soldPlan.priceCents)
+              }
             />
-            <DetailValue label="Dias de trial" value={String(detail.plan.trialDays)} />
+            <DetailValue
+              label="Dias de trial"
+              value={soldPlan ? String(soldPlan.trialDays) : "Não registrado"}
+            />
             <DetailValue
               label="Descrição"
-              value={detail.plan.description || "Sem descrição"}
+              value={soldPlan?.description ?? "Não registrada no contrato"}
               wide
             />
             <DetailValue label="Limites" value={formatKeyValues(detail.limitsSnapshot)} wide />
@@ -1485,6 +1689,104 @@ function SubscriptionDetailModal({
               wide
             />
           </DetailSection>
+
+          <section className="space-y-3 rounded-xl border border-border p-4">
+            <h3 className="font-semibold">Produtos contratados</h3>
+            {detail.compositionSnapshot == null ? (
+              <p className="text-sm text-muted-foreground">
+                Composição original não registrada neste contrato legado. O catálogo atual não será
+                utilizado para reconstruí-la.
+              </p>
+            ) : detail.compositionSnapshot.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Nenhum produto incluído na composição registrada.
+              </p>
+            ) : (
+              detail.compositionSnapshot.map((product) => (
+                <div key={product.productId} className="rounded-lg border border-border p-3">
+                  <h4 className="font-medium">{product.productName}</h4>
+                  <div className="mt-2 space-y-1 text-sm">
+                    {product.items.map((item) => (
+                      <div key={item.itemId} className="flex flex-wrap justify-between gap-2">
+                        <span>
+                          {item.itemName} · {item.quantity}
+                        </span>
+                        <span>
+                          {formatPlatformCurrency(item.referencePriceCents)} · Total{" "}
+                          {formatPlatformCurrency(item.totalCents)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))
+            )}
+            <p className="text-xs text-muted-foreground">
+              Revisão contratual: {detail.revision ?? 0}
+            </p>
+            {!editing ? (
+              <CentralAction permission="platform.subscriptions.update">
+                <Button variant="secondary" onClick={() => setEditing(true)}>
+                  Alterar plano contratado
+                </Button>
+              </CentralAction>
+            ) : (
+              <div className="space-y-3">
+                <Field label="Novo plano">
+                  <Select
+                    value={nextPlanId}
+                    onChange={(e) => {
+                      setNextPlanId(e.target.value);
+                      setConfirmed(false);
+                    }}
+                  >
+                    <option value={detail.plan.id}>{detail.plan.name} (vínculo atual)</option>
+                    {plans
+                      .filter((plan) => plan.status === "ACTIVE" && plan.id !== detail.plan.id)
+                      .map((plan) => (
+                        <option key={plan.id} value={plan.id}>
+                          {plan.name}
+                        </option>
+                      ))}
+                  </Select>
+                </Field>
+                <Field label="Motivo da alteração">
+                  <Textarea
+                    value={changeReason}
+                    onChange={(e) => setChangeReason(e.target.value)}
+                  />
+                </Field>
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={confirmed}
+                    onChange={(e) => setConfirmed(e.target.checked)}
+                  />
+                  Confirmo a substituição dos produtos e limites contratados pela composição do novo
+                  plano. Os valores negociados da assinatura serão preservados.
+                </label>
+                <div className="flex justify-end gap-2">
+                  <CentralAction permission="platform.subscriptions.update">
+                    <Button variant="secondary" disabled={saving} onClick={() => setEditing(false)}>
+                      Cancelar
+                    </Button>
+                  </CentralAction>
+                  <Button
+                    disabled={
+                      saving ||
+                      !confirmed ||
+                      !changeReason.trim() ||
+                      !nextPlanId ||
+                      nextPlanId === detail.plan.id
+                    }
+                    onClick={() => void changeContract()}
+                  >
+                    {saving ? "Salvando..." : "Confirmar alteração"}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </section>
 
           <DetailSection title="Assinatura" subtitle="Período, situação e valores contratados.">
             <DetailValue label="Status" value={<StatusBadge status={detail.status} />} />
@@ -1535,32 +1837,32 @@ function SubscriptionDetailModal({
               <p className="text-xs text-muted-foreground">Faturas vinculadas à assinatura.</p>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[780px] text-sm">
-                <thead className="bg-surface-1 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3">Fatura</th>
-                    <th>Referência</th>
-                    <th>Vencimento</th>
-                    <th className="text-right">Total</th>
-                    <th className="text-right">Pago</th>
-                    <th className="text-center">Liberada</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {detail.invoices.map((invoice) => (
-                    <tr key={invoice.id} className="border-t border-border/70">
-                      <td className="px-4 py-3 font-medium">{invoice.number}</td>
-                      <td>{invoice.reference || "—"}</td>
-                      <td>{formatOptionalDateTime(invoice.dueAt)}</td>
-                      <td className="text-right">{formatPlatformCurrency(invoice.totalCents)}</td>
-                      <td className="text-right">{formatPlatformCurrency(invoice.paidCents)}</td>
-                      <td className="text-center">{invoice.released ? "Sim" : "Não"}</td>
-                      <td>{invoiceStatusLabel(invoice.status)}</td>
-                    </tr>
+              <DataTable className="w-full min-w-[780px] text-sm">
+                <DataTableHead className="bg-surface-1 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <DataTableRow>
+                    <DataTableHeaderCell className="px-4 py-3" aria-sort={columnSortAria(invoiceSort,"Fatura")}><ColumnSortButton label="Fatura" direction={invoiceSort?.field === "Fatura" ? invoiceSort.direction : undefined} onClick={()=>setInvoiceSort(previous=>nextColumnSort(previous,"Fatura"))} /></DataTableHeaderCell>
+                    <DataTableHeaderCell aria-sort={columnSortAria(invoiceSort,"Referência")}><ColumnSortButton label="Referência" direction={invoiceSort?.field === "Referência" ? invoiceSort.direction : undefined} onClick={()=>setInvoiceSort(previous=>nextColumnSort(previous,"Referência"))} /></DataTableHeaderCell>
+                    <DataTableHeaderCell aria-sort={columnSortAria(invoiceSort,"Vencimento")}><ColumnSortButton label="Vencimento" direction={invoiceSort?.field === "Vencimento" ? invoiceSort.direction : undefined} onClick={()=>setInvoiceSort(previous=>nextColumnSort(previous,"Vencimento"))} /></DataTableHeaderCell>
+                    <DataTableHeaderCell className="text-right" aria-sort={columnSortAria(invoiceSort,"Total")}><ColumnSortButton label="Total" direction={invoiceSort?.field === "Total" ? invoiceSort.direction : undefined} onClick={()=>setInvoiceSort(previous=>nextColumnSort(previous,"Total"))} /></DataTableHeaderCell>
+                    <DataTableHeaderCell className="text-right" aria-sort={columnSortAria(invoiceSort,"Pago")}><ColumnSortButton label="Pago" direction={invoiceSort?.field === "Pago" ? invoiceSort.direction : undefined} onClick={()=>setInvoiceSort(previous=>nextColumnSort(previous,"Pago"))} /></DataTableHeaderCell>
+                    <DataTableHeaderCell className="text-center" aria-sort={columnSortAria(invoiceSort,"Liberada")}><ColumnSortButton label="Liberada" direction={invoiceSort?.field === "Liberada" ? invoiceSort.direction : undefined} onClick={()=>setInvoiceSort(previous=>nextColumnSort(previous,"Liberada"))} /></DataTableHeaderCell>
+                    <DataTableHeaderCell aria-sort={columnSortAria(invoiceSort,"Status")}><ColumnSortButton label="Status" direction={invoiceSort?.field === "Status" ? invoiceSort.direction : undefined} onClick={()=>setInvoiceSort(previous=>nextColumnSort(previous,"Status"))} /></DataTableHeaderCell>
+                  </DataTableRow>
+                </DataTableHead>
+                <DataTableBody>
+                  {orderedInvoices.map((invoice) => (
+                    <DataTableRow key={invoice.id} className="border-t border-border/70">
+                      <DataTableCell className="px-4 py-3 font-medium">{invoice.number}</DataTableCell>
+                      <DataTableCell>{invoice.reference || "—"}</DataTableCell>
+                      <DataTableCell>{formatOptionalDateTime(invoice.dueAt)}</DataTableCell>
+                      <DataTableCell className="text-right">{formatPlatformCurrency(invoice.totalCents)}</DataTableCell>
+                      <DataTableCell className="text-right">{formatPlatformCurrency(invoice.paidCents)}</DataTableCell>
+                      <DataTableCell className="text-center">{invoice.released ? "Sim" : "Não"}</DataTableCell>
+                      <DataTableCell>{invoiceStatusLabel(invoice.status)}</DataTableCell>
+                    </DataTableRow>
                   ))}
-                </tbody>
-              </table>
+                </DataTableBody>
+              </DataTable>
               {!detail.invoices.length && (
                 <div className="p-6 text-center text-sm text-muted-foreground">
                   Nenhuma fatura gerada.
@@ -1569,10 +1871,42 @@ function SubscriptionDetailModal({
             </div>
           </section>
 
+          </div>
+          <div hidden={tab!=="history"} className="space-y-3">
+          <section className="rounded-xl border border-border bg-card p-4">
+            <h3 className="font-semibold">Revisões contratuais</h3>
+            <div className="mt-3 space-y-3">
+              {detail.revisions?.length ? (
+                detail.revisions.map((entry) => (
+                  <div key={entry.id} className="rounded-lg border border-border p-3 text-sm">
+                    <p className="font-medium">
+                      Revisão {entry.number} · {formatOptionalDateTime(entry.createdAt)}
+                    </p>
+                    <p>{entry.reason}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Responsável: {entry.actorUserId ?? "Não registrado"}
+                    </p>
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-primary">
+                        Ver composição registrada
+                      </summary>
+                      <RevisionSummary snapshot={entry.snapshot} />
+                    </details>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Nenhuma revisão contratual registrada. Os eventos anteriores permanecem no
+                  histórico.
+                </p>
+              )}
+            </div>
+          </section>
+
           <section className="rounded-xl border border-border bg-card p-4">
             <h3 className="font-semibold">Histórico</h3>
             <p className="text-xs text-muted-foreground">Últimas movimentações da assinatura.</p>
-            <div className="mt-4 space-y-3">
+            <div className="mt-3 space-y-3">
               {detail.history.map((entry) => (
                 <div
                   key={entry.id}
@@ -1596,6 +1930,7 @@ function SubscriptionDetailModal({
               )}
             </div>
           </section>
+          </div>
         </div>
       )}
     </Modal>
@@ -1615,7 +1950,7 @@ function DetailSection({
     <section className="rounded-xl border border-border bg-card p-4">
       <h3 className="font-semibold">{title}</h3>
       <p className="text-xs text-muted-foreground">{subtitle}</p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
     </section>
   );
 }
@@ -1716,7 +2051,7 @@ function Filter({
   className?: string;
 }) {
   return (
-    <div className={className}>
+    <div data-filter-field className={className}>
       <label className="mb-1 block text-xs font-medium text-muted-foreground">{label}</label>
       {children}
     </div>
@@ -1790,11 +2125,14 @@ function validateImmediateAction(status: FlowStatus, action: "finance" | "activa
   if (status === "ACTIVE") return "A assinatura já está ativa e não pode ser ativada novamente.";
   return status === "FINANCE_RELEASED" ? null : "A ativação não é permitida no status atual.";
 }
-function getClient(row: PlatformSubscription, clients: Map<string, PlatformClient>) {
+function getClient(row: PlatformSubscription, clients: Map<string, NonNullable<PlatformSubscription["client"]>>) {
   const client = row.client?.id ? clients.get(row.client.id) : undefined;
   return {
+    document: row.client?.document ?? client?.document ?? "",
+    phone: row.client?.phone ?? client?.phone ?? "",
     name: row.client?.name ?? client?.name ?? row.tenant?.name ?? "Cliente não informado",
     responsibleName: row.client?.responsibleName ?? client?.responsibleName ?? "Não informado",
+    responsibleEmail: row.client?.responsibleEmail ?? client?.responsibleEmail ?? "",
     city: row.client?.city ?? client?.city ?? row.tenant?.platformClient?.city ?? "",
     state: row.client?.state ?? client?.state ?? row.tenant?.platformClient?.state ?? "",
   };
@@ -1813,12 +2151,8 @@ function periodRange(period: Period, customStart: string, customEnd: string) {
       from: customStart ? new Date(`${customStart}T00:00:00`).getTime() : 0,
       to: customEnd ? new Date(`${customEnd}T23:59:59.999`).getTime() : 0,
     };
-  const now = new Date();
-  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (period === "week") from.setDate(from.getDate() - ((from.getDay() + 6) % 7));
-  if (period === "month") from.setDate(1);
-  if (period === "year") from.setMonth(0, 1);
-  return { from: from.getTime(), to: now.getTime() };
+  const dates=datesForOperationalPeriod(period);
+  return {from:new Date(`${dates.start}T00:00:00`).getTime(),to:new Date(`${dates.end}T23:59:59.999`).getTime()};
 }
 function dateValue(value: number) {
   if (!value) return "";
@@ -1842,4 +2176,33 @@ function formatSubscriptionDate(value: string) {
     timeZone: "America/Sao_Paulo",
   }).format(date);
   return `${formattedDate} ${formattedTime}`;
+}
+
+function SelectedPlanSummary({plan}: {plan?: PlatformPlan}) {
+  return <section className="min-w-0 rounded-xl border border-border p-3">
+    <h3 className="mb-3 font-semibold">Resumo do plano selecionado</h3>
+    {!plan ? <p className="text-sm text-muted-foreground">Selecione um plano.</p> : <>
+      <div className="rounded-xl border border-border bg-surface-1 p-3">
+        <div className="flex items-start justify-between gap-3"><h4 className="text-lg font-semibold">{plan.name}</h4><Badge tone="success">Ativo</Badge></div>
+        {plan.description && <p className="mt-2 text-sm text-muted-foreground">{plan.description}</p>}
+        <div className="mt-3 grid grid-cols-2 gap-3 border-t border-border pt-3">
+          <div><p className="text-xs text-muted-foreground">Total do plano (referência)</p><p className="font-semibold">{plan.composition?.length ? formatPlatformCurrency(plan.composition.reduce((sum,p)=>sum+p.totalCents,0)) : "Não registrado"}</p></div>
+          <div><p className="text-xs text-muted-foreground">Valor do plano</p><p className="text-xl font-semibold">{formatPlatformCurrency(plan.priceCents ?? 0)}</p></div>
+        </div>
+      </div>
+      <h4 className="my-3 font-semibold">Produtos do plano</h4>
+      {!plan.composition?.length && <p className="text-sm text-muted-foreground">Composição não registrada neste plano.</p>}<div className="space-y-3">{plan.composition?.map(product=><details key={product.productId} className="overflow-hidden rounded-xl border border-border">
+        <summary className="cursor-pointer bg-surface-1 p-3 font-medium"><CatalogIcon name={product.icon} className="mr-2 inline h-6 w-6"/>{product.productName}</summary>
+        <div className="p-3"><div className="mb-2 grid grid-cols-[1fr_auto_auto] gap-3 text-xs text-muted-foreground"><span>Item</span><span>Limite</span><span>Vlr. Referência</span></div>{product.items.map(item=><div key={item.itemId} className="grid grid-cols-[1fr_auto_auto] gap-3 border-b border-border py-2 text-sm"><span><CatalogIcon name={item.icon} className="mr-2 inline h-4 w-4"/>{item.itemName}</span><span>{item.quantity}</span><span>{formatPlatformCurrency(item.referencePriceCents)}</span></div>)}<p className="mt-3 text-right text-sm font-semibold">Total: {formatPlatformCurrency(product.totalCents)}</p></div>
+      </details>)}</div>
+    </>}
+  </section>;
+}
+
+// Financial clearance enables activation without rewriting the subscription's operational state.
+function activationStatus(row: PlatformSubscription): FlowStatus {
+  const status = normalizeSubscriptionStatus(row.status);
+  if (["ACTIVE", "SUSPENDED", "CANCELLED"].includes(status)) return status;
+  const ready = row.financialActivationAllowed ?? (row.latestInvoice ? ["PAID", "RELEASED"].includes(row.latestInvoice.status) : false);
+  return ready ? "FINANCE_RELEASED" : status === "FINANCE_RELEASED" ? "PENDING_FINANCE" : status;
 }

@@ -41,7 +41,7 @@ async function buildPlan(db) {
     db.tenant.findMany({
       select: { id: true, billingEmail: true, technicalEmail: true, responsibleEmail: true },
     }),
-    db.platformClient.findMany({ select: { id: true, responsibleEmail: true } }),
+    db.customerCommercialProfile.findMany({ select: { id: true, responsibleEmail: true } }),
     db.customer.findMany({ select: { id: true, email: true } }),
     db.contact.findMany({ select: { id: true, email: true } }),
   ]);
@@ -128,7 +128,7 @@ async function applyPlan(tx, plan) {
     await tx.tenant.update({ where: { id: row.id }, data: { [row.field]: row.value } });
   }
   for (const row of plan.changes.clients) {
-    await tx.platformClient.update({
+    await tx.customerCommercialProfile.update({
       where: { id: row.id },
       data: { responsibleEmail: row.value },
     });

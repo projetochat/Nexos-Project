@@ -1,3 +1,32 @@
+import {normalizeContactCustomFieldValue,isCityContactCustomField,validContactListValue} from "./custom-field-values";
+import { ContactManagementService } from "./contact-management.service";
+import { ContactReadService, contactInclude } from "./contact-read.service";
+import { ContactCatalogService } from "./contact-catalog.service";
+import {
+  ContactCatalogDto,
+  ContactCustomFieldDto,
+  ReorderContactCustomFieldsDto,
+} from "./dto/contact-catalog.dto";
+import {
+  parseContactCustomFieldType,
+  SUPPORTED_CONTACT_CUSTOM_FIELD_FORMATS,
+  assertSupportedContactCustomFieldFormat,
+  unique,
+  normalizeCatalogName,
+  hasDeletionVariableReference,
+  handleContactCatalogUniqueError,
+  isPrismaError,
+} from "./contact-catalog-values";
+import { CustomerRegistryService, customerInclude } from "./customer-registry.service";
+import {
+  pagination,
+  paginated,
+  cleanNullable,
+  normalizeNullableEmail,
+  nullableUpdate,
+  normalizeEmailUpdate,
+} from "./registration-values";
+export { normalizeNullableEmail } from "./registration-values";
 import {
   BadRequestException,
   Body,
@@ -28,15 +57,11 @@ import {
 } from "class-validator";
 import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthenticatedUser } from "../auth/auth.types";
-import {
-  canReadContactAdditionalFields,
-  projectContactAdditionalFields,
-} from "../auth/contact-additional-fields-access";
+import { canReadContactAdditionalFields } from "../auth/contact-additional-fields-access";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { RequireAnyPermission, RequirePermissions } from "../auth/permissions.decorator";
 import { PermissionsGuard } from "../auth/permissions.guard";
 import {
-  ContactCompanyRole,
   ContactCustomFieldType,
   MessagingConnectionStatus,
   MessagingProviderType,
@@ -79,66 +104,6 @@ import {
 import { ConversationPurgeService } from "../conversations/conversation-purge.service";
 import { LocationsService } from "../locations/locations.service";
 
-class ContactCatalogDto {
-  @IsOptional()
-  @IsString()
-  @Length(2, 120)
-  name!: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(240)
-  description?: string | null;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(24)
-  color?: string;
-}
-
-class ContactCustomFieldDto {
-  @IsOptional()
-  @IsString()
-  @Length(2, 120)
-  label!: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  type?: string;
-
-  @IsOptional()
-  @IsBoolean()
-  required?: boolean;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(80)
-  mask?: string | null;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(500)
-  note?: string | null;
-
-  @IsOptional()
-  @IsString()
-  @Length(2, 80)
-  tabName?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(80)
-  groupName?: string;
-
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(100)
-  @IsString({ each: true })
-  @MaxLength(120, { each: true })
-  options?: string[];
-}
-
 class ImportContactsFromAgendaDto {
   @IsOptional()
   @IsString()
@@ -150,13 +115,6 @@ class ImportContactsFromAgendaDto {
   @ArrayMaxSize(10000)
   @IsString({ each: true })
   selectedPhones?: string[];
-}
-
-class ReorderContactCustomFieldsDto {
-  @IsArray()
-  @ArrayMaxSize(500)
-  @IsUUID(undefined, { each: true })
-  fieldIds!: string[];
 }
 
 class BulkUpdateContactsDto {
@@ -218,28 +176,6 @@ class BulkUpdateContactsDto {
   @IsBoolean()
   delete?: boolean;
 }
-const customerInclude = {
-  contacts: { where: { archivedAt: null }, select: { id: true } },
-  branches: { where: { archivedAt: null }, orderBy: { name: "asc" as const } },
-  customerDepartments: {
-    where: { archivedAt: null },
-    orderBy: { name: "asc" as const },
-    include: { managerContact: { select: { id: true, name: true } } },
-  },
-} satisfies Prisma.CustomerInclude;
-
-const contactInclude = {
-  customer: { select: { id: true, name: true, color: true } },
-  customerBranch: { select: { id: true, name: true, city: true, state: true } },
-  customerDepartment: { select: { id: true, name: true } },
-  contactDepartment: { select: { id: true, name: true, color: true } },
-  contactProfile: { select: { id: true, name: true, color: true } },
-  tags: { include: { tag: true } },
-  customFieldValues: {
-    where: { field: { archivedAt: null } },
-    include: { field: true },
-  },
-} satisfies Prisma.ContactInclude;
 
 const agendaImportedContactSelect = {
   id: true,
@@ -268,97 +204,49 @@ export class CrmController {
     @Inject(LocationsService) private readonly locations: LocationsService,
   ) {}
 
+  private get directoryContacts() {
+    return new ContactManagementService(
+      this.prisma,
+      this.realtime,
+      this.entitlements,
+      this.profilePictures,
+      this.evolution,
+      this.conversationPurge,
+      this.locations,
+    );
+  }
+
+  private get contactReads() {
+    return new ContactReadService(this.prisma);
+  }
+
+  private get contactCatalogs() {
+    return new ContactCatalogService(this.prisma);
+  }
+
+  private get customerRegistry() {
+    return new CustomerRegistryService(this.prisma, this.locations);
+  }
+
   @Get("customers")
   @RequirePermissions("contacts.read")
   async listCustomers(
     @Query() query: ListCustomersQueryDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    const { page, pageSize, skip } = pagination(query);
-    const q = query.q?.trim();
-    const where: Prisma.CustomerWhereInput = {
-      tenantId: current.tenantId,
-      archivedAt: null,
-      ...(query.personType ? { personType: query.personType } : {}),
-      ...(query.status ? { status: query.status } : {}),
-      ...(q
-        ? {
-            OR: [
-              { name: { contains: q, mode: "insensitive" } },
-              { email: { contains: q, mode: "insensitive" } },
-              { phone: { contains: q, mode: "insensitive" } },
-              { responsibleContactName: { contains: q, mode: "insensitive" } },
-              { document: { contains: q, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-    };
-
-    const [items, total] = await this.prisma.$transaction([
-      this.prisma.customer.findMany({
-        where,
-        skip,
-        take: pageSize,
-        orderBy: [{ name: "asc" }, { createdAt: "desc" }],
-        include: customerInclude,
-      }),
-      this.prisma.customer.count({ where }),
-    ]);
-
-    return paginated(
-      items.map((customer) => this.serializeCustomer(customer)),
-      total,
-      page,
-      pageSize,
-    );
+    return this.customerRegistry.listCustomers(query, current);
   }
 
   @Get("customers/:id")
   @RequirePermissions("contacts.read")
   async findCustomer(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
-    const customer = await this.findCustomerOrThrow(id, current.tenantId);
-    return this.serializeCustomer(customer);
+    return this.customerRegistry.findCustomer(id, current);
   }
 
   @Post("customers")
   @RequirePermissions("contacts.create")
   async createCustomer(@Body() dto: CreateCustomerDto, @CurrentUser() current: AuthenticatedUser) {
-    const name = await normalizeRegistrationText(
-      this.prisma,
-      current.tenantId,
-      "contactCompanies",
-      dto.name,
-    );
-    await this.assertCustomerNameAvailable(name, current.tenantId);
-    const location = dto.cityId ? await this.locations.resolveCity(dto.cityId) : null;
-    const customer = await this.prisma.customer.create({
-      data: {
-        tenantId: current.tenantId,
-        name,
-        personType: dto.personType,
-        status: dto.status,
-        email: normalizeNullableEmail(dto.email),
-        phone: cleanNullable(dto.phone),
-        notes: cleanNullable(dto.notes),
-        responsibleContactName: cleanNullable(dto.responsibleContactName),
-        color: dto.color ?? "#3B82F6",
-        legalName: cleanNullable(dto.legalName),
-        document: cleanNullable(dto.document),
-        addressFullEnabled: dto.addressFullEnabled,
-        postalCode: cleanNullable(dto.postalCode),
-        street: cleanNullable(dto.street),
-        addressNumber: cleanNullable(dto.addressNumber),
-        addressWithoutNumber: dto.addressWithoutNumber,
-        complement: cleanNullable(dto.complement),
-        neighborhood: cleanNullable(dto.neighborhood),
-        cityId: location?.cityId,
-        city: location?.city ?? cleanNullable(dto.city),
-        state: location?.state ?? cleanNullable(dto.state)?.toUpperCase(),
-        country: location?.country ?? cleanNullable(dto.country),
-      },
-      include: customerInclude,
-    });
-    return this.serializeCustomer(customer);
+    return this.customerRegistry.createCustomer(dto, current);
   }
 
   @Patch("customers/:id")
@@ -368,96 +256,25 @@ export class CrmController {
     @Body() dto: UpdateCustomerDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.findCustomerOrThrow(id, current.tenantId);
-    const name = dto.name
-      ? await normalizeRegistrationText(this.prisma, current.tenantId, "contactCompanies", dto.name)
-      : undefined;
-    if (name) await this.assertCustomerNameAvailable(name, current.tenantId, id);
-    const location =
-      typeof dto.cityId === "string" ? await this.locations.resolveCity(dto.cityId) : null;
-    const customer = await this.prisma.customer.update({
-      where: { id },
-      data: {
-        name,
-        personType: dto.personType,
-        status: dto.status,
-        email: normalizeEmailUpdate(dto.email),
-        phone: nullableUpdate(dto.phone),
-        notes: nullableUpdate(dto.notes),
-        responsibleContactName: nullableUpdate(dto.responsibleContactName),
-        color: dto.color,
-        legalName: nullableUpdate(dto.legalName),
-        document: nullableUpdate(dto.document),
-        addressFullEnabled: dto.addressFullEnabled,
-        postalCode: nullableUpdate(dto.postalCode),
-        street: nullableUpdate(dto.street),
-        addressNumber: nullableUpdate(dto.addressNumber),
-        addressWithoutNumber: dto.addressWithoutNumber,
-        complement: nullableUpdate(dto.complement),
-        neighborhood: nullableUpdate(dto.neighborhood),
-        cityId: dto.cityId === undefined ? undefined : (location?.cityId ?? null),
-        city: location?.city ?? nullableUpdate(dto.city),
-        state:
-          location?.state ??
-          (dto.state === undefined ? undefined : cleanNullable(dto.state)?.toUpperCase()),
-        country: location?.country ?? nullableUpdate(dto.country),
-      },
-      include: customerInclude,
-    });
-    return this.serializeCustomer(customer);
+    return this.customerRegistry.updateCustomer(id, dto, current);
   }
 
   @Delete("customers/:id")
   @RequirePermissions("contacts.delete")
   async deleteCustomer(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
-    await this.findCustomerOrThrow(id, current.tenantId);
-    const customer = await this.prisma.$transaction(async (tx) => {
-      await tx.contact.updateMany({
-        where: { tenantId: current.tenantId, customerId: id, archivedAt: null },
-        data: { customerId: null },
-      });
-      return tx.customer.update({
-        where: { id },
-        data: { archivedAt: new Date() },
-        include: customerInclude,
-      });
-    });
-    return this.serializeCustomer(customer);
+    return this.customerRegistry.deleteCustomer(id, current);
   }
 
   @Get("customers/:id/contacts")
   @RequirePermissions("contacts.read")
   async listCustomerContacts(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
-    await this.findCustomerOrThrow(id, current.tenantId);
-    const contacts = await this.prisma.contact.findMany({
-      where: {
-        tenantId: current.tenantId,
-        customerId: id,
-        archivedAt: null,
-        NOT: { normalizedPhone: { startsWith: "group:" } },
-      },
-      orderBy: [{ name: "asc" }],
-      include: contactInclude,
-    });
-    this.profilePictures.enqueueMissing({
-      tenantId: current.tenantId,
-      contacts,
-    });
-    return contacts.map((contact) =>
-      this.serializeContact(contact, {
-        additionalFieldsViewer: current,
-      }),
-    );
+    return this.directoryContacts.listCustomerContacts(id, current);
   }
 
   @Get("customers/:id/branches")
   @RequirePermissions("contacts.read")
   async listCustomerBranches(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
-    await this.findCustomerOrThrow(id, current.tenantId);
-    return this.prisma.customerBranch.findMany({
-      where: { tenantId: current.tenantId, customerId: id, archivedAt: null },
-      orderBy: [{ name: "asc" }],
-    });
+    return this.customerRegistry.listCustomerBranches(id, current);
   }
 
   @Post("customers/:id/branches")
@@ -467,42 +284,7 @@ export class CrmController {
     @Body() dto: CustomerBranchDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.findCustomerOrThrow(id, current.tenantId);
-    const city = dto.city?.trim();
-    const state = dto.state?.trim().toUpperCase();
-    if (!city || !state) {
-      throw new BadRequestException("Informe uma cidade válida para a filial.");
-    }
-    const archived = await this.prisma.customerBranch.findFirst({
-      where: {
-        tenantId: current.tenantId,
-        customerId: id,
-        name: dto.name.trim(),
-        archivedAt: { not: null },
-      },
-      select: { id: true },
-    });
-    if (archived) {
-      return this.prisma.customerBranch.update({
-        where: { id: archived.id },
-        data: {
-          city,
-          state,
-          status: dto.status ?? "ACTIVE",
-          archivedAt: null,
-        },
-      });
-    }
-    return this.prisma.customerBranch.create({
-      data: {
-        tenantId: current.tenantId,
-        customerId: id,
-        name: dto.name.trim(),
-        city,
-        state,
-        status: dto.status,
-      },
-    });
+    return this.customerRegistry.createCustomerBranch(id, dto, current);
   }
 
   @Patch("customers/:id/branches/:branchId")
@@ -513,21 +295,7 @@ export class CrmController {
     @Body() dto: CustomerBranchDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.findCustomerBranchOrThrow(id, branchId, current.tenantId);
-    const city = dto.city?.trim();
-    const state = dto.state?.trim().toUpperCase();
-    if (!city || !state) {
-      throw new BadRequestException("Informe uma cidade válida para a filial.");
-    }
-    return this.prisma.customerBranch.update({
-      where: { id: branchId },
-      data: {
-        name: dto.name.trim(),
-        city,
-        state,
-        status: dto.status,
-      },
-    });
+    return this.customerRegistry.updateCustomerBranch(id, branchId, dto, current);
   }
 
   @Delete("customers/:id/branches/:branchId")
@@ -537,11 +305,7 @@ export class CrmController {
     @Param("branchId") branchId: string,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.findCustomerBranchOrThrow(id, branchId, current.tenantId);
-    return this.prisma.customerBranch.update({
-      where: { id: branchId },
-      data: { archivedAt: new Date() },
-    });
+    return this.customerRegistry.deleteCustomerBranch(id, branchId, current);
   }
 
   @Get("customers/:id/departments")
@@ -550,22 +314,7 @@ export class CrmController {
     @Param("id") id: string,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.findCustomerOrThrow(id, current.tenantId);
-    return this.prisma.customerDepartment
-      .findMany({
-        where: { tenantId: current.tenantId, customerId: id, archivedAt: null },
-        include: {
-          managerContact: { select: { id: true, name: true } },
-          _count: { select: { contacts: true } },
-        },
-        orderBy: [{ name: "asc" }],
-      })
-      .then((rows) =>
-        rows.map(({ _count, ...department }) => ({
-          ...department,
-          contactCount: _count.contacts,
-        })),
-      );
+    return this.customerRegistry.listCustomerDepartments(id, current);
   }
 
   @Post("customers/:id/departments")
@@ -575,45 +324,7 @@ export class CrmController {
     @Body() dto: CustomerDepartmentDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.findCustomerOrThrow(id, current.tenantId);
-    await this.assertCustomerManager(dto.managerContactId, id, current.tenantId);
-    const name = await normalizeRegistrationText(
-      this.prisma,
-      current.tenantId,
-      "contactDepartments",
-      dto.name,
-    );
-    const archived = await this.prisma.customerDepartment.findFirst({
-      where: {
-        tenantId: current.tenantId,
-        customerId: id,
-        name,
-        archivedAt: { not: null },
-      },
-      select: { id: true },
-    });
-    if (archived) {
-      return this.prisma.customerDepartment.update({
-        where: { id: archived.id },
-        data: {
-          name,
-          managerContactId: dto.managerContactId ?? null,
-          active: dto.active ?? true,
-          archivedAt: null,
-        },
-        include: { managerContact: { select: { id: true, name: true } } },
-      });
-    }
-    return this.prisma.customerDepartment.create({
-      data: {
-        tenantId: current.tenantId,
-        customerId: id,
-        name,
-        managerContactId: dto.managerContactId ?? null,
-        active: dto.active ?? true,
-      },
-      include: { managerContact: { select: { id: true, name: true } } },
-    });
+    return this.customerRegistry.createCustomerDepartment(id, dto, current);
   }
 
   @Patch("customers/:id/departments/:departmentId")
@@ -624,23 +335,7 @@ export class CrmController {
     @Body() dto: CustomerDepartmentDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.findCustomerDepartmentOrThrow(id, departmentId, current.tenantId);
-    await this.assertCustomerManager(dto.managerContactId, id, current.tenantId);
-    const name = await normalizeRegistrationText(
-      this.prisma,
-      current.tenantId,
-      "contactDepartments",
-      dto.name,
-    );
-    return this.prisma.customerDepartment.update({
-      where: { id: departmentId },
-      data: {
-        name,
-        managerContactId: dto.managerContactId === undefined ? undefined : dto.managerContactId,
-        active: dto.active,
-      },
-      include: { managerContact: { select: { id: true, name: true } } },
-    });
+    return this.customerRegistry.updateCustomerDepartment(id, departmentId, dto, current);
   }
 
   @Delete("customers/:id/departments/:departmentId")
@@ -650,17 +345,7 @@ export class CrmController {
     @Param("departmentId") departmentId: string,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.findCustomerDepartmentOrThrow(id, departmentId, current.tenantId);
-    return this.prisma.$transaction(async (tx) => {
-      await tx.contact.updateMany({
-        where: { tenantId: current.tenantId, customerDepartmentId: departmentId },
-        data: { customerDepartmentId: null },
-      });
-      return tx.customerDepartment.update({
-        where: { id: departmentId },
-        data: { archivedAt: new Date() },
-      });
-    });
+    return this.customerRegistry.deleteCustomerDepartment(id, departmentId, current);
   }
 
   @Get("contacts")
@@ -669,136 +354,7 @@ export class CrmController {
     @Query() query: ListContactsQueryDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    const { page, pageSize, skip } = pagination(query);
-    const where = await this.buildContactListWhere(query, current.tenantId);
-    const orderBy = contactListOrderBy(query.sortBy);
-
-    if (query.sortBy === "instance") {
-      const [orderRows, total, connections] = await this.prisma.$transaction([
-        this.prisma.contact.findMany({
-          where,
-          select: { id: true, name: true, instance: true, instanceIds: true, createdAt: true },
-        }),
-        this.prisma.contact.count({ where }),
-        this.prisma.messagingConnection.findMany({
-          where: { tenantId: current.tenantId, archivedAt: null },
-          select: { id: true, name: true, externalReference: true },
-        }),
-      ]);
-      const pageIds = orderContactIdsByInstance(orderRows, connections).slice(
-        skip,
-        skip + pageSize,
-      );
-      const unorderedItems = pageIds.length
-        ? await this.prisma.contact.findMany({
-            where: { AND: [where, { id: { in: pageIds } }] },
-            include: contactInclude,
-          })
-        : [];
-      const byId = new Map(unorderedItems.map((contact) => [contact.id, contact]));
-      const items = pageIds.flatMap((id) => {
-        const contact = byId.get(id);
-        return contact ? [contact] : [];
-      });
-
-      this.profilePictures.enqueueMissing({ tenantId: current.tenantId, contacts: items });
-      return paginated(
-        items.map((contact) =>
-          this.serializeContact(contact, {
-            additionalFieldsViewer: current,
-          }),
-        ),
-        total,
-        page,
-        pageSize,
-      );
-    }
-
-    if (query.priorityInstance?.trim()) {
-      const priorityKeys = await this.resolveInstanceFilterKeys(
-        query.priorityInstance,
-        current.tenantId,
-      );
-      const priorityMatch: Prisma.ContactWhereInput = {
-        OR: [{ instance: { in: priorityKeys } }, { instanceIds: { hasSome: priorityKeys } }],
-      };
-      const priorityWhere: Prisma.ContactWhereInput = { AND: [where, priorityMatch] };
-      const regularWhere: Prisma.ContactWhereInput = {
-        AND: [where, { NOT: priorityMatch }],
-      };
-      const [priorityTotal, total] = await this.prisma.$transaction([
-        this.prisma.contact.count({ where: priorityWhere }),
-        this.prisma.contact.count({ where }),
-      ]);
-      const prioritySkip = Math.min(skip, priorityTotal);
-      const priorityTake = Math.min(pageSize, Math.max(0, priorityTotal - prioritySkip));
-      const regularSkip = Math.max(0, skip - priorityTotal);
-      const regularTake = pageSize - priorityTake;
-      const [priorityItems, regularItems] = await this.prisma.$transaction([
-        this.prisma.contact.findMany({
-          where: priorityWhere,
-          orderBy,
-          skip: prioritySkip,
-          take: priorityTake,
-          include: contactInclude,
-        }),
-        this.prisma.contact.findMany({
-          where: regularWhere,
-          orderBy,
-          skip: regularSkip,
-          take: regularTake,
-          include: contactInclude,
-        }),
-      ]);
-      const items = [...priorityItems, ...regularItems];
-
-      this.profilePictures.enqueueMissing({
-        tenantId: current.tenantId,
-        contacts: items,
-      });
-
-      return paginated(
-        items.map((contact) =>
-          this.serializeContact(contact, {
-            additionalFieldsViewer: current,
-          }),
-        ),
-        total,
-        page,
-        pageSize,
-      );
-    }
-
-    const [items, total] = await this.prisma.$transaction([
-      this.prisma.contact.findMany({
-        where,
-        orderBy,
-        skip,
-        take: pageSize,
-        include: contactInclude,
-      }),
-      this.prisma.contact.count({ where }),
-    ]);
-
-    this.profilePictures.enqueueMissing({
-      tenantId: current.tenantId,
-      contacts: items,
-    });
-    this.profilePictures.enqueuePlaceholderNames({
-      tenantId: current.tenantId,
-      contacts: items,
-    });
-
-    return paginated(
-      items.map((contact) =>
-        this.serializeContact(contact, {
-          additionalFieldsViewer: current,
-        }),
-      ),
-      total,
-      page,
-      pageSize,
-    );
+    return this.directoryContacts.listContacts(query, current);
   }
 
   // Keep this endpoint outside `/contacts/:id`: some router builds resolve dynamic
@@ -809,51 +365,7 @@ export class CrmController {
     @Query() query: PaginationDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    const page = Math.max(1, query.page ?? 1);
-    const pageSize = Math.min(50, Math.max(1, query.pageSize ?? 50));
-    const q = query.q?.trim();
-    const digits = q?.replace(/\D/g, "") ?? "";
-    const accentInsensitiveContactIds = q
-      ? await this.findContactsByAccentInsensitiveText(current.tenantId, q)
-      : [];
-    const where: Prisma.ContactWhereInput = {
-      tenantId: current.tenantId,
-      archivedAt: null,
-      active: true,
-      NOT: { normalizedPhone: { startsWith: "group:" } },
-      ...(q
-        ? {
-            OR: [
-              { id: { in: accentInsensitiveContactIds } },
-              { name: { contains: q, mode: "insensitive" } },
-              { phone: { contains: q, mode: "insensitive" } },
-              ...(digits ? [{ normalizedPhone: { contains: digits } }] : []),
-            ],
-          }
-        : {}),
-    };
-    const [items, total] = await this.prisma.$transaction([
-      this.prisma.contact.findMany({
-        where,
-        select: { id: true, name: true, phone: true, normalizedPhone: true, avatarUrl: true },
-        orderBy: { name: "asc" },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      this.prisma.contact.count({ where }),
-    ]);
-    return paginated(
-      items.map((contact) => ({
-        id: contact.id,
-        nome: contact.name,
-        telefone: contact.phone,
-        normalizedPhone: contact.normalizedPhone,
-        avatar_url: contact.avatarUrl,
-      })),
-      total,
-      page,
-      pageSize,
-    );
+    return this.directoryContacts.listContactsForGroupPicker(query, current);
   }
 
   @Get("message-contact-picker")
@@ -862,281 +374,69 @@ export class CrmController {
     @Query() query: ListContactsQueryDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    const page = Math.max(1, query.page ?? 1);
-    const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 100));
-    const q = query.q?.trim();
-    const digits = q?.replace(/\D/g, "") ?? "";
-    const accentInsensitiveContactIds = q
-      ? await this.findContactsByAccentInsensitiveText(current.tenantId, q)
-      : [];
-    const where: Prisma.ContactWhereInput = {
-      tenantId: current.tenantId,
-      archivedAt: null,
-      active: true,
-      NOT: { normalizedPhone: { startsWith: "group:" } },
-      ...(q
-        ? {
-            OR: [
-              { id: { in: accentInsensitiveContactIds } },
-              { name: { contains: q, mode: "insensitive" } },
-              { phone: { contains: q, mode: "insensitive" } },
-              ...(digits ? [{ normalizedPhone: { contains: digits } }] : []),
-            ],
-          }
-        : {}),
-    };
-    const priorityInstance = query.priorityInstance?.trim();
-    const [items, total, instance] = await this.prisma.$transaction([
-      this.prisma.contact.findMany({
-        where,
-        select: {
-          id: true,
-          name: true,
-          phone: true,
-          normalizedPhone: true,
-          avatarUrl: true,
-          instance: true,
-          instanceIds: true,
-        },
-        orderBy: { name: "asc" },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      this.prisma.contact.count({ where }),
-      this.prisma.messagingConnection.findFirst({
-        where: {
-          tenantId: current.tenantId,
-          archivedAt: null,
-          status: { in: ["CONNECTED", "DISCONNECTED"] },
-          OR: priorityInstance
-            ? [
-                { id: priorityInstance },
-                { externalReference: priorityInstance },
-                { name: priorityInstance },
-              ]
-            : [{ id: "__no-priority-instance__" }],
-        },
-        select: { id: true, name: true, ownerPhoneNormalized: true },
-      }),
-    ]);
-    return {
-      ...paginated(
-        items.map((contact) => ({
-          id: contact.id,
-          nome: contact.name,
-          telefone: contact.phone,
-          normalizedPhone: contact.normalizedPhone,
-          avatar_url: contact.avatarUrl,
-          active: true,
-          instancia: contact.instance,
-          instanceIds: contact.instanceIds.length
-            ? contact.instanceIds
-            : contact.instance
-              ? [contact.instance]
-              : [],
-        })),
-        total,
-        page,
-        pageSize,
-      ),
-      instance: instance
-        ? {
-            id: instance.id,
-            name: instance.name,
-            ownerPhone: instance.ownerPhoneNormalized,
-          }
-        : null,
-    };
+    return this.directoryContacts.listContactsForMessagePicker(query, current);
   }
 
   @Get("contacts/options")
   @RequirePermissions("contacts.read")
   async contactOptions(@CurrentUser() current: AuthenticatedUser) {
-    const [connections, departments, profiles, tags] = await this.prisma.$transaction([
-      this.prisma.messagingConnection.findMany({
-        where: {
-          tenantId: current.tenantId,
-          archivedAt: null,
-          status: { in: ["CONNECTED", "DISCONNECTED"] },
-        },
-        orderBy: { name: "asc" },
-        select: {
-          id: true,
-          name: true,
-          color: true,
-          externalReference: true,
-          ownerPhoneNormalized: true,
-          status: true,
-        },
-      }),
-      this.prisma.customerDepartment.findMany({
-        where: { tenantId: current.tenantId, archivedAt: null },
-        orderBy: [{ customer: { name: "asc" } }, { name: "asc" }],
-        include: {
-          customer: { select: { id: true, name: true } },
-          _count: { select: { contacts: true } },
-        },
-      }),
-      this.prisma.contactProfile.findMany({
-        where: { tenantId: current.tenantId, archivedAt: null },
-        orderBy: { name: "asc" },
-      }),
-      this.prisma.tag.findMany({
-        where: { tenantId: current.tenantId, archivedAt: null },
-        orderBy: { name: "asc" },
-      }),
-    ]);
-    return {
-      instances: connections.map((connection) => ({
-        id: connection.id,
-        value: connection.id,
-        name: connection.name,
-        color: connection.color,
-        externalReference: connection.externalReference,
-        ownerPhone: connection.ownerPhoneNormalized,
-        status: connection.status,
-      })),
-      departments: departments.map((item) => ({
-        id: item.id,
-        tenantId: item.tenantId,
-        nome: item.name,
-        descricao: item.customer.name,
-        cor: "#3B82F6",
-        customerId: item.customerId,
-        customerName: item.customer.name,
-        active: item.active,
-        contactCount: item._count.contacts,
-        createdAt: item.createdAt,
-        updatedAt: item.updatedAt,
-      })),
-      profiles: profiles.map((item) => this.serializeContactCatalog(item)),
-      tags: tags.map((tag) => this.serializeTag(tag)),
-    };
+    return this.contactReads.contactOptions(current);
+  }
+
+  @Get("contact-custom-fields/creation-access")
+  @RequireAnyPermission("settings.manage", "contacts.additional_fields.read")
+  customFieldCreationAccess(@CurrentUser() current: AuthenticatedUser) {
+    return this.contactCatalogs.customFieldCreationAccess(current);
   }
 
   @Get("contact-custom-fields")
-  @RequirePermissions("contacts.additional_fields.read")
-  async listContactCustomFields(@CurrentUser() current: AuthenticatedUser) {
-    const fields = await this.prisma.contactCustomField.findMany({
-      where: { tenantId: current.tenantId, archivedAt: null },
-      orderBy: [{ position: "asc" }, { label: "asc" }],
-    });
-    return fields.map((field) => this.serializeContactCustomField(field));
+  @RequireAnyPermission("settings.manage", "contacts.additional_fields.read")
+  async listContactCustomFields(@CurrentUser() current: AuthenticatedUser, @Query("table") table?: "CONTACTS" | "CUSTOMERS" | "ALL") {
+    return this.contactCatalogs.listContactCustomFields(current, table);
   }
 
   @Post("contact-custom-fields")
-  @RequirePermissions("contacts.create", "contacts.additional_fields.read")
+  @RequirePermissions("settings.manage")
   async createContactCustomField(
     @Body() dto: ContactCustomFieldDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    const data = this.prepareContactCustomField(dto);
-    await this.assertContactCustomFieldNameAvailable(data.label!, current.tenantId);
-    const lastField = await this.prisma.contactCustomField.findFirst({
-      where: { tenantId: current.tenantId, archivedAt: null },
-      orderBy: { position: "desc" },
-      select: { position: true },
-    });
-    const position = (lastField?.position ?? -1) + 1;
-    const field = await this.createContactCustomFieldWithConflictMapping({
-      tenantId: current.tenantId,
-      label: data.label!,
-      normalizedName: data.normalizedName!,
-      variableKey: data.variableKey!,
-      type: data.type!,
-      required: data.required ?? false,
-      mask: data.mask,
-      note: data.note,
-      tabName: data.tabName!,
-      groupName: data.groupName!,
-      options: data.options,
-      position,
-    });
-    return this.serializeContactCustomField(field);
+    return this.contactCatalogs.createContactCustomField(dto, current);
   }
 
   @Patch("contact-custom-fields/reorder")
-  @RequirePermissions("contacts.update", "contacts.additional_fields.read")
+  @RequirePermissions("settings.manage")
   async reorderContactCustomFields(
     @Body() dto: ReorderContactCustomFieldsDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    const fieldIds = Array.from(new Set(dto.fieldIds ?? []));
-    if (!fieldIds.length) throw new BadRequestException("Informe a ordem dos campos.");
-    const fields = await this.prisma.contactCustomField.findMany({
-      where: { tenantId: current.tenantId, id: { in: fieldIds }, archivedAt: null },
-      select: { id: true },
-    });
-    if (fields.length !== fieldIds.length) {
-      throw new BadRequestException("Alguns campos adicionais não foram encontrados.");
-    }
-    await this.prisma.$transaction(
-      fieldIds.map((id, position) =>
-        this.prisma.contactCustomField.update({ where: { id }, data: { position } }),
-      ),
-    );
-    const updated = await this.prisma.contactCustomField.findMany({
-      where: { tenantId: current.tenantId, archivedAt: null },
-      orderBy: [{ position: "asc" }, { label: "asc" }],
-    });
-    return updated.map((field) => this.serializeContactCustomField(field));
+    return this.contactCatalogs.reorderContactCustomFields(dto, current);
   }
 
   @Patch("contact-custom-fields/:id")
-  @RequirePermissions("contacts.update", "contacts.additional_fields.read")
+  @RequirePermissions("settings.manage")
   async updateContactCustomField(
     @Param("id") id: string,
     @Body() dto: ContactCustomFieldDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.findContactCustomFieldOrThrow(id, current.tenantId);
-    if (dto.label)
-      await this.assertContactCustomFieldNameAvailable(dto.label, current.tenantId, id);
-    let field;
-    try {
-      field = await this.prisma.contactCustomField.update({
-        where: { id },
-        data: this.prepareContactCustomField(dto, true),
-      });
-    } catch (error) {
-      this.rethrowContactCustomFieldUniqueConflict(error);
-      throw error;
-    }
-    return this.serializeContactCustomField(field);
+    return this.contactCatalogs.updateContactCustomField(id, dto, current);
   }
 
   @Delete("contact-custom-fields/:id")
-  @RequirePermissions("contacts.delete", "contacts.additional_fields.read")
+  @RequirePermissions("settings.manage")
   async deleteContactCustomField(
     @Param("id") id: string,
     @Body() dto: ConfirmDeletionDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(
-        Prisma.sql`SELECT id FROM "contact_custom_fields" WHERE id = ${id} AND "tenantId" = ${current.tenantId} FOR UPDATE`,
-      );
-      const impact = await this.buildCustomFieldDeletionPreview(id, current.tenantId, tx);
-      if (impact.snapshotToken !== dto.snapshotToken) {
-        return {
-          status: "changed" as const,
-          impact,
-          message: "Os usos deste campo mudaram. Revise os dados antes de confirmar novamente.",
-        };
-      }
-      if (impact.blockedReason) throw new BadRequestException(impact.blockedReason);
-      await tx.contactCustomFieldValue.deleteMany({
-        where: { tenantId: current.tenantId, fieldId: id },
-      });
-      await tx.contactCustomField.delete({ where: { id } });
-      return { status: "deleted" as const };
-    });
+    return this.contactCatalogs.deleteContactCustomField(id, dto, current);
   }
 
   @Get("contact-custom-fields/:id/deletion-preview")
-  @RequirePermissions("contacts.delete", "contacts.additional_fields.read")
+  @RequirePermissions("settings.manage")
   customFieldDeletionPreview(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
-    return this.buildCustomFieldDeletionPreview(id, current.tenantId);
+    return this.contactCatalogs.customFieldDeletionPreview(id, current);
   }
 
   private async buildCustomFieldDeletionPreview(
@@ -1146,134 +446,14 @@ export class CrmController {
       Prisma.TransactionClient,
       | "contactCustomField"
       | "contactCustomFieldValue"
+      | "customerCustomFieldValue"
       | "quickReply"
       | "campaign"
       | "automationRule"
       | "schedule"
     > = this.prisma,
   ): Promise<DeletionImpactPreview> {
-    const field = await db.contactCustomField.findFirst({
-      where: { id, tenantId, archivedAt: null },
-    });
-    if (!field) throw new NotFoundException("Campo adicional não encontrado.");
-    const [values, quickReplies, campaigns, automations, schedules] = await Promise.all([
-      db.contactCustomFieldValue.findMany({
-        where: { tenantId, fieldId: id },
-        orderBy: { createdAt: "asc" },
-        select: { id: true, updatedAt: true, contact: { select: { id: true, name: true } } },
-      }),
-      db.quickReply.findMany({
-        where: { tenantId, archivedAt: null },
-        select: { id: true, title: true, content: true, messages: true, updatedAt: true },
-      }),
-      db.campaign.findMany({
-        where: { tenantId, archivedAt: null },
-        select: { id: true, name: true, messageText: true, updatedAt: true },
-      }),
-      db.automationRule.findMany({
-        where: { tenantId, archivedAt: null },
-        select: { id: true, name: true, matchText: true, responseText: true, updatedAt: true },
-      }),
-      db.schedule.findMany({
-        where: { tenantId },
-        select: { id: true, payload: true, updatedAt: true },
-      }),
-    ]);
-    const token = `{{${field.variableKey}}}`;
-    const references = [
-      ...quickReplies
-        .filter((item) => hasDeletionVariableReference([item.content, item.messages], token))
-        .map((item) => ({
-          id: `quick-reply:${item.id}`,
-          label: item.title,
-          kind: "Mensagem rápida",
-          updatedAt: item.updatedAt,
-        })),
-      ...campaigns
-        .filter((item) => hasDeletionVariableReference(item.messageText, token))
-        .map((item) => ({
-          id: `campaign:${item.id}`,
-          label: item.name,
-          kind: "Campanha",
-          updatedAt: item.updatedAt,
-        })),
-      ...automations
-        .filter((item) => hasDeletionVariableReference([item.matchText, item.responseText], token))
-        .map((item) => ({
-          id: `automation:${item.id}`,
-          label: item.name,
-          kind: "Automação",
-          updatedAt: item.updatedAt,
-        })),
-      ...schedules
-        .filter((item) => hasDeletionVariableReference(item.payload, token))
-        .map((item) => ({
-          id: `schedule:${item.id}`,
-          label: item.id,
-          kind: "Agendamento",
-          updatedAt: item.updatedAt,
-        })),
-    ];
-    const blockedReason = references.length
-      ? "Este campo é usado em conteúdos ativos. Remova as variáveis indicadas antes de excluí-lo."
-      : undefined;
-    return {
-      snapshotToken: deletionSnapshot({
-        id: field.id,
-        updatedAt: field.updatedAt,
-        values: values.map((item) => [item.id, item.updatedAt]),
-        references: references.map((item) => [item.id, item.updatedAt]),
-      }),
-      title: "Excluir Campo Adicional?",
-      prompt: blockedReason
-        ? "A exclusão foi bloqueada para não corromper mensagens ou regras que usam esta variável."
-        : "Os valores armazenados para este campo serão excluídos definitivamente.",
-      record: {
-        name: field.label,
-        identifiers: [{ label: "Variável", value: token }],
-      },
-      dependencies: [
-        {
-          id: "values",
-          label: "Valores preenchidos",
-          count: values.length,
-          operation: "delete",
-          operationLabel: "Os valores serão excluídos; os contatos serão preservados.",
-          items: values.slice(0, 10).map((item) => ({
-            id: item.id,
-            label: item.contact.name,
-          })),
-          hasMore: values.length > 10,
-        },
-        {
-          id: "templates",
-          label: "Conteúdos que usam a variável",
-          count: references.length,
-          operation: "unlink",
-          operationLabel: references.length
-            ? "Os conteúdos indicados precisam ser corrigidos antes da exclusão."
-            : "Nenhum conteúdo textual será afetado.",
-          items: references.slice(0, 10).map((item) => ({
-            id: item.id,
-            label: item.label,
-            description: item.kind,
-          })),
-          hasMore: references.length > 10,
-        },
-      ],
-      consequences: [
-        {
-          id: "field-values",
-          text: "A definição do campo e todos os seus valores serão excluídos definitivamente.",
-          irreversible: true,
-        },
-      ],
-      confirmation: {
-        level: "standard",
-        confirmLabel: "Confirmar",
-      },
-      blockedReason,
-    };
+    return this.contactCatalogs.buildCustomFieldDeletionPreview(id, tenantId, db);
   }
 
   @Patch("contacts/bulk")
@@ -1282,91 +462,7 @@ export class CrmController {
     @Body() dto: BulkUpdateContactsDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    this.assertCanWriteContactAdditionalFields(dto.customFields, current);
-    const allFiltered = dto.allFiltered === true;
-    const contactIds = Array.from(new Set(dto.contactIds ?? []));
-    if (!allFiltered && !contactIds.length)
-      throw new BadRequestException("Selecione ao menos um contato.");
-
-    const contactWhere = allFiltered
-      ? await this.buildContactListWhere(dto.filters ?? {}, current.tenantId)
-      : {
-          tenantId: current.tenantId,
-          id: { in: contactIds },
-          archivedAt: null,
-          NOT: { normalizedPhone: { startsWith: "group:" } },
-        };
-    const total = await this.prisma.contact.count({ where: contactWhere });
-    if (!total) throw new BadRequestException("Selecione ao menos um contato.");
-    if (!allFiltered && total !== contactIds.length)
-      throw new BadRequestException("Alguns contatos não foram encontrados.");
-
-    const targetContactIds =
-      allFiltered && (dto.customFields !== undefined || dto.tagIds !== undefined)
-        ? (
-            await this.prisma.contact.findMany({
-              where: contactWhere,
-              select: { id: true },
-            })
-          ).map((contact) => contact.id)
-        : contactIds;
-
-    if (dto.delete) {
-      await this.prisma.contact.updateMany({
-        where: contactWhere,
-        data: { archivedAt: new Date() },
-      });
-      return { updated: total, deleted: true };
-    }
-
-    const links = await this.resolveContactLinks(dto, current.tenantId);
-    await this.prisma.$transaction(async (tx) => {
-      await tx.contact.updateMany({
-        where: contactWhere,
-        data: {
-          customerId: dto.customerId === undefined ? undefined : links.customerId,
-          customerBranchId: dto.customerId === undefined ? undefined : null,
-          customerDepartmentId:
-            dto.customerId !== undefined || dto.customerDepartmentId !== undefined
-              ? links.customerDepartmentId
-              : undefined,
-          customerAccessProfile: dto.customerId === undefined ? undefined : null,
-          contactDepartmentId:
-            dto.contactDepartmentId === undefined ? undefined : links.contactDepartmentId,
-          contactProfileId: dto.contactProfileId === undefined ? undefined : links.contactProfileId,
-          departmentName: dto.contactDepartmentId === undefined ? undefined : links.departmentName,
-          email: normalizeEmailUpdate(dto.email),
-          instance: dto.instanceIds === undefined ? undefined : links.instance,
-          instanceIds: dto.instanceIds === undefined ? undefined : links.instanceIds,
-        },
-      });
-
-      if (dto.customFields !== undefined) {
-        for (const contactId of targetContactIds) {
-          await this.saveProvidedContactCustomFields(
-            tx,
-            current.tenantId,
-            contactId,
-            dto.customFields,
-          );
-        }
-      }
-
-      if (dto.tagIds !== undefined) {
-        await tx.contactTag.deleteMany({
-          where: { tenantId: current.tenantId, contactId: { in: targetContactIds } },
-        });
-        if (links.tagIds.length) {
-          await tx.contactTag.createMany({
-            data: targetContactIds.flatMap((contactId) =>
-              links.tagIds.map((tagId) => ({ tenantId: current.tenantId, contactId, tagId })),
-            ),
-          });
-        }
-      }
-    });
-
-    return { updated: total, deleted: false };
+    return this.directoryContacts.bulkUpdateContacts(dto, current);
   }
   @Get("contacts/:id")
   @RequirePermissions("contacts.read")
@@ -1383,178 +479,7 @@ export class CrmController {
     @Body() dto: ImportContactsFromAgendaDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.entitlements.assertTenantOperational(current.tenantId);
-    const preview = await this.buildAgendaImportPreview(current.tenantId, dto.connectionId);
-    const selectedPhones = new Set(dto.selectedPhones ?? []);
-    const selectedIgnoredItems = new Map(
-      preview.ignoredItems
-        .filter(
-          (item) =>
-            item.importable && item.normalizedPhone && selectedPhones.has(item.normalizedPhone),
-        )
-        .map((item) => [item.normalizedPhone as string, item]),
-    );
-    const activeRegisteredItems = preview.ignoredItems.filter(
-      (item) =>
-        item.normalizedPhone &&
-        ["Contato já cadastrado ativo", "Contato já cadastrado ativo"].includes(item.reason),
-    );
-    const candidates = [
-      ...preview.items.filter((item) => selectedPhones.has(item.normalizedPhone)),
-      ...Array.from(selectedIgnoredItems.values()).map((item) => ({
-        id: item.normalizedPhone as string,
-        name: item.name,
-        phone: item.normalizedPhone as string,
-        normalizedPhone: item.normalizedPhone as string,
-        avatarUrl: null,
-      })),
-    ];
-    const instanceUpdatePhones = new Set(
-      activeRegisteredItems
-        .map((item) => item.normalizedPhone)
-        .filter((phone): phone is string => Boolean(phone)),
-    );
-
-    if (!candidates.length && !instanceUpdatePhones.size) {
-      throw new BadRequestException("Selecione ao menos um contato para importar.");
-    }
-
-    let imported = 0;
-    let skipped = 0;
-    let limitReached = 0;
-    let failed = 0;
-    let unchanged = 0;
-    const importedContacts: Array<{
-      id: string;
-      tenantId: string;
-      name: string;
-      phone: string;
-      normalizedPhone: string;
-      avatarUrl: string | null;
-      instance: string | null;
-      instanceIds: string[];
-    }> = [];
-
-    for (const normalizedPhone of instanceUpdatePhones) {
-      try {
-        const existing = await this.prisma.contact.findFirst({
-          where: {
-            tenantId: current.tenantId,
-            archivedAt: null,
-            normalizedPhone: { in: contactPhoneDuplicateCandidates(normalizedPhone) },
-          },
-          select: agendaImportedContactSelect,
-        });
-        if (!existing) {
-          skipped += 1;
-          continue;
-        }
-        if (existing.instanceIds.includes(preview.connection.id)) {
-          unchanged += 1;
-          continue;
-        }
-        const nextInstanceIds = [...new Set([...existing.instanceIds, preview.connection.id])];
-        const contact = await this.prisma.contact.update({
-          where: { tenantId_id: { tenantId: current.tenantId, id: existing.id } },
-          data: {
-            instance: existing.instance ?? preview.connection.id,
-            instanceIds: nextInstanceIds,
-          },
-          select: agendaImportedContactSelect,
-        });
-        importedContacts.push(contact);
-        imported += 1;
-      } catch (error) {
-        skipped += 1;
-        if (isContactImportLimitError(error)) limitReached += 1;
-        else failed += 1;
-      }
-    }
-
-    for (const item of candidates) {
-      try {
-        const existing = await this.prisma.contact.findFirst({
-          where: {
-            tenantId: current.tenantId,
-            normalizedPhone: { in: contactPhoneDuplicateCandidates(item.normalizedPhone) },
-          },
-          select: { id: true, archivedAt: true, instance: true, instanceIds: true },
-        });
-        if (existing?.archivedAt === null) {
-          if (!existing.instanceIds.includes(preview.connection.id)) {
-            const nextInstanceIds = [...new Set([...existing.instanceIds, preview.connection.id])];
-            const contact = await this.prisma.contact.update({
-              where: { tenantId_id: { tenantId: current.tenantId, id: existing.id } },
-              data: {
-                instance: existing.instance ?? preview.connection.id,
-                instanceIds: nextInstanceIds,
-              },
-              select: agendaImportedContactSelect,
-            });
-            importedContacts.push(contact);
-            imported += 1;
-          } else {
-            unchanged += 1;
-          }
-          continue;
-        }
-        await this.entitlements.assertWithinLimit(
-          current.tenantId,
-          "maxContacts",
-          await this.prisma.contact.count({
-            where: { tenantId: current.tenantId, archivedAt: null },
-          }),
-        );
-        if (existing?.archivedAt) {
-          const contact = await this.prisma.contact.update({
-            where: { tenantId_id: { tenantId: current.tenantId, id: existing.id } },
-            data: {
-              name: item.name,
-              phone: item.phone,
-              normalizedPhone: item.normalizedPhone,
-              avatarUrl: null,
-              instance: preview.connection.id,
-              instanceIds: [preview.connection.id],
-              archivedAt: null,
-            },
-            select: agendaImportedContactSelect,
-          });
-          importedContacts.push(contact);
-        } else {
-          const contact = await this.prisma.contact.create({
-            data: {
-              tenantId: current.tenantId,
-              name: item.name,
-              phone: item.phone,
-              normalizedPhone: item.normalizedPhone,
-              avatarUrl: null,
-              instance: preview.connection.id,
-              instanceIds: [preview.connection.id],
-            },
-            select: agendaImportedContactSelect,
-          });
-          importedContacts.push(contact);
-        }
-        imported += 1;
-      } catch (error) {
-        skipped += 1;
-        if (isContactImportLimitError(error)) limitReached += 1;
-        else failed += 1;
-      }
-    }
-
-    this.profilePictures.enqueueMissing({
-      tenantId: current.tenantId,
-      contacts: importedContacts,
-    });
-    return {
-      total: candidates.length + instanceUpdatePhones.size,
-      imported,
-      limitReached,
-      failed,
-      unchanged,
-      skipped: Math.max(preview.skipped - activeRegisteredItems.length, 0) + skipped,
-    };
+    return this.directoryContacts.importContactsFromAgenda(dto, current);
   }
 
   @Post("contacts/import/agenda/preview")
@@ -1563,21 +488,7 @@ export class CrmController {
     @Body() dto: ImportContactsFromAgendaDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.entitlements.assertTenantOperational(current.tenantId);
-    const preview = await this.buildAgendaImportPreview(current.tenantId, dto.connectionId);
-    const [entitlements, active] = await Promise.all([
-      this.entitlements.getEntitlements(current.tenantId),
-      this.prisma.contact.count({ where: { tenantId: current.tenantId, archivedAt: null } }),
-    ]);
-    const configuredLimit = entitlements.limits.maxContacts;
-    const limit = Number.isFinite(configuredLimit) && configuredLimit >= 0 ? configuredLimit : null;
-    return {
-      capacity: { limit, active, available: limit === null ? null : Math.max(limit - active, 0) },
-      total: preview.total,
-      skipped: preview.skipped,
-      items: preview.items,
-      ignoredItems: preview.ignoredItems,
-    };
+    return this.directoryContacts.previewContactsFromAgenda(dto, current);
   }
 
   private async buildContactListWhere(
@@ -1692,12 +603,7 @@ export class CrmController {
   @Get("contact-departments")
   @RequirePermissions("contacts.read")
   async listContactDepartments(@CurrentUser() current: AuthenticatedUser) {
-    const rows = await this.prisma.contactDepartment.findMany({
-      where: { tenantId: current.tenantId, archivedAt: null },
-      orderBy: { name: "asc" },
-      include: { _count: { select: { contacts: true } } },
-    });
-    return rows.map((item) => this.serializeContactCatalog(item));
+    return this.contactCatalogs.listContactDepartments(current);
   }
 
   @Post("contact-departments")
@@ -1706,49 +612,7 @@ export class CrmController {
     @Body() dto: ContactCatalogDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    const name = dto.name
-      ? await normalizeRegistrationText(
-          this.prisma,
-          current.tenantId,
-          "contactDepartments",
-          dto.name,
-        )
-      : "";
-    if (!name) throw new BadRequestException("Informe o nome.");
-    await this.assertContactCatalogNameAvailable("department", name, current.tenantId);
-    const normalizedName = normalizeCatalogName(name);
-    try {
-      const archived = await this.prisma.contactDepartment.findFirst({
-        where: {
-          tenantId: current.tenantId,
-          normalizedName,
-          archivedAt: { not: null },
-        },
-      });
-      const item = archived
-        ? await this.prisma.contactDepartment.update({
-            where: { id: archived.id },
-            data: {
-              name,
-              normalizedName,
-              description: cleanNullable(dto.description),
-              color: dto.color || "#3B82F6",
-              archivedAt: null,
-            },
-          })
-        : await this.prisma.contactDepartment.create({
-            data: {
-              tenantId: current.tenantId,
-              name,
-              normalizedName,
-              description: cleanNullable(dto.description),
-              color: dto.color || "#3B82F6",
-            },
-          });
-      return this.serializeContactCatalog(item);
-    } catch (error) {
-      handleContactCatalogUniqueError(error, "department", name);
-    }
+    return this.contactCatalogs.createContactDepartment(dto, current);
   }
 
   @Patch("contact-departments/:id")
@@ -1758,27 +622,7 @@ export class CrmController {
     @Body() dto: ContactCatalogDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.assertContactCatalog("department", id, current.tenantId);
-    const name = dto.name
-      ? await normalizeRegistrationText(
-          this.prisma,
-          current.tenantId,
-          "contactDepartments",
-          dto.name,
-        )
-      : undefined;
-    if (name)
-      await this.assertContactCatalogNameAvailable("department", name, current.tenantId, id);
-    const item = await this.prisma.contactDepartment.update({
-      where: { id },
-      data: {
-        name,
-        normalizedName: name ? normalizeCatalogName(name) : undefined,
-        description: nullableUpdate(dto.description),
-        color: dto.color,
-      },
-    });
-    return this.serializeContactCatalog(item);
+    return this.contactCatalogs.updateContactDepartment(id, dto, current);
   }
 
   @Delete("contact-departments/:id")
@@ -1787,29 +631,13 @@ export class CrmController {
     @Param("id") id: string,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.assertContactCatalog("department", id, current.tenantId);
-    const item = await this.prisma.$transaction(async (tx) => {
-      await tx.contact.updateMany({
-        where: { tenantId: current.tenantId, contactDepartmentId: id },
-        data: { contactDepartmentId: null },
-      });
-      return tx.contactDepartment.update({
-        where: { id },
-        data: { archivedAt: new Date() },
-      });
-    });
-    return this.serializeContactCatalog(item);
+    return this.contactCatalogs.deleteContactDepartment(id, current);
   }
 
   @Get("contact-profiles")
   @RequirePermissions("contacts.read")
   async listContactProfiles(@CurrentUser() current: AuthenticatedUser) {
-    const rows = await this.prisma.contactProfile.findMany({
-      where: { tenantId: current.tenantId, archivedAt: null },
-      orderBy: { name: "asc" },
-      include: { _count: { select: { contacts: true } } },
-    });
-    return rows.map((item) => this.serializeContactCatalog(item));
+    return this.contactCatalogs.listContactProfiles(current);
   }
 
   @Post("contact-profiles")
@@ -1818,44 +646,7 @@ export class CrmController {
     @Body() dto: ContactCatalogDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    const name = dto.name
-      ? await normalizeRegistrationText(this.prisma, current.tenantId, "contactProfiles", dto.name)
-      : "";
-    if (!name) throw new BadRequestException("Informe o nome.");
-    await this.assertContactCatalogNameAvailable("profile", name, current.tenantId);
-    const normalizedName = normalizeCatalogName(name);
-    try {
-      const archived = await this.prisma.contactProfile.findFirst({
-        where: {
-          tenantId: current.tenantId,
-          normalizedName,
-          archivedAt: { not: null },
-        },
-      });
-      const item = archived
-        ? await this.prisma.contactProfile.update({
-            where: { id: archived.id },
-            data: {
-              name,
-              normalizedName,
-              description: cleanNullable(dto.description),
-              color: dto.color || "#3B82F6",
-              archivedAt: null,
-            },
-          })
-        : await this.prisma.contactProfile.create({
-            data: {
-              tenantId: current.tenantId,
-              name,
-              normalizedName,
-              description: cleanNullable(dto.description),
-              color: dto.color || "#3B82F6",
-            },
-          });
-      return this.serializeContactCatalog(item);
-    } catch (error) {
-      handleContactCatalogUniqueError(error, "profile", name);
-    }
+    return this.contactCatalogs.createContactProfile(dto, current);
   }
 
   @Patch("contact-profiles/:id")
@@ -1865,237 +656,19 @@ export class CrmController {
     @Body() dto: ContactCatalogDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.assertContactCatalog("profile", id, current.tenantId);
-    const name = dto.name
-      ? await normalizeRegistrationText(this.prisma, current.tenantId, "contactProfiles", dto.name)
-      : undefined;
-    if (name) await this.assertContactCatalogNameAvailable("profile", name, current.tenantId, id);
-    const item = await this.prisma.contactProfile.update({
-      where: { id },
-      data: {
-        name,
-        normalizedName: name ? normalizeCatalogName(name) : undefined,
-        description: nullableUpdate(dto.description),
-        color: dto.color,
-      },
-    });
-    return this.serializeContactCatalog(item);
+    return this.contactCatalogs.updateContactProfile(id, dto, current);
   }
 
   @Delete("contact-profiles/:id")
   @RequirePermissions("contacts.delete")
   async deleteContactProfile(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
-    await this.assertContactCatalog("profile", id, current.tenantId);
-    const item = await this.prisma.$transaction(async (tx) => {
-      await tx.contact.updateMany({
-        where: { tenantId: current.tenantId, contactProfileId: id },
-        data: { contactProfileId: null },
-      });
-      return tx.contactProfile.update({
-        where: { id },
-        data: { archivedAt: new Date() },
-      });
-    });
-    return this.serializeContactCatalog(item);
+    return this.contactCatalogs.deleteContactProfile(id, current);
   }
 
   @Post("contacts")
   @RequirePermissions("contacts.create")
   async createContact(@Body() dto: CreateContactDto, @CurrentUser() current: AuthenticatedUser) {
-    this.assertCanWriteContactAdditionalFields(dto.customFields, current);
-    await this.entitlements.assertTenantOperational(current.tenantId);
-    if (!dto.linkExistingToCustomer) {
-      await this.entitlements.assertWithinLimit(
-        current.tenantId,
-        "maxContacts",
-        await this.prisma.contact.count({
-          where: { tenantId: current.tenantId, archivedAt: null },
-        }),
-      );
-    }
-    const contactName = await normalizeRegistrationText(
-      this.prisma,
-      current.tenantId,
-      "contacts",
-      dto.name,
-    );
-    const links = await this.resolveContactLinks(dto, current.tenantId);
-    const normalizedPhone = groupContactIdentityFromPhone(dto.phone) ?? normalizePhone(dto.phone);
-    const phoneCandidates = contactPhoneDuplicateCandidates(dto.phone);
-    const existing = await this.prisma.contact.findFirst({
-      where: { tenantId: current.tenantId, normalizedPhone: { in: phoneCandidates } },
-      include: contactInclude,
-    });
-    if (existing?.archivedAt === null) {
-      if (dto.linkExistingToCustomer && links.customerId) {
-        if (!current.permissions?.includes("contacts.update")) {
-          throw new ForbiddenException("Permissão insuficiente para vincular o contato existente.");
-        }
-        const requiresCustomerTransfer = Boolean(
-          existing.customerId && existing.customerId !== links.customerId,
-        );
-        if (
-          requiresCustomerTransfer &&
-          (!dto.confirmCustomerTransfer || dto.expectedCustomerId !== existing.customerId)
-        ) {
-          await this.throwContactCustomerTransferRequired(
-            existing,
-            links.customerId,
-            current.tenantId,
-          );
-        }
-        const linked = await this.prisma.contact.updateMany({
-          where: {
-            id: existing.id,
-            tenantId: current.tenantId,
-            archivedAt: null,
-            customerId: existing.customerId,
-          },
-          data: {
-            customerId: links.customerId,
-            customerBranchId: links.customerBranchId,
-            customerDepartmentId: links.customerDepartmentId,
-            customerAccessProfile: dto.customerAccessProfile ?? null,
-            active: dto.active,
-          },
-        });
-        if (linked.count !== 1) {
-          throw new ConflictException({
-            code: "CONTACT_CUSTOMER_LINK_CHANGED",
-            message: "O vínculo deste contato foi alterado. Revise os dados e tente novamente.",
-          });
-        }
-        const contact = await this.prisma.contact.findFirstOrThrow({
-          where: { id: existing.id, tenantId: current.tenantId, archivedAt: null },
-          include: contactInclude,
-        });
-        this.realtime.publishContactUpdated({
-          tenantId: current.tenantId,
-          contactId: contact.id,
-        });
-        return this.serializeContact(contact, {
-          lifecycle: "linked",
-          additionalFieldsViewer: current,
-        });
-      }
-      if (links.instanceIds.length) {
-        const nextInstanceIds = [...new Set([...existing.instanceIds, ...links.instanceIds])];
-        const shouldUpdateInstances = nextInstanceIds.length !== existing.instanceIds.length;
-        if (shouldUpdateInstances) {
-          const contact = await this.prisma.contact.update({
-            where: { tenantId_id: { tenantId: current.tenantId, id: existing.id } },
-            data: {
-              instance: existing.instance ?? links.instance,
-              instanceIds: nextInstanceIds,
-            },
-            include: contactInclude,
-          });
-          return this.serializeContact(contact, {
-            additionalFieldsViewer: current,
-          });
-        }
-      }
-      throw new ConflictException({
-        code: "CONTACT_ALREADY_EXISTS",
-        message: "Já existe um contato ativo com este telefone.",
-      });
-    }
-    if (dto.linkExistingToCustomer) {
-      await this.entitlements.assertWithinLimit(
-        current.tenantId,
-        "maxContacts",
-        await this.prisma.contact.count({
-          where: { tenantId: current.tenantId, archivedAt: null },
-        }),
-      );
-    }
-    if (existing?.archivedAt) {
-      const contact = await this.prisma.$transaction(async (tx) => {
-        await tx.contactTag.deleteMany({
-          where: { contactId: existing.id, tenantId: current.tenantId },
-        });
-        if (links.tagIds.length) {
-          await tx.contactTag.createMany({
-            data: links.tagIds.map((tagId) => ({
-              tenantId: current.tenantId,
-              contactId: existing.id,
-              tagId,
-            })),
-          });
-        }
-        await this.saveContactCustomFields(tx, current.tenantId, existing.id, dto.customFields);
-        return tx.contact.update({
-          where: { tenantId_id: { tenantId: current.tenantId, id: existing.id } },
-          data: {
-            name: contactName,
-            phone: dto.phone.trim(),
-            normalizedPhone,
-            email: normalizeNullableEmail(dto.email),
-            avatarUrl: cleanNullable(dto.avatarUrl),
-            customerId: links.customerId,
-            customerBranchId: links.customerBranchId,
-            customerDepartmentId: links.customerDepartmentId,
-            customerAccessProfile: dto.customerAccessProfile ?? null,
-            departmentId: links.departmentId,
-            contactDepartmentId: links.contactDepartmentId,
-            contactProfileId: links.contactProfileId,
-            departmentName: links.departmentName,
-            companyRole: dto.companyRole ?? null,
-            instance: links.instance,
-            instanceIds: links.instanceIds,
-            active: dto.active ?? true,
-            archivedAt: null,
-          },
-          include: contactInclude,
-        });
-      });
-      return this.serializeContact(contact, {
-        lifecycle: "restored",
-        additionalFieldsViewer: current,
-      });
-    }
-    try {
-      const contact = await this.prisma.$transaction(async (tx) => {
-        const created = await tx.contact.create({
-          data: {
-            tenantId: current.tenantId,
-            name: contactName,
-            phone: dto.phone.trim(),
-            normalizedPhone,
-            email: normalizeNullableEmail(dto.email),
-            avatarUrl: cleanNullable(dto.avatarUrl),
-            customerId: links.customerId,
-            customerBranchId: links.customerBranchId,
-            customerDepartmentId: links.customerDepartmentId,
-            customerAccessProfile: dto.customerAccessProfile ?? null,
-            departmentId: links.departmentId,
-            contactDepartmentId: links.contactDepartmentId,
-            contactProfileId: links.contactProfileId,
-            departmentName: links.departmentName,
-            companyRole: dto.companyRole ?? null,
-            instance: links.instance,
-            instanceIds: links.instanceIds,
-            active: dto.active ?? true,
-            tags: links.tagIds.length
-              ? {
-                  createMany: {
-                    data: links.tagIds.map((tagId) => ({ tenantId: current.tenantId, tagId })),
-                  },
-                }
-              : undefined,
-          },
-          include: contactInclude,
-        });
-        await this.saveContactCustomFields(tx, current.tenantId, created.id, dto.customFields);
-        return tx.contact.findUniqueOrThrow({ where: { id: created.id }, include: contactInclude });
-      });
-      return this.serializeContact(contact, {
-        lifecycle: "created",
-        additionalFieldsViewer: current,
-      });
-    } catch (error) {
-      handlePrismaError(error);
-    }
+    return this.directoryContacts.createContact(dto, current);
   }
 
   @Patch("contacts/:id")
@@ -2105,203 +678,7 @@ export class CrmController {
     @Body() dto: UpdateContactDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    this.assertCanWriteContactAdditionalFields(dto.customFields, current);
-    const currentContact = await this.findContactOrThrow(id, current.tenantId);
-    const nextEmail = normalizeEmailUpdate(dto.email);
-    const currentEmail = currentContact.email?.toLowerCase().trim() ?? null;
-    if (dto.email !== undefined && nextEmail !== currentEmail) {
-      const protectedPortalAccess = await this.prisma.customerPortalAccess.findFirst({
-        where: {
-          tenantId: current.tenantId,
-          contactId: id,
-          OR: [{ active: true }, { invitations: { some: { status: "PENDING" } } }],
-        },
-        select: { id: true },
-      });
-      if (protectedPortalAccess) {
-        throw new ConflictException({
-          code: "CONTACT_EMAIL_PORTAL_ACCESS_ACTIVE",
-          message: "Revogue o acesso ao Portal do Cliente antes de alterar o e-mail deste contato.",
-        });
-      }
-    }
-    const contactName = dto.name
-      ? await normalizeRegistrationText(this.prisma, current.tenantId, "contacts", dto.name)
-      : undefined;
-    if (
-      dto.customerId !== undefined &&
-      dto.customerId !== currentContact.customerId &&
-      !current.permissions?.includes("contacts.update")
-    ) {
-      throw new ForbiddenException("Permissão insuficiente para alterar o cliente vinculado.");
-    }
-    const currentGroupIdentity = currentContact.normalizedPhone.startsWith("group:")
-      ? currentContact.normalizedPhone
-      : null;
-    if (dto.phone) {
-      const phoneCandidates = currentGroupIdentity
-        ? [currentGroupIdentity]
-        : contactPhoneDuplicateCandidates(dto.phone);
-      const duplicate = await this.prisma.contact.findFirst({
-        where: {
-          tenantId: current.tenantId,
-          normalizedPhone: { in: phoneCandidates },
-          archivedAt: null,
-          id: { not: id },
-        },
-        select: { id: true },
-      });
-      if (duplicate) {
-        throw new ConflictException({
-          code: "CONTACT_PHONE_ALREADY_EXISTS",
-          message: "Já existe um contato ativo com este WhatsApp.",
-        });
-      }
-    }
-    const links = await this.resolveContactLinks(dto, current.tenantId, currentContact.customerId);
-    const customerChanged =
-      dto.customerId !== undefined && dto.customerId !== currentContact.customerId;
-    try {
-      const contact = await this.prisma.$transaction(async (tx) => {
-        if (dto.active === false && currentContact.active) {
-          const revokedAt = new Date();
-          const portalAccessIds = (
-            await tx.customerPortalAccess.findMany({
-              where: { tenantId: current.tenantId, contactId: id },
-              select: { id: true },
-            })
-          ).map((access) => access.id);
-          if (portalAccessIds.length) {
-            await tx.userInvitation.updateMany({
-              where: {
-                tenantId: current.tenantId,
-                portalAccessId: { in: portalAccessIds },
-                status: "PENDING",
-              },
-              data: { status: "REVOKED", revokedAt },
-            });
-            await tx.authSession.updateMany({
-              where: {
-                tenantId: current.tenantId,
-                portalAccessId: { in: portalAccessIds },
-                revokedAt: null,
-              },
-              data: { revokedAt },
-            });
-            await tx.customerPortalAccess.updateMany({
-              where: { tenantId: current.tenantId, id: { in: portalAccessIds } },
-              data: { active: false },
-            });
-          }
-          if (currentContact.portalMembershipId) {
-            await tx.userInvitation.updateMany({
-              where: {
-                tenantId: current.tenantId,
-                contactId: id,
-                portalAccessId: null,
-                status: "PENDING",
-              },
-              data: { status: "REVOKED", revokedAt },
-            });
-            const disabledMembership = await tx.tenantMembership.updateMany({
-              where: {
-                id: currentContact.portalMembershipId,
-                tenantId: current.tenantId,
-                role: { key: "customer_portal" },
-              },
-              data: { status: "DISABLED" },
-            });
-            if (disabledMembership.count) {
-              await tx.authSession.updateMany({
-                where: {
-                  tenantId: current.tenantId,
-                  membershipId: currentContact.portalMembershipId,
-                  portalAccessId: null,
-                  revokedAt: null,
-                },
-                data: { revokedAt },
-              });
-            }
-          }
-        }
-        if (dto.tagIds) {
-          await tx.contactTag.deleteMany({ where: { contactId: id, tenantId: current.tenantId } });
-          if (links.tagIds.length) {
-            await tx.contactTag.createMany({
-              data: links.tagIds.map((tagId) => ({
-                tenantId: current.tenantId,
-                contactId: id,
-                tagId,
-              })),
-            });
-          }
-        }
-        if (dto.customFields !== undefined) {
-          await this.saveProvidedContactCustomFields(tx, current.tenantId, id, dto.customFields);
-        }
-        return tx.contact.update({
-          where: { id },
-          data: {
-            name: contactName,
-            phone:
-              dto.phone === undefined
-                ? undefined
-                : currentGroupIdentity
-                  ? currentContact.phone
-                  : dto.phone.trim(),
-            normalizedPhone:
-              dto.phone === undefined
-                ? undefined
-                : currentGroupIdentity
-                  ? currentGroupIdentity
-                  : (groupContactIdentityFromPhone(dto.phone) ?? normalizePhone(dto.phone)),
-            email: nextEmail,
-            avatarUrl: nullableUpdate(dto.avatarUrl),
-            customerId: dto.customerId === undefined ? undefined : links.customerId,
-            customerBranchId: customerChanged
-              ? links.customerBranchId
-              : dto.customerBranchId === undefined
-                ? undefined
-                : links.customerBranchId,
-            customerDepartmentId: customerChanged
-              ? links.customerDepartmentId
-              : dto.customerDepartmentId === undefined
-                ? undefined
-                : links.customerDepartmentId,
-            customerAccessProfile: customerChanged
-              ? (dto.customerAccessProfile ?? null)
-              : dto.customerAccessProfile === undefined
-                ? undefined
-                : dto.customerAccessProfile,
-            departmentId: dto.departmentId === undefined ? undefined : links.departmentId,
-            contactDepartmentId:
-              dto.contactDepartmentId === undefined ? undefined : links.contactDepartmentId,
-            contactProfileId:
-              dto.contactProfileId === undefined ? undefined : links.contactProfileId,
-            departmentName:
-              dto.contactDepartmentId === undefined ? undefined : links.departmentName,
-            companyRole: dto.companyRole === undefined ? undefined : dto.companyRole,
-            instance:
-              dto.instanceIds === undefined && dto.instance === undefined
-                ? undefined
-                : links.instance,
-            instanceIds: dto.instanceIds === undefined ? undefined : links.instanceIds,
-            active: dto.active,
-            portalAccessActive: dto.active === false ? false : undefined,
-          },
-          include: contactInclude,
-        });
-      });
-      this.realtime.publishContactUpdated({
-        tenantId: current.tenantId,
-        contactId: contact.id,
-      });
-      return this.serializeContact(contact, {
-        additionalFieldsViewer: current,
-      });
-    } catch (error) {
-      handlePrismaError(error);
-    }
+    return this.directoryContacts.updateContact(id, dto, current);
   }
 
   @Patch("contacts/:id/customer")
@@ -2311,41 +688,13 @@ export class CrmController {
     @Body() dto: { customerId?: string | null },
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    const existing = await this.findContactOrThrow(id, current.tenantId);
-    let customerId: string | null = null;
-    if (dto.customerId) {
-      const customer = await this.prisma.customer.findFirst({
-        where: { id: dto.customerId, tenantId: current.tenantId, archivedAt: null },
-        select: { id: true },
-      });
-      if (!customer) throw new BadRequestException("Cliente inexistente para esta organização.");
-      customerId = customer.id;
-    }
-    const customerChanged = existing.customerId !== customerId;
-    const contact = await this.prisma.contact.update({
-      where: { tenantId_id: { tenantId: current.tenantId, id } },
-      data: {
-        customerId,
-        customerBranchId: customerChanged ? null : undefined,
-        customerDepartmentId: customerChanged ? null : undefined,
-        customerAccessProfile: customerChanged ? null : undefined,
-      },
-      include: contactInclude,
-    });
-    const serialized = this.serializeContact(contact, {
-      additionalFieldsViewer: current,
-    });
-    this.realtime.publishContactUpdated({
-      tenantId: current.tenantId,
-      contactId: contact.id,
-    });
-    return serialized;
+    return this.directoryContacts.updateContactCustomer(id, dto, current);
   }
 
   @Get("contacts/:id/deletion-impact")
   @RequirePermissions("contacts.delete")
   contactDeletionImpact(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
-    return this.conversationPurge.contactImpact(id, current.tenantId);
+    return this.directoryContacts.contactDeletionImpact(id, current);
   }
 
   @Delete("contacts/:id")
@@ -2355,76 +704,25 @@ export class CrmController {
     @Body() dto: ConfirmDeletionDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    return this.conversationPurge.purgeContact(id, dto.snapshotToken, current.tenantId);
+    return this.directoryContacts.deleteContact(id, dto, current);
   }
 
   @Get("tags")
   @RequirePermissions("chat.tags.read")
   async listTags(@CurrentUser() current: AuthenticatedUser) {
-    const tags = await this.prisma.tag.findMany({
-      where: { tenantId: current.tenantId, archivedAt: null },
-      orderBy: { name: "asc" },
-      include: {
-        contacts: {
-          where: { contact: { archivedAt: null } },
-          include: { contact: { select: { id: true, customerId: true } } },
-        },
-      },
-    });
-    return Promise.all(
-      tags.map(async (tag) => {
-        const contactIds = tag.contacts.map((item) => item.contactId);
-        const conversationCount = contactIds.length
-          ? await this.prisma.conversation.count({
-              where: {
-                tenantId: current.tenantId,
-                archivedAt: null,
-                contactId: { in: contactIds },
-              },
-            })
-          : 0;
-        const customerCount = new Set(
-          tag.contacts.map((item) => item.contact.customerId).filter(Boolean),
-        ).size;
-        return this.serializeTag(tag, { conversationCount, customerCount });
-      }),
-    );
+    return this.directoryContacts.listTags(current);
   }
 
   private async findCustomerOrThrow(id: string, tenantId: string) {
-    const customer = await this.prisma.customer.findFirst({
-      where: { id, tenantId, archivedAt: null },
-      include: customerInclude,
-    });
-    if (!customer) throw new NotFoundException("Cliente não encontrado.");
-    return customer;
+    return this.customerRegistry.findCustomerOrThrow(id, tenantId);
   }
 
   private async assertCustomerNameAvailable(name: string, tenantId: string, ignoreId?: string) {
-    const cleanName = name.trim().replace(/\s+/g, " ");
-    const duplicate = await this.prisma.customer.findFirst({
-      where: {
-        tenantId,
-        archivedAt: null,
-        name: { equals: cleanName, mode: "insensitive" },
-        ...(ignoreId ? { id: { not: ignoreId } } : {}),
-      },
-      select: { id: true },
-    });
-    if (duplicate) {
-      throw new ConflictException({
-        code: "CUSTOMER_ALREADY_EXISTS",
-        message: `Empresa do Contato "${cleanName}" já existente.`,
-      });
-    }
+    return this.customerRegistry.assertCustomerNameAvailable(name, tenantId, ignoreId);
   }
 
   private async findCustomerBranchOrThrow(customerId: string, branchId: string, tenantId: string) {
-    const branch = await this.prisma.customerBranch.findFirst({
-      where: { id: branchId, customerId, tenantId, archivedAt: null },
-    });
-    if (!branch) throw new NotFoundException("Filial do cliente não encontrada.");
-    return branch;
+    return this.customerRegistry.findCustomerBranchOrThrow(customerId, branchId, tenantId);
   }
 
   private async findCustomerDepartmentOrThrow(
@@ -2432,11 +730,7 @@ export class CrmController {
     departmentId: string,
     tenantId: string,
   ) {
-    const department = await this.prisma.customerDepartment.findFirst({
-      where: { id: departmentId, customerId, tenantId, archivedAt: null },
-    });
-    if (!department) throw new NotFoundException("Departamento do cliente não encontrado.");
-    return department;
+    return this.customerRegistry.findCustomerDepartmentOrThrow(customerId, departmentId, tenantId);
   }
 
   private async assertCustomerManager(
@@ -2444,23 +738,11 @@ export class CrmController {
     customerId: string,
     tenantId: string,
   ) {
-    if (!managerContactId) return;
-    const contact = await this.prisma.contact.findFirst({
-      where: { id: managerContactId, customerId, tenantId, archivedAt: null },
-      select: { id: true },
-    });
-    if (!contact) {
-      throw new BadRequestException("O gestor deve ser um contato ativo deste cliente.");
-    }
+    return this.customerRegistry.assertCustomerManager(managerContactId, customerId, tenantId);
   }
 
   private async findContactOrThrow(id: string, tenantId: string) {
-    const contact = await this.prisma.contact.findFirst({
-      where: { id, tenantId, archivedAt: null },
-      include: contactInclude,
-    });
-    if (!contact) throw new NotFoundException("Contato não encontrado.");
-    return contact;
+    return this.contactReads.findContactOrThrow(id, tenantId);
   }
 
   private async throwContactCustomerTransferRequired(
@@ -2823,15 +1105,7 @@ export class CrmController {
   }
 
   private async assertContactCatalog(kind: "department" | "profile", id: string, tenantId: string) {
-    const item =
-      kind === "department"
-        ? await this.prisma.contactDepartment.findFirst({
-            where: { id, tenantId, archivedAt: null },
-          })
-        : await this.prisma.contactProfile.findFirst({
-            where: { id, tenantId, archivedAt: null },
-          });
-    if (!item) throw new NotFoundException("Item não encontrado.");
+    return this.contactCatalogs.assertContactCatalog(kind, id, tenantId);
   }
 
   private async assertContactCatalogNameAvailable(
@@ -2840,40 +1114,7 @@ export class CrmController {
     tenantId: string,
     ignoreId?: string,
   ) {
-    const cleanName = name.trim().replace(/\s+/g, " ");
-    const normalizedName = normalizeCatalogName(cleanName);
-    const duplicate =
-      kind === "department"
-        ? await this.prisma.contactDepartment.findFirst({
-            where: {
-              tenantId,
-              archivedAt: null,
-              normalizedName,
-              ...(ignoreId ? { id: { not: ignoreId } } : {}),
-            },
-            select: { id: true },
-          })
-        : await this.prisma.contactProfile.findFirst({
-            where: {
-              tenantId,
-              archivedAt: null,
-              normalizedName,
-              ...(ignoreId ? { id: { not: ignoreId } } : {}),
-            },
-            select: { id: true },
-          });
-    if (duplicate) {
-      throw new ConflictException({
-        code:
-          kind === "department"
-            ? "CONTACT_DEPARTMENT_ALREADY_EXISTS"
-            : "CONTACT_PROFILE_ALREADY_EXISTS",
-        message:
-          kind === "department"
-            ? `Departamento do Contato "${cleanName}" já existente.`
-            : `Perfil do Contato "${cleanName}" já existente.`,
-      });
-    }
+    return this.contactCatalogs.assertContactCatalogNameAvailable(kind, name, tenantId, ignoreId);
   }
 
   private async assertContactCustomFieldNameAvailable(
@@ -2881,120 +1122,29 @@ export class CrmController {
     tenantId: string,
     ignoreId?: string,
   ) {
-    const cleanLabel = label.normalize("NFKC").trim().replace(/\s+/gu, " ");
-    const variableKey = contactCustomFieldVariableKey(cleanLabel);
-    if (
-      !variableKey ||
-      isNativeContactFieldName(cleanLabel) ||
-      isNativeMessageVariableKey(variableKey)
-    ) {
-      this.throwContactCustomFieldConflict();
-    }
-    const duplicate = await this.prisma.contactCustomField.findFirst({
-      where: {
-        tenantId,
-        OR: [
-          { normalizedName: normalizeContactCustomFieldName(cleanLabel) },
-          ...(!ignoreId ? [{ variableKey }] : []),
-        ],
-        ...(ignoreId ? { id: { not: ignoreId } } : {}),
-      },
-      select: { id: true },
-    });
-    if (duplicate) this.throwContactCustomFieldConflict();
+    return this.contactCatalogs.assertContactCustomFieldNameAvailable(label, tenantId, ignoreId);
   }
 
   private prepareContactCustomField(dto: ContactCustomFieldDto, partial = false) {
-    const label = dto.label?.normalize("NFKC").trim().replace(/\s+/gu, " ");
-    if (!partial && !label) throw new BadRequestException("Informe o nome do campo.");
-    const type = dto.type
-      ? parseContactCustomFieldType(dto.type)
-      : partial
-        ? undefined
-        : ContactCustomFieldType.TEXT;
-    const rawOptions = type === ContactCustomFieldType.LIST ? (dto.options ?? []) : [];
-    const normalizedOptions = rawOptions.map((item) => item.trim());
-    if (type === ContactCustomFieldType.LIST && normalizedOptions.some((item) => !item)) {
-      throw new BadRequestException("Preencha ou remova as opcoes vazias da lista.");
-    }
-    const options = type === ContactCustomFieldType.LIST ? unique(normalizedOptions) : [];
-    if (type === ContactCustomFieldType.LIST && options.length !== normalizedOptions.length) {
-      throw new BadRequestException("Nao e permitido repetir opcoes da lista.");
-    }
-    if (type === ContactCustomFieldType.LIST && options.length === 0) {
-      throw new BadRequestException("Informe ao menos uma opcao para a lista.");
-    }
-    const tabName =
-      dto.tabName === undefined ? (partial ? undefined : "Dados Adicionais") : dto.tabName.trim();
-    if (dto.tabName !== undefined && !tabName) {
-      throw new BadRequestException("Informe a aba do campo.");
-    }
-    const groupName =
-      dto.groupName === undefined ? (partial ? undefined : "") : dto.groupName.trim();
-    if (tabName?.toLowerCase() === "geral") {
-      throw new BadRequestException("A aba Geral é reservada para os campos padrão do contato.");
-    }
-    if (groupName?.toLowerCase() === "dados do contato") {
-      throw new BadRequestException(
-        "Este agrupamento é reservado para os campos padrão do contato.",
-      );
-    }
-    const mask =
-      type === ContactCustomFieldType.NUMBER
-        ? (cleanNullable(dto.mask) ?? "0,00")
-        : type === ContactCustomFieldType.TEXT ||
-            type === ContactCustomFieldType.DATE ||
-            type === ContactCustomFieldType.LIST ||
-            type === ContactCustomFieldType.CHECKBOX
-          ? cleanNullable(dto.mask)
-          : null;
-    if (type === ContactCustomFieldType.TEXT && mask) {
-      assertSupportedContactCustomFieldFormat(mask);
-    }
-    return {
-      label: label || undefined,
-      normalizedName: label ? normalizeContactCustomFieldName(label) : undefined,
-      variableKey: !partial && label ? contactCustomFieldVariableKey(label) : undefined,
-      type,
-      required: dto.required,
-      mask,
-      note: nullableUpdate(dto.note),
-      tabName,
-      groupName,
-      options,
-    };
+    return this.contactCatalogs.prepareContactCustomField(dto, partial);
   }
 
   private async findContactCustomFieldOrThrow(id: string, tenantId: string) {
-    const field = await this.prisma.contactCustomField.findFirst({
-      where: { id, tenantId, archivedAt: null },
-    });
-    if (!field) throw new NotFoundException("Campo adicional não encontrado.");
-    return field;
+    return this.contactCatalogs.findContactCustomFieldOrThrow(id, tenantId);
   }
 
   private async createContactCustomFieldWithConflictMapping(
     data: Prisma.ContactCustomFieldUncheckedCreateInput,
   ) {
-    try {
-      return await this.prisma.contactCustomField.create({ data });
-    } catch (error) {
-      this.rethrowContactCustomFieldUniqueConflict(error);
-      throw error;
-    }
+    return this.contactCatalogs.createContactCustomFieldWithConflictMapping(data);
   }
 
   private rethrowContactCustomFieldUniqueConflict(error: unknown): never | void {
-    if ((error as { code?: string } | null)?.code === "P2002") {
-      this.throwContactCustomFieldConflict();
-    }
+    return this.contactCatalogs.rethrowContactCustomFieldUniqueConflict(error);
   }
 
   private throwContactCustomFieldConflict(): never {
-    throw new ConflictException({
-      code: "CONTACT_CUSTOM_FIELD_ALREADY_EXISTS",
-      message: "Já existe um campo com este nome. Informe um nome diferente.",
-    });
+    return this.contactCatalogs.throwContactCustomFieldConflict();
   }
 
   private async resolveInstanceFilterKeys(instance: string, tenantId: string) {
@@ -3021,7 +1171,8 @@ export class CrmController {
     values?: Record<string, string | number | boolean | null>,
   ) {
     if (values === undefined) return;
-    const fields = await tx.contactCustomField.findMany({ where: { tenantId, archivedAt: null } });
+    const fields = await tx.contactCustomField.findMany({ where: { tenantId, table: "CONTACTS", archivedAt: null } });
+    if (Object.keys(values).some(id=>!fields.some(field=>field.id===id))) throw new BadRequestException("Alguns campos adicionais não foram encontrados nesta tabela.");
     for (const field of fields) {
       const raw = values[field.id];
       const value = normalizeContactCustomFieldValue(field, raw);
@@ -3065,7 +1216,7 @@ export class CrmController {
     const fieldIds = Object.keys(values);
     if (!fieldIds.length) return;
     const fields = await tx.contactCustomField.findMany({
-      where: { tenantId, id: { in: fieldIds }, archivedAt: null },
+      where: { tenantId, table: "CONTACTS", id: { in: fieldIds }, archivedAt: null },
     });
     if (fields.length !== fieldIds.length) {
       throw new BadRequestException("Alguns campos adicionais não foram encontrados.");
@@ -3110,65 +1261,12 @@ export class CrmController {
     updatedAt?: Date;
     archivedAt?: Date | null;
   }) {
-    return {
-      id: field.id,
-      tenantId: field.tenantId,
-      label: field.label,
-      variableKey: field.variableKey,
-      type: field.type.toLowerCase(),
-      required: field.required,
-      mask: field.mask,
-      note: field.note,
-      tabName:
-        field.tabName?.toLowerCase() === "geral"
-          ? "Dados Adicionais"
-          : field.tabName || "Dados Adicionais",
-      groupName: field.groupName?.toLowerCase() === "dados do contato" ? "" : field.groupName || "",
-      options: field.options,
-      position: field.position,
-      createdAt: field.createdAt,
-      updatedAt: field.updatedAt,
-      archivedAt: field.archivedAt,
-    };
+    return this.contactCatalogs.serializeContactCustomField(field);
   }
   private serializeCustomer(
     customer: Prisma.CustomerGetPayload<{ include: typeof customerInclude }>,
   ) {
-    return {
-      id: customer.id,
-      tenantId: customer.tenantId,
-      nome: customer.name,
-      email: customer.email,
-      telefone: customer.phone,
-      notas: customer.notes,
-      contato_responsavel: customer.responsibleContactName,
-      cor: customer.color,
-      personType: customer.personType,
-      status: customer.status,
-      legalName: customer.legalName,
-      document: customer.document,
-      addressFullEnabled: customer.addressFullEnabled,
-      postalCode: customer.postalCode,
-      street: customer.street,
-      addressNumber: customer.addressNumber,
-      addressWithoutNumber: customer.addressWithoutNumber,
-      complement: customer.complement,
-      neighborhood: customer.neighborhood,
-      cityId: customer.cityId,
-      city: customer.city,
-      state: customer.state,
-      country: customer.country,
-      contactCount: customer.contacts.length,
-      branchCount: customer.branches.length,
-      departmentCount: customer.customerDepartments.length,
-      branches: customer.branches,
-      departments: customer.customerDepartments.map((department) => ({
-        ...department,
-        manager: department.managerContact,
-      })),
-      createdAt: customer.createdAt,
-      updatedAt: customer.updatedAt,
-    };
+    return this.customerRegistry.serializeCustomer(customer);
   }
 
   private serializeContact(
@@ -3178,74 +1276,7 @@ export class CrmController {
       additionalFieldsViewer?: Pick<AuthenticatedUser, "roleKey" | "permissions">;
     },
   ) {
-    const customFieldValues = contact.customFieldValues.filter(
-      (item) => item.tenantId === contact.tenantId && item.field.tenantId === contact.tenantId,
-    );
-    const instanceIds = contact.instanceIds.length
-      ? contact.instanceIds
-      : contact.instance
-        ? [contact.instance]
-        : [];
-    const effectiveDepartment = contact.customerDepartment
-      ? {
-          id: contact.customerDepartment.id,
-          name: contact.customerDepartment.name,
-          source: "CUSTOMER" as const,
-        }
-      : null;
-    return {
-      id: contact.id,
-      tenantId: contact.tenantId,
-      nome: contact.name,
-      telefone: contact.phone,
-      normalizedPhone: contact.normalizedPhone,
-      avatar_url: contact.avatarUrl,
-      customer_id: contact.customerId,
-      customerBranchId: contact.customerBranchId,
-      customerBranch: contact.customerBranch,
-      customerDepartmentId: contact.customerDepartmentId,
-      customerDepartment: contact.customerDepartment,
-      effectiveDepartment,
-      effectiveDepartmentId: effectiveDepartment?.id ?? null,
-      customerAccessProfile: contact.customerAccessProfile,
-      portalLogin: contact.portalLogin,
-      portalAccessActive: contact.portalAccessActive,
-      active: contact.active,
-      email: contact.email,
-      departamento: effectiveDepartment?.name ?? null,
-      departmentId: contact.departmentId,
-      contactDepartmentId: contact.contactDepartmentId,
-      contactDepartment: contact.contactDepartment
-        ? {
-            id: contact.contactDepartment.id,
-            nome: contact.contactDepartment.name,
-            cor: contact.contactDepartment.color,
-          }
-        : null,
-      contactProfileId: contact.contactProfileId,
-      contactProfile: contact.contactProfile
-        ? {
-            id: contact.contactProfile.id,
-            nome: contact.contactProfile.name,
-            cor: contact.contactProfile.color,
-          }
-        : null,
-      nivel_gerencia: roleLabel(contact.companyRole),
-      instancia: contact.instance,
-      instanceIds,
-      customer: contact.customer
-        ? { id: contact.customer.id, nome: contact.customer.name, cor: contact.customer.color }
-        : null,
-      tags: contact.tags.map((item) => this.serializeTag(item.tag)),
-      ...projectContactAdditionalFields(
-        contact.tenantId,
-        customFieldValues,
-        meta?.additionalFieldsViewer ?? { roleKey: "", permissions: [] },
-      ),
-      lifecycle: meta?.lifecycle,
-      createdAt: contact.createdAt,
-      updatedAt: contact.updatedAt,
-    };
+    return this.contactReads.serializeContact(contact, meta);
   }
 
   private serializeContactCatalog(item: {
@@ -3259,17 +1290,7 @@ export class CrmController {
     updatedAt?: Date;
     _count?: { contacts: number };
   }) {
-    return {
-      id: item.id,
-      tenantId: item.tenantId,
-      nome: item.name,
-      descricao: item.description,
-      cor: item.color,
-      archivedAt: item.archivedAt,
-      createdAt: item.createdAt,
-      updatedAt: item.updatedAt,
-      contactCount: item._count?.contacts,
-    };
+    return this.contactCatalogs.serializeContactCatalog(item);
   }
 
   private serializeTag(
@@ -3288,150 +1309,7 @@ export class CrmController {
   }
 }
 
-function parseContactCustomFieldType(value: string) {
-  const normalized = value.trim().toUpperCase();
-  if (["TEXT", "NUMBER", "CHECKBOX", "LIST", "DATE"].includes(normalized)) {
-    return normalized as ContactCustomFieldType;
-  }
-  throw new BadRequestException("Tipo de campo inválido.");
-}
-
-export function normalizeContactCustomFieldValue(
-  field: { type: ContactCustomFieldType; mask: string | null },
-  raw: string | number | boolean | null | undefined,
-) {
-  const value = raw === undefined || raw === null ? "" : String(raw).trim();
-  if (field.type === ContactCustomFieldType.LIST && isMultiListField(field.mask)) {
-    const selected = parseMultiListValue(value);
-    return selected.length ? JSON.stringify(selected) : "";
-  }
-  if (field.type === ContactCustomFieldType.TEXT && isHtmlContactCustomField(field.mask)) {
-    return sanitizeContactCustomFieldHtml(value);
-  }
-  if (field.type === ContactCustomFieldType.TEXT && isEmailContactCustomField(field.mask)) {
-    return value.toLowerCase();
-  }
-  if (!value || field.type !== ContactCustomFieldType.DATE) return value;
-  return parseContactCustomDateValue(value, field.mask) ?? value;
-}
-
-function isEmailContactCustomField(mask: string | null) {
-  if (!mask?.trim().startsWith("{")) return false;
-  try {
-    const parsed = JSON.parse(mask) as { custom?: { format?: string } };
-    return parsed.custom?.format === "email";
-  } catch {
-    return false;
-  }
-}
-
-const SUPPORTED_CONTACT_CUSTOM_FIELD_FORMATS = new Set([
-  "cpf_cnpj",
-  "cep",
-  "phone",
-  "email",
-  "city",
-]);
-
-function assertSupportedContactCustomFieldFormat(mask: string) {
-  if (!mask.trim().startsWith("{")) return;
-  try {
-    const parsed = JSON.parse(mask) as { custom?: { format?: unknown } };
-    const format = parsed.custom?.format;
-    if (format !== undefined && !SUPPORTED_CONTACT_CUSTOM_FIELD_FORMATS.has(String(format))) {
-      throw new BadRequestException("Formato de campo personalizado inválido.");
-    }
-  } catch (error) {
-    if (error instanceof BadRequestException) throw error;
-  }
-}
-
-function isCityContactCustomField(mask: string | null) {
-  if (!mask?.trim().startsWith("{")) return false;
-  try {
-    const parsed = JSON.parse(mask) as { custom?: { format?: string } };
-    return parsed.custom?.format === "city";
-  } catch {
-    return false;
-  }
-}
-
-function validContactListValue(field: { mask: string | null; options: string[] }, value: string) {
-  if (!isMultiListField(field.mask)) return field.options.includes(value);
-  return parseMultiListValue(value).every((item) => field.options.includes(item));
-}
-
-function isMultiListField(mask: string | null) {
-  if (!mask?.trim().startsWith("{")) return false;
-  try {
-    const parsed = JSON.parse(mask) as { list?: { variant?: string } };
-    return parsed.list?.variant === "multi";
-  } catch {
-    return false;
-  }
-}
-
-function parseMultiListValue(value: string) {
-  try {
-    const parsed = JSON.parse(value);
-    if (Array.isArray(parsed)) {
-      return parsed.filter((item): item is string => typeof item === "string");
-    }
-  } catch {
-    return value
-      .split(",")
-      .map((item) => item.trim())
-      .filter(Boolean);
-  }
-  return [];
-}
-
-function parseContactCustomDateValue(value: string, mask: string | null) {
-  const isoDate = new Date(value);
-  if (!Number.isNaN(isoDate.getTime())) return isoDate.toISOString();
-
-  const variant = contactDateVariantFromMask(mask);
-  const digits = value.replace(/\D/g, "");
-  const expectedLength = variant === "datetime" ? 12 : 8;
-  if (digits.length < expectedLength) return null;
-
-  const day = Number(digits.slice(0, 2));
-  const month = Number(digits.slice(2, 4));
-  const year = Number(digits.slice(4, 8));
-  const hour = variant === "datetime" ? Number(digits.slice(8, 10)) : 0;
-  const minute = variant === "datetime" ? Number(digits.slice(10, 12)) : 0;
-  const date = new Date(year, month - 1, day, hour, minute, 0, 0);
-  const valid =
-    date.getFullYear() === year &&
-    date.getMonth() === month - 1 &&
-    date.getDate() === day &&
-    date.getHours() === hour &&
-    date.getMinutes() === minute;
-  return valid ? date.toISOString() : null;
-}
-
-function contactDateVariantFromMask(mask: string | null) {
-  if (!mask?.trim().startsWith("{")) return "date";
-  try {
-    const parsed = JSON.parse(mask) as { date?: { variant?: string } };
-    return parsed.date?.variant === "datetime" ? "datetime" : "date";
-  } catch {
-    return "date";
-  }
-}
-
-function unique<T>(items: T[]) {
-  return [...new Set(items)];
-}
-function pagination(query: PaginationDto) {
-  const page = Number(query.page ?? 1);
-  const pageSize = Number(query.pageSize ?? 25);
-  if (!Number.isInteger(page) || page < 1) throw new BadRequestException("Página invalida.");
-  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 10000) {
-    throw new BadRequestException("Tamanho de página inválido.");
-  }
-  return { page, pageSize, skip: (page - 1) * pageSize };
-}
+export {normalizeContactCustomFieldValue} from "./custom-field-values";
 
 export function contactListOrderBy(
   sortBy: ListContactsQueryDto["sortBy"],
@@ -3485,19 +1363,6 @@ export function orderContactIdsByInstance(
       );
     })
     .map((contact) => contact.id);
-}
-
-function paginated<T>(items: T[], total: number, page: number, pageSize: number) {
-  return { items, total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
-}
-
-function cleanNullable(value?: string | null) {
-  if (value === undefined || value === null) return null;
-  return value.trim() || null;
-}
-
-export function normalizeNullableEmail(value?: string | null) {
-  return cleanNullable(value)?.toLocaleLowerCase("en-US") ?? null;
 }
 
 function normalizeSearchText(value: string) {
@@ -3591,36 +1456,6 @@ function phoneFromStandaloneEvolutionNumber(value?: string | null) {
   return "";
 }
 
-function normalizeCatalogName(value: string) {
-  return value.trim().replace(/\s+/g, " ").toLowerCase();
-}
-
-function hasDeletionVariableReference(value: unknown, token: string) {
-  if (value === null || value === undefined) return false;
-  const searchable = typeof value === "string" ? value : JSON.stringify(value);
-  return searchable.includes(token);
-}
-
-function nullableUpdate(value?: string | null) {
-  if (value === undefined) return undefined;
-  return cleanNullable(value);
-}
-
-function normalizeEmailUpdate(value?: string | null) {
-  if (value === undefined) return undefined;
-  return normalizeNullableEmail(value);
-}
-
-function roleLabel(role: ContactCompanyRole | null) {
-  const labels: Record<ContactCompanyRole, string> = {
-    COLABORADOR: "Colaborador",
-    SUPERVISOR: "Supervisor",
-    GERENTE: "Gerente",
-    DIRETORIA: "Diretoria",
-  };
-  return role ? labels[role] : null;
-}
-
 function handlePrismaError(error: unknown): never {
   if (isPrismaError(error, "P2002")) {
     throw new ConflictException({
@@ -3629,30 +1464,6 @@ function handlePrismaError(error: unknown): never {
     });
   }
   throw error;
-}
-
-function handleContactCatalogUniqueError(
-  error: unknown,
-  kind: "department" | "profile",
-  name: string,
-): never {
-  if (isPrismaError(error, "P2002")) {
-    throw new ConflictException({
-      code:
-        kind === "department"
-          ? "CONTACT_DEPARTMENT_ALREADY_EXISTS"
-          : "CONTACT_PROFILE_ALREADY_EXISTS",
-      message:
-        kind === "department"
-          ? `Departamento do Contato "${name}" já existente.`
-          : `Perfil do Contato "${name}" já existente.`,
-    });
-  }
-  throw error;
-}
-
-function isPrismaError(error: unknown, code: string) {
-  return typeof error === "object" && error !== null && "code" in error && error.code === code;
 }
 
 function isContactImportLimitError(error: unknown) {

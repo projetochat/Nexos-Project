@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 const groupsSource = readFileSync(new URL("./grupos.tsx", import.meta.url), "utf8");
@@ -16,18 +16,16 @@ describe("ações de conversa em grupos e contatos", () => {
   });
 
   it("usa nos grupos o mesmo ícone de iniciar conversa usado em contatos", () => {
-    expect(contactsSource).toContain('<MessageSquarePlus className="h-3.5 w-3.5" />');
-    expect(groupsSource.match(/<MessageSquarePlus className=/g)).toHaveLength(2);
+    expect(contactsSource).toContain('<RecordAction data-new-conversation icon={<MessageSquarePlus />}');
+    expect(groupsSource).toContain('<RecordAction icon={<MessageSquarePlus/>} label="Abrir conversa"');
+    expect(groupsSource).toContain('<MessageSquarePlus className=');
     expect(groupsSource).not.toContain("MessageSquareMore");
   });
 
   it("aplica o hover destrutivo completo ao botão Sair do grupo", () => {
-    const leaveAction = groupsSource.slice(
-      groupsSource.indexOf('title="Sair do grupo"') - 150,
-      groupsSource.indexOf('title="Sair do grupo"') + 250,
-    );
-
-    expect(leaveAction).toContain('className="action-hover-destructive"');
-    expect(leaveAction).not.toContain("text-destructive hover:bg-destructive/10");
+    expect(groupsSource).toContain('<RecordAction icon={<LogOut/>} label="Sair do grupo" danger');
+    const sharedAction = readFileSync(new URL("../components/trixus-library/record-action.tsx", import.meta.url), "utf8");
+    expect(sharedAction).toContain("danger");
+    expect(sharedAction).toContain("hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive");
   });
 });

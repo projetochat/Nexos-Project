@@ -1,4 +1,7 @@
+import { publicRuntimeConfig } from "./lib/public-runtime-bootstrap.server";
+import { handleIndependentUiRequest } from "./lib/independent-ui/bootstrap.server";
 import "./lib/error-capture";
+import { pinPublicRuntimeResponse } from "./lib/public-runtime-config.server";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
@@ -47,15 +50,23 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-      const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      return await handleIndependentUiRequest(request, async () => {
+        const handler = await getServerEntry();
+        const response = await handler.fetch(request, env, ctx);
+        return pinPublicRuntimeResponse(
+          await normalizeCatastrophicSsrResponse(response),
+          publicRuntimeConfig,
+        );
+      });
     } catch (error) {
       console.error(error);
-      return new Response(renderErrorPage(), {
-        status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      return await pinPublicRuntimeResponse(
+        new Response(renderErrorPage(), {
+          status: 500,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+        publicRuntimeConfig,
+      );
     }
   },
 };

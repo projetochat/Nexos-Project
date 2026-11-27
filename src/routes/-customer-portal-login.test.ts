@@ -34,7 +34,7 @@ describe("login exclusivo do Portal do Cliente", () => {
     expect(portalSource).toContain("BarChart3");
     expect(portalSource).toContain("EyeOff");
     expect(portalSource).toContain(
-      'className="mt-4 hidden max-w-xl text-base leading-relaxed text-slate-600 sm:block sm:text-lg"',
+      'className="mt-3 hidden max-w-xl text-base leading-relaxed text-slate-600 sm:block sm:text-lg"',
     );
     expect(portalSource).toContain(
       'className="mx-auto mb-6 h-auto w-44 object-contain sm:w-52 lg:mx-0 lg:mb-10 lg:w-64"',

@@ -1,29 +1,30 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  OnApplicationBootstrap,
-  OnModuleDestroy,
-} from "@nestjs/common";
-import { OutboxEventStatus, Prisma } from "../generated/prisma";
+import { OutboxEventStatus } from "../generated/prisma";
+import { MESSAGING_MEDIA_CLEANUP_REQUESTED } from "./media-cleanup.contract";
+const MAX_ATTEMPTS = 25,
+  PROCESSING_LEASE_MS = 5 * 60_000;
+import { MessagingMediaCleanupProcessor, cleanupError } from "./messaging-media-cleanup.processor";
+import { Inject, Injectable, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { MessagingMediaStorageService } from "./media/messaging-media-storage.service";
 
-export const MESSAGING_MEDIA_CLEANUP_REQUESTED = "messaging.media.cleanup.requested";
-const MAX_ATTEMPTS = 25;
-const PROCESSING_LEASE_MS = 5 * 60_000;
+export { MESSAGING_MEDIA_CLEANUP_REQUESTED } from "./media-cleanup.contract";
 
 @Injectable()
-export class MessagingMediaCleanupService implements OnApplicationBootstrap, OnModuleDestroy {
-  private readonly logger = new Logger(MessagingMediaCleanupService.name);
+export class MessagingMediaCleanupService
+  extends MessagingMediaCleanupProcessor
+  implements OnApplicationBootstrap, OnModuleDestroy
+{
   private timer: NodeJS.Timeout | null = null;
-  private running = false;
+  private running: Promise<void> | null = null;
+  private stopping = false;
 
   constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(PrismaService) prisma: PrismaService,
     @Inject(MessagingMediaStorageService)
-    private readonly storage: MessagingMediaStorageService,
-  ) {}
+    storage: MessagingMediaStorageService,
+  ) {
+    super(prisma, storage);
+  }
 
   onApplicationBootstrap() {
     this.timer = setInterval(() => void this.tick(), this.intervalMs());
@@ -31,61 +32,11 @@ export class MessagingMediaCleanupService implements OnApplicationBootstrap, OnM
     void this.tick();
   }
 
-  onModuleDestroy() {
+  async onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
-  }
-
-  async process(eventId: string) {
-    const claimed = await this.prisma.outboxEvent.updateMany({
-      where: {
-        id: eventId,
-        type: MESSAGING_MEDIA_CLEANUP_REQUESTED,
-        OR: [
-          { status: OutboxEventStatus.PENDING },
-          { status: OutboxEventStatus.FAILED, attempts: { lt: MAX_ATTEMPTS } },
-        ],
-      },
-      data: {
-        status: OutboxEventStatus.PROCESSING,
-        processingAt: new Date(),
-        attempts: { increment: 1 },
-      },
-    });
-    if (claimed.count !== 1) return false;
-    const event = await this.prisma.outboxEvent.findUnique({ where: { id: eventId } });
-    if (!event) return false;
-
-    try {
-      for (const objectKey of cleanupObjectKeys(event.payload)) {
-        await this.storage.deleteObject(objectKey);
-      }
-      await this.prisma.outboxEvent.update({
-        where: { id: event.id },
-        data: {
-          status: OutboxEventStatus.PROCESSED,
-          processedAt: new Date(),
-          processingAt: null,
-          lastError: null,
-        },
-      });
-      return true;
-    } catch (error) {
-      await this.prisma.outboxEvent.update({
-        where: { id: event.id },
-        data: {
-          status: OutboxEventStatus.FAILED,
-          processingAt: null,
-          lastError: cleanupError(error),
-        },
-      });
-      this.logger.warn({
-        event: "messaging.media.cleanup.failed",
-        outboxEventId: event.id,
-        error: cleanupError(error),
-      });
-      return false;
-    }
+    this.stopping = true;
+    await this.running;
   }
 
   async processPending(limit = 25) {
@@ -119,9 +70,15 @@ export class MessagingMediaCleanupService implements OnApplicationBootstrap, OnM
     return { scanned: events.length, processed };
   }
 
-  private async tick() {
-    if (this.running) return;
-    this.running = true;
+  private tick() {
+    if (this.stopping || this.running) return this.running;
+    this.running = this.runTick().finally(() => {
+      this.running = null;
+    });
+    return this.running;
+  }
+
+  private async runTick() {
     try {
       await this.processPending();
     } catch (error) {
@@ -129,8 +86,6 @@ export class MessagingMediaCleanupService implements OnApplicationBootstrap, OnM
         event: "messaging.media.cleanup.poll_failed",
         error: cleanupError(error),
       });
-    } finally {
-      this.running = false;
     }
   }
 
@@ -138,15 +93,4 @@ export class MessagingMediaCleanupService implements OnApplicationBootstrap, OnM
     const value = Number(process.env.TRIXUS_MESSAGE_MEDIA_CLEANUP_INTERVAL_MS ?? 30_000);
     return Number.isFinite(value) && value >= 1_000 ? value : 30_000;
   }
-}
-
-function cleanupObjectKeys(value: Prisma.JsonValue) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
-  const objectKeys = (value as { objectKeys?: unknown }).objectKeys;
-  if (!Array.isArray(objectKeys)) return [];
-  return objectKeys.filter((item): item is string => typeof item === "string" && item.length > 0);
-}
-
-function cleanupError(error: unknown) {
-  return error instanceof Error ? error.message.slice(0, 500) : "Falha ao excluir mídia.";
 }

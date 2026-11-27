@@ -19,6 +19,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/components/app-shell", () => ({
   AppShellFull: ({ children }: React.PropsWithChildren) => <>{children}</>,
 }));
+vi.mock("@/hooks/use-chat-filter-configuration", () => ({ useChatFilterConfiguration: () => ({data:{revision:1,configuration:{search:true,instances:true,customers:false,private:true,groups:true,unread:true,contactFields:[]}}}), useChatContactFilterCatalog: () => ({data:[]}) }));
 vi.mock("@/components/dashboard-filters", () => ({ DashboardFiltersBar: () => null }));
 vi.mock("@/lib/session", () => ({
   useSession: () => ({
@@ -27,7 +28,7 @@ vi.mock("@/lib/session", () => ({
   }),
 }));
 vi.mock("@/lib/realtime/client", () => ({ onRealtimeEvent: () => () => {} }));
-vi.mock("../routes/inbox.$conversationId", () => ({
+vi.mock("@/modules/chat/conversation", () => ({
   ContactPanel: () => null,
   MessageBubble: (props: { m: { content: string }; readOnly?: boolean }) => {
     api.bubble(props);
@@ -41,13 +42,19 @@ vi.mock("@/lib/trixus-api", () => ({
   crmApi: { contactOptions: vi.fn().mockResolvedValue({ instances: [] }) },
   organizationApi: { listChatDepartments: vi.fn().mockResolvedValue([]) },
 }));
+vi.mock("@/lib/unified-session-runtime", () => ({
+ usePresentedSession: (selector:any) => selector({user:{id:"user",empresaId:"tenant",permissions:["chat.phone.read","messages.send","groups.read","conversations.read"]}}),
+ captureUnifiedSessionRequestGuard: () => () => {},
+ moduleSessionQueryKey: () => ["synthetic-history-session"],
+}));
+vi.mock("@/lib/use-connected-messaging-connections", () => ({useConnectedMessagingConnections:()=>({allConnections:[],connectedConnections:[],connectionOptions:[],isPending:false,isError:false})}));
 import { historyTotalLabel } from "./history-total-label";
 import { HistoricoPage } from "../routes/-historico-page";
 
-it("pluralizes the filtered history total", () => {
-  expect(historyTotalLabel(0)).toBe("0 registros encontrados.");
-  expect(historyTotalLabel(1)).toBe("1 registro encontrado.");
-  expect(historyTotalLabel(20)).toBe("20 registros encontrados.");
+it("uses the standard record-count vocabulary", () => {
+  expect(historyTotalLabel(0)).toBe("0 registros.");
+  expect(historyTotalLabel(1)).toBe("1 registro.");
+  expect(historyTotalLabel(20)).toBe("20 registros.");
 });
 
 it("selects a different conversation on one click and loads its messages without the removed timeline", async () => {
@@ -136,7 +143,7 @@ it("selects a different conversation on one click and loads its messages without
     expect(newGroupConversation.disabled).toBe(false);
     await act(async () => newGroupConversation.click());
     expect(api.navigate).toHaveBeenCalledWith({
-      to: "/inbox/$conversationId",
+      to: "/chat/$conversationId",
       params: { conversationId: "0" },
     });
     const target = [...host.querySelectorAll("li button")].find((button) =>
@@ -182,7 +189,7 @@ it("selects a different conversation on one click and loads its messages without
     expect(host.textContent).not.toContain("Timeline 1");
     expect(api.timeline).not.toHaveBeenCalled();
     expect(host.querySelector("h1")?.textContent).toBe("Histórico de Conversas");
-    expect(host.textContent).toContain("2 registros encontrados.");
+    expect(host.textContent).toContain("2 registros");
     expect(host.textContent).not.toContain("Consulta operacional");
     const historyQuery = client
       .getQueryCache()

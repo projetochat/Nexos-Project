@@ -17,7 +17,7 @@ it("uses the shared close-button pattern", async () => {
     expect(close.className).toContain("w-8");
     expect(close.className).toContain("rounded-lg");
     expect(close.className).toContain("border-border");
-    expect(close.className).toContain("bg-surface-2");
+    expect(close.className).toContain("bg-control");
     expect(close.className).toContain("p-0");
     expect(close.className).toContain("hover:bg-surface-3");
     await React.act(() => close.click());
@@ -54,14 +54,14 @@ it("focuses the delete action each time a confirmation opens", async () => {
       (button) => button.textContent === "Cancelar",
     )!;
     expect(cancel.className).toContain("min-h-8");
-    expect(cancel.className).toContain("bg-surface-2");
+    expect(cancel.className).toContain("bg-control");
     expect(cancel.className).toContain("hover:bg-surface-3");
     expect(cancel.className).toContain("text-xs");
     const confirm = Array.from(document.querySelectorAll("button")).find(
       (button) => button.textContent === "Excluir",
     )!;
     for (const action of [cancel, confirm]) {
-      expect(action.className).toContain("h-8");
+      expect(action.className).toContain("min-h-8");
       expect(action.className).toContain("rounded-lg");
       expect(action.className).toContain("sm:min-w-20");
     }

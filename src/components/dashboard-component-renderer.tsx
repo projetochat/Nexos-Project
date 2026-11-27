@@ -1,3 +1,6 @@
+import { ColumnSortButton, nextColumnSort, sortTableRecords, type ColumnSortState } from "@/components/trixus-library/column-sort";
+import { IndicatorCard } from "./indicator-card";
+import { ChartNoAxesCombined } from "lucide-react";
 import * as React from "react";
 import {
   Bar,
@@ -25,8 +28,10 @@ import {
   DASHBOARD_CHART_MARGIN,
   DASHBOARD_CHART_TEXT_COLOR,
   dashboardCategoryAxisLayout,
+  dashboardBarAxisLabelLines,
   dashboardColumnAxisLayout,
-  formatDashboardAxisLabelToWidth,
+  dashboardColumnAxisLabelLines,
+  dashboardLabelWidth,
 } from "@/lib/dashboard-chart-layout";
 import {
   dashboardPieLegendItems,
@@ -46,6 +51,10 @@ export function DashboardComponentRenderer({
   compact = false,
   preserveOrder = false,
   preserveAllItems = false,
+  contactRanking = false,
+  onDrillDown,
+  drillDown,
+  onDrillDownClose,
 }: {
   title?: string;
   visualization: DashboardVisualization;
@@ -55,20 +64,53 @@ export function DashboardComponentRenderer({
   compact?: boolean;
   preserveOrder?: boolean;
   preserveAllItems?: boolean;
+  contactRanking?: boolean;
+  /** Only supply when the source can resolve the exact segment with its current filters. */
+  onDrillDown?: (datum: DashboardVisualDatum, context?: { maximized: boolean }) => void;
+  drillDown?: React.ReactNode;
+  onDrillDownClose?: () => void;
 }) {
   const maximized = useDashboardMaximized();
+  const drill = (datum: DashboardVisualDatum) => {
+    if (visualization !== "cards" && visualization !== "line" && onDrillDown) onDrillDown(datum, { maximized });
+  };
+  const segmentInteraction = (datum: DashboardVisualDatum) => visualization !== "cards" && visualization !== "line" && onDrillDown && datum.id && datum.total > 0 ? {
+    onClick: () => drill(datum),
+    onKeyDown: (event: React.KeyboardEvent) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        drill(datum);
+      }
+    },
+    role: "button" as const,
+    tabIndex: 0,
+    "aria-label": `Detalhar ${datum.nome}`,
+    style: { cursor: "pointer" },
+  } : {};
+
   const normalized = React.useMemo(
     () =>
       normalizeDashboardData(
-        data,
+        contactRanking ? data.slice(0, maximized ? 20 : 10) : data,
         valueMode,
-        columns,
+        maximized && (visualization === "columns" || visualization === "bars") ? 4 : columns,
         visualization,
         preserveOrder,
         preserveAllItems,
       ),
-    [columns, data, preserveAllItems, preserveOrder, valueMode, visualization],
+    [
+      columns,
+      data,
+      preserveAllItems,
+      preserveOrder,
+      valueMode,
+      visualization,
+      contactRanking,
+      maximized,
+    ],
   );
+  const [tableSort,setTableSort]=React.useState<ColumnSortState>(null);
+  const tableRows=sortTableRecords(normalized,tableSort,(item,field)=>field === "value" ? item.valor : field === "customer" ? item.cliente : field === "department" ? item.departamento : item.nome);
   const height = compact ? 200 : 270;
   const valueSuffix = valueMode === "percentage" ? "%" : "";
   const barValueMarginRight = React.useMemo(() => {
@@ -79,6 +121,8 @@ export function DashboardComponentRenderer({
     return Math.min(72, Math.max(32, longestValue * 7 + 12));
   }, [normalized, valueSuffix]);
   const chartContainerRef = React.useRef<HTMLDivElement>(null);
+  const tableHeaderRef = React.useRef<HTMLTableSectionElement>(null);
+  const [tableHeaderHeight, setTableHeaderHeight] = React.useState(32);
   const [chartWidth, setChartWidth] = React.useState(0);
   const categoryAxisLayout = React.useMemo(
     () =>
@@ -109,10 +153,40 @@ export function DashboardComponentRenderer({
     return () => observer.disconnect();
   }, []);
 
+  React.useEffect(() => {
+    if (!contactRanking || visualization !== "table") return;
+    const header = tableHeaderRef.current;
+    if (!header) return;
+    const measure = () => {
+      const height = header.getBoundingClientRect().height;
+      if (height > 0) setTableHeaderHeight(height);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [contactRanking, visualization, normalized.length]);
+
+  React.useEffect(() => {
+    if (!maximized && drillDown) onDrillDownClose?.();
+  }, [maximized, drillDown, onDrillDownClose]);
+
+  if (maximized && drillDown) return <Card className="flex h-full min-w-0 flex-col overflow-auto">{drillDown}</Card>;
+
   return (
-    <Card className="flex h-full min-w-0 flex-col" padding={!compact}>
+    <Card className={`flex h-full min-w-0 flex-col ${visualization === "cards" ? "dashboard-indicator-widget" : ""}`}>
       {title && (
-        <p className="mb-4 text-xs uppercase tracking-widest text-muted-foreground">{title}</p>
+        <p className="mb-3 text-xs uppercase tracking-widest text-muted-foreground">{title}</p>
+      )}
+      {onDrillDown && visualization !== "cards" && visualization !== "line" && normalized.some(item => item.id && item.total > 0) && (
+        <div className="sr-only focus-within:not-sr-only focus-within:mb-2 focus-within:flex focus-within:flex-wrap focus-within:gap-2" aria-label="Detalhar segmentos">
+          {normalized.filter(item => item.id && item.total > 0).map(item => (
+            <button key={item.id} type="button" className="rounded border border-border px-2 py-1 text-xs hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" onClick={() => drill(item)}>
+              {item.nome}
+            </button>
+          ))}
+        </div>
       )}
       {normalized.length === 0 ? (
         <div className="flex min-h-52 flex-1 items-center justify-center text-xs text-muted-foreground">
@@ -121,7 +195,7 @@ export function DashboardComponentRenderer({
       ) : (
         <div
           ref={chartContainerRef}
-          className={`min-w-0 flex-1 ${compact ? "min-h-[200px]" : "min-h-[270px]"} ${maximized ? "flex items-center justify-center" : ""}`}
+          className={`min-w-0 flex-1 ${compact ? "min-h-[200px]" : "min-h-[270px]"} ${visualization === "table" && contactRanking ? "relative" : visualization === "columns" ? "" : maximized ? "flex items-center justify-center" : ""}`}
           data-testid={`dashboard-preview-${visualization}`}
           aria-label={`Visualização ${visualization}`}
         >
@@ -131,23 +205,21 @@ export function DashboardComponentRenderer({
                 data={normalized}
                 margin={{
                   ...DASHBOARD_CHART_MARGIN,
-                  top: 24,
+                  top: 16,
                   bottom: columnAxisLayout.marginBottom,
+                  left: columnAxisLayout.marginLeft,
+                  right: columnAxisLayout.marginRight,
                 }}
               >
                 <CartesianGrid stroke="var(--border)" vertical={false} />
                 <XAxis
                   dataKey="nome"
                   stroke="var(--muted-foreground)"
-                  tick={{ fill: DASHBOARD_CHART_TEXT_COLOR }}
-                  fontSize={10}
+                  tick={<DashboardColumnAxisTick layout={columnAxisLayout} />}
+                  tickMargin={2}
+                  fontSize={columnAxisLayout.fontSize}
                   interval={0}
-                  angle={columnAxisLayout.angle}
-                  textAnchor={columnAxisLayout.textAnchor}
                   height={columnAxisLayout.height}
-                  tickFormatter={(value) =>
-                    formatDashboardAxisLabelToWidth(value, columnAxisLayout.maxLabelWidth)
-                  }
                 />
                 <YAxis
                   stroke="var(--muted-foreground)"
@@ -160,13 +232,14 @@ export function DashboardComponentRenderer({
                 <Tooltip content={<DashboardValueTooltip suffix={valueSuffix} />} />
                 <Bar dataKey="valor" radius={[6, 6, 0, 0]}>
                   {normalized.map((item, index) => (
-                    <Cell key={`${item.nome}-${index}`} fill={item.cor} />
+                    <Cell key={`${item.nome}-${index}`} fill={item.cor} {...segmentInteraction(item)} />
                   ))}
                   <LabelList
                     dataKey="valor"
                     content={(properties) => (
                       <DashboardBarValueLabel
                         {...(properties as DashboardBarValueLabelProperties)}
+                        maxWidth={columnAxisLayout.slotWidth - 4}
                         orientation="column"
                         suffix={valueSuffix}
                       />
@@ -202,23 +275,36 @@ export function DashboardComponentRenderer({
                   type="category"
                   dataKey="nome"
                   stroke="var(--muted-foreground)"
-                  tick={{ fill: DASHBOARD_CHART_TEXT_COLOR }}
+                  tick={
+                    <DashboardBarAxisTick
+                      maxWidth={Math.min(categoryAxisLayout.maxLabelWidth, 72)}
+                      rowSlot={(height - 36) / Math.max(1, normalized.length)}
+                      fontSize={Math.max(
+                        9,
+                        Math.min(10, (height - 36) / Math.max(1, normalized.length) - 1),
+                      )}
+                    />
+                  }
+                  tickMargin={2}
+                  interval={0}
                   fontSize={10}
                   width={Math.min(categoryAxisLayout.width, 80)}
-                  tickFormatter={(value) =>
-                    formatDashboardAxisLabelToWidth(value, categoryAxisLayout.maxLabelWidth)
-                  }
                 />
                 <Tooltip content={<DashboardValueTooltip suffix={valueSuffix} />} />
                 <Bar dataKey="valor" radius={[0, 6, 6, 0]}>
                   {normalized.map((item, index) => (
-                    <Cell key={`${item.nome}-${index}`} fill={item.cor} />
+                    <Cell key={`${item.nome}-${index}`} fill={item.cor} {...segmentInteraction(item)} />
                   ))}
                   <LabelList
                     dataKey="valor"
                     content={(properties) => (
                       <DashboardBarValueLabel
                         {...(properties as DashboardBarValueLabelProperties)}
+                        maxWidth={barValueMarginRight - 6}
+                        maxFontSize={Math.max(
+                          9,
+                          Math.min(11, (height - 36) / Math.max(1, normalized.length) - 1),
+                        )}
                         orientation="bar"
                         suffix={valueSuffix}
                       />
@@ -290,7 +376,7 @@ export function DashboardComponentRenderer({
                       )}
                     >
                       {normalized.map((item, index) => (
-                        <Cell key={`${item.nome}-${index}`} fill={item.cor} />
+                        <Cell key={`${item.nome}-${index}`} fill={item.cor} {...segmentInteraction(item)} />
                       ))}
                     </Pie>
                   </PieChart>
@@ -300,6 +386,7 @@ export function DashboardComponentRenderer({
                 data={normalized}
                 besideChart={columns > 1}
                 centered={maximized}
+                onDrillDown={onDrillDown ? drill : undefined}
               />
             </div>
           )}
@@ -313,25 +400,63 @@ export function DashboardComponentRenderer({
 
           {visualization === "table" && (
             <div
-              className={`w-full overflow-auto rounded-lg border border-border ${maximized ? "max-h-[72dvh]" : "max-h-[270px]"}`}
+              className={`w-full overflow-auto rounded-lg border border-border ${contactRanking ? "absolute inset-0" : maximized ? "max-h-[72dvh]" : "max-h-[270px]"}`}
+              style={
+                contactRanking
+                  ? {
+                      backgroundImage: `linear-gradient(to bottom, var(--surface-2) 0px, var(--surface-2) ${tableHeaderHeight}px, transparent ${tableHeaderHeight}px)`,
+                    }
+                  : undefined
+              }
             >
-              <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 bg-surface-2 text-muted-foreground">
+              <table className={`w-full text-left text-xs ${contactRanking ? "table-fixed" : ""}`}>
+                {contactRanking && (
+                  <colgroup>
+                    <col />
+                    <col />
+                    <col style={{ width: "3.5rem" }} />
+                  </colgroup>
+                )}
+                <thead
+                  ref={tableHeaderRef}
+                  className="sticky top-0 bg-surface-2 text-muted-foreground"
+                >
                   <tr>
-                    <th className="px-3 py-2 font-medium">Categoria</th>
-                    <th className="px-3 py-2 text-right font-medium">Valor</th>
+                    <th aria-sort={tableSort?.field === "name" ? tableSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-3 py-2 font-medium">
+                      <ColumnSortButton label={contactRanking ? "Nome contato" : "Categoria"} direction={tableSort?.field === "name" ? tableSort.direction : undefined} onClick={()=>setTableSort(previous=>nextColumnSort(previous,"name"))}/>
+                    </th>
+                    {contactRanking && (
+                      <>
+                        <th aria-sort={tableSort?.field === "customer" ? tableSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-3 py-2 font-medium"><ColumnSortButton label="Cliente" direction={tableSort?.field === "customer" ? tableSort.direction : undefined} onClick={()=>setTableSort(previous=>nextColumnSort(previous,"customer"))}/></th>
+                      </>
+                    )}
+                    <th aria-sort={tableSort?.field === "value" ? tableSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-3 py-2 text-right font-medium">
+                      <ColumnSortButton label={contactRanking ? "Qtd." : "Valor"} direction={tableSort?.field === "value" ? tableSort.direction : undefined} onClick={()=>setTableSort(previous=>nextColumnSort(previous,"value"))}/>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {normalized.map((item) => (
-                    <tr key={item.nome}>
-                      <td className="px-3 py-2">
+                  {tableRows.map((item) => (
+                    <tr key={item.id ?? item.nome}>
+                      <td
+                        className="break-words px-3 py-2"
+                        title={contactRanking ? item.nome : undefined}
+                      >
                         <span
                           className="mr-2 inline-block h-2 w-2 rounded-full"
                           style={{ background: item.cor }}
                         />
-                        {item.nome}
+                        {onDrillDown && item.id && item.total > 0 ? (
+                          <button type="button" className="text-left hover:text-primary focus-visible:outline focus-visible:outline-primary" onClick={() => drill(item)} aria-label={`Detalhar ${item.nome}`}>
+                            {contactRanking ? item.nome.trim().split(/\s+/).slice(0, 2).join(" ") : item.nome}
+                          </button>
+                        ) : contactRanking ? item.nome.trim().split(/\s+/).slice(0, 2).join(" ") : item.nome}
                       </td>
+                      {contactRanking && (
+                        <>
+                          <td className="break-words px-3 py-2">{item.cliente || "Sem cliente"}</td>
+                        </>
+                      )}
                       <td className="px-3 py-2 text-right font-mono font-semibold">
                         {formatValue(item.valor, valueSuffix)}
                       </td>
@@ -343,15 +468,12 @@ export function DashboardComponentRenderer({
           )}
 
           {visualization === "cards" && (
-            <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div data-card-grid className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {normalized.map((item) => (
-                <div key={item.nome} className="rounded-lg border border-border bg-surface-1 p-3">
-                  <div className="mb-2 h-1 w-10 rounded-full" style={{ background: item.cor }} />
-                  <p className="font-mono text-xl font-semibold text-foreground">
-                    {formatValue(item.valor, valueSuffix)}
-                  </p>
-                  <p className="mt-1 truncate text-xs text-muted-foreground">{item.nome}</p>
-                </div>
+                <IndicatorCard key={item.nome} label={item.nome}
+                  value={formatValue(item.valor, valueSuffix)}
+                  icon={<ChartNoAxesCombined style={{ color: item.cor }} />}
+                  iconClassName="bg-info/15" />
               ))}
             </div>
           )}
@@ -365,10 +487,12 @@ function DashboardPieLegend({
   data,
   besideChart,
   centered,
+  onDrillDown,
 }: {
   data: Array<DashboardVisualDatum & { valor: number; cor: string }>;
   besideChart: boolean;
   centered: boolean;
+  onDrillDown?: (datum: DashboardVisualDatum) => void;
 }) {
   const items = dashboardPieLegendItems(data);
 
@@ -389,9 +513,9 @@ function DashboardPieLegend({
               style={{ backgroundColor: item.cor }}
               aria-hidden="true"
             />
-            <span className="truncate text-muted-foreground" title={item.nome}>
-              {item.nome}
-            </span>
+            {onDrillDown && item.id && item.total > 0 ? (
+              <button type="button" className="truncate text-left text-muted-foreground hover:text-primary focus-visible:outline focus-visible:outline-primary" title={item.nome} onClick={() => onDrillDown(item)}>{item.nome}</button>
+            ) : <span className="truncate text-muted-foreground" title={item.nome}>{item.nome}</span>}
           </li>
         );
       })}
@@ -415,9 +539,13 @@ function DashboardBarValueLabel({
   value = 0,
   suffix,
   orientation,
+  maxWidth,
+  maxFontSize = 11,
 }: DashboardBarValueLabelProperties & {
   suffix: string;
   orientation: "column" | "bar";
+  maxWidth?: number;
+  maxFontSize?: number;
 }) {
   const numericX = Number(x);
   const numericY = Number(y);
@@ -429,7 +557,10 @@ function DashboardBarValueLabel({
   }
 
   const label = formatValue(numericValue, suffix);
-  const fontSize = 11;
+  const fontSize = Math.max(
+    9,
+    Math.min(maxFontSize, ((maxWidth ?? Infinity) / Math.max(1, dashboardLabelWidth(label))) * 10),
+  );
   const isColumn = orientation === "column";
   return (
     <text
@@ -556,4 +687,85 @@ function formatValue(value: number, suffix: string) {
   return suffix
     ? `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(value)}${suffix}`
     : num(value);
+}
+
+type DashboardColumnAxisTickProperties = {
+  x?: number;
+  y?: number;
+  payload?: { value?: unknown };
+  layout: ReturnType<typeof dashboardColumnAxisLayout>;
+};
+
+export function DashboardColumnAxisTick({
+  x = 0,
+  y = 0,
+  payload,
+  layout,
+}: DashboardColumnAxisTickProperties) {
+  const label = String(payload?.value ?? "");
+  const lines = dashboardColumnAxisLabelLines(label, layout);
+  const endpointOffset = layout.angle
+    ? ((lines.length - 1) * layout.lineHeight * Math.SQRT1_2) / 2
+    : 0;
+  return (
+    <g transform={`translate(${x - endpointOffset},${y + 2})`}>
+      <text
+        fill={DASHBOARD_CHART_TEXT_COLOR}
+        fontSize={layout.fontSize}
+        textAnchor={layout.textAnchor}
+        transform={layout.angle ? `rotate(${layout.angle})` : undefined}
+        dominantBaseline="hanging"
+        aria-label={label}
+      >
+        <title>{label}</title>
+        {lines.map((line, index) => (
+          <tspan key={index} x={0} dy={index === 0 ? 0 : layout.lineHeight}>
+            {line}
+          </tspan>
+        ))}
+      </text>
+    </g>
+  );
+}
+
+function DashboardBarAxisTick({
+  x = 0,
+  y = 0,
+  payload,
+  maxWidth,
+  fontSize = 10,
+  rowSlot,
+}: {
+  x?: number;
+  y?: number;
+  payload?: { value?: unknown };
+  maxWidth: number;
+  fontSize?: number;
+  rowSlot: number;
+}) {
+  const label = String(payload?.value ?? "");
+  const lines = dashboardBarAxisLabelLines(label, maxWidth, rowSlot, fontSize);
+  const lineHeight = fontSize * 1.3;
+  return (
+    <text
+      x={x}
+      y={y}
+      dominantBaseline="central"
+      textAnchor="end"
+      fill={DASHBOARD_CHART_TEXT_COLOR}
+      fontSize={fontSize}
+      aria-label={label}
+    >
+      <title>{label}</title>
+      {lines.map((line, index) => (
+        <tspan
+          key={index}
+          x={x}
+          dy={index === 0 ? (-(lines.length - 1) * lineHeight) / 2 : lineHeight}
+        >
+          {line}
+        </tspan>
+      ))}
+    </text>
+  );
 }

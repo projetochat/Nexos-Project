@@ -1,3 +1,4 @@
+import { isCentralPermission } from "./central-permissions";
 import {
   CanActivate,
   ExecutionContext,
@@ -72,6 +73,7 @@ export class PermissionsGuard implements CanActivate {
     }
     if (current.impersonationSessionId) {
       const session = await this.prisma.impersonationSession.findFirst({
+        select: { id: true },
         where: {
           id: current.impersonationSessionId,
           actorUserId: current.actorPlatformUserId,
@@ -113,12 +115,17 @@ export class PermissionsGuard implements CanActivate {
       effectiveRole = portalRole;
     }
 
-    const permissions = await moduleAwarePermissions(
+    const contextualPermissions = await moduleAwarePermissions(
       this.prisma,
       membership.tenantId,
       membership.tenant.featureOverrides,
       effectiveRole,
+      membership.id,
     );
+    const permissions =
+      current.portalAccessId || current.impersonationSessionId || current.parentSessionId
+        ? contextualPermissions.filter((p) => !isCentralPermission(p))
+        : contextualPermissions;
     const granted = new Set<string>(permissions);
     const allowed = (required ?? []).every((permission) => granted.has(permission));
     const anyAllowed =

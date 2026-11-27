@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "service": "identity-maintenance",
+  "scope": "Dedicated session retention only; transaction lock is cooperative; legacy writers must lose DELETE before activation",
+  "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+  "activationApproved": false,
+  "requiresMaintenanceAuthorityAcknowledgement": true,
+  "tables": [
+    {
+      "model": "AuthSession",
+      "table": "auth_sessions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "expiresAt",
+          "revokedAt"
+        ]
+      },
+      "tableGrants": [
+        "DELETE"
+      ],
+      "reason": "Retain existing expiry/revocation retention predicate and LIMIT1000; direct DELETE can still remove active sessions (explicit residual)"
+    }
+  ]
+}

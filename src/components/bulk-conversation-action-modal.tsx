@@ -35,7 +35,7 @@ const ACTION_COPY: Record<
     past: "transferida(s)",
   },
   close: {
-    title: "Fechar Conversas em Massa",
+    title: "Encerrar Conversas em Massa",
     confirmationTitle: "Encerrar conversas?",
     verb: "encerrar",
     past: "encerrada(s)",
@@ -60,6 +60,7 @@ export function BulkConversationActionModal({
   const [confirming, setConfirming] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [departmentId, setDepartmentId] = React.useState("");
+  const [departmentError,setDepartmentError]=React.useState(false);
   const [mode, setMode] = React.useState<"department" | "agent" | "status">("department");
   const [targetId, setTargetId] = React.useState("");
   const [targetRequired, setTargetRequired] = React.useState(false);
@@ -75,6 +76,7 @@ export function BulkConversationActionModal({
   });
   const counts = options?.counts;
   const departments = options?.departments ?? [];
+  const departmentRequired=options?.departmentRequired ?? true;
   const agents = options?.agents ?? [];
   const totalCount = counts
     ? queues.reduce((total, queue) => total + counts[queue.id], 0)
@@ -92,6 +94,7 @@ export function BulkConversationActionModal({
     setSelectedTabs([]);
     setConfirming(false);
     setDepartmentId("");
+    setDepartmentError(false);
     setMode("department");
     setTargetId("");
     setTargetRequired(false);
@@ -102,6 +105,9 @@ export function BulkConversationActionModal({
     if (!selectedTabs.length || !selectedCount) {
       toast.error("Selecione ao menos uma aba com conversas para processar.");
       return false;
+    }
+    if(action === "start" && departmentRequired && !departmentId){
+      setDepartmentError(true);showRequiredFieldsToast(["Departamento"]);return false;
     }
     if (action === "transfer" && mode !== "status" && !targetId) {
       setTargetRequired(true);
@@ -240,12 +246,15 @@ export function BulkConversationActionModal({
           )}
 
           {selectedTabs.length > 0 && action === "start" && (
-            <Field label="Departamento">
+            <Field label={departmentRequired ? "Departamento *" : "Departamento"}>
               <Select
                 value={departmentId}
-                onChange={(event) => setDepartmentId(event.target.value)}
+                onChange={(event) => {setDepartmentId(event.target.value);setDepartmentError(false);}}
+                aria-required={departmentRequired}
+                aria-invalid={departmentError}
+                className={requiredFieldClassName(departmentError)}
               >
-                <option value="">Usar o departamento atual de cada conversa</option>
+                <option value="">{departmentRequired ? "Selecione o departamento..." : "Usar o departamento padrão de cada instância"}</option>
                 {departments.map((department) => (
                   <option key={department.id} value={department.id}>
                     {department.name}

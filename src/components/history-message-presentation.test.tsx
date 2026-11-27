@@ -20,7 +20,7 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/trixus-api", () => ({
   messageApi: { downloadMedia: vi.fn(async () => new Blob(["media"])), recoverMedia: vi.fn() },
 }));
-import { MessageBubble } from "../routes/inbox.$conversationId";
+import { MessageBubble } from "../routes/chat.$conversationId";
 it("preserves formatting, renders media, positions reactions outside and keeps history read-only", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   URL.createObjectURL = vi.fn(() => "blob:isolated-media");
@@ -786,7 +786,7 @@ it.each([
     try {
       // Omitted access fails closed, independent of storage ready state.
       await render();
-      expect(host.textContent).toContain("Inicie o atendimento para acessar este arquivo");
+      expect(host.textContent).toContain("Você não possui acesso a este arquivo");
       // Contact cards keep their existing dedicated presentation instead of rendering raw content.
       if (mime !== "text/vcard") expect(host.textContent).toContain("Metadata remains visible");
       expect(host.textContent).not.toContain("Arquivo não armazenado");
@@ -860,7 +860,7 @@ it("offers failed-document recovery only after the persisted protocol permits me
   };
   try {
     await render(false);
-    expect(host.textContent).toContain("Inicie o atendimento");
+    expect(host.textContent).toContain("Você não possui acesso a este arquivo");
     expect(host.textContent).not.toContain("Arquivo não armazenado");
     expect(host.querySelector('[aria-label="Recuperar failed.pdf"]')).toBeNull();
     expect(
@@ -879,4 +879,22 @@ it("offers failed-document recovery only after the persisted protocol permits me
     client.clear();
     host.remove();
   }
+});
+
+it('gives sent and received images the same responsive thumbnail width with or without captions, preserving stickers',async()=>{
+ Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});URL.createObjectURL=vi.fn(()=>"blob:isolated-thumbnail");URL.revokeObjectURL=vi.fn();
+ const host=document.createElement('div');document.body.append(host);const root=createRoot(host),client=new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0}}});
+ const widths:string[]=[];
+ try{
+  for(const direction of ['inbound','outbound'] as const){for(const caption of ['[imagem]','Legenda da imagem']){
+   const message={id:`${direction}-${caption}`,conversation_id:'isolated',sender:direction==='outbound'?'agent':'contact',direction,type:'image',content:caption,created_at:'2026-11-17T12:00:00Z',media_data:{file_name:'sample.png',mime_type:'image/png',state:'ready'}} as ApiMessage;
+   await React.act(async()=>{root.render(<QueryClientProvider client={client}><MessageBubble m={message} agents={[]} contactName="Contato" galleryImages={[]} mediaAccessAllowed readOnly/></QueryClientProvider>);await new Promise(r=>setTimeout(r,5))});
+   const bubble=host.querySelector<HTMLElement>('[data-image-message]')!;expect(bubble).not.toBeNull();expect(bubble.className).toContain('w-[30rem]');expect(bubble.className).toContain('md:max-w-[50%]');widths.push(bubble.className.match(/w-\[30rem\]/)![0]);
+   expect(host.querySelector('button[aria-label="Ampliar imagem"]')?.className).toContain('w-full');expect(host.querySelector('img[alt="sample.png"]')?.className).toContain('h-auto w-full');
+  }}
+  expect(new Set(widths).size).toBe(1);
+  const sticker={id:'sticker',conversation_id:'isolated',sender:'contact',direction:'inbound',type:'image',content:'[figurinha]',sticker:true,created_at:'2026-11-17T12:00:00Z',media_data:{file_name:'sticker.webp',mime_type:'image/webp',state:'ready'}} as ApiMessage;
+  await React.act(async()=>{root.render(<QueryClientProvider client={client}><MessageBubble m={sticker} agents={[]} contactName="Contato" galleryImages={[]} mediaAccessAllowed readOnly/></QueryClientProvider>);await new Promise(r=>setTimeout(r,5))});
+  expect(host.querySelector('[data-image-message]')).toBeNull();expect(host.querySelector('img[alt="Figurinha"]')?.className).toContain('max-h-72');
+ }finally{await React.act(async()=>root.unmount());client.clear();host.remove()}
 });

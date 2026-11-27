@@ -1,6 +1,9 @@
 import { Prisma } from "../generated/prisma";
 
-export async function initializeTenantOnboarding(tx: Prisma.TransactionClient, tenantId: string) {
+export async function initializeTenantOnboarding(
+  tx: Pick<Prisma.TransactionClient, "$executeRaw">,
+  tenantId: string,
+) {
   await tx.$executeRaw(
     Prisma.sql`
       INSERT INTO "tenant_onboarding_states" (

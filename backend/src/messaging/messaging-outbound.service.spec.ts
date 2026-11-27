@@ -15,6 +15,8 @@ import {
 } from "./messaging-outbound.service";
 import { OUTBOUND_PROVIDER_OUTCOME_UNKNOWN } from "../queue/messaging-outbound.queue";
 
+vi.mock("../platform/chat-routing-membership-access.participant",()=>({licensedChatRoutingMembers:vi.fn(async()=>new Set(["membership-a"]))}));
+
 const current = {
   userId: "user-a",
   tenantId: "tenant-a",
@@ -25,6 +27,63 @@ const current = {
 };
 
 describe("MessagingOutboundService", () => {
+  it("confirms a reaction before acknowledging unread messages and never acknowledges a provider failure",async()=>{
+    for(const fails of [false,true]){
+      const prisma:any=prismaMock();const row:any=message();row.providerMessageId="provider-a";prisma.message.findFirst.mockResolvedValue(row);
+      prisma.message.count=vi.fn().mockResolvedValue(0);prisma.$executeRaw=vi.fn();prisma.messageReaction={upsert:vi.fn().mockResolvedValue({id:"reaction-a",emoji:"👍",actorType:"TRIXUS_USER",actorMembershipId:"membership-a",externalParticipantId:"",createdAt:new Date(),removedAt:null})};
+      const evolution={sendReaction:vi.fn(async()=>{expect(prisma.messageReaction.upsert).not.toHaveBeenCalled();expect(prisma.message.updateMany).not.toHaveBeenCalled();if(fails)throw new Error("PROVIDER_FAILED");})};
+      const service=new MessagingOutboundService(prisma,registryMock()as never,dispatcherMock()as never,undefined,evolution as never);
+      if(fails){await expect(service.react("conversation-a","message-a","👍",current as never)).rejects.toThrow("PROVIDER_FAILED");expect(prisma.messageReaction.upsert).not.toHaveBeenCalled();expect(prisma.$executeRaw).not.toHaveBeenCalled();}
+      else{await service.react("conversation-a","message-a","👍",current as never);expect(prisma.messageReaction.upsert).toHaveBeenCalledOnce();expect(prisma.message.count).toHaveBeenCalledOnce();expect(prisma.$executeRaw).toHaveBeenCalledOnce();}
+    }
+  });
+  it("removing a confirmed reaction does not acknowledge a new waiting cycle",async()=>{
+    const prisma:any=prismaMock();const row:any=message();row.providerMessageId="provider-a";prisma.message.findFirst.mockResolvedValue(row);prisma.$executeRaw=vi.fn();prisma.messageReaction={upsert:vi.fn().mockResolvedValue({id:"reaction-a",emoji:"",actorType:"TRIXUS_USER",actorMembershipId:"membership-a",externalParticipantId:"",createdAt:new Date(),removedAt:new Date()})};
+    const service=new MessagingOutboundService(prisma,registryMock()as never,dispatcherMock()as never,undefined,{sendReaction:vi.fn()}as never);
+    await service.react("conversation-a","message-a",null,current as never);expect(prisma.messageReaction.upsert).toHaveBeenCalledOnce();expect(prisma.$executeRaw).not.toHaveBeenCalled();expect(prisma.message.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("rechecks revocation immediately before the provider boundary without marking an ambiguous outcome",async()=>{
+    const prisma=prismaMock();prisma.message.findFirst.mockResolvedValueOnce(message()).mockResolvedValue(null);
+    prisma.tenantMembership.findFirst.mockResolvedValueOnce({userId:"user-a"}).mockResolvedValueOnce({id:"membership-a",userId:"user-a",role:{key:"tenant_admin",active:true,permissions:[]}}).mockResolvedValue(null);
+    const provider={send:vi.fn()};const service=new MessagingOutboundService(prisma as never,registryMock(provider)as never,dispatcherMock()as never);
+    await expect(service.dispatchQueuedMessage({tenantId:"tenant-a",messageId:"message-a",attempt:1,finalAttempt:false})).rejects.toMatchObject({retryable:false});
+    expect(provider.send).not.toHaveBeenCalled();
+    expect(prisma.message.updateMany.mock.calls.some(call=>call[0].data.providerErrorCode===OUTBOUND_PROVIDER_OUTCOME_UNKNOWN)).toBe(false);
+    expect(prisma.message.updateMany).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({status:MessageStatus.SENDING}),data:expect.objectContaining({status:MessageStatus.FAILED})}));
+  });
+
+  it("rejects a revoked queued author before claim or provider and only fails still-dispatchable messages", async () => {
+    const prisma=prismaMock();prisma.message.findFirst.mockResolvedValueOnce(message()).mockResolvedValue(null);prisma.tenantMembership.findFirst.mockResolvedValue(null);
+    const registry=registryMock();const service=new MessagingOutboundService(prisma as never,registry as never,dispatcherMock() as never);
+    await expect(service.dispatchQueuedMessage({tenantId:"tenant-a",messageId:"message-a",attempt:1,finalAttempt:false})).rejects.toMatchObject({retryable:false});
+    expect(registry.resolve).not.toHaveBeenCalled();
+    expect(prisma.message.updateMany).toHaveBeenCalledWith(expect.objectContaining({where:{id:"message-a",tenantId:"tenant-a",status:{in:[MessageStatus.CREATED,MessageStatus.QUEUED]}},data:expect.objectContaining({status:MessageStatus.FAILED})}));
+    expect(prisma.message.updateMany.mock.calls.some(call=>call[0].data.status===MessageStatus.SENDING)).toBe(false);
+  });
+
+  it("does not call the provider for a queued human message after its product allocation is removed", async () => {
+    const prisma = prismaMock();
+    prisma.tenantSubscription.findFirst.mockResolvedValue({ compositionSnapshot: [] });
+    prisma.message.findFirst.mockResolvedValue(message());
+    const provider = { send: vi.fn() };
+    const service = new MessagingOutboundService(
+      prisma as never,
+      registryMock(provider) as never,
+      dispatcherMock() as never,
+    );
+    await expect(
+      service.dispatchQueuedMessage({
+        tenantId: "tenant-a",
+        messageId: "message-a",
+        attempt: 1,
+        finalAttempt: true,
+      }),
+    ).resolves.toMatchObject({ skipped: true, reason: "PRODUCT_CONNECTION_ACCESS_REQUIRED" });
+    expect(provider.send).not.toHaveBeenCalled();
+    expect(prisma.message.updateMany).not.toHaveBeenCalled();
+  });
+
   it("uses the last shared contact name in a vCard conversation preview", () => {
     const body = Buffer.from(
       "BEGIN:VCARD\r\nFN:Primeiro contato\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN:Ialle - Prima\r\nEND:VCARD",
@@ -500,7 +559,8 @@ describe("MessagingOutboundService", () => {
 
   it("adds the attendant signature once when media has a caption", async () => {
     const prisma = prismaMock();
-    prisma.conversation.findFirst.mockResolvedValue(conversation());
+    prisma.conversation.findFirst.mockResolvedValue({ ...conversation(), contact: { ...conversation().contact, customer: { id: "customer-a", tenantId: "tenant-a", name: "XPTO", archivedAt: null } } });
+    prisma.customerCustomFieldValue.findMany.mockResolvedValue([{ tenantId: "tenant-a", customerId: "customer-a", fieldId: "field-a", fieldTable: "CUSTOMERS", value: "Corporativo", field: { tenantId: "tenant-a", table: "CUSTOMERS", archivedAt: null, label: "Plano", variableKey: "plano", type: "TEXT", mask: null } }]);
     prisma.message.findFirst.mockResolvedValue(null);
     prisma.message.create.mockResolvedValue(message());
     const mediaStorage = {
@@ -512,7 +572,7 @@ describe("MessagingOutboundService", () => {
         fileName: "image.png",
         sizeBytes: 5,
         messageType: MessageType.IMAGE,
-        caption: "Legenda da imagem",
+        caption: "Legenda {{cliente.plano}}",
         durationMs: null,
       }),
       deleteObject: vi.fn(),
@@ -540,8 +600,8 @@ describe("MessagingOutboundService", () => {
     expect(prisma.message.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          content: "*Natã Rabelo:*\n\nLegenda da imagem",
-          mediaCaption: "*Natã Rabelo:*\n\nLegenda da imagem",
+          content: "*Natã Rabelo:*\n\nLegenda Corporativo",
+          mediaCaption: "*Natã Rabelo:*\n\nLegenda Corporativo",
         }),
       }),
     );
@@ -644,6 +704,8 @@ describe("MessagingOutboundService", () => {
   it("resolves a quick-message template with the instance timezone at enqueue time", async () => {
     const prisma = prismaMock();
     const activeConversation = conversation();
+    activeConversation.contact.customer = { id: "customer-a", tenantId: "tenant-a", name: "XPTO", archivedAt: null } as never;
+    prisma.customerCustomFieldValue.findMany.mockResolvedValue([{ tenantId: "tenant-a", customerId: "customer-a", fieldId: "field-a", fieldTable: "CUSTOMERS", value: "Corporativo", field: { tenantId: "tenant-a", table: "CUSTOMERS", archivedAt: null, label: "Plano", variableKey: "plano", type: "TEXT", mask: null } }]);
     prisma.contactCustomFieldValue.findMany.mockResolvedValue([
       {
         value: "Premium",
@@ -667,13 +729,13 @@ describe("MessagingOutboundService", () => {
 
     await service.sendText(
       "conversation-a",
-      { content: "{{saudacao}}, {{nome}} — {{plano}}", clientMessageId: "quick-a" },
+      { content: "{{saudacao}}, {{nome}} — {{plano}} / {{cliente.plano}}", clientMessageId: "quick-a" },
       current as never,
     );
 
     expect(prisma.message.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ content: "Boa tarde, Cliente — Premium" }),
+        data: expect.objectContaining({ content: "Boa tarde, Cliente — Premium / Corporativo" }),
       }),
     );
     expect(prisma.conversation.findFirst).toHaveBeenCalledWith(
@@ -722,7 +784,7 @@ describe("MessagingOutboundService", () => {
 
   it("does not resolve or persist additional-field values without the read permission", async () => {
     const prisma = prismaMock();
-    prisma.conversation.findFirst.mockResolvedValue(conversation());
+    prisma.conversation.findFirst.mockResolvedValue({ ...conversation(), contact: { ...conversation().contact, customer: { id: "customer-a", tenantId: "tenant-a", name: "XPTO", archivedAt: null } } });
     prisma.message.findFirst.mockResolvedValue(null);
     prisma.messagingConnection.findFirst.mockResolvedValue(connection());
     prisma.contactCustomFieldValue.findMany.mockResolvedValue([
@@ -745,6 +807,7 @@ describe("MessagingOutboundService", () => {
     );
 
     expect(prisma.contactCustomFieldValue.findMany).not.toHaveBeenCalled();
+    expect(prisma.customerCustomFieldValue.findMany).not.toHaveBeenCalled();
     expect(prisma.message.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ content: "Plano: {{plano}}" }),
@@ -1210,7 +1273,10 @@ describe("MessagingOutboundService", () => {
 
 function prismaMock() {
   const prisma = {
-    conversation: { findFirst: vi.fn(), update: vi.fn() },
+    tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
+    tenantMembership: {findFirst:vi.fn().mockResolvedValue({id:"membership-a",userId:"user-a",role:{key:"tenant_admin",active:true,permissions:[]}})},
+    conversation: { findFirst: vi.fn().mockResolvedValue(conversation()), update: vi.fn() },
+    customerCustomFieldValue: { findMany: vi.fn().mockResolvedValue([]) },
     contactCustomFieldValue: { findMany: vi.fn().mockResolvedValue([]) },
     departmentMembership: { findMany: vi.fn() },
     messagingConnection: {
@@ -1225,7 +1291,7 @@ function prismaMock() {
     },
     outboxEvent: { create: vi.fn() },
     $transaction: vi.fn(async (callback) => callback(prisma)),
-    $queryRaw: vi.fn().mockResolvedValue([{ serviceEnabled: true }]),
+    $queryRaw: vi.fn().mockResolvedValue([{ serviceEnabled: true, roleId: "role-a" }]),
   };
   return prisma;
 }

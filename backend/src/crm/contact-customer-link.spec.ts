@@ -1,3 +1,4 @@
+import { unexpectedDependency } from "../../test-support/unexpected-dependency";
 import { describe, expect, it, vi } from "vitest";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CrmController } from "./crm.controller";
@@ -63,6 +64,9 @@ function controllerWith(prisma: Record<string, unknown>) {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof CrmController>[6]>(
+        "CrmController.argument7",
+      ),
     ),
     realtime,
     entitlements,

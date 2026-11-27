@@ -1,9 +1,23 @@
+import {settingsGroups} from './settings-catalog';
+import {SETTINGS_SECTIONS} from './settings-route-context';
+import {dashboardAccess,firstAllowedDashboard} from "./dashboard-access";
+import { groupedRoutePath } from "./grouped-route-paths";
+import { sharedRegistrationSourcePath } from "./registration-route-paths";
+import {
+  canAccessCentralRoute,
+  centralHome,
+  hasCentralAccess,
+  isCentralRoute,
+} from "./central-module";
+import { assertSessionResultOwner } from "./session-result-ownership";
+import { canAccessRegistrations } from "./registration-catalog";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
   acceptTenantInvitationWithTrixusApi,
   completeRequiredPasswordChangeWithTrixusApi,
   hydrateWithTrixusApi,
+  getTrixusAccessToken,
   loginWithTrixusApi,
   loginCustomerPortalWithTrixusApi,
   logoutFromTrixusApi,
@@ -27,6 +41,7 @@ export type Role = "super_admin" | "admin" | "supervisor" | "operator";
 export type LoginPath = "/login" | "/login/portal-cliente";
 
 export type SessionUser = {
+  lastAccessAt?: string | null;
   id: string;
   roleId?: string;
   nome: string;
@@ -64,28 +79,38 @@ export function loginPathForRoleKey(roleKey?: string): LoginPath {
 
 export const TENANT_ROUTE_PERMISSIONS: Readonly<Record<string, readonly string[]>> = {
   "/": ["dashboard.read"],
-  "/inbox": ["conversations.read"],
+  "/chat": ["conversations.read"],
   "/clientes": ["contacts.read"],
   "/contatos": ["contacts.read"],
-  "/historico": ["history.read"],
+  "/chat/historico-conversas": ["history.read"],
   "/atendentes": ["users.read"],
   "/perfis": ["roles.read"],
   "/departamentos": ["departments.read"],
-  "/etiquetas": ["chat.tags.read"],
-  "/mensagens-rapidas": ["chat.quick_replies.read"],
-  "/agendamentos": ["schedules.read"],
-  "/campanhas": ["campaigns.read"],
-  "/filas": ["conversations.read"],
+  "/chat/etiquetas": ["chat.tags.read"],
+  "/chat/mensagens-rapidas": ["chat.quick_replies.read"],
+  "/chat/agendamentos": ["schedules.read"],
+  "/chat/campanhas": ["campaigns.read"],
+  "/chat/filas": ["conversations.read"],
   "/bi": ["contacts.read", "conversations.read", "campaigns.read", "tickets.read"],
-  "/instancias": ["connections.read"],
-  "/grupos": ["groups.read"],
-  "/chatbot": ["bot_flows.read"],
-  "/automacoes": ["automations.read"],
+  "/chat/instancias": ["connections.read"],
+  "/chat/grupos": ["groups.read"],
+  "/chat/fluxo-bot": ["bot_flows.read"],
+  "/chat/automacoes": ["automations.read"],
   "/agente-ia": ["ai_agents.read"],
+  "/dashboard-chat": ["dashboard.read"],
   "/chamados": ["tickets.read"],
+  "/telemetria": ["telemetry.read"],
+  "/dashboard-telemetria": ["telemetry.dashboard.read"],
+  "/telemetria/relatorios": ["telemetry.dashboard.read"],
+  "/assinaturas": [
+    "subscriptions.products.read",
+    "subscriptions.plans.read",
+    "subscriptions.contracts.read",
+    "subscriptions.finance.read",
+  ],
   [CUSTOMER_PORTAL_TICKETS_PATH]: ["tickets.read"],
   [CUSTOMER_PORTAL_DASHBOARD_PATH]: ["tickets.read"],
-  "/configuracoes": ["settings.manage"],
+  "/configuracoes": ["settings.manage", "chat.configure", "tickets.configure", "telemetry.settings.configure"],
   "/relatorios": ["contacts.read", "conversations.read", "campaigns.read", "tickets.read"],
 };
 
@@ -94,27 +119,31 @@ const TENANT_PUBLIC_ROUTES = new Set(["/perfil", "/ajuda"]);
 // Ordem da navegação universal do tenant: dashboard, operação e administração.
 const TENANT_HOME_CANDIDATES = [
   "/",
-  "/inbox",
+  "/chat",
   "/contatos",
-  "/grupos",
-  "/historico",
+  "/chat/grupos",
+  "/chat/historico-conversas",
   "/atendentes",
   "/perfis",
   "/departamentos",
-  "/etiquetas",
-  "/mensagens-rapidas",
-  "/agendamentos",
-  "/campanhas",
-  "/instancias",
-  "/chatbot",
-  "/automacoes",
+  "/chat/etiquetas",
+  "/chat/mensagens-rapidas",
+  "/chat/agendamentos",
+  "/chat/campanhas",
+  "/chat/instancias",
+  "/chat/fluxo-bot",
+  "/chat/automacoes",
   "/agente-ia",
   "/clientes",
   "/chamados",
+  "/telemetria",
+  "/assinaturas",
+  "/admin",
   "/configuracoes",
 ] as const;
 
 function matchingTenantRoute(pathname: string) {
+  pathname = groupedRoutePath(pathname);
   return Object.keys(TENANT_ROUTE_PERMISSIONS)
     .filter((candidate) =>
       candidate === "/"
@@ -125,18 +154,21 @@ function matchingTenantRoute(pathname: string) {
 }
 
 const CHAT_ONLY_ROUTES = new Set([
-  "/inbox",
-  "/filas",
-  "/historico",
-  "/grupos",
-  "/etiquetas",
-  "/mensagens-rapidas",
-  "/agendamentos",
-  "/chatbot",
-  "/automacoes",
+  "/dashboard-chat",
+  "/chat",
+  "/chat/filas",
+  "/chat/historico-conversas",
+  "/chat/grupos",
+  "/chat/etiquetas",
+  "/chat/mensagens-rapidas",
+  "/chat/agendamentos",
+  "/chat/fluxo-bot",
+  "/chat/automacoes",
 ]);
 
 export function isChatOnlyTenantRoute(pathname: string): boolean {
+  if(pathname==="/cadastros/agente-ia")return true;
+  pathname=sharedRegistrationSourcePath(pathname);
   const route = matchingTenantRoute(pathname);
   return Boolean(route && CHAT_ONLY_ROUTES.has(route));
 }
@@ -144,18 +176,94 @@ export function isChatOnlyTenantRoute(pathname: string): boolean {
 export function canAccessTenantRoute(
   pathname: string,
   permissions?: readonly string[],
-  modules?: Partial<Record<"chat" | "campaigns" | "tickets", boolean>>,
+  modules?: Partial<
+    Record<"chat" | "campaigns" | "tickets" | "subscriptions" | "telemetry", boolean>
+  >,
 ): boolean {
+  if(pathname==="/chamados/agente-ia"||pathname==="/agente-ia")return modules?.tickets===true&&permissions?.includes("ai_agents.read")===true;
+  if(pathname==="/cadastros/agente-ia")return modules?.chat===true&&permissions?.includes("ai_agents.read")===true;
+  if(["/cadastros/automacoes","/chat/automacoes","/automacoes"].includes(pathname)&&!hasCentralAccess(permissions))return false;
+  const settingsSection=Object.entries(SETTINGS_SECTIONS).find(([,section])=>section.path===pathname)?.[0];
+  if(settingsSection)return settingsGroups({permissions},modules).some(group=>group.id===settingsSection&&group.entries.length>0);
+  if(["/configuracoes/integracoes-telemetria","/configuracoes/eventos-telemetria"].includes(pathname))return modules?.telemetry===true&&permissions?.includes("telemetry.read")===true;
+  const operationalContextPermissions:Record<string,string>={"/cadastros/assinaturas-produtos":"subscriptions.products.read","/cadastros/assinaturas-planos":"subscriptions.plans.read","/cadastros/assinaturas-contratos":"subscriptions.contracts.read","/cadastros/assinaturas-faturas":"subscriptions.finance.read"};
+  if(pathname==="/cadastros/assinaturas-produtos" && hasCentralAccess(permissions))return canAccessCentralRoute("/assinaturas/produtos",permissions);
+  if(operationalContextPermissions[pathname])return modules?.subscriptions===true&&permissions?.includes(operationalContextPermissions[pathname])===true;
+  pathname = groupedRoutePath(pathname);
+  if(["/configuracoes","/configuracoes/empresas-menu"].includes(pathname)&&permissions?.includes("settings.manage"))return true;
+  if (pathname === "/dashboard-telemetria")
+    return (
+      modules?.telemetry === true && permissions?.includes("telemetry.dashboard.read") === true
+    );
+  if (pathname === "/chamados/clientes" || pathname === "/assinaturas/clientes")
+    return modules?.[pathname === "/chamados/clientes" ? "tickets" : "subscriptions"] === true && permissions?.includes("contacts.read") === true;
+  if (pathname === "/telemetria/clientes")
+    return (
+      modules?.telemetry === true &&
+      permissions?.includes("telemetry.read") === true &&
+      permissions?.includes("contacts.read") === true
+    );
+  if (pathname === "/telemetria" || pathname.startsWith("/telemetria/"))
+    return (
+      modules?.telemetry === true &&
+      permissions?.includes(
+        pathname === "/telemetria/relatorios" ? "telemetry.dashboard.read" : "telemetry.read",
+      ) === true
+    );
+  if (pathname === "/dashboard-chat")
+    return modules?.chat === true && permissions?.includes("dashboard.read") === true;
+  if (pathname === "/dashboard-chamados")
+    return modules?.tickets === true && permissions?.includes("tickets.dashboard.read") === true;
+  if (pathname === "/dashboard-assinaturas")
+    return (
+      modules?.subscriptions === true &&
+      permissions?.includes("subscriptions.dashboard.read") === true
+    );
+  if (
+    (pathname === "/cadastros/empresa" || pathname === "/configuracoes" || pathname === "/configuracoes/plataforma") &&
+    canAccessCentralRoute("/assinaturas/configuracoes", permissions)
+  )
+    return true;
+  const operationalSubscriptions = pathname === "/cadastros/assinaturas";
+  pathname = sharedRegistrationSourcePath(pathname);
+  if (
+    !operationalSubscriptions &&
+    pathname === "/assinaturas" &&
+    canAccessCentralRoute(pathname, permissions)
+  )
+    return true;
+  if (isCentralRoute(pathname)) return canAccessCentralRoute(pathname, permissions);
+  if (pathname === "/") return true; // Authenticated dashboard landing; each panel has its own gate.
+  if (pathname === "/cadastros") {
+    const resolvedModules = modules ?? { chat: true, tickets: true, subscriptions: true };
+    return (
+      permissions?.includes("settings.manage") === true ||
+      canAccessRegistrations(permissions, resolvedModules) ||
+      [
+        "/chat",
+        "/chat/historico-conversas",
+        "/chat/campanhas",
+        "/chat/agendamentos",
+        "/chamados",
+        "/assinaturas/produtos",
+        "/assinaturas/planos",
+        "/assinaturas",
+        "/assinaturas/financeiro",
+        "/assinaturas/tenants",
+        "/assinaturas/controle-tenants",
+      ].some((path) => canAccessTenantRoute(path, permissions, resolvedModules))
+    );
+  }
   if (TENANT_PUBLIC_ROUTES.has(pathname)) return true;
   const route = matchingTenantRoute(pathname);
   if (!route) return false;
   if (isChatOnlyTenantRoute(pathname) && modules?.chat === false) return false;
-  if (route === "/instancias" && modules?.chat === false && modules?.campaigns === false)
+  if (route === "/chat/instancias" && modules?.chat === false) return false;
+  if (route === "/assinaturas" && modules?.subscriptions === false) return false;
+  if (route === "/chat/campanhas" && modules?.chat === false)
     return false;
-  if (route === "/campanhas" && modules?.campaigns === false) return false;
   if (
-    (route === "/clientes" ||
-      route === "/chamados" ||
+    (route === "/chamados" ||
       route === CUSTOMER_PORTAL_TICKETS_PATH ||
       route === CUSTOMER_PORTAL_DASHBOARD_PATH) &&
     modules?.tickets === false
@@ -167,18 +275,25 @@ export function canAccessTenantRoute(
 
 export function tenantHomeForPermissions(
   permissions?: readonly string[],
-  modules?: Partial<Record<"chat" | "campaigns" | "tickets", boolean>>,
+  modules?: Partial<
+    Record<"chat" | "campaigns" | "tickets" | "subscriptions" | "telemetry", boolean>
+  >,
 ): string {
   return (
-    TENANT_HOME_CANDIDATES.find((route) => canAccessTenantRoute(route, permissions, modules)) ??
-    "/perfil"
+    TENANT_HOME_CANDIDATES.find(
+      (route) =>
+        (route !== "/" || firstAllowedDashboard(dashboardAccess({permissions},modules??{chat:true,tickets:true,subscriptions:true,telemetry:true}))!==null) &&
+        canAccessTenantRoute(route, permissions, modules),
+    ) ?? "/perfil"
   );
 }
 
 export function homeForSession(
   roleKey?: string,
   permissions?: readonly string[],
-  modules?: Partial<Record<"chat" | "campaigns" | "tickets", boolean>>,
+  modules?: Partial<
+    Record<"chat" | "campaigns" | "tickets" | "subscriptions" | "telemetry", boolean>
+  >,
   portalAccessProfile?: SessionUser["portalAccessProfile"],
 ): string {
   return roleKey === "customer_portal"
@@ -192,7 +307,9 @@ export function canAccessSessionRoute(
   pathname: string,
   roleKey?: string,
   permissions?: readonly string[],
-  modules?: Partial<Record<"chat" | "campaigns" | "tickets", boolean>>,
+  modules?: Partial<
+    Record<"chat" | "campaigns" | "tickets" | "subscriptions" | "telemetry", boolean>
+  >,
   portalAccessProfile?: SessionUser["portalAccessProfile"],
 ): boolean {
   const isPortalTicketsRoute =
@@ -248,14 +365,16 @@ export const useSession = create<SessionState>()(
       impersonating: null,
       hydrated: false,
       error: null,
-      loginAs: (user) =>
+      loginAs: (user) => {
+        assertSessionResultOwner(user);
         set({
           user,
           loginPath: loginPathForRoleKey(user.roleKey),
           impersonating: null,
           hydrated: true,
           error: null,
-        }),
+        });
+      },
       logout: () => set({ user: null, impersonating: null, error: null }),
       impersonate: (input) => set({ impersonating: input }),
       stopImpersonation: () => set({ impersonating: null }),
@@ -278,7 +397,14 @@ export const useSession = create<SessionState>()(
           persisted.loginPath === "/login/portal-cliente" || persisted.loginPath === "/login"
             ? persisted.loginPath
             : loginPathForRoleKey(user?.roleKey);
-        return { ...currentState, ...persisted, user, loginPath };
+        return {
+          ...currentState,
+          ...persisted,
+          user: null,
+          loginPath,
+          hydrated: false,
+          impersonating: null,
+        };
       },
     },
   ),
@@ -289,7 +415,11 @@ export function currentRoleHome(
   permissions = useSession.getState().user?.permissions,
 ): string {
   if (!role) return "/login";
-  return role === "super_admin" ? "/admin" : tenantHomeForPermissions(permissions);
+  return hasCentralAccess(permissions)
+    ? centralHome(permissions)
+    : role === "super_admin"
+      ? "/admin"
+      : tenantHomeForPermissions(permissions);
 }
 
 export async function hydrateSession(
@@ -299,6 +429,7 @@ export async function hydrateSession(
   const handoffImpersonation = readStoredHandoffImpersonation();
   try {
     const user = await hydrateWithTrixusApi();
+    assertSessionResultOwner(user);
     useSession.setState({
       user,
       loginPath: loginPathForRoleKey(user.roleKey),
@@ -327,6 +458,10 @@ export async function hydrateSession(
       error: null,
     });
   } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      if (!getTrixusAccessToken()) useSession.setState({ user: null, hydrated: true, error: null });
+      return;
+    }
     const definiteAuthenticationFailure =
       error instanceof TrixusApiError && (error.status === 401 || error.status === 403);
     if (
@@ -401,7 +536,18 @@ export async function acceptTenantInvitation(input: {
 }
 
 export async function signOut(): Promise<void> {
+  const scope = () => {
+    const state = useSession.getState();
+    return JSON.stringify([
+      state.user?.id,
+      state.user?.empresaId,
+      state.user?.portalAccessId,
+      state.impersonating?.sessionId,
+    ]);
+  };
+  const startedScope = scope();
   await logoutFromTrixusApi();
+  if (getTrixusAccessToken() || scope() !== startedScope) return;
   useSession.setState({ user: null, impersonating: null, hydrated: true });
   localStorage.setItem("trixus.session.logoutAt", String(Date.now()));
 }

@@ -451,6 +451,34 @@ describe("GroupsSyncService", () => {
   });
 });
 
+describe("group picture refresh compare-and-set", () => {
+  it("renews an existing remote picture when metadata omits it, scoped to the expected URLs and tenant", async () => {
+    const prisma = prismaMock();
+    prismaTx.conversation.findFirst.mockResolvedValue({id:"conversation-a",groupImageUrl:"https://image.test/expired",departmentId:"department-a"});
+    prismaTx.contact.upsert.mockResolvedValue({id:"contact-a",avatarUrl:"https://image.test/old-contact"});
+    const evolution = evolutionMock({imageUrl:null});
+    evolution.fetchProfilePictureUrl.mockResolvedValue("https://image.test/renewed");
+    const service = new GroupsSyncService(prisma as never,evolution as never);
+    await service.sync({tenantId:"tenant-a",connectionId:"connection-a"});
+    await (service as unknown as {drainPictures:()=>Promise<void>}).drainPictures();
+    expect(prisma.contact.updateMany).toHaveBeenCalledWith({where:{tenantId:"tenant-a",id:"contact-a",avatarUrl:"https://image.test/old-contact"},data:{avatarUrl:"https://image.test/renewed"}});
+    expect(prisma.conversation.updateMany).toHaveBeenCalledWith(expect.objectContaining({where:{tenantId:"tenant-a",id:"conversation-a",groupImageUrl:"https://image.test/expired"},data:{groupImageUrl:"https://image.test/renewed"}}));
+    await service.onModuleDestroy();
+  });
+  it.each(["group","contact"])("preserves a manual %s data picture without requesting a provider replacement",async (manual) => {
+    const prisma=prismaMock();
+    prismaTx.conversation.findFirst.mockResolvedValue({id:"conversation-a",departmentId:"department-a",groupImageUrl:manual==="group"?"data:image/png;base64,AAAA":"https://image.test/old"});
+    prismaTx.contact.upsert.mockResolvedValue({id:"contact-a",avatarUrl:manual==="contact"?"data:image/png;base64,AAAA":null});
+    const evolution=evolutionMock({imageUrl:null});
+    const service=new GroupsSyncService(prisma as never,evolution as never);
+    await service.sync({tenantId:"tenant-a"});
+    await (service as unknown as {drainPictures:()=>Promise<void>}).drainPictures();
+    expect(evolution.fetchProfilePictureUrl).not.toHaveBeenCalled();
+    expect(prisma.contact.updateMany).not.toHaveBeenCalled();
+    await service.onModuleDestroy();
+  });
+});
+
 const prismaTx = {
   $executeRaw: vi.fn(),
   $queryRaw: vi.fn(),

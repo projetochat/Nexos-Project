@@ -51,9 +51,10 @@ export function realtimeEnvelope<T>(
   event: RealtimeServerEvent,
   data: T,
   occurredAt = new Date(),
+  eventId: string = randomUUID(),
 ): RealtimeEnvelope<T> {
   return {
-    eventId: randomUUID(),
+    eventId,
     event,
     version: 1,
     occurredAt: occurredAt.toISOString(),

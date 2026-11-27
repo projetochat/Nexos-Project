@@ -1,21 +1,23 @@
+import { resolve as resolveTestPath } from "node:path";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const inbound = readFileSync(
-  new URL("./messaging/messaging-inbound.service.ts", import.meta.url),
+  resolveTestPath(__dirname, "./messaging/messaging-inbound.service.ts"),
   "utf8",
 );
 const campaigns = readFileSync(
-  new URL("./campaigns/campaigns.service.ts", import.meta.url),
+  resolveTestPath(__dirname, "./campaigns/campaigns.service.ts"),
   "utf8",
 );
 const groups = readFileSync(
-  new URL("./conversations/groups.controller.ts", import.meta.url),
+  resolveTestPath(__dirname, "./conversations/groups.controller.ts"),
   "utf8",
 );
-const crm = readFileSync(new URL("./crm/crm.controller.ts", import.meta.url), "utf8");
+const crm = readFileSync(resolveTestPath(__dirname, "./crm/contact-management.service.ts"), "utf8");
+const legacyCrm = readFileSync(resolveTestPath(__dirname, "./crm/crm.controller.ts"), "utf8");
 const outbound = readFileSync(
-  new URL("./messaging/messaging-outbound.service.ts", import.meta.url),
+  resolveTestPath(__dirname, "./messaging/messaging-outbound.service.ts"),
   "utf8",
 );
 
@@ -35,6 +37,9 @@ describe("inactive contact operational contract", () => {
   });
 
   it("keeps inactive contacts out of group selectors and participant updates", () => {
+    expect(legacyCrm).toContain(
+      "return this.directoryContacts.listContactsForGroupPicker(query, current)",
+    );
     expect(crm).toContain(
       'active: true,\n      NOT: { normalizedPhone: { startsWith: "group:" } }',
     );

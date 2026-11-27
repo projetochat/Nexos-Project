@@ -1,0 +1,254 @@
+{
+  "date": "2026-11-16",
+  "domContract": "same native tags, attributes, refs and callbacks; no data mutation",
+  "files": [
+    {
+      "file": "src/routes/admin.assinaturas.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableHeaderCell",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 86
+    },
+    {
+      "file": "src/routes/admin.financeiro.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableHeaderCell",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 44
+    },
+    {
+      "file": "src/routes/admin.licencas.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableHeaderCell",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 30
+    },
+    {
+      "file": "src/routes/admin.produtos.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableHeaderCell",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 48
+    },
+    {
+      "file": "src/routes/admin.tenants.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableHeaderCell",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 48
+    },
+    {
+      "file": "src/routes/atendentes.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableHeaderCell",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 36
+    },
+    {
+      "file": "src/routes/chat.agendamentos.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 26
+    },
+    {
+      "file": "src/routes/configuracoes.campos-contato.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableHeaderCell",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 48
+    },
+    {
+      "file": "src/routes/perfis.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableHeaderCell",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 30
+    },
+    {
+      "file": "src/routes/relatorios.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableHeaderCell",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 22
+    },
+    {
+      "file": "src/modules/campaigns/page.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableHeaderCell",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 52
+    },
+    {
+      "file": "src/modules/chat/connections.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableHeaderCell",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 30
+    },
+    {
+      "file": "src/modules/directory/contacts.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableHeaderCell",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 32
+    },
+    {
+      "file": "src/modules/directory/customers.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableHeaderCell",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 40
+    },
+    {
+      "file": "src/modules/subscriptions/page.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableHeaderCell",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 28
+    },
+    {
+      "file": "src/modules/telemetry/page.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 28
+    },
+    {
+      "file": "src/modules/telemetry/resources.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 24
+    },
+    {
+      "file": "src/modules/telemetry/vehicles-workspace.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableHeaderCell",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 28
+    },
+    {
+      "file": "src/modules/tickets/dashboard.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableHeaderCell",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 30
+    },
+    {
+      "file": "src/modules/tickets/page.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableHeaderCell",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 48
+    },
+    {
+      "file": "src/components/element-dictionary/index.tsx",
+      "primitives": [
+        "DataTable",
+        "DataTableHead",
+        "DataTableRow",
+        "DataTableBody",
+        "DataTableCell"
+      ],
+      "replacements": 34
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { compare } from "bcryptjs";
 import { PlatformService } from "./platform.service";
+import { Prisma } from "../generated/prisma";
 
 describe("PlatformService health", () => {
   it("reports Redis-backed queues as degraded without failing the control plane", async () => {
@@ -39,9 +40,20 @@ describe("PlatformService health", () => {
       planId: "plan-1",
       status: "REGISTERING",
     };
+    const offeredPlan = {
+      id: "plan-1",
+      status: "ACTIVE",
+      version: 0,
+      updatedAt: new Date("2026-10-28T00:00:00Z"),
+      priceCents: 29999,
+      limits: {},
+      features: {},
+    };
     const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      plan: { findUnique: vi.fn().mockResolvedValue(offeredPlan) },
       $executeRaw: vi.fn().mockResolvedValue(1),
-      platformClient: {
+      customerCommercialProfile: {
         findUnique: vi.fn().mockResolvedValue({
           id: "client-1",
           tenantId: "tenant-1",
@@ -54,7 +66,9 @@ describe("PlatformService health", () => {
         create: vi.fn().mockResolvedValue(subscription),
       },
       subscriptionHistory: { create: vi.fn().mockResolvedValue({}) },
+      subscriptionRevision: { create: vi.fn().mockResolvedValue({}) },
     };
+    canonicalLinkFixture(tx);
     const prisma = {
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
     };
@@ -63,19 +77,17 @@ describe("PlatformService health", () => {
       prisma as never,
       audit as never,
       {} as never,
-      {} as never,
+      { get: () => undefined } as never,
       {} as never,
       {} as never,
       {} as never,
       {} as never,
       {} as never,
     );
-    vi.spyOn(service as never, "activePlanOrThrow" as never).mockResolvedValue({
-      id: "plan-1",
-      priceCents: 29999,
-      limits: {},
-      features: {},
-    } as never);
+    vi.spyOn(
+      service as unknown as { activePlanOrThrow: PlatformService["activePlanOrThrow"] },
+      "activePlanOrThrow",
+    ).mockResolvedValue(offeredPlan as never);
     vi.spyOn(service, "settings").mockResolvedValue({
       defaultTrialDays: 14,
       defaultSubscriptionPeriodDays: 30,
@@ -105,7 +117,7 @@ describe("PlatformService health", () => {
       ),
     ).resolves.toEqual(subscription);
 
-    expect(tx.$executeRaw).toHaveBeenCalledOnce();
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(2);
     expect(tx.tenantSubscription.findFirst).not.toHaveBeenCalled();
     expect(tx.tenantSubscription.create).toHaveBeenCalledOnce();
     expect(tx.tenantSubscription.create).toHaveBeenCalledWith(
@@ -192,6 +204,10 @@ describe("PlatformService health", () => {
     };
     const updated = { ...existing, tenantId: null, status: "CANCELLED" };
     const tx = {
+      platformSetting:{findUnique:vi.fn().mockResolvedValue({value:{tenantId:"c467de38-04b9-4f88-b643-2264b6062fae"}})},
+      $queryRaw: vi
+        .fn()
+        .mockImplementation(async(sql)=>sql.strings?.join('').includes('delete_tenant_with_exclusive_logins')?[{result:{tenantId:'tenant-1',deletedUserIds:[]}}]:[{ history: true, deliveries: true, occurrences: true,present:0 }]),
       $executeRaw: vi.fn().mockResolvedValue(1),
       tenantSubscription: {
         findUnique: vi.fn().mockResolvedValue(existing),
@@ -200,6 +216,7 @@ describe("PlatformService health", () => {
       },
       tenant: { delete: vi.fn().mockResolvedValue({ id: "tenant-1" }) },
       subscriptionHistory: { create: vi.fn().mockResolvedValue({}) },
+      subscriptionRevision: { create: vi.fn().mockResolvedValue({}) },
     };
     const prisma = {
       tenantSubscription: { findUnique: vi.fn().mockResolvedValue(existing) },
@@ -216,7 +233,7 @@ describe("PlatformService health", () => {
       where: { id: "subscription-1" },
       data: expect.objectContaining({ tenantId: null, status: "CANCELLED" }),
     });
-    expect(tx.tenant.delete).toHaveBeenCalledWith({ where: { id: "tenant-1" } });
+    expect(tx.$queryRaw.mock.calls.some(([sql])=>sql.strings?.join('').includes('delete_tenant_with_exclusive_logins')&&sql.values[0]==='tenant-1')).toBe(true);
     expect(tx.subscriptionHistory.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         tenantId: "tenant-1",
@@ -248,7 +265,10 @@ describe("PlatformService health", () => {
       tenantSubscription: { update: vi.fn().mockResolvedValue(detail) },
       tenant: { update: vi.fn().mockResolvedValue({ id: "tenant-1", status: "ACTIVE" }) },
       subscriptionHistory: { create: vi.fn().mockResolvedValue({}) },
+      subscriptionRevision: { create: vi.fn().mockResolvedValue({}) },
     };
+    canonicalLinkFixture(tx);
+    Object.assign(tx, { $executeRaw: vi.fn() });
     const prisma = {
       tenantSubscription: { findUnique: vi.fn().mockResolvedValue(existing) },
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
@@ -289,6 +309,7 @@ describe("PlatformService health", () => {
       client: {
         id: "client-1",
         name: "Empresa Teste",
+        customer:{name:"Empresa Teste",document:"12345678000190"},
         responsibleName: "Ana Admin",
         responsibleEmail: "ANA@example.com",
         document: "12345678000190",
@@ -300,7 +321,7 @@ describe("PlatformService health", () => {
     const createdTenant = { id: "tenant-1", name: "Empresa Teste", slug: "empresa-teste" };
     const tx = {
       $executeRaw: vi.fn().mockResolvedValue(1),
-      platformClient: {
+      customerCommercialProfile: {
         findUnique: vi.fn(),
         update: vi.fn(),
       },
@@ -331,7 +352,9 @@ describe("PlatformService health", () => {
       },
       invoice: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       subscriptionHistory: { create: vi.fn().mockResolvedValue({}) },
+      subscriptionRevision: { create: vi.fn().mockResolvedValue({}) },
     };
+    canonicalLinkFixture(tx);
     const prisma = {
       tenantSubscription: { findUnique: vi.fn().mockResolvedValue(existing) },
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
@@ -348,18 +371,30 @@ describe("PlatformService health", () => {
       id: "subscription-1",
     });
 
-    const administratorData = tx.user.create.mock.calls[0]?.[0].data;
-    expect(administratorData).toMatchObject({
-      email: "ana@example.com",
-      name: "Ana Admin",
-      status: "ACTIVE",
-    });
-    await expect(compare("Trixus@2026", administratorData.passwordHash)).resolves.toBe(true);
+    const administratorInsert = tx.$executeRaw.mock.calls
+      .map(([query]) => query as { sql: string; values: unknown[] })
+      .find((query) => query.sql?.includes("INSERT INTO users"));
+    expect(administratorInsert).toBeDefined();
+    expect(administratorInsert!.values).toEqual([
+      expect.stringMatching(/^[a-f0-9-]{36}$/),
+      "ana@example.com",
+      expect.any(String),
+    ]);
+    expect(administratorInsert!.sql).toContain("'ACTIVE'");
+    expect(administratorInsert!.sql).not.toContain('"platformRole"');
+    await expect(compare("Trixus@2026", String(administratorInsert!.values[2]))).resolves.toBe(
+      true,
+    );
+    expect(tx.user.create).not.toHaveBeenCalled();
+    expect(tx.userInvitation.create).toHaveBeenCalledWith(
+      expect.objectContaining({ select: { id: true } }),
+    );
     expect(tx.tenantMembership.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         tenantId: "tenant-1",
-        userId: "admin-user-1",
+        userId: administratorInsert!.values[0],
         roleId: "tenant-1:tenant_admin",
+        presentationName: "Ana Admin",
       }),
     });
     expect(tx.userInvitation.create).toHaveBeenCalledWith(
@@ -374,8 +409,8 @@ describe("PlatformService health", () => {
     );
     expect(email.assertInvitationDeliveryReady).not.toHaveBeenCalled();
     expect(email.sendTenantAdministratorInvitation).not.toHaveBeenCalled();
-    expect(tx.platformClient.findUnique).not.toHaveBeenCalled();
-    expect(tx.platformClient.update).not.toHaveBeenCalled();
+    expect(tx.customerCommercialProfile.findUnique).toHaveBeenCalledWith(expect.objectContaining({where:{id:"client-1"},include:expect.objectContaining({customer:expect.any(Object)})}));
+    expect(tx.customerCommercialProfile.update).not.toHaveBeenCalled();
     expect(tx.tenantSubscription.update).toHaveBeenCalledWith({
       where: { id: "subscription-1" },
       data: expect.objectContaining({
@@ -399,6 +434,29 @@ describe("PlatformService health", () => {
         metadata: expect.objectContaining({ recreatedFromCancellation: true }),
       }),
     );
+    const linkedAccounts = tx.tenantMembership.create.mock.calls.length;
+    const publishedAudits = audit.record.mock.calls.length;
+    for (const code of ["23505", "42501"]) {
+      const failure = new Prisma.PrismaClientKnownRequestError("Synthetic insert failure", {
+        code: "P2010",
+        clientVersion: "test",
+        meta: { code },
+      });
+      tx.$executeRaw.mockImplementation(async (query) => {
+        if ((query as { sql?: string }).sql?.includes("INSERT INTO users")) throw failure;
+        return 1;
+      });
+      const attempt = service.activateSubscription("subscription-1", actor());
+      if (code === "23505")
+        await expect(attempt).rejects.toMatchObject({
+          status: 409,
+          message:
+            "O e-mail do administrador já pertence a outro usuário. Informe um e-mail exclusivo.",
+        });
+      else await expect(attempt).rejects.toBe(failure);
+      expect(tx.tenantMembership.create).toHaveBeenCalledTimes(linkedAccounts);
+      expect(audit.record).toHaveBeenCalledTimes(publishedAudits);
+    }
   });
 
   it("creates a distinct tenant for another subscription and links the existing administrator", async () => {
@@ -412,13 +470,14 @@ describe("PlatformService health", () => {
       client: {
         id: "client-1",
         name: "Empresa Teste",
+        customer:{name:"Empresa Teste",document:"12345678000190"},
         responsibleName: "Ana Admin",
         responsibleEmail: "ana@example.com",
         document: "12345678000190",
         status: "ACTIVE",
       },
       plan: { id: "plan-2" },
-      invoices: [{ id: "invoice-2", released: true }],
+      invoices: [{ id: "invoice-2", status: "RELEASED", released: true }],
     };
     const tx = {
       $executeRaw: vi.fn().mockResolvedValue(1),
@@ -460,7 +519,9 @@ describe("PlatformService health", () => {
       userInvitation: { create: vi.fn() },
       invoice: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       subscriptionHistory: { create: vi.fn().mockResolvedValue({}) },
+      subscriptionRevision: { create: vi.fn().mockResolvedValue({}) },
     };
+    canonicalLinkFixture(tx);
     const prisma = {
       tenantSubscription: { findUnique: vi.fn().mockResolvedValue(existing) },
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
@@ -549,6 +610,11 @@ describe("PlatformService health", () => {
       authSession: { updateMany: vi.fn().mockResolvedValue({ count: 2 }) },
       platformAuditLog: { create: auditCreate },
     };
+    originalAdministratorFixture(tx);
+    const tenantWithOriginal = await tx.tenant.findUnique();
+    tenantWithOriginal.users.unshift({id:"delegated-membership",userId:"delegated-user",user:{memberships:[{tenantId:"tenant-1",status:"ACTIVE"}]}});
+    (tx as any).platformSetting.findUnique.mockResolvedValue({value:{version:1,tenantId:"tenant-1",membershipId:"membership-1",userId:"user-1"}});
+
     const prisma = {
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
     };
@@ -564,8 +630,10 @@ describe("PlatformService health", () => {
       actor(),
     );
 
+    expect(userUpdate.mock.calls[0]?.[0].where).toEqual({id:"user-1"});
     const userData = userUpdate.mock.calls[0]?.[0].data;
-    expect(userData).toMatchObject({ name: "Novo Responsável", email: "novo@example.com" });
+    expect(userData).toMatchObject({ email: "novo@example.com" });
+    expect(userData).not.toHaveProperty("name");
     await expect(compare("ci-only-password", userData.passwordHash)).resolves.toBe(true);
     expect(membershipUpdate).toHaveBeenCalledWith({
       where: { id: "membership-1" },
@@ -626,6 +694,7 @@ describe("PlatformService health", () => {
       },
       user: { findUnique: vi.fn(), update: vi.fn() },
     };
+    originalAdministratorFixture(tx);
     const prisma = {
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
     };
@@ -657,6 +726,7 @@ describe("PlatformService health", () => {
       },
       user: { update: vi.fn() },
     };
+    originalAdministratorFixture(tx);
     const prisma = {
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
     };
@@ -705,6 +775,7 @@ describe("PlatformService health", () => {
       },
       platformAuditLog: { create: vi.fn().mockResolvedValue({}) },
     };
+    originalAdministratorFixture(tx);
     const prisma = {
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
     };
@@ -758,6 +829,7 @@ describe("PlatformService health", () => {
       },
       user: { findUnique: vi.fn(), create: vi.fn() },
     };
+    originalAdministratorFixture(tx);
     const prisma = {
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
     };
@@ -806,7 +878,7 @@ describe("PlatformService health", () => {
           user: { id: "user-1", email: "admin@example.com", name: "Admin" },
         },
       ],
-      platformClient: null,
+      customerCommercialProfile: null,
     });
     const service = new PlatformService(
       { tenant: { findUnique } } as never,
@@ -846,64 +918,9 @@ describe("PlatformService health", () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it("creates a prospecting client without a CNPJ", async () => {
-    const created = { id: "client-1", status: "PROSPECTING", document: null };
-    const prisma = {
-      platformClient: {
-        findUnique: vi.fn(),
-        create: vi.fn().mockResolvedValue(created),
-      },
-    };
-    const audit = { record: vi.fn().mockResolvedValue(undefined) };
-    const service = platformService(prisma, audit);
-
-    await expect(
-      service.createClient(
-        {
-          name: "Cliente em prospecção",
-          city: "Goiânia",
-          state: "GO",
-          status: "PROSPECTING",
-        },
-        actor(),
-      ),
-    ).resolves.toEqual(created);
-
-    expect(prisma.platformClient.findUnique).not.toHaveBeenCalled();
-    expect(prisma.platformClient.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          document: null,
-          responsibleName: "",
-          responsibleEmail: "",
-          status: "PROSPECTING",
-        }),
-      }),
-    );
-  });
-
-  it("requires responsible contact data when creating a non-prospect client", async () => {
-    const prisma = { platformClient: { findUnique: vi.fn(), create: vi.fn() } };
-    const service = platformService(prisma, { record: vi.fn() });
-
-    await expect(
-      service.createClient(
-        {
-          name: "Cliente ativo",
-          document: "00000000000000",
-          city: "Goiânia",
-          state: "GO",
-          status: "ACTIVE",
-        },
-        actor(),
-      ),
-    ).rejects.toThrow("Informe o responsável pelo cliente.");
-    expect(prisma.platformClient.create).not.toHaveBeenCalled();
-  });
-
   it("blocks changing a prospect to active while responsible contact data is missing", async () => {
     const prisma = {
-      platformClient: {
+      customerCommercialProfile: {
         findUnique: vi.fn().mockResolvedValue({
           id: "client-1",
           document: "00000000000000",
@@ -914,17 +931,18 @@ describe("PlatformService health", () => {
         update: vi.fn(),
       },
     };
+    Object.assign(prisma, { $transaction: vi.fn((cb) => cb(prisma)), $executeRaw: vi.fn() });
     const service = platformService(prisma, { record: vi.fn() });
 
     await expect(service.updateClient("client-1", { status: "ACTIVE" }, actor())).rejects.toThrow(
-      "Informe o responsável pelo cliente.",
+      "Informe o responsável e o e-mail para o acesso da tenant.",
     );
-    expect(prisma.platformClient.update).not.toHaveBeenCalled();
+    expect(prisma.customerCommercialProfile.update).not.toHaveBeenCalled();
   });
 
   it("blocks changing a prospect to active with an invalid responsible e-mail", async () => {
     const prisma = {
-      platformClient: {
+      customerCommercialProfile: {
         findUnique: vi.fn().mockResolvedValue({
           id: "client-1",
           document: "00000000000000",
@@ -935,41 +953,23 @@ describe("PlatformService health", () => {
         update: vi.fn(),
       },
     };
+    Object.assign(prisma, { $transaction: vi.fn((cb) => cb(prisma)), $executeRaw: vi.fn() });
     const service = platformService(prisma, { record: vi.fn() });
 
     await expect(service.updateClient("client-1", { status: "ACTIVE" }, actor())).rejects.toThrow(
-      "Informe um e-mail válido para o responsável pelo cliente.",
+      "Informe um e-mail válido para o responsável pelo acesso.",
     );
-    expect(prisma.platformClient.update).not.toHaveBeenCalled();
-  });
-
-  it("keeps CNPJ required for clients outside prospecting", async () => {
-    const prisma = { platformClient: { findUnique: vi.fn(), create: vi.fn() } };
-    const service = platformService(prisma, { record: vi.fn() });
-
-    await expect(
-      service.createClient(
-        {
-          name: "Cliente ativo",
-          responsibleName: "Responsável",
-          responsibleEmail: "responsavel@example.com",
-          city: "Goiânia",
-          state: "GO",
-          status: "ACTIVE",
-        },
-        actor(),
-      ),
-    ).rejects.toThrow("Informe um CNPJ válido para o cliente.");
-    expect(prisma.platformClient.create).not.toHaveBeenCalled();
+    expect(prisma.customerCommercialProfile.update).not.toHaveBeenCalled();
   });
 
   it("deletes and audits a client that has never been used by a subscription atomically", async () => {
     const tx = {
       $executeRaw: vi.fn().mockResolvedValue(1),
-      platformClient: {
+      customerCommercialProfile: {
         findUnique: vi.fn().mockResolvedValue({
           id: "client-1",
           name: "Cliente novo",
+          customer: {name:"Cliente novo",document:"00000000000000"},
           document: "00000000000000",
           status: "ACTIVE",
           tenantId: null,
@@ -988,8 +988,8 @@ describe("PlatformService health", () => {
       id: "client-1",
       deleted: true,
     });
-    expect(tx.$executeRaw).toHaveBeenCalledOnce();
-    expect(tx.platformClient.delete).toHaveBeenCalledWith({ where: { id: "client-1" } });
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(2);
+    expect(tx.customerCommercialProfile.delete).toHaveBeenCalledWith({ where: { id: "client-1" } });
     expect(tx.platformAuditLog.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -1003,7 +1003,7 @@ describe("PlatformService health", () => {
   it("preserves a client that has any subscription history", async () => {
     const tx = {
       $executeRaw: vi.fn().mockResolvedValue(1),
-      platformClient: {
+      customerCommercialProfile: {
         findUnique: vi.fn().mockResolvedValue({
           id: "client-1",
           _count: { subscriptions: 1 },
@@ -1020,14 +1020,14 @@ describe("PlatformService health", () => {
     await expect(service.deleteClient("client-1", actor())).rejects.toThrow(
       "O cliente possui assinaturas vinculadas e não pode ser excluído. Cancele-o para preservar o histórico.",
     );
-    expect(tx.platformClient.delete).not.toHaveBeenCalled();
+    expect(tx.customerCommercialProfile.delete).not.toHaveBeenCalled();
     expect(tx.platformAuditLog.create).not.toHaveBeenCalled();
   });
 
   it("cancels a used client without deleting it and records the history atomically", async () => {
     const client = { id: "client-1", tenantId: "tenant-1", status: "CANCELLED" };
     const tx = {
-      platformClient: {
+      customerCommercialProfile: {
         findUnique: vi.fn().mockResolvedValue({ ...client, status: "ACTIVE" }),
         update: vi.fn().mockResolvedValue(client),
       },
@@ -1039,11 +1039,11 @@ describe("PlatformService health", () => {
     const service = platformService(prisma, { record: vi.fn() });
 
     await expect(service.cancelClient("client-1", actor())).resolves.toEqual(client);
-    expect(tx.platformClient.update).toHaveBeenCalledWith({
+    expect(tx.customerCommercialProfile.update).toHaveBeenCalledWith({
       where: { id: "client-1" },
       data: { status: "CANCELLED" },
     });
-    expect(tx.platformClient).not.toHaveProperty("delete");
+    expect(tx.customerCommercialProfile).not.toHaveProperty("delete");
     expect(tx.platformAuditLog.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ action: "platform_client.cancelled" }),
@@ -1146,6 +1146,11 @@ describe("PlatformService health", () => {
 
   it("generates the plan identifiers internally from its name", async () => {
     const prisma = {
+      $transaction: vi.fn(
+        async (callback: (client: unknown) => unknown): Promise<unknown> => callback(prisma),
+      ),
+      platformAuditLog: { create: vi.fn().mockResolvedValue({}) },
+      planVersion: { create: vi.fn().mockResolvedValue({}) },
       plan: {
         findUnique: vi.fn().mockResolvedValue(null),
         create: vi.fn().mockImplementation(({ data }) => ({ id: "generated-id", ...data })),
@@ -1192,7 +1197,10 @@ describe("PlatformService health", () => {
   it("rejects an initial multibyte administrator password above 72 bytes before tenant work", async () => {
     const transaction = vi.fn();
     const service = platformService({ $transaction: transaction }, { record: vi.fn() });
-    const planLookup = vi.spyOn(service as never, "activePlanOrThrow" as never);
+    const planLookup = vi.spyOn(
+      service as unknown as { activePlanOrThrow: PlatformService["activePlanOrThrow"] },
+      "activePlanOrThrow",
+    );
 
     await expect(
       service.createTenant(
@@ -1239,4 +1247,346 @@ function actor() {
     platformRole: "ADMIN" as const,
     context: "platform" as const,
   };
+}
+
+describe("Platform tenant deletion task dependencies", () => {
+  function fixture(present = true) {
+    const tx = {
+      platformSetting:{findUnique:vi.fn().mockResolvedValue({value:{tenantId:"c467de38-04b9-4f88-b643-2264b6062fae"}})},
+      $queryRaw: vi
+        .fn()
+        .mockImplementation(async(sql)=>sql.strings?.join('').includes("delete_tenant_with_exclusive_logins")?[{result:{tenantId:"tenant-a",deletedUserIds:[]}}]:sql.strings?.join('').includes("trixus_telemetry")?[{present:0}]:[{ history: present, deliveries: present, occurrences: present }]),
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      tenant: { delete: vi.fn().mockResolvedValue({ id: "tenant-a" }) },
+    };
+    const service = platformService({}, {});
+    const remove = () =>
+      (
+        service as unknown as {
+          deleteTenantDatabase(client: unknown, tenantId: string): Promise<void>;
+        }
+      ).deleteTenantDatabase(tx, "tenant-a");
+    return { tx, remove };
+  }
+
+  it("protects the canonical root before task cleanup or identity deletion", async () => {
+    const { tx } = fixture();
+    const service = platformService({}, {});
+    const remove = (service as unknown as { deleteTenantDatabase(client: unknown, tenantId: string): Promise<void> }).deleteTenantDatabase(tx, "c467de38-04b9-4f88-b643-2264b6062fae");
+    await expect(remove).rejects.toMatchObject({ response: { code: "ROOT_TENANT_DELETION_FORBIDDEN" } });
+    expect(tx.$executeRaw).not.toHaveBeenCalled();
+    expect(tx.tenant.delete).not.toHaveBeenCalled();
+  });
+  it("cleans only the selected tenant in foreign-key order before deleting it", async () => {
+    const { tx, remove } = fixture();
+    await remove();
+    expect(tx.$executeRaw.mock.calls.map(([sql, tenantId]) => [sql.join("?"), tenantId])).toEqual([
+      ['DELETE FROM "task_history" WHERE "tenantId" = ?', "tenant-a"],
+      ['DELETE FROM "task_deliveries" WHERE "tenantId" = ?', "tenant-a"],
+      ['DELETE FROM "task_occurrences" WHERE "tenantId" = ?', "tenant-a"],
+    ]);
+    expect(tx.$queryRaw.mock.calls.some(([sql])=>sql.strings?.join('').includes('delete_tenant_with_exclusive_logins')&&sql.values[0]==='tenant-a')).toBe(true);
+    expect(tx.$executeRaw.mock.invocationCallOrder[2]).toBeLessThan(
+      tx.$queryRaw.mock.invocationCallOrder.at(-1)!,
+    );
+  });
+
+  it("preserves pre-migration deletion without querying absent task tables", async () => {
+    const { tx, remove } = fixture(false);
+    await remove();
+    expect(tx.$executeRaw).not.toHaveBeenCalled();
+    expect(tx.$queryRaw.mock.calls.filter(([sql])=>sql.strings?.join('').includes('delete_tenant_with_exclusive_logins'))).toHaveLength(1);
+  });
+
+  it("fails closed when the task schema is only partially migrated", async () => {
+    const { tx, remove } = fixture();
+    tx.$queryRaw.mockResolvedValueOnce([{ history: true, deliveries: false, occurrences: true }]);
+    await expect(remove()).rejects.toMatchObject({ response: { code: "TASK_SCHEMA_INCOMPLETE" } });
+    expect(tx.$executeRaw).not.toHaveBeenCalled();
+    expect(tx.tenant.delete).not.toHaveBeenCalled();
+  });
+
+  it("propagates cleanup failure without attempting the tenant delete", async () => {
+    const { tx, remove } = fixture();
+    tx.$executeRaw.mockRejectedValueOnce(new Error("cleanup failed"));
+    await expect(remove()).rejects.toThrow("cleanup failed");
+    expect(tx.tenant.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("Platform subscription contract preservation", () => {
+  function fixture() {
+    const existing = {
+      id: "subscription-a",
+      tenantId: "tenant-a",
+      planId: "plan-a",
+      status: "ACTIVE",
+      updatedAt: new Date("2026-10-28T12:00:00Z"),
+      revision: 0,
+      limitsSnapshot: { maxUsers: 7, maxConnections: 2 },
+      featuresSnapshot: { chat: false, campaigns: true },
+      plan: {
+        id: "plan-a",
+        status: "ACTIVE",
+        version: 0,
+        updatedAt: new Date("2026-10-28T00:00:00Z"),
+        limits: { maxUsers: 20, maxConnections: 5 },
+        features: { chat: true, campaigns: false },
+      },
+    };
+    const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      plan: { findUnique: vi.fn().mockResolvedValue(existing.plan) },
+      tenantSubscription: {
+        findUnique: vi.fn().mockResolvedValue(existing),
+        update: vi.fn(async ({ data }) => ({
+          ...existing,
+          ...data,
+          revision: existing.revision + 1,
+          status: data.status ?? existing.status,
+        })),
+      },
+      tenant: { update: vi.fn().mockResolvedValue({}) },
+      subscriptionHistory: { create: vi.fn().mockResolvedValue({}) },
+      subscriptionRevision: { create: vi.fn().mockResolvedValue({}) },
+    };
+    const prisma = {
+      tenantSubscription: { findUnique: vi.fn().mockResolvedValue(existing) },
+      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
+    };
+    const service = platformService(prisma, { record: vi.fn() });
+    const nextPlan = vi.spyOn(
+      service as unknown as { activePlanOrThrow: PlatformService["activePlanOrThrow"] },
+      "activePlanOrThrow",
+    );
+    const downgrade = vi
+      .spyOn(
+        service as unknown as { assertDowngradeAllowed: PlatformService["assertDowngradeAllowed"] },
+        "assertDowngradeAllowed",
+      )
+      .mockResolvedValue(undefined as never);
+    return { service, tx, existing, nextPlan, downgrade };
+  }
+
+  it.each([undefined, "plan-a"])(
+    "preserves sold resources when editing notes with planId=%s",
+    async (planId) => {
+      const { service, tx, existing, nextPlan, downgrade } = fixture();
+      const updated = await service.updateSubscription(
+        existing.id,
+        { planId, notes: "Contract note" },
+        actor(),
+      );
+      expect(updated.limitsSnapshot).toEqual(existing.limitsSnapshot);
+      expect(updated.featuresSnapshot).toEqual(existing.featuresSnapshot);
+      const data = tx.tenantSubscription.update.mock.calls[0][0].data;
+      expect(data).not.toHaveProperty("limitsSnapshot");
+      expect(data).not.toHaveProperty("featuresSnapshot");
+      expect(tx.tenant.update).toHaveBeenCalledWith({
+        where: { id: "tenant-a" },
+        data: { status: "ACTIVE", maxUsers: 7, maxConnections: 2 },
+      });
+      expect(nextPlan).not.toHaveBeenCalled();
+      expect(downgrade).not.toHaveBeenCalled();
+      expect(tx.subscriptionHistory.create).toHaveBeenCalledOnce();
+      expect(tx.subscriptionRevision.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ subscriptionId: existing.id, number: 1 }),
+        }),
+      );
+    },
+  );
+
+  it("replaces snapshots only on an actual plan change, after checking usage", async () => {
+    const { service, tx, nextPlan, downgrade } = fixture();
+    const offeredPlan = {
+      id: "plan-b",
+      status: "ACTIVE",
+      version: 0,
+      updatedAt: new Date("2026-10-28T00:00:00Z"),
+      limits: { maxUsers: 10, maxConnections: 3 },
+      features: { chat: true },
+    };
+    nextPlan.mockResolvedValue(offeredPlan as never);
+    tx.plan.findUnique.mockResolvedValueOnce(offeredPlan);
+    await service.updateSubscription(
+      "subscription-a",
+      { planId: "plan-b", reason: "Approved change", confirmContractChange: true },
+      actor(),
+    );
+    expect(downgrade).toHaveBeenCalledWith(
+      "tenant-a",
+      { maxUsers: 10, maxConnections: 3 },
+      undefined,
+      tx,
+    );
+    expect(tx.tenantSubscription.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          planId: "plan-b",
+          limitsSnapshot: expect.objectContaining({ maxUsers: 10 }),
+          featuresSnapshot: expect.objectContaining({ chat: true }),
+        }),
+      }),
+    );
+    expect(tx.subscriptionHistory.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          previousPlanId: "plan-a",
+          nextPlanId: "plan-b",
+          reason: "Approved change",
+        }),
+      }),
+    );
+  });
+
+  it("rejects a plan reduction before any contract or history write", async () => {
+    const { service, tx, nextPlan, downgrade } = fixture();
+    nextPlan.mockResolvedValue({ id: "plan-b", limits: {}, features: {} } as never);
+    downgrade.mockRejectedValue(new Error("usage exceeds limit") as never);
+    await expect(
+      service.updateSubscription(
+        "subscription-a",
+        { planId: "plan-b", reason: "Approved change", confirmContractChange: true },
+        actor(),
+      ),
+    ).rejects.toThrow("usage exceeds limit");
+    expect(tx.tenantSubscription.update).not.toHaveBeenCalled();
+    expect(tx.subscriptionHistory.create).not.toHaveBeenCalled();
+  });
+
+  it("does not suspend or reactivate the tenant when marking the contract past due", async () => {
+    const { service, tx } = fixture();
+    await service.updateSubscription("subscription-a", { status: "PAST_DUE" }, actor());
+    expect(tx.tenantSubscription.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "PAST_DUE" }) }),
+    );
+    expect(tx.tenant.update.mock.calls[0][0].data.status).toBeUndefined();
+  });
+  it("requires explicit confirmation and a reason before changing contracted resources", async () => {
+    const { service, tx, nextPlan } = fixture();
+    await expect(
+      service.updateSubscription("subscription-a", { planId: "plan-b", reason: "change" }, actor()),
+    ).rejects.toThrow("Confirme");
+    await expect(
+      service.updateSubscription(
+        "subscription-a",
+        { planId: "plan-b", confirmContractChange: true },
+        actor(),
+      ),
+    ).rejects.toThrow("Confirme");
+    expect(nextPlan).not.toHaveBeenCalled();
+    expect(tx.tenantSubscription.update).not.toHaveBeenCalled();
+  });
+  it("rejects stale contract edits before writing revision or history", async () => {
+    const { service, tx, existing } = fixture();
+    tx.tenantSubscription.findUnique.mockResolvedValueOnce({
+      ...existing,
+      updatedAt: new Date("2026-10-29T12:00:00Z"),
+    });
+    await expect(
+      service.updateSubscription(existing.id, { notes: "late edit" }, actor()),
+    ).rejects.toThrow("Atualize");
+    expect(tx.tenantSubscription.update).not.toHaveBeenCalled();
+    expect(tx.subscriptionRevision.create).not.toHaveBeenCalled();
+    expect(tx.subscriptionHistory.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("Commercial version compatibility", () => {
+  it("rejects deletion of a plan with preserved versions using a clear conflict", async () => {
+    const prisma = {
+      plan: {
+        findUnique: vi
+          .fn()
+          .mockResolvedValue({ id: "p", _count: { subscriptions: 0, versions: 1 } }),
+        delete: vi.fn(),
+      },
+    };
+    await expect(platformService(prisma, {}).deletePlan("p", actor())).rejects.toThrow(
+      "versões comerciais preservadas",
+    );
+    expect(prisma.plan.delete).not.toHaveBeenCalled();
+  });
+  it("does not allow a future plan to be newly contracted", async () => {
+    const service = platformService(
+      {
+        plan: {
+          findFirst: vi
+            .fn()
+            .mockResolvedValue({ id: "p", effectiveAt: new Date("9999-01-01T00:00:00Z") }),
+        },
+      },
+      {},
+    );
+    await expect(
+      (service as unknown as { activePlanOrThrow(id: string): Promise<unknown> }).activePlanOrThrow(
+        "p",
+      ),
+    ).rejects.toMatchObject({ response: { code: "PLAN_NOT_EFFECTIVE" } });
+  });
+  it("refuses a plan changed between selection and transaction instead of mixing versions", async () => {
+    const old = {
+      id: "p",
+      status: "ACTIVE",
+      version: 1,
+      updatedAt: new Date("2026-10-28T00:00:00Z"),
+    };
+    const tx = {
+      $queryRaw: vi.fn(),
+      plan: { findUnique: vi.fn().mockResolvedValue({ ...old, version: 2 }) },
+      planVersion: { findUnique: vi.fn() },
+    };
+    const service = platformService({}, {});
+    await expect(
+      (
+        service as unknown as { contractFields(tx: unknown, plan: unknown): Promise<unknown> }
+      ).contractFields(tx, old),
+    ).rejects.toThrow("plano foi alterado");
+    expect(tx.planVersion.findUnique).not.toHaveBeenCalled();
+  });
+  it("records plan creation audit in the same transaction as the version", async () => {
+    const tx = {
+      plan: { create: vi.fn().mockImplementation(({ data }) => ({ id: "p", ...data })) },
+      planVersion: { create: vi.fn() },
+      platformAuditLog: { create: vi.fn().mockRejectedValue(new Error("audit failed")) },
+    };
+    const prisma = {
+      plan: { findUnique: vi.fn().mockResolvedValue(null) },
+      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
+    };
+    const outsideAudit = { record: vi.fn() };
+    await expect(
+      platformService(prisma, outsideAudit).createPlan(
+        { name: "Plan", features: {}, limits: {} },
+        actor(),
+      ),
+    ).rejects.toThrow("audit failed");
+    expect(tx.planVersion.create).toHaveBeenCalledOnce();
+    expect(outsideAudit.record).not.toHaveBeenCalled();
+  });
+});
+
+function canonicalLinkFixture(tx: object) {
+ const root="22222222-2222-4222-8222-222222222222";
+ const customer={id:"canonical-customer",name:"Empresa Teste",status:"ACTIVE",archivedAt:null,personType:"LEGAL",document:"12345678000190",city:"Goiânia",state:"GO"};
+ const object=tx as any;
+ object.platformSetting={findUnique:vi.fn().mockResolvedValue({value:{tenantId:root}})};
+ if(!object.customerCommercialProfile)object.customerCommercialProfile={findUnique:vi.fn().mockResolvedValue({id:"client-1",status:"ACTIVE",customerTenantId:root,customerId:customer.id,customer})};
+ else {
+  const original=object.customerCommercialProfile.findUnique.getMockImplementation();
+  object.customerCommercialProfile.findUnique.mockImplementation(async(...args:any[])=>{const row=original?await original(...args):{id:"client-1",status:"ACTIVE"};return row?{...row,customerTenantId:root,customerId:customer.id,customer:{...customer,...row.customer}}:row;});
+ }
+}
+
+function originalAdministratorFixture(tx: Record<string, any>) {
+  const originalRows = async () => {
+    const tenant = await tx.tenant.findUnique();
+    return tenant.users.map((member: any) => ({...member,tenantId:tenant.id,status:"ACTIVE",role:{key:"tenant_admin",active:true},user:{...member.user,status:"ACTIVE"}}));
+  };
+  tx.$queryRaw ??= vi.fn().mockResolvedValue([]);
+  tx.platformSetting = {findUnique:vi.fn().mockResolvedValue(null)};
+  tx.tenantMembership ??= {};
+  tx.tenantMembership.findMany = vi.fn(originalRows);
+  tx.tenantMembership.findFirst = vi.fn(async ({where}: any) => (await originalRows()).find((member:any)=>member.id===where.id&&member.userId===where.userId));
 }

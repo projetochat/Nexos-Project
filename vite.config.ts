@@ -7,6 +7,7 @@
 // Vite 8 provides native tsconfig path resolution, so the wrapper's legacy paths plugin is removed
 // from the resolved plugin list below to avoid duplicate path processing during Windows cold starts.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { independentUiPlugin } from "./scripts/architecture/independent-ui-vite-plugin.mjs";
 import {
   createRunnableDevEnvironment,
   createServerModuleRunner,
@@ -22,6 +23,10 @@ const createTrixusConfig = defineConfig({
     server: { entry: "server" },
   },
   vite: {
+    // Prepared immutable releases opt in; current build/deployment configuration is preserved.
+    define: process.env.TRIXUS_UI_RELEASE_ID
+      ? { __TRIXUS_UI_BUNDLE_ID__: JSON.stringify(process.env.TRIXUS_UI_RELEASE_ID) }
+      : {},
     environments: {
       ssr: {
         dev: {
@@ -74,10 +79,24 @@ const createTrixusConfig = defineConfig({
 });
 
 export default async function config(env: ConfigEnv): Promise<UserConfig> {
+  if (process.env.TRIXUS_UI_RELEASE_ID && !/^[a-f0-9]{64}$/.test(process.env.TRIXUS_UI_RELEASE_ID))
+    throw new Error("Invalid immutable UI release identity.");
   const resolved = await createTrixusConfig(env);
   resolved.plugins = resolved.plugins?.filter(
     (plugin) => !isNamedPlugin(plugin, "vite-tsconfig-paths"),
   );
+  const moduleDirectories: unknown = process.env.TRIXUS_UI_MODULE_INPUTS
+    ? JSON.parse(process.env.TRIXUS_UI_MODULE_INPUTS)
+    : [];
+  if (
+    !Array.isArray(moduleDirectories) ||
+    moduleDirectories.some((path) => typeof path !== "string")
+  )
+    throw Error("EXPLICIT_UI_MODULE_INPUTS_REQUIRED");
+  resolved.plugins = [
+    ...(resolved.plugins ?? []),
+    independentUiPlugin({ moduleDirectories, hostBundleId: process.env.TRIXUS_UI_RELEASE_ID }),
+  ];
   return resolved;
 }
 

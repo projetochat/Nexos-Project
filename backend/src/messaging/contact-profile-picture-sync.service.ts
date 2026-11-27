@@ -1,4 +1,9 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import {
+  updateContactProfilePicture,
+  updatePlaceholderContactName,
+} from "../directory/contact-enrichment.participant";
+import type { ContactProfilePictureTarget } from "../contracts/directory-chat.v1";
+import { Inject, Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
 import { MessagingConnectionStatus, MessagingProviderType } from "../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimePublisher } from "../realtime/realtime.publisher";
@@ -6,25 +11,13 @@ import { EvolutionClient } from "./evolution/evolution.client";
 import type { EvolutionContact } from "./evolution/evolution.types";
 import { normalizeRemotePhoneCandidates } from "./messaging-identity";
 
-type ContactProfilePictureTarget = {
-  id: string;
-  tenantId: string;
-  name: string;
-  phone: string;
-  normalizedPhone: string;
-  avatarUrl: string | null;
-  remoteJid?: string | null;
-  instance: string | null;
-  instanceIds: string[];
-};
-
 type QueuedContactProfilePictureTarget = {
   tenantId: string;
   contact: ContactProfilePictureTarget;
 };
 
 @Injectable()
-export class ContactProfilePictureSyncService {
+export class ContactProfilePictureSyncService implements OnModuleDestroy {
   private readonly logger = new Logger(ContactProfilePictureSyncService.name);
   private readonly queuedContactIds = new Set<string>();
   private readonly recentAttempts = new Map<string, number>();
@@ -32,6 +25,9 @@ export class ContactProfilePictureSyncService {
   private readonly recentNameAttempts = new Map<string, number>();
   private pendingContacts: QueuedContactProfilePictureTarget[] = [];
   private pendingNameContacts: QueuedContactProfilePictureTarget[] = [];
+  private stopping = false;
+  private drainWork: Promise<void> | null = null;
+  private nameDrainWork: Promise<void> | null = null;
   private draining = false;
   private drainingNames = false;
   private drainTimer: ReturnType<typeof setTimeout> | null = null;
@@ -42,6 +38,19 @@ export class ContactProfilePictureSyncService {
     @Inject(EvolutionClient) private readonly evolution: EvolutionClient,
     @Inject(RealtimePublisher) private readonly realtime: RealtimePublisher,
   ) {}
+
+  async onModuleDestroy() {
+    this.stopping = true;
+    if (this.drainTimer) clearTimeout(this.drainTimer);
+    if (this.nameDrainTimer) clearTimeout(this.nameDrainTimer);
+    this.drainTimer = null;
+    this.nameDrainTimer = null;
+    await Promise.all([this.drainWork, this.nameDrainWork]);
+    this.pendingContacts = [];
+    this.pendingNameContacts = [];
+    this.queuedContactIds.clear();
+    this.queuedNameContactIds.clear();
+  }
 
   async syncMissing(input: {
     tenantId: string;
@@ -68,20 +77,13 @@ export class ContactProfilePictureSyncService {
       const avatarUrl = await this.fetchProfilePictureUrl(instanceName, contact);
       if (!avatarUrl) continue;
 
-      const updated = await this.prisma.contact.updateMany({
-        where: refreshExisting
-          ? {
-              id: contact.id,
-              tenantId: input.tenantId,
-              OR: [{ avatarUrl: null }, { avatarUrl: "" }, { avatarUrl: { not: avatarUrl } }],
-            }
-          : {
-              id: contact.id,
-              tenantId: input.tenantId,
-              OR: [{ avatarUrl: null }, { avatarUrl: "" }],
-            },
-        data: { avatarUrl },
-      });
+      const updated = await updateContactProfilePicture(
+        this.prisma,
+        input.tenantId,
+        contact,
+        avatarUrl,
+        refreshExisting,
+      );
       if (!updated.count) continue;
 
       synced.set(contact.id, avatarUrl);
@@ -95,6 +97,7 @@ export class ContactProfilePictureSyncService {
   }
 
   enqueueMissing(input: { tenantId: string; contacts: ContactProfilePictureTarget[] }) {
+    if (this.stopping) return;
     const now = Date.now();
     const targets = uniqueContacts(input.contacts)
       .filter((contact) => canRefreshProfilePicture(contact))
@@ -115,6 +118,7 @@ export class ContactProfilePictureSyncService {
   }
 
   enqueuePlaceholderNames(input: { tenantId: string; contacts: ContactProfilePictureTarget[] }) {
+    if (this.stopping) return;
     const now = Date.now();
     const targets = uniqueContacts(input.contacts)
       .filter((contact) => isPlaceholderContactName(contact))
@@ -135,18 +139,18 @@ export class ContactProfilePictureSyncService {
   }
 
   private scheduleDrain() {
-    if (this.drainTimer || this.draining) return;
+    if (this.stopping || this.drainTimer || this.draining) return;
     this.drainTimer = setTimeout(() => {
       this.drainTimer = null;
-      void this.drain();
+      this.drainWork = this.drain();
     }, 250);
   }
 
   private scheduleNameDrain() {
-    if (this.nameDrainTimer || this.drainingNames) return;
+    if (this.stopping || this.nameDrainTimer || this.drainingNames) return;
     this.nameDrainTimer = setTimeout(() => {
       this.nameDrainTimer = null;
-      void this.drainNames();
+      this.nameDrainWork = this.drainNames();
     }, 250);
   }
 
@@ -154,7 +158,7 @@ export class ContactProfilePictureSyncService {
     if (this.draining) return;
     this.draining = true;
     try {
-      while (this.pendingContacts.length) {
+      while (!this.stopping && this.pendingContacts.length) {
         const item = this.pendingContacts.shift();
         if (!item) break;
         this.queuedContactIds.delete(item.contact.id);
@@ -193,6 +197,7 @@ export class ContactProfilePictureSyncService {
       }
 
       for (const entries of grouped.values()) {
+        if (this.stopping) break;
         const first = entries[0];
         if (!first) continue;
         const instanceName = await this.resolveInstanceName(first.tenantId, first.contact);
@@ -205,14 +210,12 @@ export class ContactProfilePictureSyncService {
             .map((key) => providerNames.get(key))
             .find(Boolean);
           if (!name) continue;
-          const updated = await this.prisma.contact.updateMany({
-            where: {
-              id: entry.contact.id,
-              tenantId: entry.tenantId,
-              name: entry.contact.name,
-            },
-            data: { name },
-          });
+          const updated = await updatePlaceholderContactName(
+            this.prisma,
+            entry.tenantId,
+            entry.contact,
+            name,
+          );
           if (!updated.count) continue;
           this.realtime.publishContactUpdated({
             tenantId: entry.tenantId,

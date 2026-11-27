@@ -1,3 +1,12 @@
+import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
+import {useTenantEntitlements,tenantModules} from "@/hooks/use-tenant-entitlements";
+import {isChatOnlyTenant} from "@/lib/registration-catalog";
+import { DataTable, DataTableHead, DataTableRow, DataTableHeaderCell, DataTableBody, DataTableCell } from "@/components/trixus-library";
+import { RefreshContent, useManualRefresh } from "@/components/trixus-library";
+import {RecordActionsHeader} from "@/components/trixus-library";
+import { FilterGrid } from "@/components/trixus-library";
+import {registrationSaveLabel} from "@/lib/registration-button";
+import {redirect as registrationRedirect} from "@tanstack/react-router";
 import {
   CUSTOM_FIELD_FORMATS,
   customFieldFormat,
@@ -6,22 +15,23 @@ import {
 import * as React from "react";
 import { listOptionsFromText } from "@/lib/contact-custom-field-options";
 import { createFileRoute } from "@tanstack/react-router";
-import { Copy, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
+import { Copy, ListFilter, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Modal } from "@/components/modal";
-import { DeletionConfirmDialog } from "@/components/deletion-confirm-dialog";
-import { ClearFiltersButton } from "@/components/clear-filters-button";
+import { Modal } from "@/components/trixus-library";
+import { DeletionConfirmDialog } from "@/components/trixus-library";
+import { ClearFiltersButton } from "@/components/trixus-library";
 import { useDisclosure } from "@/hooks/use-disclosure";
 import {
   Button,
   Card,
+  EmptyState,
   Field,
   Input,
   SearchInput,
   SectionHeader,
   Select,
   Textarea,
-} from "@/components/ui-kit";
+} from "@/components/trixus-library";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { crmApi, TrixusApiError, type ApiContactCustomField } from "@/lib/trixus-api";
 import {
@@ -29,13 +39,18 @@ import {
   NATIVE_MESSAGE_VARIABLE_KEYS,
   normalizeCustomFieldName,
   previewCustomFieldVariableKey,
+  qualifiedCustomFieldVariableKey,
 } from "@/lib/message-variables";
 import { compareOptionLabels, sortByOptionLabel } from "@/lib/sort-options";
-import { useSession } from "@/lib/session";
+import { usePresentedSession as useSession } from "@/lib/unified-session-runtime";
 import { Switch } from "@/components/ui/switch";
 import { requiredFieldClassName, showRequiredFieldsToast } from "@/lib/required-fields";
 
+// Stable empty snapshot while the authenticated session is loading.
+const EMPTY_PERMISSIONS: string[] = [];
+
 export const Route = createFileRoute("/configuracoes/campos-contato")({
+  beforeLoad: ({search}) => {throw registrationRedirect({to:"/configuracoes/campos-adicionais",search:search as never,replace:true});},
   component: ContactFieldsSettings,
 });
 
@@ -52,6 +67,7 @@ type FieldConfig = {
 };
 
 type FieldForm = {
+  table: "CONTACTS" | "CUSTOMERS";
   label: string;
   type: ApiContactCustomField["type"] | "custom";
   customFormat: CustomFieldFormat;
@@ -82,12 +98,31 @@ const RESERVED_CONTACT_GROUP = "Dados do contato";
 const DEFAULT_CONTACT_CUSTOM_TAB = "Dados Adicionais";
 const FIELD_NAME_CONFLICT_MESSAGE = "Já existe um campo com este nome. Informe um nome diferente.";
 
-function ContactFieldsSettings() {
-  const permissions = useSession((state) => state.user?.permissions ?? []);
-  const canRead = permissions.includes("contacts.read");
-  const canManage = permissions.includes("contacts.update");
+export function ContactFieldsSettings() {
+  const manualRefresh=useManualRefresh();
+  const permissions = useSession((state) => state.user?.permissions) ?? EMPTY_PERMISSIONS;
+  const entitlements=useTenantEntitlements();
+  const contactsTableOnly=isChatOnlyTenant(tenantModules(entitlements.data?.features,entitlements.isSuccess),permissions);
+  const tenantId = useSession((state) => state.user?.empresaId);
+  const userId = useSession((state) => state.user?.id);
+  const accessKey = `${tenantId ?? ""}:${userId ?? ""}`;
+  const [creationAccess, setCreationAccess] = React.useState({ key: "", allowed: false, pending: true });
+  const customerFieldsAllowed = creationAccess.key === accessKey && creationAccess.allowed;
+  const creationAccessPending = creationAccess.key !== accessKey || creationAccess.pending;
+  React.useEffect(() => {
+    let cancelled = false;
+    setCreationAccess({ key: accessKey, allowed: false, pending: true });
+    Promise.resolve().then(() => crmApi.customFieldCreationAccess()).then(
+      access => { if (!cancelled) setCreationAccess({ key: accessKey, allowed: access.customerFieldsAllowed === true, pending: false }); },
+      () => { if (!cancelled) setCreationAccess({ key: accessKey, allowed: false, pending: false }); },
+    );
+    return () => { cancelled = true; };
+  }, [accessKey]);
+  const canRead = permissions.includes("settings.manage");
+  const canManage = permissions.includes("settings.manage");
   const [fields, setFields] = React.useState<ApiContactCustomField[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState(false);
   const [editing, setEditing] = React.useState<ApiContactCustomField | null>(null);
   const [duplicating, setDuplicating] = React.useState<ApiContactCustomField | null>(null);
   const [deleting, setDeleting] = React.useState<ApiContactCustomField | null>(null);
@@ -110,15 +145,18 @@ function ContactFieldsSettings() {
   const [dragOverFieldId, setDragOverFieldId] = React.useState<string | null>(null);
   const create = useDisclosure();
 
-  const load = React.useCallback(async () => {
+  const load = React.useCallback(async (preserveContent = false) => {
     if (!canRead) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!preserveContent) setLoading(true);
+    setLoadError(false);
     try {
-      setFields(await crmApi.listContactCustomFields());
+      setFields(await crmApi.listContactCustomFields("ALL"));
     } catch (error) {
+      setLoadError(true);
+      if (preserveContent) throw error;
       toast.error("Falha ao carregar campos", { description: (error as Error).message });
     } finally {
       setLoading(false);
@@ -132,6 +170,7 @@ function ContactFieldsSettings() {
   const save = async (data: FieldForm) => {
     if (!canManage) return;
     const payload = {
+      table: data.table,
       label: data.label.trim(),
       type: data.type === "custom" ? ("text" as const) : data.type,
       required: data.type === "checkbox" ? false : data.required,
@@ -147,6 +186,7 @@ function ContactFieldsSettings() {
     const duplicate = fields.find(
       (field) =>
         field.id !== editing?.id &&
+        (field.table ?? "CONTACTS") === payload.table &&
         normalizeFieldName(field.label) === normalizeFieldName(payload.label),
     );
     if (duplicate) {
@@ -243,18 +283,18 @@ function ContactFieldsSettings() {
     <Card className="p-4 sm:p-5">
       <SectionHeader
         title="Campos Adicionais"
-        subtitle="Defina campos que aparecem no cadastro e edição de contatos."
+        subtitle="Defina campos que aparecem no cadastro e edição de contatos e clientes."
         subtitleClassName="hidden md:block"
         actions={
-          canManage ? (
-            <Button variant="primary" size="sm" onClick={create.show}>
+          <div className="flex items-center justify-end gap-2">
+            {canManage && <Button variant="primary" size="sm" disabled={creationAccessPending} onClick={create.show}>
               <Plus className="h-3.5 w-3.5" /> Novo Campo
-            </Button>
-          ) : null
+            </Button>}
+          </div>
         }
       />
-      <div className="mb-4 rounded-lg border border-border bg-card p-4">
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-[minmax(12rem,1.25fr)_minmax(9rem,0.8fr)_minmax(8rem,0.65fr)_minmax(9rem,0.8fr)_minmax(9rem,0.8fr)_auto]">
+      <div className="mb-3 rounded-lg border border-border bg-card p-4">
+        <FilterGrid otherFieldPercent={15} className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-[minmax(10rem,1.25fr)_repeat(5,minmax(7rem,0.8fr))_auto]">
           <div className="col-span-2 lg:col-span-1">
             <Field label="Busca">
               <SearchInput
@@ -310,121 +350,51 @@ function ContactFieldsSettings() {
               <ClearFiltersButton onClick={clearFilters} />
             </div>
           )}
-        </div>
+        </FilterGrid>
       </div>
-      <div className="mt-4 space-y-3 md:hidden">
-        {loading && (
-          <div className="rounded-lg border border-border bg-card p-6 text-center text-sm text-muted-foreground">
-            Carregando...
-          </div>
-        )}
-        {!loading &&
-          filteredFields.map((field) => (
-            <div
-              key={field.id}
-              draggable={canManage}
-              onDragStart={(event) => {
-                event.dataTransfer.effectAllowed = "move";
-                event.dataTransfer.setData("text/plain", field.id);
-                setDraggingFieldId(field.id);
-              }}
-              onDragOver={(event) => {
-                event.preventDefault();
-                event.dataTransfer.dropEffect = "move";
-                setDragOverFieldId(field.id);
-              }}
-              onDragLeave={() =>
-                setDragOverFieldId((current) => (current === field.id ? null : current))
-              }
-              onDrop={(event) => {
-                event.preventDefault();
-                const draggedId = event.dataTransfer.getData("text/plain") || draggingFieldId;
-                setDragOverFieldId(null);
-                setDraggingFieldId(null);
-                if (draggedId) void reorderField(draggedId, field.id);
-              }}
-              onDragEnd={() => {
-                setDraggingFieldId(null);
-                setDragOverFieldId(null);
-              }}
-              className={`rounded-lg border border-border bg-card px-2 py-2 transition ${
-                draggingFieldId === field.id ? "opacity-50" : ""
-              } ${dragOverFieldId === field.id ? "border-primary bg-primary/5" : ""}`}
-            >
-              <div className="flex items-center gap-2">
-                <div className="flex shrink-0 cursor-grab items-center gap-1 text-muted-foreground active:cursor-grabbing">
-                  <GripVertical className="h-3.5 w-3.5" />
-                  <span className="font-mono text-xs">{field.position + 1}</span>
-                </div>
-                <div className="min-w-0 flex-1 leading-tight">
-                  <p className="truncate text-xs font-semibold text-foreground">{field.label}</p>
-                  <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                    {fieldTypeLabel(field)}
-                  </p>
-                </div>
-                {canManage && (
-                  <div className="flex shrink-0 justify-end gap-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="duplicate-action-button h-8 w-8 p-0"
-                      title="Duplicar"
-                      onClick={() => setDuplicating(field)}
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      title="Editar"
-                      onClick={() => setEditing(field)}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="trash-action"
-                      title="Excluir"
-                      onClick={() => setDeleting(field)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-        {!loading && filteredFields.length === 0 && (
-          <div className="rounded-lg border border-border bg-card p-6 text-center text-sm text-muted-foreground">
-            Nenhum campo adicional cadastrado.
-          </div>
-        )}
+      <RefreshContent refreshing={manualRefresh.refreshing}>
+      {!loading && loadError && <div role="alert" className="mt-3"><p>Não foi possível carregar os campos adicionais.</p><Button variant="secondary" onClick={() => void load()}>Tentar novamente</Button></div>}
+      {!loading && !loadError && filteredFields.length === 0 && <EmptyState icon={<ListFilter className="h-5 w-5" />} title="Nenhum campo adicional encontrado" description="Ajuste os filtros ou cadastre um novo campo adicional." />}
+      {(loading || filteredFields.length > 0) && <>
+      <div className="mt-3 grid min-w-0 gap-3 md:hidden" aria-label="Campos adicionais em cards">
+        {loading && <p role="status" className="py-8 text-center text-sm">Carregando...</p>}
+        {!loading && filteredFields.map(field => <article key={field.id} className="min-w-0 rounded-xl border border-border bg-surface-1 p-3">
+          <div className="flex items-start justify-between gap-2"><h3 className="min-w-0 break-words text-sm font-semibold">{field.label}</h3><span className="shrink-0 text-xs text-muted-foreground">#{field.position + 1}</span></div>
+          <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+            {[["Tabela",field.table === "CUSTOMERS" ? "Clientes" : "Contatos"],["Tipo",fieldTypeLabel(field)],["Obrigatório",field.required ? "Sim" : "Não"],["Aba",displayFieldTab(field)],["Agrupamento",displayFieldGroup(field)]].map(([label,value])=><div key={label} className="min-w-0"><dt className="text-muted-foreground">{label}</dt><dd className="break-words">{value}</dd></div>)}
+          </dl>
+          {canManage && <div className="mt-3 flex justify-end gap-1 border-t border-border pt-2"><RecordActionGroup>
+            <Button variant="ghost" size="sm" className="duplicate-action-button" title="Duplicar" disabled={creationAccessPending} onClick={()=>setDuplicating(field)}><Copy className="h-3.5 w-3.5"/></Button>
+            <Button variant="ghost" size="sm" title="Editar" onClick={()=>setEditing(field)}><Pencil className="h-3.5 w-3.5"/></Button>
+            <Button variant="ghost" size="sm" className="trash-action" title="Excluir" onClick={()=>setDeleting(field)}><Trash2 className="h-3.5 w-3.5"/></Button>
+          </RecordActionGroup></div>}
+        </article>)}
       </div>
-      <div className="mt-4 hidden overflow-x-auto rounded-lg border border-border md:block">
-        <table className="w-full min-w-[58rem] table-fixed text-sm">
-          <thead className="bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground">
-            <tr>
-              <th className="w-24 px-4 py-3">Posição</th>
-              <th className="w-[24%] px-4 py-3">Campo</th>
-              <th className="w-32 px-4 py-3">Tipo</th>
-              <th className="w-36 px-4 py-3">Obrigatório</th>
-              <th className="w-36 px-4 py-3">Aba</th>
-              <th className="w-36 px-4 py-3">Agrupamento</th>
-              <th className="w-40 px-4 py-3 text-center">Ações</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
+      <div className="mt-3 hidden overflow-x-auto rounded-lg border border-border md:block">
+        <DataTable className="w-full min-w-[58rem] table-fixed text-sm">
+          <DataTableHead className="bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground">
+            <DataTableRow>
+              <DataTableHeaderCell className="w-24 px-4 py-3">Posição</DataTableHeaderCell>
+              <DataTableHeaderCell className="w-[24%] px-4 py-3">Campo</DataTableHeaderCell>
+              <DataTableHeaderCell className="w-28 px-4 py-3">Tabela</DataTableHeaderCell>
+              <DataTableHeaderCell className="w-32 px-4 py-3">Tipo</DataTableHeaderCell>
+              <DataTableHeaderCell className="w-36 px-4 py-3">Obrigatório</DataTableHeaderCell>
+              <DataTableHeaderCell className="w-36 px-4 py-3">Aba</DataTableHeaderCell>
+              <DataTableHeaderCell className="w-36 px-4 py-3">Agrupamento</DataTableHeaderCell>
+              <RecordActionsHeader className="w-40 px-4 py-3 text-center">Ações</RecordActionsHeader>
+            </DataTableRow>
+          </DataTableHead>
+          <DataTableBody className="divide-y divide-border">
             {loading && (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+              <DataTableRow>
+                <DataTableCell colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
                   Carregando...
-                </td>
-              </tr>
+                </DataTableCell>
+              </DataTableRow>
             )}
             {!loading &&
               filteredFields.map((field) => (
-                <tr
+                <DataTableRow
                   key={field.id}
                   draggable={canManage}
                   onDragStart={(event) => {
@@ -455,28 +425,30 @@ function ContactFieldsSettings() {
                     draggingFieldId === field.id ? "opacity-50" : ""
                   } ${dragOverFieldId === field.id ? "bg-primary/5" : ""}`}
                 >
-                  <td className="px-4 py-3 text-muted-foreground">
+                  <DataTableCell className="px-4 py-3 text-muted-foreground">
                     <div className="flex cursor-grab items-center gap-2 active:cursor-grabbing">
                       <GripVertical className="h-4 w-4 text-muted-foreground" />
                       <span className="w-8 font-mono">{field.position + 1}</span>
                     </div>
-                  </td>
-                  <td className="px-4 py-3 font-medium">{field.label}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{fieldTypeLabel(field)}</td>
-                  <td className="px-4 py-3 text-muted-foreground">
+                  </DataTableCell>
+                  <DataTableCell className="px-4 py-3 font-medium">{field.label}</DataTableCell>
+                  <DataTableCell className="px-4 py-3 text-muted-foreground">{field.table === "CUSTOMERS" ? "Clientes" : "Contatos"}</DataTableCell>
+                  <DataTableCell className="px-4 py-3 text-muted-foreground">{fieldTypeLabel(field)}</DataTableCell>
+                  <DataTableCell className="px-4 py-3 text-muted-foreground">
                     {field.required ? "Sim" : "Não"}
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">{displayFieldTab(field)}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{displayFieldGroup(field)}</td>
-                  <td className="px-4 py-3">
+                  </DataTableCell>
+                  <DataTableCell className="px-4 py-3 text-muted-foreground">{displayFieldTab(field)}</DataTableCell>
+                  <DataTableCell className="px-4 py-3 text-muted-foreground">{displayFieldGroup(field)}</DataTableCell>
+                  <DataTableCell className="px-4 py-3">
                     {canManage && (
-                      <div className="flex justify-center gap-1">
+                      <div className="flex justify-center gap-1"><RecordActionGroup>
                         <Button
                           variant="ghost"
                           size="sm"
                           className="duplicate-action-button"
                           title="Duplicar"
-                          onClick={() => setDuplicating(field)}
+                          disabled={creationAccessPending}
+                      onClick={() => setDuplicating(field)}
                         >
                           <Copy className="h-3.5 w-3.5" />
                         </Button>
@@ -497,26 +469,30 @@ function ContactFieldsSettings() {
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
-                      </div>
+                      </RecordActionGroup></div>
                     )}
-                  </td>
-                </tr>
+                  </DataTableCell>
+                </DataTableRow>
               ))}
             {!loading && filteredFields.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+              <DataTableRow>
+                <DataTableCell colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
                   Nenhum campo adicional cadastrado.
-                </td>
-              </tr>
+                </DataTableCell>
+              </DataTableRow>
             )}
-          </tbody>
-        </table>
+          </DataTableBody>
+        </DataTable>
       </div>
+      </>}
+      </RefreshContent>
       {canManage && (
         <>
           <ContactFieldFormModal
             open={create.open || !!editing || !!duplicating}
             fields={fields}
+            customerFieldsAllowed={customerFieldsAllowed}
+            contactsTableOnly={contactsTableOnly}
             initial={editing ?? duplicating ?? undefined}
             clone={!!duplicating}
             onClose={() => {
@@ -542,7 +518,7 @@ function ContactFieldsSettings() {
               return crmApi.deleteContactCustomField(deleting.id, snapshotToken, signal);
             }}
             onDeleted={() => {
-              toast.success("Campo excluído");
+              
               setDeleting(null);
               void load();
             }}
@@ -561,6 +537,8 @@ function ContactFieldFormModal({
   initial,
   clone = false,
   fields,
+  customerFieldsAllowed = false,
+  contactsTableOnly = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -568,6 +546,8 @@ function ContactFieldFormModal({
   initial?: ApiContactCustomField;
   clone?: boolean;
   fields: ApiContactCustomField[];
+  customerFieldsAllowed?: boolean;
+  contactsTableOnly?: boolean;
 }) {
   const isMobile = useIsMobile();
   const [form, setForm] = React.useState<FieldForm>(emptyFieldForm());
@@ -588,6 +568,7 @@ function ContactFieldFormModal({
     return fields.some(
       (field) =>
         field.id !== (initial && !clone ? initial.id : undefined) &&
+        (field.table ?? "CONTACTS") === form.table &&
         (normalizeFieldName(field.label) === normalizedLabel ||
           ((!initial || clone) && field.variableKey === technicalKey)),
     )
@@ -596,12 +577,13 @@ function ContactFieldFormModal({
   };
   React.useEffect(() => {
     if (!open) return;
-    setForm(initial ? fieldToForm(initial, clone) : emptyFieldForm());
+    const next = initial ? fieldToForm(initial, clone) : emptyFieldForm();
+    setForm(((!initial || clone) && contactsTableOnly) || (clone && !customerFieldsAllowed && next.table === "CUSTOMERS") ? { ...next, table: "CONTACTS" } : next);
     setLabelError("");
     setRequiredErrors({ label: false, tabName: false });
     setSaving(false);
     setDraggingOptionIndex(null);
-  }, [clone, initial, open]);
+  }, [clone, initial, open, customerFieldsAllowed, contactsTableOnly]);
 
   const save = async () => {
     if (saving) return;
@@ -644,15 +626,15 @@ function ContactFieldFormModal({
     }
     setSaving(true);
     try {
-      const serverError = await onSubmit(form);
+      const serverError = await onSubmit(contactsTableOnly && (!initial || clone) ? {...form,table:"CONTACTS"} : form);
       if (serverError) setLabelError(serverError);
     } finally {
       setSaving(false);
     }
   };
 
-  const technicalKey =
-    initial && !clone ? initial.variableKey : previewCustomFieldVariableKey(form.label);
+  const technicalKey = qualifiedCustomFieldVariableKey(form.table,
+    initial && !clone ? initial.variableKey : previewCustomFieldVariableKey(form.label));
   const listOptions = listOptionsFromText(form.optionsText);
   const setListOptions = (options: string[]) =>
     setForm((current) => ({ ...current, optionsText: options.join("\n") }));
@@ -676,12 +658,16 @@ function ContactFieldFormModal({
             onClick={() => void save()}
             disabled={saving}
           >
-            Salvar
-          </Button>
+            {registrationSaveLabel(Boolean(initial) && !clone)}</Button>
         </>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-3">
+        {(!contactsTableOnly || (initial?.table === "CUSTOMERS" && !clone)) && <Field label="Tabela *">
+          <Select value={form.table} disabled={!!initial && !clone} onChange={event=>{setForm({...form,table:event.target.value as FieldForm["table"]});setLabelError("");}}>
+            <option value="CONTACTS">Contatos</option>{(customerFieldsAllowed || (initial?.table === "CUSTOMERS" && !clone)) && <option value="CUSTOMERS">Clientes</option>}
+          </Select>
+        </Field>}
         <Field label="Nome *" error={labelError || undefined}>
           <Input
             value={form.label}
@@ -948,6 +934,7 @@ function ContactFieldFormModal({
 
 function emptyFieldForm(): FieldForm {
   return {
+    table: "CONTACTS",
     label: "",
     type: "text",
     customFormat: "cpf_cnpj",
@@ -970,6 +957,7 @@ function fieldToForm(field: ApiContactCustomField, clone = false): FieldForm {
   const tabName = field.tabName || "";
   const groupName = field.groupName || "";
   return {
+    table: field.table ?? "CONTACTS",
     label: clone ? `${field.label} - Cópia` : field.label,
     type: customFieldFormat(field) ? "custom" : field.type,
     customFormat: customFieldFormat(field) ?? "cpf_cnpj",

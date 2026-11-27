@@ -61,6 +61,8 @@ export function validateServiceHours(rows: ServiceHoursDto[]) {
       }
       if (period.end! === period.start!)
         throw new BadRequestException(`O início e o fim devem ser diferentes em ${row.day}.`);
+      if (period.end! < period.start!)
+        throw new BadRequestException(`A hora final não pode ser menor que a hora inicial em ${row.day}.`);
     }
   }
   return SERVICE_DAYS.map((day) => {

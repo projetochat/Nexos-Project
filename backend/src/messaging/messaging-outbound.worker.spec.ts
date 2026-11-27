@@ -3,8 +3,58 @@ import { DelayedError } from "bullmq";
 import { MessagingErrorCode } from "./messaging.contracts";
 import { OutboundDispatchError } from "./messaging-outbound.service";
 import { MessagingOutboundWorker } from "./messaging-outbound.worker";
+import { currentCorrelationId } from "../common/technical-telemetry";
 
 describe("MessagingOutboundWorker ordering", () => {
+  it("restores the persisted trace independently for concurrent jobs, including serialized conversations", async () => {
+    const seen: Array<[string, string | undefined]> = [];
+    const worker = workerWith({
+      conversations: { a: "same", b: "same", c: "different" },
+      dispatch: async ({ messageId }: { messageId: string }) => {
+        await Promise.resolve();
+        seen.push([messageId, currentCorrelationId()]);
+      },
+    });
+    await Promise.all(
+      ["a", "b", "c"].map((messageId) =>
+        worker["process"]({
+          id: messageId,
+          data: { tenantId: "tenant-a", messageId, correlationId: "trace-" + messageId },
+          attemptsMade: 0,
+          opts: { attempts: 5 },
+        } as never),
+      ),
+    );
+    expect(seen.sort()).toEqual([
+      ["a", "trace-a"],
+      ["b", "trace-b"],
+      ["c", "trace-c"],
+    ]);
+    expect(currentCorrelationId()).toBeUndefined();
+  });
+  it.each([false, true])(
+    "drains before releasing only its own Redis client, including close failure=%s",
+    async (fail) => {
+      const order: string[] = [];
+      const close = vi.fn(async () => {
+        order.push("drain");
+        if (fail) throw Error("close failed");
+      });
+      const disconnect = vi.fn(() => order.push("disconnect"));
+      const worker = new MessagingOutboundWorker(
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+      );
+      Object.assign(worker, { worker: { close }, connection: { disconnect } });
+      if (fail) await expect(worker.onModuleDestroy()).rejects.toThrow("close failed");
+      else await worker.onModuleDestroy();
+      expect(order).toEqual(["drain", "disconnect"]);
+      expect(close).toHaveBeenCalledWith();
+    },
+  );
+
   it("moves paused jobs to delayed and throws BullMQ's control error even on the final attempt", async () => {
     const updateMany = vi.fn();
     const dispatchQueuedMessage = vi

@@ -1,5 +1,6 @@
 export type PermissionTreeGroup = {
   title: string;
+  independent?: boolean;
   items: ReadonlyArray<{ id: string }>;
 };
 
@@ -12,6 +13,21 @@ const unique = (ids: readonly string[]) => Array.from(new Set(ids));
 
 function groupParentId(group: PermissionTreeGroup) {
   return group.items[0]?.id;
+}
+
+/** Existing Ver dependency shared by every permission control, regardless of its position. */
+export function permissionControlDisabled({
+  group, permissionId, selectedIds, grantablePermissionIds,
+}: {
+  group: PermissionTreeGroup;
+  permissionId: string;
+  selectedIds: readonly string[];
+  grantablePermissionIds: readonly string[];
+}) {
+  if (!grantablePermissionIds.includes(permissionId)) return true;
+  const parentId = groupParentId(group);
+  return !group.independent && permissionId !== parentId &&
+    (!parentId || !selectedIds.includes(parentId));
 }
 
 function blockedByAuthority(group: PermissionTreeGroup) {
@@ -42,6 +58,12 @@ export function togglePermissionInTree({
 
   if (!grantable.has(permissionId)) {
     return { permissionIds: [...selectedIds], blockedReason: blockedByAuthority(group) };
+  }
+
+  if (group.independent) {
+    if (checked) selected.add(permissionId);
+    else selected.delete(permissionId);
+    return { permissionIds: [...selected] };
   }
 
   if (permissionId === parentId) {
@@ -89,6 +111,15 @@ export function togglePermissionGroupInTree({
   const grantable = new Set(grantablePermissionIds);
   const groupIds = group.items.map((item) => item.id);
 
+  if (group.independent) {
+    groupIds.forEach((id) => {
+      if (!grantable.has(id)) return;
+      if (checked) selected.add(id);
+      else selected.delete(id);
+    });
+    return { permissionIds: [...selected] };
+  }
+
   if (!parentId || (!selected.has(parentId) && !grantable.has(parentId))) {
     return { permissionIds: [...selectedIds], blockedReason: blockedByAuthority(group) };
   }
@@ -135,6 +166,7 @@ export function permissionDependencyIssue(
 ) {
   const selected = new Set(selectedIds);
   for (const group of groups) {
+    if (group.independent) continue;
     const parentId = groupParentId(group);
     if (!parentId || selected.has(parentId)) continue;
     if (group.items.slice(1).some((item) => selected.has(item.id))) {

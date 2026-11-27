@@ -1,3 +1,20 @@
+import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
+import { loadPlatformPages } from "@/lib/load-platform-pages";
+import { ColumnSortButton, columnSortAria, nextColumnSort, sortTableRecords, type ColumnSortState } from "@/components/trixus-library/column-sort";
+import { RecordCard } from "@/components/trixus-library";
+import { PresentationToggleButton } from "@/components/trixus-library";
+import { DataTable, DataTableHead, DataTableRow, DataTableHeaderCell, DataTableBody, DataTableCell } from "@/components/trixus-library";
+import {RecordActionsHeader} from "@/components/trixus-library";
+import { recordCountLabel } from "@/lib/record-count-label";
+import { FilterGrid } from "@/components/trixus-library";
+import { ExportExcelButton } from "@/components/trixus-library";
+import {registrationSaveLabel} from "@/lib/registration-button";
+import { useQuery } from "@tanstack/react-query";
+import { usePresentedSession } from "@/lib/unified-session-runtime";
+import { controlApi } from "@/modules/control/api";
+import { TenantPolicyManager } from "@/modules/control/tenant-policy-manager";
+import {redirect as rootScreenRedirect} from "@tanstack/react-router";
+import { CentralAction } from "@/components/central-action";
 import * as React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
@@ -13,9 +30,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AdminContainer } from "@/components/admin-shell";
-import { GridPaginationFooter } from "@/components/grid-pagination-footer";
-import { ClearFiltersButton } from "@/components/clear-filters-button";
-import { Modal } from "@/components/modal";
+import { GridPaginationFooter } from "@/components/trixus-library";
+import { ClearFiltersButton } from "@/components/trixus-library";
+import { Modal } from "@/components/trixus-library";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,12 +43,13 @@ import {
   Badge,
   Button,
   Card,
+  EmptyState,
   Field,
   Input,
   SearchInput,
   SectionHeader,
   Select,
-} from "@/components/ui-kit";
+} from "@/components/trixus-library";
 import { fmtDate } from "@/lib/format";
 import { Switch } from "@/components/ui/switch";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -44,7 +62,8 @@ import {
 } from "@/lib/trixus-api";
 
 export const Route = createFileRoute("/admin/tenants")({
-  head: () => ({ meta: [{ title: "Tenants | Trixus" }] }),
+ beforeLoad: ({location})=>{throw rootScreenRedirect({href:"/assinaturas/tenants"+location.pathname.slice("/admin/tenants".length)+location.searchStr,replace:true});},
+  head: () => ({ meta: [{ title: "Trixus | App" }] }),
   component: TenantsAdmin,
 });
 
@@ -66,10 +85,11 @@ type TenantListRow = PlatformTenant & {
   plan: (PlatformTenant["plan"] & { limits?: Record<string, number> }) | null;
 };
 
-function TenantsAdmin() {
+export function TenantsAdmin() {
   const isMobile = useIsMobile();
   const [viewMode, setViewMode] = React.useState<"cards" | "list">("list");
   const viewModeTouched = React.useRef(false);
+  const [columnSort, setColumnSort] = React.useState<ColumnSortState>(null);
   const [q, setQ] = React.useState("");
   const [status, setStatus] = React.useState("");
   const [planId, setPlanId] = React.useState("");
@@ -82,6 +102,9 @@ function TenantsAdmin() {
   });
   const [plans, setPlans] = React.useState<PlatformPlan[]>([]);
   const [error, setError] = React.useState<string | null>(null);
+  const [exportLoads, setExportLoads] = React.useState(0);
+  const [hasLoaded, setHasLoaded] = React.useState(false);
+  const exportLoadVersion = React.useRef(0);
   const [selectedTenant, setSelectedTenant] = React.useState<TenantListRow | null>(null);
   const [credentialTenant, setCredentialTenant] = React.useState<TenantListRow | null>(null);
   const [configurationTenant, setConfigurationTenant] = React.useState<TenantListRow | null>(null);
@@ -95,28 +118,50 @@ function TenantsAdmin() {
   }, [isMobile]);
 
   const load = React.useCallback(
-    () =>
-      Promise.all([
-        platformApi.tenants({
+    () => {
+      setExportLoads(n => n + 1);
+      const version = ++exportLoadVersion.current;
+      return Promise.all([
+        loadPlatformPages(params => platformApi.tenants({
           q: q || undefined,
           status: status || undefined,
           planId: planId || undefined,
-          page,
-          pageSize,
-        }),
+          ...params,
+        })),
         platformApi.plans({ pageSize: 100 }),
       ])
         .then(([tenants, planList]) => {
-          setData(tenants);
+          if (version !== exportLoadVersion.current) return;
+          setData({items:tenants,total:tenants.length,totalPages:1});
           setPlans(planList.items);
           setError(null);
         })
-        .catch((reason) => setError((reason as Error).message)),
-    [page, pageSize, planId, q, status],
+        .catch((reason) => { if (version === exportLoadVersion.current) setError((reason as Error).message); })
+        .finally(() => { setHasLoaded(true); setExportLoads(n => Math.max(0, n - 1)); });
+    },
+    [planId, q, status],
   );
 
   React.useEffect(() => void load(), [load]);
   React.useEffect(() => setPage(1), [pageSize, planId, q, status]);
+  const ordered = sortTableRecords(data.items as TenantListRow[],columnSort,(tenant,field) => {
+    const client=tenant.client ?? tenant.platformClient;
+    switch(field) {
+      case "Cliente": return client?.name ?? tenant.name;
+      case "Responsável": return tenant.responsibleName ?? client?.responsibleName ?? "Não informado";
+      case "Tenant": return tenant.slug;
+      case "Plano": return tenant.plan?.name ?? "Sem plano";
+      case "Instâncias": return tenant.maxConnections ?? tenant.connections;
+      case "Usuários": return tenant.maxUsers ?? tenant.activeUsers;
+      case "Campanhas": return tenant.maxCampaigns ?? tenant.plan?.limits?.campaigns ?? tenant.campaigns ?? 0;
+      case "Dt./Hora": return Date.parse(tenant.createdAt);
+      case "Status": return tenant.status;
+      default: return "";
+    }
+  });
+  const totalPages=Math.max(1,Math.ceil(data.total/pageSize));
+  const pageSafe=Math.min(page,totalPages);
+  const visibleRows=ordered.slice((pageSafe-1)*pageSize,pageSafe*pageSize);
   const hasActiveFilters = Boolean(q || status || planId);
 
   function clearFilters() {
@@ -128,10 +173,10 @@ function TenantsAdmin() {
 
   const paginationFooter = (
     <GridPaginationFooter
-      visible={data.items.length}
+      visible={visibleRows.length}
       total={data.total}
-      page={page}
-      totalPages={data.totalPages}
+      page={pageSafe}
+      totalPages={totalPages}
       pageSize={pageSize}
       onPage={(nextPage) => setPage(nextPage)}
       onPageSize={(nextPageSize) => setPageSize(nextPageSize)}
@@ -141,9 +186,9 @@ function TenantsAdmin() {
 
   return (
     <AdminContainer>
-      <SectionHeader title="Tenants" subtitle="Consulta das tenants cadastradas." />
-      <Card className="mb-4">
-        <div
+      <SectionHeader title="Tenants" subtitle={recordCountLabel(data.total)} />
+      <Card className="mb-3">
+        <FilterGrid
           className={`grid grid-cols-2 gap-3 md:grid-cols-2 ${
             hasActiveFilters ? "xl:grid-cols-[repeat(6,minmax(0,1fr))_auto]" : "xl:grid-cols-6"
           }`}
@@ -186,10 +231,11 @@ function TenantsAdmin() {
               <ClearFiltersButton onClick={clearFilters} />
             </div>
           )}
-        </div>
+        </FilterGrid>
       </Card>
-      <div className="mb-3 hidden justify-end gap-1 md:flex" aria-label="Visualização das tenants">
-        <Button
+      <div data-listing-toolbar className="mb-3 hidden justify-end gap-1 md:flex" aria-label="Visualização das tenants">
+        <ExportExcelButton fileName="tenants" headers={["Cliente","Responsável","E-mail","Tenant","Plano","Instâncias","Usuários","Situação"]} rows={visibleRows.map(row=>[row.client?.name ?? row.platformClient?.name ?? row.name,row.responsibleName ?? row.client?.responsibleName ?? row.platformClient?.responsibleName,row.responsibleEmail ?? row.client?.responsibleEmail ?? row.platformClient?.responsibleEmail,row.slug,row.plan?.name ?? "Sem plano",row.maxConnections ?? row.connections,row.maxUsers ?? row.activeUsers,row.status])} disabled={exportLoads > 0 || Boolean(error)} />
+          <PresentationToggleButton mode="cards" data-presentation-toggle
           type="button"
           variant={viewMode === "cards" ? "primary" : "secondary"}
           size="icon"
@@ -198,11 +244,8 @@ function TenantsAdmin() {
           onClick={() => {
             viewModeTouched.current = true;
             setViewMode("cards");
-          }}
-        >
-          <LayoutGrid className="h-4 w-4" />
-        </Button>
-        <Button
+          }} />
+        <PresentationToggleButton mode="list" data-presentation-toggle
           type="button"
           variant={viewMode === "list" ? "primary" : "secondary"}
           size="icon"
@@ -211,23 +254,23 @@ function TenantsAdmin() {
           onClick={() => {
             viewModeTouched.current = true;
             setViewMode("list");
-          }}
-        >
-          <List className="h-4 w-4" />
-        </Button>
+          }} />
       </div>
       {error && <div className="mb-3 text-sm text-destructive">{error}</div>}
-      <div data-platform-card-shell className={viewMode === "cards" ? "space-y-3" : "hidden"}>
+      {!data.items.length ? (!hasLoaded || exportLoads > 0 ? <Card><p role="status">Carregando registros...</p></Card> : !error ? <EmptyState icon={<Settings2 className="h-5 w-5" />} title="Nenhum tenant encontrado" description="Ajuste os filtros para consultar as tenants." /> : null) : (
+        <>
+      <div data-platform-card-shell className={viewMode === "cards" ? "!mt-3 md:!mt-0 space-y-3" : "hidden"}>
         <div
+         
           data-platform-mobile-list
           className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
         >
-          {(data.items as TenantListRow[]).map((tenant) => {
+          {visibleRows.map((tenant) => {
             const client = tenant.client ?? tenant.platformClient;
             const campaigns =
               tenant.maxCampaigns ?? tenant.plan?.limits?.campaigns ?? tenant.campaigns ?? 0;
             return (
-              <article key={tenant.id} className="rounded-xl border border-border bg-surface-1 p-4">
+              <RecordCard as="article" key={tenant.id} className="rounded-xl border border-border p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="truncate font-semibold">{client?.name ?? tenant.name}</h2>
@@ -245,7 +288,7 @@ function TenantsAdmin() {
                     value={tenant.responsibleEmail ?? client?.responsibleEmail ?? "Não informado"}
                   />
                   <MobileTenantDetail label="Plano" value={tenant.plan?.name ?? "Sem plano"} />
-                  <div className="grid grid-cols-3 gap-2 pt-1 text-center">
+                  <div className="mt-1 grid grid-cols-3 gap-2 border-t border-border/70 pt-3 text-center">
                     <MobileTenantMetric
                       label="Instâncias"
                       value={tenant.maxConnections ?? tenant.connections}
@@ -268,14 +311,9 @@ function TenantsAdmin() {
                     onConfiguration={() => setConfigurationTenant(tenant)}
                   />
                 </div>
-              </article>
+              </RecordCard>
             );
           })}
-          {!data.items.length && (
-            <div className="col-span-full py-10 text-center text-sm text-muted-foreground">
-              Nenhum tenant encontrado.
-            </div>
-          )}
         </div>
         <div
           className="overflow-hidden rounded-xl border border-border"
@@ -286,73 +324,70 @@ function TenantsAdmin() {
       </div>
       <Card padding={false} className={viewMode === "list" ? "overflow-hidden p-0" : "hidden"}>
         <div data-platform-desktop-table className="overflow-x-auto">
-          <table className="w-full min-w-[1160px] text-sm">
-            <thead className="border-b border-border bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground [&_th]:px-3 [&_th]:py-3 [&_th]:font-medium">
-              <tr>
-                <th className="!px-4 py-3 font-medium">Cliente</th>
-                <th className="px-3 py-3 font-medium">Responsável</th>
-                <th className="px-3 py-3 font-medium">Tenant</th>
-                <th className="px-3 py-3 font-medium">Plano</th>
-                <th className="px-3 py-3 text-center font-medium">Instâncias</th>
-                <th className="px-3 py-3 text-center font-medium">Usuários</th>
-                <th className="px-3 py-3 text-center font-medium">Campanhas</th>
-                <th className="px-3 py-3 text-center font-medium">Dt./Hora</th>
-                <th>Status</th>
-                <th className="px-4 py-3 text-center font-medium">Ações</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border [&_td]:px-3 [&_td]:py-3">
-              {(data.items as TenantListRow[]).map((tenant) => {
+          <DataTable className="w-full min-w-[1160px] text-sm">
+            <DataTableHead className="border-b border-border bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground [&_th]:px-3 [&_th]:py-3 [&_th]:font-medium">
+              <DataTableRow>
+                <DataTableHeaderCell className="!px-4 py-3 font-medium" aria-sort={columnSortAria(columnSort,"Cliente")}><ColumnSortButton label="Cliente" direction={columnSort?.field === "Cliente" ? columnSort.direction : undefined} onClick={() => {setColumnSort(previous => nextColumnSort(previous,"Cliente"));setPage(1);}} /></DataTableHeaderCell>
+                <DataTableHeaderCell className="px-3 py-3 font-medium" aria-sort={columnSortAria(columnSort,"Responsável")}><ColumnSortButton label="Responsável" direction={columnSort?.field === "Responsável" ? columnSort.direction : undefined} onClick={() => {setColumnSort(previous => nextColumnSort(previous,"Responsável"));setPage(1);}} /></DataTableHeaderCell>
+                <DataTableHeaderCell className="px-3 py-3 font-medium" aria-sort={columnSortAria(columnSort,"Tenant")}><ColumnSortButton label="Tenant" direction={columnSort?.field === "Tenant" ? columnSort.direction : undefined} onClick={() => {setColumnSort(previous => nextColumnSort(previous,"Tenant"));setPage(1);}} /></DataTableHeaderCell>
+                <DataTableHeaderCell className="px-3 py-3 font-medium" aria-sort={columnSortAria(columnSort,"Plano")}><ColumnSortButton label="Plano" direction={columnSort?.field === "Plano" ? columnSort.direction : undefined} onClick={() => {setColumnSort(previous => nextColumnSort(previous,"Plano"));setPage(1);}} /></DataTableHeaderCell>
+                <DataTableHeaderCell className="px-3 py-3 text-center font-medium" aria-sort={columnSortAria(columnSort,"Instâncias")}><ColumnSortButton label="Instâncias" direction={columnSort?.field === "Instâncias" ? columnSort.direction : undefined} onClick={() => {setColumnSort(previous => nextColumnSort(previous,"Instâncias"));setPage(1);}} /></DataTableHeaderCell>
+                <DataTableHeaderCell className="px-3 py-3 text-center font-medium" aria-sort={columnSortAria(columnSort,"Usuários")}><ColumnSortButton label="Usuários" direction={columnSort?.field === "Usuários" ? columnSort.direction : undefined} onClick={() => {setColumnSort(previous => nextColumnSort(previous,"Usuários"));setPage(1);}} /></DataTableHeaderCell>
+                <DataTableHeaderCell className="px-3 py-3 text-center font-medium" aria-sort={columnSortAria(columnSort,"Campanhas")}><ColumnSortButton label="Campanhas" direction={columnSort?.field === "Campanhas" ? columnSort.direction : undefined} onClick={() => {setColumnSort(previous => nextColumnSort(previous,"Campanhas"));setPage(1);}} /></DataTableHeaderCell>
+                <DataTableHeaderCell className="px-3 py-3 text-center font-medium" aria-sort={columnSortAria(columnSort,"Dt./Hora")}><ColumnSortButton label="Dt./Hora" direction={columnSort?.field === "Dt./Hora" ? columnSort.direction : undefined} onClick={() => {setColumnSort(previous => nextColumnSort(previous,"Dt./Hora"));setPage(1);}} /></DataTableHeaderCell>
+                <DataTableHeaderCell aria-sort={columnSortAria(columnSort,"Status")}><ColumnSortButton label="Status" direction={columnSort?.field === "Status" ? columnSort.direction : undefined} onClick={() => {setColumnSort(previous => nextColumnSort(previous,"Status"));setPage(1);}} /></DataTableHeaderCell>
+                <RecordActionsHeader className="px-4 py-3 text-center font-medium">Ações</RecordActionsHeader>
+              </DataTableRow>
+            </DataTableHead>
+            <DataTableBody className="divide-y divide-border [&_td]:px-3 [&_td]:py-3">
+              {visibleRows.map((tenant) => {
                 const client = tenant.client ?? tenant.platformClient;
                 const campaigns =
                   tenant.maxCampaigns ?? tenant.plan?.limits?.campaigns ?? tenant.campaigns ?? 0;
                 return (
-                  <tr key={tenant.id} className="transition hover:bg-surface-1">
-                    <td className="!px-4 py-3 font-medium">{client?.name ?? tenant.name}</td>
-                    <td className="px-3 py-3">
+                  <DataTableRow key={tenant.id} className="transition hover:bg-surface-1">
+                    <DataTableCell className="!px-4 py-3 font-medium">{client?.name ?? tenant.name}</DataTableCell>
+                    <DataTableCell className="px-3 py-3">
                       <div className="font-medium">
                         {tenant.responsibleName ?? client?.responsibleName ?? "Não informado"}
                       </div>
                       <div className="text-xs text-muted-foreground">
                         {tenant.responsibleEmail ?? client?.responsibleEmail ?? "Não informado"}
                       </div>
-                    </td>
-                    <td className="font-medium">{tenant.slug}</td>
-                    <td className="px-3 py-3">{tenant.plan?.name ?? "Sem plano"}</td>
-                    <td className="px-3 py-3 text-center">
+                    </DataTableCell>
+                    <DataTableCell className="font-medium">{tenant.slug}</DataTableCell>
+                    <DataTableCell className="px-3 py-3">{tenant.plan?.name ?? "Sem plano"}</DataTableCell>
+                    <DataTableCell className="px-3 py-3 text-center">
                       {tenant.maxConnections ?? tenant.connections}
-                    </td>
-                    <td className="px-3 py-3 text-center">
+                    </DataTableCell>
+                    <DataTableCell className="px-3 py-3 text-center">
                       {tenant.maxUsers ?? tenant.activeUsers}
-                    </td>
-                    <td className="px-3 py-3 text-center">{campaigns}</td>
-                    <td className="px-3 py-3 text-center">
+                    </DataTableCell>
+                    <DataTableCell className="px-3 py-3 text-center">{campaigns}</DataTableCell>
+                    <DataTableCell className="px-3 py-3 text-center">
                       {formatTenantTableDate(tenant.createdAt)}
-                    </td>
-                    <td className="px-3 py-3">
+                    </DataTableCell>
+                    <DataTableCell className="px-3 py-3">
                       <TenantStatus value={tenant.status} />
-                    </td>
-                    <td className="px-4 py-3 text-center">
+                    </DataTableCell>
+                    <DataTableCell className="px-4 py-3 text-center">
                       <TenantActions
                         tenant={tenant}
                         onView={() => setSelectedTenant(tenant)}
                         onCredentials={() => setCredentialTenant(tenant)}
                         onConfiguration={() => setConfigurationTenant(tenant)}
                       />
-                    </td>
-                  </tr>
+                    </DataTableCell>
+                  </DataTableRow>
                 );
               })}
-            </tbody>
-          </table>
-          {!data.items.length && (
-            <div className="py-14 text-center text-sm text-muted-foreground">
-              Nenhum tenant encontrado.
-            </div>
-          )}
+            </DataTableBody>
+          </DataTable>
         </div>
         {paginationFooter}
       </Card>
+        </>
+      )}
       <TenantSummaryModal tenant={selectedTenant} onClose={() => setSelectedTenant(null)} />
       <TenantCredentialsModal
         tenant={credentialTenant}
@@ -386,22 +421,26 @@ function TenantCardActions({
   onConfiguration: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-end gap-1" aria-label="Ações da tenant">
+    <div data-record-actions className="flex flex-wrap items-center justify-end gap-1" aria-label="Ações da tenant"><RecordActionGroup>
       <TenantCardActionIcon icon={Eye} label="Visualizar" onClick={onView} />
       {tenant.status === "ACTIVE" && (
-        <TenantCardActionIcon
-          icon={KeyRound}
-          label="Gerenciar credenciais"
-          tone="warning"
-          onClick={onCredentials}
-        />
+        <CentralAction permission="platform.tenants.update">
+          <TenantCardActionIcon
+            icon={KeyRound}
+            label="Gerenciar credenciais"
+            tone="warning"
+            onClick={onCredentials}
+          />
+        </CentralAction>
       )}
-      <TenantCardActionIcon
-        icon={Settings2}
-        label="Configuração da Tenant"
-        onClick={onConfiguration}
-      />
-    </div>
+      <CentralAction permission="platform.tenants.read">
+        <TenantCardActionIcon
+          icon={Settings2}
+          label="Configuração da Tenant"
+          onClick={onConfiguration}
+        />
+      </CentralAction>
+    </RecordActionGroup></div>
   );
 }
 
@@ -483,7 +522,7 @@ function TenantActions({
 
 function MobileTenantDetail({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex min-w-0 justify-between gap-4">
+    <div className="flex min-w-0 justify-between gap-3">
       <dt className="shrink-0 text-muted-foreground">{label}</dt>
       <dd className="min-w-0 break-words text-right font-medium">{value}</dd>
     </div>
@@ -527,19 +566,44 @@ const TENANT_LIMIT_FIELDS = [
   ["maxStorageBytes", "Armazenamento (bytes)"],
 ] as const;
 
-function TenantConfigurationModal({
+function TenantConfigurationModal(props: {
+  tenant: TenantListRow | null; onClose: () => void; onSaved: () => Promise<void>;
+}) {
+  return props.tenant ? <TenantConfigurationRouter key={props.tenant.id} {...props} tenant={props.tenant} /> : null;
+}
+export function TenantConfigurationRouter({tenant,onClose,onSaved}: {
+  tenant: TenantListRow; onClose: () => void; onSaved: () => Promise<void>;
+}) {
+  const user=usePresentedSession(state=>state.user);
+  const [policyView,setPolicyView]=React.useState<"policy"|"overrides"|null>(null);
+  const detail=useQuery({queryKey:["tenant-access-dispatch",user?.empresaId,user?.id,tenant.id],queryFn:()=>controlApi.detail(tenant.id),refetchOnWindowFocus:false});
+  if(detail.isPending||detail.isError) return <Modal open title="Configuração da Tenant" onClose={onClose}>
+    {detail.isPending?<p>Carregando...</p>:<div role="alert"><p>Não foi possível identificar a política de acesso desta tenant.</p><Button onClick={()=>void detail.refetch()}>Tentar novamente</Button></div>}
+  </Modal>;
+  return policyView === "policy"
+    ? <TenantPolicyManager tenantId={tenant.id} onClose={onClose} onSaved={onSaved} onOverrides={()=>setPolicyView("overrides")} />
+    : <LegacyTenantConfigurationModal tenant={tenant} onClose={onClose} onSaved={onSaved} onPolicy={()=>setPolicyView("policy")} rootTenant={detail.data.root} />;
+}
+
+function LegacyTenantConfigurationModal({
   tenant,
   onClose,
   onSaved,
+  onPolicy,
+  rootTenant = false,
 }: {
   tenant: TenantListRow | null;
+  onPolicy: () => void;
+  rootTenant?: boolean;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
+  const user = usePresentedSession(state => state.user);
+  const canWrite = user?.permissions?.includes("platform.tenants.update") === true;
   const [configuration, setConfiguration] = React.useState<PlatformTenantConfiguration | null>(
     null,
   );
-  const [modules, setModules] = React.useState({ chat: true, campaigns: false, tickets: false });
+  const [modules, setModules] = React.useState({ chat: true, campaigns: false, tickets: false,telemetry:false });
   const [limits, setLimits] = React.useState<Record<string, string>>({});
   const [loading, setLoading] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
@@ -563,6 +627,7 @@ function TenantConfigurationModal({
           chat: result.modules.chat !== false,
           campaigns: result.modules.campaigns,
           tickets: result.modules.tickets,
+          telemetry:result.modules.telemetry===true,
         });
         setLimits(
           Object.fromEntries(
@@ -585,7 +650,7 @@ function TenantConfigurationModal({
   }, [tenant]);
 
   const save = async () => {
-    if (!tenant || !configuration) return;
+    if (!tenant || !configuration || !canWrite) return;
     const normalizedLimits: Record<string, number | null> = {};
     for (const [key, label] of TENANT_LIMIT_FIELDS) {
       const raw = limits[key]?.trim() ?? "";
@@ -603,7 +668,11 @@ function TenantConfigurationModal({
     setSaving(true);
     try {
       await platformApi.updateTenantConfiguration(tenant.id, {
-        modules: { chat: modules.chat, campaigns: modules.campaigns, tickets: modules.tickets },
+        modules: Object.fromEntries(
+          (["chat", "tickets","telemetry"] as const)
+            .filter((key) => modules[key] !== (configuration.modules[key] ?? (key === "chat")))
+            .map((key) => [key, modules[key]]),
+        ),
         limits: normalizedLimits,
       });
       toast.success("Configuração da Tenant atualizada.");
@@ -625,15 +694,16 @@ function TenantConfigurationModal({
       size="lg"
       footer={
         <>
+          <Button variant="secondary" size="sm" onClick={onPolicy} disabled={saving}>Política de acesso</Button>
           <Button variant="ghost" size="sm" onClick={onClose} disabled={saving}>
             Cancelar
           </Button>
           <Button
             className="save-action-button"
             onClick={() => void save()}
-            disabled={loading || saving || !configuration}
+            disabled={loading || saving || !configuration || !canWrite}
           >
-            {saving ? "Salvando..." : "Salvar"}
+            {saving ? "Salvando..." : registrationSaveLabel(true)}
           </Button>
         </>
       }
@@ -656,25 +726,17 @@ function TenantConfigurationModal({
                 label="Chat"
                 description="Controla menu, permissões e operações do Chat."
                 checked={modules.chat}
-                disabled={saving}
+                disabled={saving || !canWrite || rootTenant}
                 onCheckedChange={(checked) =>
                   setModules((current) => ({ ...current, chat: checked }))
                 }
               />
-              <ModuleToggle
-                label="Campanhas"
-                description="Controla menu, permissões e operações de campanhas."
-                checked={modules.campaigns}
-                disabled={saving}
-                onCheckedChange={(checked) =>
-                  setModules((current) => ({ ...current, campaigns: checked }))
-                }
-              />
+              <ModuleToggle label="Telemetria" description="Controla o acesso à Gestão de Telemetria." checked={modules.telemetry} disabled={saving||!canWrite||rootTenant} onCheckedChange={checked=>setModules(current=>({...current,telemetry:checked}))}/>
               <ModuleToggle
                 label="Chamados"
                 description="Controla menu, permissões e geração de chamados pelo Chat."
                 checked={modules.tickets}
-                disabled={saving}
+                disabled={saving || !canWrite || rootTenant}
                 onCheckedChange={(checked) =>
                   setModules((current) => ({ ...current, tickets: checked }))
                 }
@@ -696,7 +758,7 @@ function TenantConfigurationModal({
                     step={1}
                     value={limits[key] ?? ""}
                     placeholder={`Plano: ${configuration.limits[key] ?? "—"}`}
-                    disabled={saving}
+                    disabled={saving || !canWrite}
                     onChange={(event) =>
                       setLimits((current) => ({ ...current, [key]: event.target.value }))
                     }
@@ -725,7 +787,7 @@ function ModuleToggle({
   onCheckedChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface-1 p-3">
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-1 p-3">
       <div>
         <p className="text-sm font-medium">{label}</p>
         <p className="text-xs text-muted-foreground">{description}</p>
@@ -740,7 +802,7 @@ function ModuleToggle({
   );
 }
 
-function TenantCredentialsModal({
+export function TenantCredentialsModal({
   tenant,
   onClose,
   onSaved,
@@ -786,7 +848,7 @@ function TenantCredentialsModal({
           (membership) => membership.status === "ACTIVE" && membership.role.key === "tenant_admin",
         );
         if (administrator) {
-          setResponsibleName(administrator.user.name);
+          setResponsibleName(administrator.presentationName ?? "");
           setResponsibleEmail(administrator.user.email.toLocaleLowerCase("en-US"));
         }
       })
@@ -880,17 +942,17 @@ function TenantCredentialsModal({
             onClick={() => void save()}
             disabled={saving || loadingAdministrator || Boolean(administratorLoadError)}
           >
-            {saving ? "Salvando..." : "Salvar"}
+            {saving ? "Salvando..." : registrationSaveLabel(true)}
           </Button>
         </>
       }
     >
       {administratorLoadError && (
-        <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+        <div className="mb-3 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
           {administratorLoadError}
         </div>
       )}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Nome do responsável *">
           <Input
             value={responsibleName}

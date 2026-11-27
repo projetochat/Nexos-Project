@@ -11,20 +11,56 @@ export type EvolutionProviderErrorInput = {
   timeout?: boolean;
 };
 
-const RETRYABLE_NETWORK_CODES = new Set(["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "EAI_AGAIN"]);
+const RETRYABLE_NETWORK_CODES = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ETIMEDOUT",
+  "EAI_AGAIN",
+  "ENOTFOUND",
+  "UND_ERR_SOCKET",
+  "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_BODY_TIMEOUT",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+const BEFORE_REQUEST_NETWORK_CODES = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+function networkFailureCode(input: EvolutionProviderErrorInput) {
+  if (input.code) return sanitizeToken(input.code);
+  let cause: unknown = input.cause;
+  for (let depth = 0; depth < 5 && cause && typeof cause === "object"; depth++) {
+    if ("code" in cause && typeof cause.code === "string") return sanitizeToken(cause.code);
+    cause = "cause" in cause ? cause.cause : undefined;
+  }
+  return null;
+}
 const RETRYABLE_HTTP = new Set([408, 429, 500, 502, 503, 504]);
 const PERMANENT_HTTP = new Set([400, 401, 403, 404, 422]);
 
 export function classifyEvolutionProviderError(input: EvolutionProviderErrorInput) {
+  const networkCode = networkFailureCode(input);
   const validationErrors = validationErrorsFromData(input.data);
   const providerCode = validationErrors.length
     ? "VALIDATION_ERROR"
-    : sanitizeToken(input.code ?? providerCodeFromData(input.data));
+    : sanitizeToken(input.code ?? networkCode ?? providerCodeFromData(input.data));
   const providerMessage = sanitizeProviderMessage(input.data, input.statusText, input.code);
   const status = input.status ?? undefined;
-  const networkCode = sanitizeToken(input.code);
+  const mutating =
+    !input.method || !["GET", "HEAD", "OPTIONS"].includes(input.method.toUpperCase());
   const unknownOutcome =
-    !!input.timeout || networkCode === "ECONNRESET" || networkCode === "ETIMEDOUT";
+    !!input.timeout ||
+    networkCode === "ECONNRESET" ||
+    networkCode === "ETIMEDOUT" ||
+    ["UND_ERR_SOCKET", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT"].includes(
+      networkCode ?? "",
+    ) ||
+    (mutating &&
+      !!input.cause &&
+      input.status == null &&
+      (!networkCode || !BEFORE_REQUEST_NETWORK_CODES.has(networkCode)));
 
   if (input.timeout) {
     return providerError(

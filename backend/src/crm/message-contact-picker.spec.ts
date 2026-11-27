@@ -1,3 +1,4 @@
+import { unexpectedDependency } from "../../test-support/unexpected-dependency";
 import { describe, expect, it, vi } from "vitest";
 import { PERMISSIONS_KEY } from "../auth/permissions.decorator";
 import { CrmController } from "./crm.controller";
@@ -43,6 +44,9 @@ describe("message contact picker", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof CrmController>[6]>(
+        "CrmController.argument7",
+      ),
     );
 
     const result = await controller.listContactsForMessagePicker(

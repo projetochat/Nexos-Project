@@ -9,44 +9,77 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as TenantsRouteImport } from './routes/tenants'
+import { Route as TelemetriaRouteImport } from './routes/telemetria'
+import { Route as SuporteRouteImport } from './routes/suporte'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
+import { Route as ProdutosRouteImport } from './routes/produtos'
+import { Route as PlanosRouteImport } from './routes/planos'
 import { Route as PerfisRouteImport } from './routes/perfis'
 import { Route as PerfilRouteImport } from './routes/perfil'
+import { Route as MonitoramentoRouteImport } from './routes/monitoramento'
 import { Route as MensagensRapidasRouteImport } from './routes/mensagens-rapidas'
+import { Route as LogsRouteImport } from './routes/logs'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as LicencasRouteImport } from './routes/licencas'
 import { Route as InstanciasRouteImport } from './routes/instancias'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as HistoricoRouteImport } from './routes/historico'
 import { Route as GruposRouteImport } from './routes/grupos'
+import { Route as FinanceiroRouteImport } from './routes/financeiro'
 import { Route as FilasRouteImport } from './routes/filas'
 import { Route as EtiquetasRouteImport } from './routes/etiquetas'
 import { Route as EmpresasRouteImport } from './routes/empresas'
 import { Route as DepartamentosRouteImport } from './routes/departamentos'
+import { Route as DashboardTelemetriaRouteImport } from './routes/dashboard-telemetria'
+import { Route as DashboardChatRouteImport } from './routes/dashboard-chat'
+import { Route as DashboardChamadosRouteImport } from './routes/dashboard-chamados'
+import { Route as DashboardAssinaturasRouteImport } from './routes/dashboard-assinaturas'
+import { Route as DashboardAdminRouteImport } from './routes/dashboard-admin'
+import { Route as ControleTenantsRouteImport } from './routes/controle-tenants'
 import { Route as ContatosRouteImport } from './routes/contatos'
 import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
-import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as ChatbotRouteImport } from './routes/chatbot'
+import { Route as ChatRouteImport } from './routes/chat'
 import { Route as ChamadosRouteImport } from './routes/chamados'
 import { Route as CampanhasRouteImport } from './routes/campanhas'
+import { Route as CadastrosRouteImport } from './routes/cadastros'
 import { Route as BiRouteImport } from './routes/bi'
 import { Route as AutomacoesRouteImport } from './routes/automacoes'
+import { Route as AuditoriaRouteImport } from './routes/auditoria'
 import { Route as AtendimentoRouteImport } from './routes/atendimento'
 import { Route as AtendentesRouteImport } from './routes/atendentes'
+import { Route as AssinaturasRouteImport } from './routes/assinaturas'
 import { Route as AjudaRouteImport } from './routes/ajuda'
 import { Route as AgenteIaRouteImport } from './routes/agente-ia'
 import { Route as AgendamentosRouteImport } from './routes/agendamentos'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as InboxIndexRouteImport } from './routes/inbox.index'
 import { Route as ConfiguracoesIndexRouteImport } from './routes/configuracoes.index'
+import { Route as ChatIndexRouteImport } from './routes/chat.index'
 import { Route as AtendimentoIndexRouteImport } from './routes/atendimento.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as TenantsTenantIdRouteImport } from './routes/tenants_.$tenantId'
+import { Route as TelemetriaVeiculosRouteImport } from './routes/telemetria_.veiculos'
+import { Route as TelemetriaRelatoriosRouteImport } from './routes/telemetria_.relatorios'
+import { Route as TelemetriaIntegracoesRouteImport } from './routes/telemetria_.integracoes'
+import { Route as TelemetriaEventosRouteImport } from './routes/telemetria_.eventos'
+import { Route as TelemetriaClientesRouteImport } from './routes/telemetria_.clientes'
 import { Route as PortalClienteDashboardRouteImport } from './routes/portal-cliente_.dashboard'
 import { Route as PortalClienteChamadosRouteImport } from './routes/portal-cliente_.chamados'
 import { Route as LoginPortalClienteRouteImport } from './routes/login_.portal-cliente'
 import { Route as InboxConversationIdRouteImport } from './routes/inbox.$conversationId'
 import { Route as ImpersonationCallbackRouteImport } from './routes/impersonation.callback'
+import { Route as ConfiguracoesPlataformaRouteImport } from './routes/configuracoes_.plataforma'
+import { Route as ConfiguracoesMonitoramentoRouteImport } from './routes/configuracoes_.monitoramento'
+import { Route as ConfiguracoesLogsRouteImport } from './routes/configuracoes_.logs'
+import { Route as ConfiguracoesLicencasRouteImport } from './routes/configuracoes_.licencas'
+import { Route as ConfiguracoesIntegracoesTelemetriaRouteImport } from './routes/configuracoes_.integracoes-telemetria'
+import { Route as ConfiguracoesEventosTelemetriaRouteImport } from './routes/configuracoes_.eventos-telemetria'
+import { Route as ConfiguracoesDicionarioElementosRouteImport } from './routes/configuracoes_.dicionario-elementos'
+import { Route as ConfiguracoesAuditoriaRouteImport } from './routes/configuracoes_.auditoria'
 import { Route as ConfiguracoesVariaveisRouteImport } from './routes/configuracoes.variaveis'
+import { Route as ConfiguracoesTelemetriaRouteImport } from './routes/configuracoes.telemetria'
 import { Route as ConfiguracoesSegurancaRouteImport } from './routes/configuracoes.seguranca'
 import { Route as ConfiguracoesPermissoesRouteImport } from './routes/configuracoes.permissoes'
 import { Route as ConfiguracoesPadraoCadastrosRouteImport } from './routes/configuracoes.padrao-cadastros'
@@ -54,30 +87,123 @@ import { Route as ConfiguracoesMensagensRouteImport } from './routes/configuraco
 import { Route as ConfiguracoesIntegracoesRouteImport } from './routes/configuracoes.integracoes'
 import { Route as ConfiguracoesGeralRouteImport } from './routes/configuracoes.geral'
 import { Route as ConfiguracoesFinanceiroRouteImport } from './routes/configuracoes.financeiro'
+import { Route as ConfiguracoesFiltrosChatRouteImport } from './routes/configuracoes.filtros-chat'
+import { Route as ConfiguracoesEmpresasPermissoesRouteImport } from './routes/configuracoes.empresas-permissoes'
+import { Route as ConfiguracoesEmpresasPadraoCadastrosRouteImport } from './routes/configuracoes.empresas-padrao-cadastros'
+import { Route as ConfiguracoesEmpresasMenuRouteImport } from './routes/configuracoes.empresas-menu'
+import { Route as ConfiguracoesEmpresasFinanceiroRouteImport } from './routes/configuracoes.empresas-financeiro'
+import { Route as ConfiguracoesEmpresasDicionarioTabelasRouteImport } from './routes/configuracoes.empresas-dicionario-tabelas'
+import { Route as ConfiguracoesEmpresasDicionarioElementosRouteImport } from './routes/configuracoes.empresas-dicionario-elementos'
+import { Route as ConfiguracoesEmpresasCamposAdicionaisRouteImport } from './routes/configuracoes.empresas-campos-adicionais'
+import { Route as ConfiguracoesEmpresasRouteImport } from './routes/configuracoes.empresas'
 import { Route as ConfiguracoesEmpresaRouteImport } from './routes/configuracoes.empresa'
+import { Route as ConfiguracoesDicionarioTabelasRouteImport } from './routes/configuracoes.dicionario-tabelas'
+import { Route as ConfiguracoesControleNumeracaoChatRouteImport } from './routes/configuracoes.controle-numeracao-chat'
+import { Route as ConfiguracoesControleNumeracaoChamadosRouteImport } from './routes/configuracoes.controle-numeracao-chamados'
 import { Route as ConfiguracoesControleNumeracaoRouteImport } from './routes/configuracoes.controle-numeracao'
+import { Route as ConfiguracoesChatRouteImport } from './routes/configuracoes.chat'
+import { Route as ConfiguracoesChamadosRouteImport } from './routes/configuracoes.chamados'
 import { Route as ConfiguracoesCamposContatoRouteImport } from './routes/configuracoes.campos-contato'
+import { Route as ConfiguracoesCamposAdicionaisRouteImport } from './routes/configuracoes.campos-adicionais'
+import { Route as ConfiguracoesAssinaturasRouteImport } from './routes/configuracoes.assinaturas'
+import { Route as ChatMensagensRapidasRouteImport } from './routes/chat.mensagens-rapidas'
+import { Route as ChatInstanciasRouteImport } from './routes/chat.instancias'
+import { Route as ChatInboxRouteImport } from './routes/chat.inbox'
+import { Route as ChatHistoricoConversasRouteImport } from './routes/chat.historico-conversas'
+import { Route as ChatGruposRouteImport } from './routes/chat.grupos'
+import { Route as ChatFluxoBotRouteImport } from './routes/chat.fluxo-bot'
+import { Route as ChatFilasRouteImport } from './routes/chat.filas'
+import { Route as ChatEtiquetasRouteImport } from './routes/chat.etiquetas'
+import { Route as ChatCampanhasRouteImport } from './routes/chat.campanhas'
+import { Route as ChatAutomacoesRouteImport } from './routes/chat.automacoes'
+import { Route as ChatAgendamentosRouteImport } from './routes/chat.agendamentos'
+import { Route as ChatConversationIdRouteImport } from './routes/chat.$conversationId'
+import { Route as ChamadosClientesRouteImport } from './routes/chamados_.clientes'
+import { Route as ChamadosAgenteIaRouteImport } from './routes/chamados_.agente-ia'
+import { Route as CadastrosPerfisAcessoRouteImport } from './routes/cadastros_.perfis-acesso'
+import { Route as CadastrosPerfisRouteImport } from './routes/cadastros_.perfis'
+import { Route as CadastrosPadraoCadastrosRouteImport } from './routes/cadastros_.padrao-cadastros'
+import { Route as CadastrosMensagensRapidasRouteImport } from './routes/cadastros_.mensagens-rapidas'
+import { Route as CadastrosInstanciasRouteImport } from './routes/cadastros_.instancias'
+import { Route as CadastrosGruposWhatsappRouteImport } from './routes/cadastros_.grupos-whatsapp'
+import { Route as CadastrosGerenciarGruposRouteImport } from './routes/cadastros_.gerenciar-grupos'
+import { Route as CadastrosFluxoBotRouteImport } from './routes/cadastros_.fluxo-bot'
+import { Route as CadastrosEtiquetasRouteImport } from './routes/cadastros_.etiquetas'
+import { Route as CadastrosEmpresaRouteImport } from './routes/cadastros_.empresa'
+import { Route as CadastrosDepartamentosRouteImport } from './routes/cadastros_.departamentos'
+import { Route as CadastrosContatosRouteImport } from './routes/cadastros_.contatos'
+import { Route as CadastrosClientesRouteImport } from './routes/cadastros_.clientes'
+import { Route as CadastrosCamposAdicionaisRouteImport } from './routes/cadastros_.campos-adicionais'
+import { Route as CadastrosAutomacoesRouteImport } from './routes/cadastros_.automacoes'
+import { Route as CadastrosAtendentesRouteImport } from './routes/cadastros_.atendentes'
+import { Route as CadastrosAssinaturasProdutosRouteImport } from './routes/cadastros_.assinaturas-produtos'
+import { Route as CadastrosAssinaturasPlanosRouteImport } from './routes/cadastros_.assinaturas-planos'
+import { Route as CadastrosAssinaturasFaturasRouteImport } from './routes/cadastros_.assinaturas-faturas'
+import { Route as CadastrosAssinaturasContratosRouteImport } from './routes/cadastros_.assinaturas-contratos'
+import { Route as CadastrosAssinaturasRouteImport } from './routes/cadastros_.assinaturas'
+import { Route as CadastrosAgenteIaRouteImport } from './routes/cadastros_.agente-ia'
 import { Route as AtendimentoPerfilRouteImport } from './routes/atendimento.perfil'
 import { Route as AtendimentoInboxRouteImport } from './routes/atendimento.inbox'
 import { Route as AtendimentoHistoricoRouteImport } from './routes/atendimento.historico'
 import { Route as AtendimentoFavoritosRouteImport } from './routes/atendimento.favoritos'
-import { Route as AtendimentoClientesRouteImport } from './routes/atendimento.clientes'
+import { Route as AssinaturasTenantsRouteImport } from './routes/assinaturas_.tenants'
+import { Route as AssinaturasSuporteRouteImport } from './routes/assinaturas_.suporte'
+import { Route as AssinaturasProdutosRouteImport } from './routes/assinaturas_.produtos'
+import { Route as AssinaturasPlanosRouteImport } from './routes/assinaturas_.planos'
+import { Route as AssinaturasMonitoramentoRouteImport } from './routes/assinaturas_.monitoramento'
+import { Route as AssinaturasLogsRouteImport } from './routes/assinaturas_.logs'
+import { Route as AssinaturasLicencasRouteImport } from './routes/assinaturas_.licencas'
+import { Route as AssinaturasFinanceiroRouteImport } from './routes/assinaturas_.financeiro'
+import { Route as AssinaturasControleTenantsRouteImport } from './routes/assinaturas_.controle-tenants'
+import { Route as AssinaturasConfiguracoesRouteImport } from './routes/assinaturas_.configuracoes'
+import { Route as AssinaturasClientesRouteImport } from './routes/assinaturas_.clientes'
+import { Route as AssinaturasAuditoriaRouteImport } from './routes/assinaturas_.auditoria'
 import { Route as AdminTenantsRouteImport } from './routes/admin.tenants'
 import { Route as AdminSuporteRouteImport } from './routes/admin.suporte'
+import { Route as AdminProdutosRouteImport } from './routes/admin.produtos'
 import { Route as AdminPlanosRouteImport } from './routes/admin.planos'
 import { Route as AdminMonitoramentoRouteImport } from './routes/admin.monitoramento'
 import { Route as AdminLogsRouteImport } from './routes/admin.logs'
 import { Route as AdminLicencasRouteImport } from './routes/admin.licencas'
 import { Route as AdminFinanceiroRouteImport } from './routes/admin.financeiro'
-import { Route as AdminEmpresasRouteImport } from './routes/admin.empresas'
+import { Route as AdminControleTenantsRouteImport } from './routes/admin.controle-tenants'
 import { Route as AdminConfiguracoesRouteImport } from './routes/admin.configuracoes'
 import { Route as AdminAuditoriaRouteImport } from './routes/admin.auditoria'
 import { Route as AdminAssinaturasRouteImport } from './routes/admin.assinaturas'
+import { Route as ChatHistoricoConversasIndexRouteImport } from './routes/chat.historico-conversas.index'
+import { Route as ChatInboxConversationIdRouteImport } from './routes/chat.inbox.$conversationId'
+import { Route as ChatHistoricoConversasConversationIdRouteImport } from './routes/chat.historico-conversas.$conversationId'
+import { Route as AssinaturasTenantsTenantIdRouteImport } from './routes/assinaturas_.tenants_.$tenantId'
 import { Route as AdminTenantsTenantIdRouteImport } from './routes/admin.tenants.$tenantId'
 
+const TenantsRoute = TenantsRouteImport.update({
+  id: '/tenants',
+  path: '/tenants',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TelemetriaRoute = TelemetriaRouteImport.update({
+  id: '/telemetria',
+  path: '/telemetria',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SuporteRoute = SuporteRouteImport.update({
+  id: '/suporte',
+  path: '/suporte',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RelatoriosRoute = RelatoriosRouteImport.update({
   id: '/relatorios',
   path: '/relatorios',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProdutosRoute = ProdutosRouteImport.update({
+  id: '/produtos',
+  path: '/produtos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlanosRoute = PlanosRouteImport.update({
+  id: '/planos',
+  path: '/planos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PerfisRoute = PerfisRouteImport.update({
@@ -90,14 +216,29 @@ const PerfilRoute = PerfilRouteImport.update({
   path: '/perfil',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MonitoramentoRoute = MonitoramentoRouteImport.update({
+  id: '/monitoramento',
+  path: '/monitoramento',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MensagensRapidasRoute = MensagensRapidasRouteImport.update({
   id: '/mensagens-rapidas',
   path: '/mensagens-rapidas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LogsRoute = LogsRouteImport.update({
+  id: '/logs',
+  path: '/logs',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LicencasRoute = LicencasRouteImport.update({
+  id: '/licencas',
+  path: '/licencas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InstanciasRoute = InstanciasRouteImport.update({
@@ -120,6 +261,11 @@ const GruposRoute = GruposRouteImport.update({
   path: '/grupos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FinanceiroRoute = FinanceiroRouteImport.update({
+  id: '/financeiro',
+  path: '/financeiro',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FilasRoute = FilasRouteImport.update({
   id: '/filas',
   path: '/filas',
@@ -140,6 +286,36 @@ const DepartamentosRoute = DepartamentosRouteImport.update({
   path: '/departamentos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DashboardTelemetriaRoute = DashboardTelemetriaRouteImport.update({
+  id: '/dashboard-telemetria',
+  path: '/dashboard-telemetria',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardChatRoute = DashboardChatRouteImport.update({
+  id: '/dashboard-chat',
+  path: '/dashboard-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardChamadosRoute = DashboardChamadosRouteImport.update({
+  id: '/dashboard-chamados',
+  path: '/dashboard-chamados',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardAssinaturasRoute = DashboardAssinaturasRouteImport.update({
+  id: '/dashboard-assinaturas',
+  path: '/dashboard-assinaturas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardAdminRoute = DashboardAdminRouteImport.update({
+  id: '/dashboard-admin',
+  path: '/dashboard-admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ControleTenantsRoute = ControleTenantsRouteImport.update({
+  id: '/controle-tenants',
+  path: '/controle-tenants',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ContatosRoute = ContatosRouteImport.update({
   id: '/contatos',
   path: '/contatos',
@@ -150,14 +326,14 @@ const ConfiguracoesRoute = ConfiguracoesRouteImport.update({
   path: '/configuracoes',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ClientesRoute = ClientesRouteImport.update({
-  id: '/clientes',
-  path: '/clientes',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ChatbotRoute = ChatbotRouteImport.update({
   id: '/chatbot',
   path: '/chatbot',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChatRoute = ChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChamadosRoute = ChamadosRouteImport.update({
@@ -170,6 +346,11 @@ const CampanhasRoute = CampanhasRouteImport.update({
   path: '/campanhas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CadastrosRoute = CadastrosRouteImport.update({
+  id: '/cadastros',
+  path: '/cadastros',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BiRoute = BiRouteImport.update({
   id: '/bi',
   path: '/bi',
@@ -180,6 +361,11 @@ const AutomacoesRoute = AutomacoesRouteImport.update({
   path: '/automacoes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuditoriaRoute = AuditoriaRouteImport.update({
+  id: '/auditoria',
+  path: '/auditoria',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AtendimentoRoute = AtendimentoRouteImport.update({
   id: '/atendimento',
   path: '/atendimento',
@@ -188,6 +374,11 @@ const AtendimentoRoute = AtendimentoRouteImport.update({
 const AtendentesRoute = AtendentesRouteImport.update({
   id: '/atendentes',
   path: '/atendentes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssinaturasRoute = AssinaturasRouteImport.update({
+  id: '/assinaturas',
+  path: '/assinaturas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AjudaRoute = AjudaRouteImport.update({
@@ -215,15 +406,15 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const InboxIndexRoute = InboxIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => InboxRoute,
-} as any)
 const ConfiguracoesIndexRoute = ConfiguracoesIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => ConfiguracoesRoute,
+} as any)
+const ChatIndexRoute = ChatIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ChatRoute,
 } as any)
 const AtendimentoIndexRoute = AtendimentoIndexRouteImport.update({
   id: '/',
@@ -234,6 +425,36 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AdminRoute,
+} as any)
+const TenantsTenantIdRoute = TenantsTenantIdRouteImport.update({
+  id: '/tenants_/$tenantId',
+  path: '/tenants/$tenantId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TelemetriaVeiculosRoute = TelemetriaVeiculosRouteImport.update({
+  id: '/telemetria_/veiculos',
+  path: '/telemetria/veiculos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TelemetriaRelatoriosRoute = TelemetriaRelatoriosRouteImport.update({
+  id: '/telemetria_/relatorios',
+  path: '/telemetria/relatorios',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TelemetriaIntegracoesRoute = TelemetriaIntegracoesRouteImport.update({
+  id: '/telemetria_/integracoes',
+  path: '/telemetria/integracoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TelemetriaEventosRoute = TelemetriaEventosRouteImport.update({
+  id: '/telemetria_/eventos',
+  path: '/telemetria/eventos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TelemetriaClientesRoute = TelemetriaClientesRouteImport.update({
+  id: '/telemetria_/clientes',
+  path: '/telemetria/clientes',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const PortalClienteDashboardRoute = PortalClienteDashboardRouteImport.update({
   id: '/portal-cliente_/dashboard',
@@ -260,9 +481,58 @@ const ImpersonationCallbackRoute = ImpersonationCallbackRouteImport.update({
   path: '/impersonation/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConfiguracoesPlataformaRoute = ConfiguracoesPlataformaRouteImport.update({
+  id: '/configuracoes_/plataforma',
+  path: '/configuracoes/plataforma',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfiguracoesMonitoramentoRoute =
+  ConfiguracoesMonitoramentoRouteImport.update({
+    id: '/configuracoes_/monitoramento',
+    path: '/configuracoes/monitoramento',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ConfiguracoesLogsRoute = ConfiguracoesLogsRouteImport.update({
+  id: '/configuracoes_/logs',
+  path: '/configuracoes/logs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfiguracoesLicencasRoute = ConfiguracoesLicencasRouteImport.update({
+  id: '/configuracoes_/licencas',
+  path: '/configuracoes/licencas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfiguracoesIntegracoesTelemetriaRoute =
+  ConfiguracoesIntegracoesTelemetriaRouteImport.update({
+    id: '/configuracoes_/integracoes-telemetria',
+    path: '/configuracoes/integracoes-telemetria',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ConfiguracoesEventosTelemetriaRoute =
+  ConfiguracoesEventosTelemetriaRouteImport.update({
+    id: '/configuracoes_/eventos-telemetria',
+    path: '/configuracoes/eventos-telemetria',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ConfiguracoesDicionarioElementosRoute =
+  ConfiguracoesDicionarioElementosRouteImport.update({
+    id: '/configuracoes_/dicionario-elementos',
+    path: '/configuracoes/dicionario-elementos',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ConfiguracoesAuditoriaRoute = ConfiguracoesAuditoriaRouteImport.update({
+  id: '/configuracoes_/auditoria',
+  path: '/configuracoes/auditoria',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConfiguracoesVariaveisRoute = ConfiguracoesVariaveisRouteImport.update({
   id: '/variaveis',
   path: '/variaveis',
+  getParentRoute: () => ConfiguracoesRoute,
+} as any)
+const ConfiguracoesTelemetriaRoute = ConfiguracoesTelemetriaRouteImport.update({
+  id: '/telemetria',
+  path: '/telemetria',
   getParentRoute: () => ConfiguracoesRoute,
 } as any)
 const ConfiguracoesSegurancaRoute = ConfiguracoesSegurancaRouteImport.update({
@@ -302,23 +572,304 @@ const ConfiguracoesFinanceiroRoute = ConfiguracoesFinanceiroRouteImport.update({
   path: '/financeiro',
   getParentRoute: () => ConfiguracoesRoute,
 } as any)
+const ConfiguracoesFiltrosChatRoute =
+  ConfiguracoesFiltrosChatRouteImport.update({
+    id: '/filtros-chat',
+    path: '/filtros-chat',
+    getParentRoute: () => ConfiguracoesRoute,
+  } as any)
+const ConfiguracoesEmpresasPermissoesRoute =
+  ConfiguracoesEmpresasPermissoesRouteImport.update({
+    id: '/empresas-permissoes',
+    path: '/empresas-permissoes',
+    getParentRoute: () => ConfiguracoesRoute,
+  } as any)
+const ConfiguracoesEmpresasPadraoCadastrosRoute =
+  ConfiguracoesEmpresasPadraoCadastrosRouteImport.update({
+    id: '/empresas-padrao-cadastros',
+    path: '/empresas-padrao-cadastros',
+    getParentRoute: () => ConfiguracoesRoute,
+  } as any)
+const ConfiguracoesEmpresasMenuRoute =
+  ConfiguracoesEmpresasMenuRouteImport.update({
+    id: '/empresas-menu',
+    path: '/empresas-menu',
+    getParentRoute: () => ConfiguracoesRoute,
+  } as any)
+const ConfiguracoesEmpresasFinanceiroRoute =
+  ConfiguracoesEmpresasFinanceiroRouteImport.update({
+    id: '/empresas-financeiro',
+    path: '/empresas-financeiro',
+    getParentRoute: () => ConfiguracoesRoute,
+  } as any)
+const ConfiguracoesEmpresasDicionarioTabelasRoute =
+  ConfiguracoesEmpresasDicionarioTabelasRouteImport.update({
+    id: '/empresas-dicionario-tabelas',
+    path: '/empresas-dicionario-tabelas',
+    getParentRoute: () => ConfiguracoesRoute,
+  } as any)
+const ConfiguracoesEmpresasDicionarioElementosRoute =
+  ConfiguracoesEmpresasDicionarioElementosRouteImport.update({
+    id: '/empresas-dicionario-elementos',
+    path: '/empresas-dicionario-elementos',
+    getParentRoute: () => ConfiguracoesRoute,
+  } as any)
+const ConfiguracoesEmpresasCamposAdicionaisRoute =
+  ConfiguracoesEmpresasCamposAdicionaisRouteImport.update({
+    id: '/empresas-campos-adicionais',
+    path: '/empresas-campos-adicionais',
+    getParentRoute: () => ConfiguracoesRoute,
+  } as any)
+const ConfiguracoesEmpresasRoute = ConfiguracoesEmpresasRouteImport.update({
+  id: '/empresas',
+  path: '/empresas',
+  getParentRoute: () => ConfiguracoesRoute,
+} as any)
 const ConfiguracoesEmpresaRoute = ConfiguracoesEmpresaRouteImport.update({
   id: '/empresa',
   path: '/empresa',
   getParentRoute: () => ConfiguracoesRoute,
 } as any)
+const ConfiguracoesDicionarioTabelasRoute =
+  ConfiguracoesDicionarioTabelasRouteImport.update({
+    id: '/dicionario-tabelas',
+    path: '/dicionario-tabelas',
+    getParentRoute: () => ConfiguracoesRoute,
+  } as any)
+const ConfiguracoesControleNumeracaoChatRoute =
+  ConfiguracoesControleNumeracaoChatRouteImport.update({
+    id: '/controle-numeracao-chat',
+    path: '/controle-numeracao-chat',
+    getParentRoute: () => ConfiguracoesRoute,
+  } as any)
+const ConfiguracoesControleNumeracaoChamadosRoute =
+  ConfiguracoesControleNumeracaoChamadosRouteImport.update({
+    id: '/controle-numeracao-chamados',
+    path: '/controle-numeracao-chamados',
+    getParentRoute: () => ConfiguracoesRoute,
+  } as any)
 const ConfiguracoesControleNumeracaoRoute =
   ConfiguracoesControleNumeracaoRouteImport.update({
     id: '/controle-numeracao',
     path: '/controle-numeracao',
     getParentRoute: () => ConfiguracoesRoute,
   } as any)
+const ConfiguracoesChatRoute = ConfiguracoesChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
+  getParentRoute: () => ConfiguracoesRoute,
+} as any)
+const ConfiguracoesChamadosRoute = ConfiguracoesChamadosRouteImport.update({
+  id: '/chamados',
+  path: '/chamados',
+  getParentRoute: () => ConfiguracoesRoute,
+} as any)
 const ConfiguracoesCamposContatoRoute =
   ConfiguracoesCamposContatoRouteImport.update({
     id: '/campos-contato',
     path: '/campos-contato',
     getParentRoute: () => ConfiguracoesRoute,
   } as any)
+const ConfiguracoesCamposAdicionaisRoute =
+  ConfiguracoesCamposAdicionaisRouteImport.update({
+    id: '/campos-adicionais',
+    path: '/campos-adicionais',
+    getParentRoute: () => ConfiguracoesRoute,
+  } as any)
+const ConfiguracoesAssinaturasRoute =
+  ConfiguracoesAssinaturasRouteImport.update({
+    id: '/assinaturas',
+    path: '/assinaturas',
+    getParentRoute: () => ConfiguracoesRoute,
+  } as any)
+const ChatMensagensRapidasRoute = ChatMensagensRapidasRouteImport.update({
+  id: '/mensagens-rapidas',
+  path: '/mensagens-rapidas',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatInstanciasRoute = ChatInstanciasRouteImport.update({
+  id: '/instancias',
+  path: '/instancias',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatInboxRoute = ChatInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatHistoricoConversasRoute = ChatHistoricoConversasRouteImport.update({
+  id: '/historico-conversas',
+  path: '/historico-conversas',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatGruposRoute = ChatGruposRouteImport.update({
+  id: '/grupos',
+  path: '/grupos',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatFluxoBotRoute = ChatFluxoBotRouteImport.update({
+  id: '/fluxo-bot',
+  path: '/fluxo-bot',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatFilasRoute = ChatFilasRouteImport.update({
+  id: '/filas',
+  path: '/filas',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatEtiquetasRoute = ChatEtiquetasRouteImport.update({
+  id: '/etiquetas',
+  path: '/etiquetas',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatCampanhasRoute = ChatCampanhasRouteImport.update({
+  id: '/campanhas',
+  path: '/campanhas',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatAutomacoesRoute = ChatAutomacoesRouteImport.update({
+  id: '/automacoes',
+  path: '/automacoes',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatAgendamentosRoute = ChatAgendamentosRouteImport.update({
+  id: '/agendamentos',
+  path: '/agendamentos',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatConversationIdRoute = ChatConversationIdRouteImport.update({
+  id: '/$conversationId',
+  path: '/$conversationId',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChamadosClientesRoute = ChamadosClientesRouteImport.update({
+  id: '/chamados_/clientes',
+  path: '/chamados/clientes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChamadosAgenteIaRoute = ChamadosAgenteIaRouteImport.update({
+  id: '/chamados_/agente-ia',
+  path: '/chamados/agente-ia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastrosPerfisAcessoRoute = CadastrosPerfisAcessoRouteImport.update({
+  id: '/cadastros_/perfis-acesso',
+  path: '/cadastros/perfis-acesso',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastrosPerfisRoute = CadastrosPerfisRouteImport.update({
+  id: '/cadastros_/perfis',
+  path: '/cadastros/perfis',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastrosPadraoCadastrosRoute =
+  CadastrosPadraoCadastrosRouteImport.update({
+    id: '/cadastros_/padrao-cadastros',
+    path: '/cadastros/padrao-cadastros',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CadastrosMensagensRapidasRoute =
+  CadastrosMensagensRapidasRouteImport.update({
+    id: '/cadastros_/mensagens-rapidas',
+    path: '/cadastros/mensagens-rapidas',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CadastrosInstanciasRoute = CadastrosInstanciasRouteImport.update({
+  id: '/cadastros_/instancias',
+  path: '/cadastros/instancias',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastrosGruposWhatsappRoute = CadastrosGruposWhatsappRouteImport.update({
+  id: '/cadastros_/grupos-whatsapp',
+  path: '/cadastros/grupos-whatsapp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastrosGerenciarGruposRoute =
+  CadastrosGerenciarGruposRouteImport.update({
+    id: '/cadastros_/gerenciar-grupos',
+    path: '/cadastros/gerenciar-grupos',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CadastrosFluxoBotRoute = CadastrosFluxoBotRouteImport.update({
+  id: '/cadastros_/fluxo-bot',
+  path: '/cadastros/fluxo-bot',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastrosEtiquetasRoute = CadastrosEtiquetasRouteImport.update({
+  id: '/cadastros_/etiquetas',
+  path: '/cadastros/etiquetas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastrosEmpresaRoute = CadastrosEmpresaRouteImport.update({
+  id: '/cadastros_/empresa',
+  path: '/cadastros/empresa',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastrosDepartamentosRoute = CadastrosDepartamentosRouteImport.update({
+  id: '/cadastros_/departamentos',
+  path: '/cadastros/departamentos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastrosContatosRoute = CadastrosContatosRouteImport.update({
+  id: '/cadastros_/contatos',
+  path: '/cadastros/contatos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastrosClientesRoute = CadastrosClientesRouteImport.update({
+  id: '/cadastros_/clientes',
+  path: '/cadastros/clientes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastrosCamposAdicionaisRoute =
+  CadastrosCamposAdicionaisRouteImport.update({
+    id: '/cadastros_/campos-adicionais',
+    path: '/cadastros/campos-adicionais',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CadastrosAutomacoesRoute = CadastrosAutomacoesRouteImport.update({
+  id: '/cadastros_/automacoes',
+  path: '/cadastros/automacoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastrosAtendentesRoute = CadastrosAtendentesRouteImport.update({
+  id: '/cadastros_/atendentes',
+  path: '/cadastros/atendentes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastrosAssinaturasProdutosRoute =
+  CadastrosAssinaturasProdutosRouteImport.update({
+    id: '/cadastros_/assinaturas-produtos',
+    path: '/cadastros/assinaturas-produtos',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CadastrosAssinaturasPlanosRoute =
+  CadastrosAssinaturasPlanosRouteImport.update({
+    id: '/cadastros_/assinaturas-planos',
+    path: '/cadastros/assinaturas-planos',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CadastrosAssinaturasFaturasRoute =
+  CadastrosAssinaturasFaturasRouteImport.update({
+    id: '/cadastros_/assinaturas-faturas',
+    path: '/cadastros/assinaturas-faturas',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CadastrosAssinaturasContratosRoute =
+  CadastrosAssinaturasContratosRouteImport.update({
+    id: '/cadastros_/assinaturas-contratos',
+    path: '/cadastros/assinaturas-contratos',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CadastrosAssinaturasRoute = CadastrosAssinaturasRouteImport.update({
+  id: '/cadastros_/assinaturas',
+  path: '/cadastros/assinaturas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastrosAgenteIaRoute = CadastrosAgenteIaRouteImport.update({
+  id: '/cadastros_/agente-ia',
+  path: '/cadastros/agente-ia',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AtendimentoPerfilRoute = AtendimentoPerfilRouteImport.update({
   id: '/perfil',
   path: '/perfil',
@@ -339,10 +890,68 @@ const AtendimentoFavoritosRoute = AtendimentoFavoritosRouteImport.update({
   path: '/favoritos',
   getParentRoute: () => AtendimentoRoute,
 } as any)
-const AtendimentoClientesRoute = AtendimentoClientesRouteImport.update({
-  id: '/clientes',
-  path: '/clientes',
-  getParentRoute: () => AtendimentoRoute,
+const AssinaturasTenantsRoute = AssinaturasTenantsRouteImport.update({
+  id: '/assinaturas_/tenants',
+  path: '/assinaturas/tenants',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssinaturasSuporteRoute = AssinaturasSuporteRouteImport.update({
+  id: '/assinaturas_/suporte',
+  path: '/assinaturas/suporte',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssinaturasProdutosRoute = AssinaturasProdutosRouteImport.update({
+  id: '/assinaturas_/produtos',
+  path: '/assinaturas/produtos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssinaturasPlanosRoute = AssinaturasPlanosRouteImport.update({
+  id: '/assinaturas_/planos',
+  path: '/assinaturas/planos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssinaturasMonitoramentoRoute =
+  AssinaturasMonitoramentoRouteImport.update({
+    id: '/assinaturas_/monitoramento',
+    path: '/assinaturas/monitoramento',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AssinaturasLogsRoute = AssinaturasLogsRouteImport.update({
+  id: '/assinaturas_/logs',
+  path: '/assinaturas/logs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssinaturasLicencasRoute = AssinaturasLicencasRouteImport.update({
+  id: '/assinaturas_/licencas',
+  path: '/assinaturas/licencas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssinaturasFinanceiroRoute = AssinaturasFinanceiroRouteImport.update({
+  id: '/assinaturas_/financeiro',
+  path: '/assinaturas/financeiro',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssinaturasControleTenantsRoute =
+  AssinaturasControleTenantsRouteImport.update({
+    id: '/assinaturas_/controle-tenants',
+    path: '/assinaturas/controle-tenants',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AssinaturasConfiguracoesRoute =
+  AssinaturasConfiguracoesRouteImport.update({
+    id: '/assinaturas_/configuracoes',
+    path: '/assinaturas/configuracoes',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AssinaturasClientesRoute = AssinaturasClientesRouteImport.update({
+  id: '/assinaturas_/clientes',
+  path: '/assinaturas/clientes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssinaturasAuditoriaRoute = AssinaturasAuditoriaRouteImport.update({
+  id: '/assinaturas_/auditoria',
+  path: '/assinaturas/auditoria',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AdminTenantsRoute = AdminTenantsRouteImport.update({
   id: '/tenants',
@@ -352,6 +961,11 @@ const AdminTenantsRoute = AdminTenantsRouteImport.update({
 const AdminSuporteRoute = AdminSuporteRouteImport.update({
   id: '/suporte',
   path: '/suporte',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminProdutosRoute = AdminProdutosRouteImport.update({
+  id: '/produtos',
+  path: '/produtos',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminPlanosRoute = AdminPlanosRouteImport.update({
@@ -379,9 +993,9 @@ const AdminFinanceiroRoute = AdminFinanceiroRouteImport.update({
   path: '/financeiro',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminEmpresasRoute = AdminEmpresasRouteImport.update({
-  id: '/empresas',
-  path: '/empresas',
+const AdminControleTenantsRoute = AdminControleTenantsRouteImport.update({
+  id: '/controle-tenants',
+  path: '/controle-tenants',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminConfiguracoesRoute = AdminConfiguracoesRouteImport.update({
@@ -399,6 +1013,29 @@ const AdminAssinaturasRoute = AdminAssinaturasRouteImport.update({
   path: '/assinaturas',
   getParentRoute: () => AdminRoute,
 } as any)
+const ChatHistoricoConversasIndexRoute =
+  ChatHistoricoConversasIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => ChatHistoricoConversasRoute,
+  } as any)
+const ChatInboxConversationIdRoute = ChatInboxConversationIdRouteImport.update({
+  id: '/$conversationId',
+  path: '/$conversationId',
+  getParentRoute: () => ChatInboxRoute,
+} as any)
+const ChatHistoricoConversasConversationIdRoute =
+  ChatHistoricoConversasConversationIdRouteImport.update({
+    id: '/$conversationId',
+    path: '/$conversationId',
+    getParentRoute: () => ChatHistoricoConversasRoute,
+  } as any)
+const AssinaturasTenantsTenantIdRoute =
+  AssinaturasTenantsTenantIdRouteImport.update({
+    id: '/assinaturas_/tenants_/$tenantId',
+    path: '/assinaturas/tenants/$tenantId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminTenantsTenantIdRoute = AdminTenantsTenantIdRouteImport.update({
   id: '/$tenantId',
   path: '/$tenantId',
@@ -411,48 +1048,130 @@ export interface FileRoutesByFullPath {
   '/agendamentos': typeof AgendamentosRoute
   '/agente-ia': typeof AgenteIaRoute
   '/ajuda': typeof AjudaRoute
+  '/assinaturas': typeof AssinaturasRoute
   '/atendentes': typeof AtendentesRoute
   '/atendimento': typeof AtendimentoRouteWithChildren
+  '/auditoria': typeof AuditoriaRoute
   '/automacoes': typeof AutomacoesRoute
   '/bi': typeof BiRoute
+  '/cadastros': typeof CadastrosRoute
   '/campanhas': typeof CampanhasRoute
   '/chamados': typeof ChamadosRoute
+  '/chat': typeof ChatRouteWithChildren
   '/chatbot': typeof ChatbotRoute
-  '/clientes': typeof ClientesRoute
   '/configuracoes': typeof ConfiguracoesRouteWithChildren
   '/contatos': typeof ContatosRoute
+  '/controle-tenants': typeof ControleTenantsRoute
+  '/dashboard-admin': typeof DashboardAdminRoute
+  '/dashboard-assinaturas': typeof DashboardAssinaturasRoute
+  '/dashboard-chamados': typeof DashboardChamadosRoute
+  '/dashboard-chat': typeof DashboardChatRoute
+  '/dashboard-telemetria': typeof DashboardTelemetriaRoute
   '/departamentos': typeof DepartamentosRoute
   '/empresas': typeof EmpresasRoute
   '/etiquetas': typeof EtiquetasRoute
   '/filas': typeof FilasRoute
+  '/financeiro': typeof FinanceiroRoute
   '/grupos': typeof GruposRoute
   '/historico': typeof HistoricoRoute
   '/inbox': typeof InboxRouteWithChildren
   '/instancias': typeof InstanciasRoute
+  '/licencas': typeof LicencasRoute
   '/login': typeof LoginRoute
+  '/logs': typeof LogsRoute
   '/mensagens-rapidas': typeof MensagensRapidasRoute
+  '/monitoramento': typeof MonitoramentoRoute
   '/perfil': typeof PerfilRoute
   '/perfis': typeof PerfisRoute
+  '/planos': typeof PlanosRoute
+  '/produtos': typeof ProdutosRoute
   '/relatorios': typeof RelatoriosRoute
+  '/suporte': typeof SuporteRoute
+  '/telemetria': typeof TelemetriaRoute
+  '/tenants': typeof TenantsRoute
   '/admin/assinaturas': typeof AdminAssinaturasRoute
   '/admin/auditoria': typeof AdminAuditoriaRoute
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
-  '/admin/empresas': typeof AdminEmpresasRoute
+  '/admin/controle-tenants': typeof AdminControleTenantsRoute
   '/admin/financeiro': typeof AdminFinanceiroRoute
   '/admin/licencas': typeof AdminLicencasRoute
   '/admin/logs': typeof AdminLogsRoute
   '/admin/monitoramento': typeof AdminMonitoramentoRoute
   '/admin/planos': typeof AdminPlanosRoute
+  '/admin/produtos': typeof AdminProdutosRoute
   '/admin/suporte': typeof AdminSuporteRoute
   '/admin/tenants': typeof AdminTenantsRouteWithChildren
-  '/atendimento/clientes': typeof AtendimentoClientesRoute
+  '/assinaturas/auditoria': typeof AssinaturasAuditoriaRoute
+  '/assinaturas/clientes': typeof AssinaturasClientesRoute
+  '/assinaturas/configuracoes': typeof AssinaturasConfiguracoesRoute
+  '/assinaturas/controle-tenants': typeof AssinaturasControleTenantsRoute
+  '/assinaturas/financeiro': typeof AssinaturasFinanceiroRoute
+  '/assinaturas/licencas': typeof AssinaturasLicencasRoute
+  '/assinaturas/logs': typeof AssinaturasLogsRoute
+  '/assinaturas/monitoramento': typeof AssinaturasMonitoramentoRoute
+  '/assinaturas/planos': typeof AssinaturasPlanosRoute
+  '/assinaturas/produtos': typeof AssinaturasProdutosRoute
+  '/assinaturas/suporte': typeof AssinaturasSuporteRoute
+  '/assinaturas/tenants': typeof AssinaturasTenantsRoute
   '/atendimento/favoritos': typeof AtendimentoFavoritosRoute
   '/atendimento/historico': typeof AtendimentoHistoricoRoute
   '/atendimento/inbox': typeof AtendimentoInboxRoute
   '/atendimento/perfil': typeof AtendimentoPerfilRoute
+  '/cadastros/agente-ia': typeof CadastrosAgenteIaRoute
+  '/cadastros/assinaturas': typeof CadastrosAssinaturasRoute
+  '/cadastros/assinaturas-contratos': typeof CadastrosAssinaturasContratosRoute
+  '/cadastros/assinaturas-faturas': typeof CadastrosAssinaturasFaturasRoute
+  '/cadastros/assinaturas-planos': typeof CadastrosAssinaturasPlanosRoute
+  '/cadastros/assinaturas-produtos': typeof CadastrosAssinaturasProdutosRoute
+  '/cadastros/atendentes': typeof CadastrosAtendentesRoute
+  '/cadastros/automacoes': typeof CadastrosAutomacoesRoute
+  '/cadastros/campos-adicionais': typeof CadastrosCamposAdicionaisRoute
+  '/cadastros/clientes': typeof CadastrosClientesRoute
+  '/cadastros/contatos': typeof CadastrosContatosRoute
+  '/cadastros/departamentos': typeof CadastrosDepartamentosRoute
+  '/cadastros/empresa': typeof CadastrosEmpresaRoute
+  '/cadastros/etiquetas': typeof CadastrosEtiquetasRoute
+  '/cadastros/fluxo-bot': typeof CadastrosFluxoBotRoute
+  '/cadastros/gerenciar-grupos': typeof CadastrosGerenciarGruposRoute
+  '/cadastros/grupos-whatsapp': typeof CadastrosGruposWhatsappRoute
+  '/cadastros/instancias': typeof CadastrosInstanciasRoute
+  '/cadastros/mensagens-rapidas': typeof CadastrosMensagensRapidasRoute
+  '/cadastros/padrao-cadastros': typeof CadastrosPadraoCadastrosRoute
+  '/cadastros/perfis': typeof CadastrosPerfisRoute
+  '/cadastros/perfis-acesso': typeof CadastrosPerfisAcessoRoute
+  '/chamados/agente-ia': typeof ChamadosAgenteIaRoute
+  '/chamados/clientes': typeof ChamadosClientesRoute
+  '/chat/$conversationId': typeof ChatConversationIdRoute
+  '/chat/agendamentos': typeof ChatAgendamentosRoute
+  '/chat/automacoes': typeof ChatAutomacoesRoute
+  '/chat/campanhas': typeof ChatCampanhasRoute
+  '/chat/etiquetas': typeof ChatEtiquetasRoute
+  '/chat/filas': typeof ChatFilasRoute
+  '/chat/fluxo-bot': typeof ChatFluxoBotRoute
+  '/chat/grupos': typeof ChatGruposRoute
+  '/chat/historico-conversas': typeof ChatHistoricoConversasRouteWithChildren
+  '/chat/inbox': typeof ChatInboxRouteWithChildren
+  '/chat/instancias': typeof ChatInstanciasRoute
+  '/chat/mensagens-rapidas': typeof ChatMensagensRapidasRoute
+  '/configuracoes/assinaturas': typeof ConfiguracoesAssinaturasRoute
+  '/configuracoes/campos-adicionais': typeof ConfiguracoesCamposAdicionaisRoute
   '/configuracoes/campos-contato': typeof ConfiguracoesCamposContatoRoute
+  '/configuracoes/chamados': typeof ConfiguracoesChamadosRoute
+  '/configuracoes/chat': typeof ConfiguracoesChatRoute
   '/configuracoes/controle-numeracao': typeof ConfiguracoesControleNumeracaoRoute
+  '/configuracoes/controle-numeracao-chamados': typeof ConfiguracoesControleNumeracaoChamadosRoute
+  '/configuracoes/controle-numeracao-chat': typeof ConfiguracoesControleNumeracaoChatRoute
+  '/configuracoes/dicionario-tabelas': typeof ConfiguracoesDicionarioTabelasRoute
   '/configuracoes/empresa': typeof ConfiguracoesEmpresaRoute
+  '/configuracoes/empresas': typeof ConfiguracoesEmpresasRoute
+  '/configuracoes/empresas-campos-adicionais': typeof ConfiguracoesEmpresasCamposAdicionaisRoute
+  '/configuracoes/empresas-dicionario-elementos': typeof ConfiguracoesEmpresasDicionarioElementosRoute
+  '/configuracoes/empresas-dicionario-tabelas': typeof ConfiguracoesEmpresasDicionarioTabelasRoute
+  '/configuracoes/empresas-financeiro': typeof ConfiguracoesEmpresasFinanceiroRoute
+  '/configuracoes/empresas-menu': typeof ConfiguracoesEmpresasMenuRoute
+  '/configuracoes/empresas-padrao-cadastros': typeof ConfiguracoesEmpresasPadraoCadastrosRoute
+  '/configuracoes/empresas-permissoes': typeof ConfiguracoesEmpresasPermissoesRoute
+  '/configuracoes/filtros-chat': typeof ConfiguracoesFiltrosChatRoute
   '/configuracoes/financeiro': typeof ConfiguracoesFinanceiroRoute
   '/configuracoes/geral': typeof ConfiguracoesGeralRoute
   '/configuracoes/integracoes': typeof ConfiguracoesIntegracoesRoute
@@ -460,62 +1179,162 @@ export interface FileRoutesByFullPath {
   '/configuracoes/padrao-cadastros': typeof ConfiguracoesPadraoCadastrosRoute
   '/configuracoes/permissoes': typeof ConfiguracoesPermissoesRoute
   '/configuracoes/seguranca': typeof ConfiguracoesSegurancaRoute
+  '/configuracoes/telemetria': typeof ConfiguracoesTelemetriaRoute
   '/configuracoes/variaveis': typeof ConfiguracoesVariaveisRoute
+  '/configuracoes/auditoria': typeof ConfiguracoesAuditoriaRoute
+  '/configuracoes/dicionario-elementos': typeof ConfiguracoesDicionarioElementosRoute
+  '/configuracoes/eventos-telemetria': typeof ConfiguracoesEventosTelemetriaRoute
+  '/configuracoes/integracoes-telemetria': typeof ConfiguracoesIntegracoesTelemetriaRoute
+  '/configuracoes/licencas': typeof ConfiguracoesLicencasRoute
+  '/configuracoes/logs': typeof ConfiguracoesLogsRoute
+  '/configuracoes/monitoramento': typeof ConfiguracoesMonitoramentoRoute
+  '/configuracoes/plataforma': typeof ConfiguracoesPlataformaRoute
   '/impersonation/callback': typeof ImpersonationCallbackRoute
   '/inbox/$conversationId': typeof InboxConversationIdRoute
   '/login/portal-cliente': typeof LoginPortalClienteRoute
   '/portal-cliente/chamados': typeof PortalClienteChamadosRoute
   '/portal-cliente/dashboard': typeof PortalClienteDashboardRoute
+  '/telemetria/clientes': typeof TelemetriaClientesRoute
+  '/telemetria/eventos': typeof TelemetriaEventosRoute
+  '/telemetria/integracoes': typeof TelemetriaIntegracoesRoute
+  '/telemetria/relatorios': typeof TelemetriaRelatoriosRoute
+  '/telemetria/veiculos': typeof TelemetriaVeiculosRoute
+  '/tenants/$tenantId': typeof TenantsTenantIdRoute
   '/admin/': typeof AdminIndexRoute
   '/atendimento/': typeof AtendimentoIndexRoute
+  '/chat/': typeof ChatIndexRoute
   '/configuracoes/': typeof ConfiguracoesIndexRoute
-  '/inbox/': typeof InboxIndexRoute
   '/admin/tenants/$tenantId': typeof AdminTenantsTenantIdRoute
+  '/assinaturas/tenants/$tenantId': typeof AssinaturasTenantsTenantIdRoute
+  '/chat/historico-conversas/$conversationId': typeof ChatHistoricoConversasConversationIdRoute
+  '/chat/inbox/$conversationId': typeof ChatInboxConversationIdRoute
+  '/chat/historico-conversas/': typeof ChatHistoricoConversasIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/agendamentos': typeof AgendamentosRoute
   '/agente-ia': typeof AgenteIaRoute
   '/ajuda': typeof AjudaRoute
+  '/assinaturas': typeof AssinaturasRoute
   '/atendentes': typeof AtendentesRoute
+  '/auditoria': typeof AuditoriaRoute
   '/automacoes': typeof AutomacoesRoute
   '/bi': typeof BiRoute
+  '/cadastros': typeof CadastrosRoute
   '/campanhas': typeof CampanhasRoute
   '/chamados': typeof ChamadosRoute
   '/chatbot': typeof ChatbotRoute
-  '/clientes': typeof ClientesRoute
   '/contatos': typeof ContatosRoute
+  '/controle-tenants': typeof ControleTenantsRoute
+  '/dashboard-admin': typeof DashboardAdminRoute
+  '/dashboard-assinaturas': typeof DashboardAssinaturasRoute
+  '/dashboard-chamados': typeof DashboardChamadosRoute
+  '/dashboard-chat': typeof DashboardChatRoute
+  '/dashboard-telemetria': typeof DashboardTelemetriaRoute
   '/departamentos': typeof DepartamentosRoute
   '/empresas': typeof EmpresasRoute
   '/etiquetas': typeof EtiquetasRoute
   '/filas': typeof FilasRoute
+  '/financeiro': typeof FinanceiroRoute
   '/grupos': typeof GruposRoute
   '/historico': typeof HistoricoRoute
+  '/inbox': typeof InboxRouteWithChildren
   '/instancias': typeof InstanciasRoute
+  '/licencas': typeof LicencasRoute
   '/login': typeof LoginRoute
+  '/logs': typeof LogsRoute
   '/mensagens-rapidas': typeof MensagensRapidasRoute
+  '/monitoramento': typeof MonitoramentoRoute
   '/perfil': typeof PerfilRoute
   '/perfis': typeof PerfisRoute
+  '/planos': typeof PlanosRoute
+  '/produtos': typeof ProdutosRoute
   '/relatorios': typeof RelatoriosRoute
+  '/suporte': typeof SuporteRoute
+  '/telemetria': typeof TelemetriaRoute
+  '/tenants': typeof TenantsRoute
   '/admin/assinaturas': typeof AdminAssinaturasRoute
   '/admin/auditoria': typeof AdminAuditoriaRoute
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
-  '/admin/empresas': typeof AdminEmpresasRoute
+  '/admin/controle-tenants': typeof AdminControleTenantsRoute
   '/admin/financeiro': typeof AdminFinanceiroRoute
   '/admin/licencas': typeof AdminLicencasRoute
   '/admin/logs': typeof AdminLogsRoute
   '/admin/monitoramento': typeof AdminMonitoramentoRoute
   '/admin/planos': typeof AdminPlanosRoute
+  '/admin/produtos': typeof AdminProdutosRoute
   '/admin/suporte': typeof AdminSuporteRoute
   '/admin/tenants': typeof AdminTenantsRouteWithChildren
-  '/atendimento/clientes': typeof AtendimentoClientesRoute
+  '/assinaturas/auditoria': typeof AssinaturasAuditoriaRoute
+  '/assinaturas/clientes': typeof AssinaturasClientesRoute
+  '/assinaturas/configuracoes': typeof AssinaturasConfiguracoesRoute
+  '/assinaturas/controle-tenants': typeof AssinaturasControleTenantsRoute
+  '/assinaturas/financeiro': typeof AssinaturasFinanceiroRoute
+  '/assinaturas/licencas': typeof AssinaturasLicencasRoute
+  '/assinaturas/logs': typeof AssinaturasLogsRoute
+  '/assinaturas/monitoramento': typeof AssinaturasMonitoramentoRoute
+  '/assinaturas/planos': typeof AssinaturasPlanosRoute
+  '/assinaturas/produtos': typeof AssinaturasProdutosRoute
+  '/assinaturas/suporte': typeof AssinaturasSuporteRoute
+  '/assinaturas/tenants': typeof AssinaturasTenantsRoute
   '/atendimento/favoritos': typeof AtendimentoFavoritosRoute
   '/atendimento/historico': typeof AtendimentoHistoricoRoute
   '/atendimento/inbox': typeof AtendimentoInboxRoute
   '/atendimento/perfil': typeof AtendimentoPerfilRoute
+  '/cadastros/agente-ia': typeof CadastrosAgenteIaRoute
+  '/cadastros/assinaturas': typeof CadastrosAssinaturasRoute
+  '/cadastros/assinaturas-contratos': typeof CadastrosAssinaturasContratosRoute
+  '/cadastros/assinaturas-faturas': typeof CadastrosAssinaturasFaturasRoute
+  '/cadastros/assinaturas-planos': typeof CadastrosAssinaturasPlanosRoute
+  '/cadastros/assinaturas-produtos': typeof CadastrosAssinaturasProdutosRoute
+  '/cadastros/atendentes': typeof CadastrosAtendentesRoute
+  '/cadastros/automacoes': typeof CadastrosAutomacoesRoute
+  '/cadastros/campos-adicionais': typeof CadastrosCamposAdicionaisRoute
+  '/cadastros/clientes': typeof CadastrosClientesRoute
+  '/cadastros/contatos': typeof CadastrosContatosRoute
+  '/cadastros/departamentos': typeof CadastrosDepartamentosRoute
+  '/cadastros/empresa': typeof CadastrosEmpresaRoute
+  '/cadastros/etiquetas': typeof CadastrosEtiquetasRoute
+  '/cadastros/fluxo-bot': typeof CadastrosFluxoBotRoute
+  '/cadastros/gerenciar-grupos': typeof CadastrosGerenciarGruposRoute
+  '/cadastros/grupos-whatsapp': typeof CadastrosGruposWhatsappRoute
+  '/cadastros/instancias': typeof CadastrosInstanciasRoute
+  '/cadastros/mensagens-rapidas': typeof CadastrosMensagensRapidasRoute
+  '/cadastros/padrao-cadastros': typeof CadastrosPadraoCadastrosRoute
+  '/cadastros/perfis': typeof CadastrosPerfisRoute
+  '/cadastros/perfis-acesso': typeof CadastrosPerfisAcessoRoute
+  '/chamados/agente-ia': typeof ChamadosAgenteIaRoute
+  '/chamados/clientes': typeof ChamadosClientesRoute
+  '/chat/$conversationId': typeof ChatConversationIdRoute
+  '/chat/agendamentos': typeof ChatAgendamentosRoute
+  '/chat/automacoes': typeof ChatAutomacoesRoute
+  '/chat/campanhas': typeof ChatCampanhasRoute
+  '/chat/etiquetas': typeof ChatEtiquetasRoute
+  '/chat/filas': typeof ChatFilasRoute
+  '/chat/fluxo-bot': typeof ChatFluxoBotRoute
+  '/chat/grupos': typeof ChatGruposRoute
+  '/chat/inbox': typeof ChatInboxRouteWithChildren
+  '/chat/instancias': typeof ChatInstanciasRoute
+  '/chat/mensagens-rapidas': typeof ChatMensagensRapidasRoute
+  '/configuracoes/assinaturas': typeof ConfiguracoesAssinaturasRoute
+  '/configuracoes/campos-adicionais': typeof ConfiguracoesCamposAdicionaisRoute
   '/configuracoes/campos-contato': typeof ConfiguracoesCamposContatoRoute
+  '/configuracoes/chamados': typeof ConfiguracoesChamadosRoute
+  '/configuracoes/chat': typeof ConfiguracoesChatRoute
   '/configuracoes/controle-numeracao': typeof ConfiguracoesControleNumeracaoRoute
+  '/configuracoes/controle-numeracao-chamados': typeof ConfiguracoesControleNumeracaoChamadosRoute
+  '/configuracoes/controle-numeracao-chat': typeof ConfiguracoesControleNumeracaoChatRoute
+  '/configuracoes/dicionario-tabelas': typeof ConfiguracoesDicionarioTabelasRoute
   '/configuracoes/empresa': typeof ConfiguracoesEmpresaRoute
+  '/configuracoes/empresas': typeof ConfiguracoesEmpresasRoute
+  '/configuracoes/empresas-campos-adicionais': typeof ConfiguracoesEmpresasCamposAdicionaisRoute
+  '/configuracoes/empresas-dicionario-elementos': typeof ConfiguracoesEmpresasDicionarioElementosRoute
+  '/configuracoes/empresas-dicionario-tabelas': typeof ConfiguracoesEmpresasDicionarioTabelasRoute
+  '/configuracoes/empresas-financeiro': typeof ConfiguracoesEmpresasFinanceiroRoute
+  '/configuracoes/empresas-menu': typeof ConfiguracoesEmpresasMenuRoute
+  '/configuracoes/empresas-padrao-cadastros': typeof ConfiguracoesEmpresasPadraoCadastrosRoute
+  '/configuracoes/empresas-permissoes': typeof ConfiguracoesEmpresasPermissoesRoute
+  '/configuracoes/filtros-chat': typeof ConfiguracoesFiltrosChatRoute
   '/configuracoes/financeiro': typeof ConfiguracoesFinanceiroRoute
   '/configuracoes/geral': typeof ConfiguracoesGeralRoute
   '/configuracoes/integracoes': typeof ConfiguracoesIntegracoesRoute
@@ -523,17 +1342,36 @@ export interface FileRoutesByTo {
   '/configuracoes/padrao-cadastros': typeof ConfiguracoesPadraoCadastrosRoute
   '/configuracoes/permissoes': typeof ConfiguracoesPermissoesRoute
   '/configuracoes/seguranca': typeof ConfiguracoesSegurancaRoute
+  '/configuracoes/telemetria': typeof ConfiguracoesTelemetriaRoute
   '/configuracoes/variaveis': typeof ConfiguracoesVariaveisRoute
+  '/configuracoes/auditoria': typeof ConfiguracoesAuditoriaRoute
+  '/configuracoes/dicionario-elementos': typeof ConfiguracoesDicionarioElementosRoute
+  '/configuracoes/eventos-telemetria': typeof ConfiguracoesEventosTelemetriaRoute
+  '/configuracoes/integracoes-telemetria': typeof ConfiguracoesIntegracoesTelemetriaRoute
+  '/configuracoes/licencas': typeof ConfiguracoesLicencasRoute
+  '/configuracoes/logs': typeof ConfiguracoesLogsRoute
+  '/configuracoes/monitoramento': typeof ConfiguracoesMonitoramentoRoute
+  '/configuracoes/plataforma': typeof ConfiguracoesPlataformaRoute
   '/impersonation/callback': typeof ImpersonationCallbackRoute
   '/inbox/$conversationId': typeof InboxConversationIdRoute
   '/login/portal-cliente': typeof LoginPortalClienteRoute
   '/portal-cliente/chamados': typeof PortalClienteChamadosRoute
   '/portal-cliente/dashboard': typeof PortalClienteDashboardRoute
+  '/telemetria/clientes': typeof TelemetriaClientesRoute
+  '/telemetria/eventos': typeof TelemetriaEventosRoute
+  '/telemetria/integracoes': typeof TelemetriaIntegracoesRoute
+  '/telemetria/relatorios': typeof TelemetriaRelatoriosRoute
+  '/telemetria/veiculos': typeof TelemetriaVeiculosRoute
+  '/tenants/$tenantId': typeof TenantsTenantIdRoute
   '/admin': typeof AdminIndexRoute
   '/atendimento': typeof AtendimentoIndexRoute
+  '/chat': typeof ChatIndexRoute
   '/configuracoes': typeof ConfiguracoesIndexRoute
-  '/inbox': typeof InboxIndexRoute
   '/admin/tenants/$tenantId': typeof AdminTenantsTenantIdRoute
+  '/assinaturas/tenants/$tenantId': typeof AssinaturasTenantsTenantIdRoute
+  '/chat/historico-conversas/$conversationId': typeof ChatHistoricoConversasConversationIdRoute
+  '/chat/inbox/$conversationId': typeof ChatInboxConversationIdRoute
+  '/chat/historico-conversas': typeof ChatHistoricoConversasIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -542,48 +1380,130 @@ export interface FileRoutesById {
   '/agendamentos': typeof AgendamentosRoute
   '/agente-ia': typeof AgenteIaRoute
   '/ajuda': typeof AjudaRoute
+  '/assinaturas': typeof AssinaturasRoute
   '/atendentes': typeof AtendentesRoute
   '/atendimento': typeof AtendimentoRouteWithChildren
+  '/auditoria': typeof AuditoriaRoute
   '/automacoes': typeof AutomacoesRoute
   '/bi': typeof BiRoute
+  '/cadastros': typeof CadastrosRoute
   '/campanhas': typeof CampanhasRoute
   '/chamados': typeof ChamadosRoute
+  '/chat': typeof ChatRouteWithChildren
   '/chatbot': typeof ChatbotRoute
-  '/clientes': typeof ClientesRoute
   '/configuracoes': typeof ConfiguracoesRouteWithChildren
   '/contatos': typeof ContatosRoute
+  '/controle-tenants': typeof ControleTenantsRoute
+  '/dashboard-admin': typeof DashboardAdminRoute
+  '/dashboard-assinaturas': typeof DashboardAssinaturasRoute
+  '/dashboard-chamados': typeof DashboardChamadosRoute
+  '/dashboard-chat': typeof DashboardChatRoute
+  '/dashboard-telemetria': typeof DashboardTelemetriaRoute
   '/departamentos': typeof DepartamentosRoute
   '/empresas': typeof EmpresasRoute
   '/etiquetas': typeof EtiquetasRoute
   '/filas': typeof FilasRoute
+  '/financeiro': typeof FinanceiroRoute
   '/grupos': typeof GruposRoute
   '/historico': typeof HistoricoRoute
   '/inbox': typeof InboxRouteWithChildren
   '/instancias': typeof InstanciasRoute
+  '/licencas': typeof LicencasRoute
   '/login': typeof LoginRoute
+  '/logs': typeof LogsRoute
   '/mensagens-rapidas': typeof MensagensRapidasRoute
+  '/monitoramento': typeof MonitoramentoRoute
   '/perfil': typeof PerfilRoute
   '/perfis': typeof PerfisRoute
+  '/planos': typeof PlanosRoute
+  '/produtos': typeof ProdutosRoute
   '/relatorios': typeof RelatoriosRoute
+  '/suporte': typeof SuporteRoute
+  '/telemetria': typeof TelemetriaRoute
+  '/tenants': typeof TenantsRoute
   '/admin/assinaturas': typeof AdminAssinaturasRoute
   '/admin/auditoria': typeof AdminAuditoriaRoute
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
-  '/admin/empresas': typeof AdminEmpresasRoute
+  '/admin/controle-tenants': typeof AdminControleTenantsRoute
   '/admin/financeiro': typeof AdminFinanceiroRoute
   '/admin/licencas': typeof AdminLicencasRoute
   '/admin/logs': typeof AdminLogsRoute
   '/admin/monitoramento': typeof AdminMonitoramentoRoute
   '/admin/planos': typeof AdminPlanosRoute
+  '/admin/produtos': typeof AdminProdutosRoute
   '/admin/suporte': typeof AdminSuporteRoute
   '/admin/tenants': typeof AdminTenantsRouteWithChildren
-  '/atendimento/clientes': typeof AtendimentoClientesRoute
+  '/assinaturas_/auditoria': typeof AssinaturasAuditoriaRoute
+  '/assinaturas_/clientes': typeof AssinaturasClientesRoute
+  '/assinaturas_/configuracoes': typeof AssinaturasConfiguracoesRoute
+  '/assinaturas_/controle-tenants': typeof AssinaturasControleTenantsRoute
+  '/assinaturas_/financeiro': typeof AssinaturasFinanceiroRoute
+  '/assinaturas_/licencas': typeof AssinaturasLicencasRoute
+  '/assinaturas_/logs': typeof AssinaturasLogsRoute
+  '/assinaturas_/monitoramento': typeof AssinaturasMonitoramentoRoute
+  '/assinaturas_/planos': typeof AssinaturasPlanosRoute
+  '/assinaturas_/produtos': typeof AssinaturasProdutosRoute
+  '/assinaturas_/suporte': typeof AssinaturasSuporteRoute
+  '/assinaturas_/tenants': typeof AssinaturasTenantsRoute
   '/atendimento/favoritos': typeof AtendimentoFavoritosRoute
   '/atendimento/historico': typeof AtendimentoHistoricoRoute
   '/atendimento/inbox': typeof AtendimentoInboxRoute
   '/atendimento/perfil': typeof AtendimentoPerfilRoute
+  '/cadastros_/agente-ia': typeof CadastrosAgenteIaRoute
+  '/cadastros_/assinaturas': typeof CadastrosAssinaturasRoute
+  '/cadastros_/assinaturas-contratos': typeof CadastrosAssinaturasContratosRoute
+  '/cadastros_/assinaturas-faturas': typeof CadastrosAssinaturasFaturasRoute
+  '/cadastros_/assinaturas-planos': typeof CadastrosAssinaturasPlanosRoute
+  '/cadastros_/assinaturas-produtos': typeof CadastrosAssinaturasProdutosRoute
+  '/cadastros_/atendentes': typeof CadastrosAtendentesRoute
+  '/cadastros_/automacoes': typeof CadastrosAutomacoesRoute
+  '/cadastros_/campos-adicionais': typeof CadastrosCamposAdicionaisRoute
+  '/cadastros_/clientes': typeof CadastrosClientesRoute
+  '/cadastros_/contatos': typeof CadastrosContatosRoute
+  '/cadastros_/departamentos': typeof CadastrosDepartamentosRoute
+  '/cadastros_/empresa': typeof CadastrosEmpresaRoute
+  '/cadastros_/etiquetas': typeof CadastrosEtiquetasRoute
+  '/cadastros_/fluxo-bot': typeof CadastrosFluxoBotRoute
+  '/cadastros_/gerenciar-grupos': typeof CadastrosGerenciarGruposRoute
+  '/cadastros_/grupos-whatsapp': typeof CadastrosGruposWhatsappRoute
+  '/cadastros_/instancias': typeof CadastrosInstanciasRoute
+  '/cadastros_/mensagens-rapidas': typeof CadastrosMensagensRapidasRoute
+  '/cadastros_/padrao-cadastros': typeof CadastrosPadraoCadastrosRoute
+  '/cadastros_/perfis': typeof CadastrosPerfisRoute
+  '/cadastros_/perfis-acesso': typeof CadastrosPerfisAcessoRoute
+  '/chamados_/agente-ia': typeof ChamadosAgenteIaRoute
+  '/chamados_/clientes': typeof ChamadosClientesRoute
+  '/chat/$conversationId': typeof ChatConversationIdRoute
+  '/chat/agendamentos': typeof ChatAgendamentosRoute
+  '/chat/automacoes': typeof ChatAutomacoesRoute
+  '/chat/campanhas': typeof ChatCampanhasRoute
+  '/chat/etiquetas': typeof ChatEtiquetasRoute
+  '/chat/filas': typeof ChatFilasRoute
+  '/chat/fluxo-bot': typeof ChatFluxoBotRoute
+  '/chat/grupos': typeof ChatGruposRoute
+  '/chat/historico-conversas': typeof ChatHistoricoConversasRouteWithChildren
+  '/chat/inbox': typeof ChatInboxRouteWithChildren
+  '/chat/instancias': typeof ChatInstanciasRoute
+  '/chat/mensagens-rapidas': typeof ChatMensagensRapidasRoute
+  '/configuracoes/assinaturas': typeof ConfiguracoesAssinaturasRoute
+  '/configuracoes/campos-adicionais': typeof ConfiguracoesCamposAdicionaisRoute
   '/configuracoes/campos-contato': typeof ConfiguracoesCamposContatoRoute
+  '/configuracoes/chamados': typeof ConfiguracoesChamadosRoute
+  '/configuracoes/chat': typeof ConfiguracoesChatRoute
   '/configuracoes/controle-numeracao': typeof ConfiguracoesControleNumeracaoRoute
+  '/configuracoes/controle-numeracao-chamados': typeof ConfiguracoesControleNumeracaoChamadosRoute
+  '/configuracoes/controle-numeracao-chat': typeof ConfiguracoesControleNumeracaoChatRoute
+  '/configuracoes/dicionario-tabelas': typeof ConfiguracoesDicionarioTabelasRoute
   '/configuracoes/empresa': typeof ConfiguracoesEmpresaRoute
+  '/configuracoes/empresas': typeof ConfiguracoesEmpresasRoute
+  '/configuracoes/empresas-campos-adicionais': typeof ConfiguracoesEmpresasCamposAdicionaisRoute
+  '/configuracoes/empresas-dicionario-elementos': typeof ConfiguracoesEmpresasDicionarioElementosRoute
+  '/configuracoes/empresas-dicionario-tabelas': typeof ConfiguracoesEmpresasDicionarioTabelasRoute
+  '/configuracoes/empresas-financeiro': typeof ConfiguracoesEmpresasFinanceiroRoute
+  '/configuracoes/empresas-menu': typeof ConfiguracoesEmpresasMenuRoute
+  '/configuracoes/empresas-padrao-cadastros': typeof ConfiguracoesEmpresasPadraoCadastrosRoute
+  '/configuracoes/empresas-permissoes': typeof ConfiguracoesEmpresasPermissoesRoute
+  '/configuracoes/filtros-chat': typeof ConfiguracoesFiltrosChatRoute
   '/configuracoes/financeiro': typeof ConfiguracoesFinanceiroRoute
   '/configuracoes/geral': typeof ConfiguracoesGeralRoute
   '/configuracoes/integracoes': typeof ConfiguracoesIntegracoesRoute
@@ -591,17 +1511,36 @@ export interface FileRoutesById {
   '/configuracoes/padrao-cadastros': typeof ConfiguracoesPadraoCadastrosRoute
   '/configuracoes/permissoes': typeof ConfiguracoesPermissoesRoute
   '/configuracoes/seguranca': typeof ConfiguracoesSegurancaRoute
+  '/configuracoes/telemetria': typeof ConfiguracoesTelemetriaRoute
   '/configuracoes/variaveis': typeof ConfiguracoesVariaveisRoute
+  '/configuracoes_/auditoria': typeof ConfiguracoesAuditoriaRoute
+  '/configuracoes_/dicionario-elementos': typeof ConfiguracoesDicionarioElementosRoute
+  '/configuracoes_/eventos-telemetria': typeof ConfiguracoesEventosTelemetriaRoute
+  '/configuracoes_/integracoes-telemetria': typeof ConfiguracoesIntegracoesTelemetriaRoute
+  '/configuracoes_/licencas': typeof ConfiguracoesLicencasRoute
+  '/configuracoes_/logs': typeof ConfiguracoesLogsRoute
+  '/configuracoes_/monitoramento': typeof ConfiguracoesMonitoramentoRoute
+  '/configuracoes_/plataforma': typeof ConfiguracoesPlataformaRoute
   '/impersonation/callback': typeof ImpersonationCallbackRoute
   '/inbox/$conversationId': typeof InboxConversationIdRoute
   '/login_/portal-cliente': typeof LoginPortalClienteRoute
   '/portal-cliente_/chamados': typeof PortalClienteChamadosRoute
   '/portal-cliente_/dashboard': typeof PortalClienteDashboardRoute
+  '/telemetria_/clientes': typeof TelemetriaClientesRoute
+  '/telemetria_/eventos': typeof TelemetriaEventosRoute
+  '/telemetria_/integracoes': typeof TelemetriaIntegracoesRoute
+  '/telemetria_/relatorios': typeof TelemetriaRelatoriosRoute
+  '/telemetria_/veiculos': typeof TelemetriaVeiculosRoute
+  '/tenants_/$tenantId': typeof TenantsTenantIdRoute
   '/admin/': typeof AdminIndexRoute
   '/atendimento/': typeof AtendimentoIndexRoute
+  '/chat/': typeof ChatIndexRoute
   '/configuracoes/': typeof ConfiguracoesIndexRoute
-  '/inbox/': typeof InboxIndexRoute
   '/admin/tenants/$tenantId': typeof AdminTenantsTenantIdRoute
+  '/assinaturas_/tenants_/$tenantId': typeof AssinaturasTenantsTenantIdRoute
+  '/chat/historico-conversas/$conversationId': typeof ChatHistoricoConversasConversationIdRoute
+  '/chat/inbox/$conversationId': typeof ChatInboxConversationIdRoute
+  '/chat/historico-conversas/': typeof ChatHistoricoConversasIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -611,48 +1550,130 @@ export interface FileRouteTypes {
     | '/agendamentos'
     | '/agente-ia'
     | '/ajuda'
+    | '/assinaturas'
     | '/atendentes'
     | '/atendimento'
+    | '/auditoria'
     | '/automacoes'
     | '/bi'
+    | '/cadastros'
     | '/campanhas'
     | '/chamados'
+    | '/chat'
     | '/chatbot'
-    | '/clientes'
     | '/configuracoes'
     | '/contatos'
+    | '/controle-tenants'
+    | '/dashboard-admin'
+    | '/dashboard-assinaturas'
+    | '/dashboard-chamados'
+    | '/dashboard-chat'
+    | '/dashboard-telemetria'
     | '/departamentos'
     | '/empresas'
     | '/etiquetas'
     | '/filas'
+    | '/financeiro'
     | '/grupos'
     | '/historico'
     | '/inbox'
     | '/instancias'
+    | '/licencas'
     | '/login'
+    | '/logs'
     | '/mensagens-rapidas'
+    | '/monitoramento'
     | '/perfil'
     | '/perfis'
+    | '/planos'
+    | '/produtos'
     | '/relatorios'
+    | '/suporte'
+    | '/telemetria'
+    | '/tenants'
     | '/admin/assinaturas'
     | '/admin/auditoria'
     | '/admin/configuracoes'
-    | '/admin/empresas'
+    | '/admin/controle-tenants'
     | '/admin/financeiro'
     | '/admin/licencas'
     | '/admin/logs'
     | '/admin/monitoramento'
     | '/admin/planos'
+    | '/admin/produtos'
     | '/admin/suporte'
     | '/admin/tenants'
-    | '/atendimento/clientes'
+    | '/assinaturas/auditoria'
+    | '/assinaturas/clientes'
+    | '/assinaturas/configuracoes'
+    | '/assinaturas/controle-tenants'
+    | '/assinaturas/financeiro'
+    | '/assinaturas/licencas'
+    | '/assinaturas/logs'
+    | '/assinaturas/monitoramento'
+    | '/assinaturas/planos'
+    | '/assinaturas/produtos'
+    | '/assinaturas/suporte'
+    | '/assinaturas/tenants'
     | '/atendimento/favoritos'
     | '/atendimento/historico'
     | '/atendimento/inbox'
     | '/atendimento/perfil'
+    | '/cadastros/agente-ia'
+    | '/cadastros/assinaturas'
+    | '/cadastros/assinaturas-contratos'
+    | '/cadastros/assinaturas-faturas'
+    | '/cadastros/assinaturas-planos'
+    | '/cadastros/assinaturas-produtos'
+    | '/cadastros/atendentes'
+    | '/cadastros/automacoes'
+    | '/cadastros/campos-adicionais'
+    | '/cadastros/clientes'
+    | '/cadastros/contatos'
+    | '/cadastros/departamentos'
+    | '/cadastros/empresa'
+    | '/cadastros/etiquetas'
+    | '/cadastros/fluxo-bot'
+    | '/cadastros/gerenciar-grupos'
+    | '/cadastros/grupos-whatsapp'
+    | '/cadastros/instancias'
+    | '/cadastros/mensagens-rapidas'
+    | '/cadastros/padrao-cadastros'
+    | '/cadastros/perfis'
+    | '/cadastros/perfis-acesso'
+    | '/chamados/agente-ia'
+    | '/chamados/clientes'
+    | '/chat/$conversationId'
+    | '/chat/agendamentos'
+    | '/chat/automacoes'
+    | '/chat/campanhas'
+    | '/chat/etiquetas'
+    | '/chat/filas'
+    | '/chat/fluxo-bot'
+    | '/chat/grupos'
+    | '/chat/historico-conversas'
+    | '/chat/inbox'
+    | '/chat/instancias'
+    | '/chat/mensagens-rapidas'
+    | '/configuracoes/assinaturas'
+    | '/configuracoes/campos-adicionais'
     | '/configuracoes/campos-contato'
+    | '/configuracoes/chamados'
+    | '/configuracoes/chat'
     | '/configuracoes/controle-numeracao'
+    | '/configuracoes/controle-numeracao-chamados'
+    | '/configuracoes/controle-numeracao-chat'
+    | '/configuracoes/dicionario-tabelas'
     | '/configuracoes/empresa'
+    | '/configuracoes/empresas'
+    | '/configuracoes/empresas-campos-adicionais'
+    | '/configuracoes/empresas-dicionario-elementos'
+    | '/configuracoes/empresas-dicionario-tabelas'
+    | '/configuracoes/empresas-financeiro'
+    | '/configuracoes/empresas-menu'
+    | '/configuracoes/empresas-padrao-cadastros'
+    | '/configuracoes/empresas-permissoes'
+    | '/configuracoes/filtros-chat'
     | '/configuracoes/financeiro'
     | '/configuracoes/geral'
     | '/configuracoes/integracoes'
@@ -660,62 +1681,162 @@ export interface FileRouteTypes {
     | '/configuracoes/padrao-cadastros'
     | '/configuracoes/permissoes'
     | '/configuracoes/seguranca'
+    | '/configuracoes/telemetria'
     | '/configuracoes/variaveis'
+    | '/configuracoes/auditoria'
+    | '/configuracoes/dicionario-elementos'
+    | '/configuracoes/eventos-telemetria'
+    | '/configuracoes/integracoes-telemetria'
+    | '/configuracoes/licencas'
+    | '/configuracoes/logs'
+    | '/configuracoes/monitoramento'
+    | '/configuracoes/plataforma'
     | '/impersonation/callback'
     | '/inbox/$conversationId'
     | '/login/portal-cliente'
     | '/portal-cliente/chamados'
     | '/portal-cliente/dashboard'
+    | '/telemetria/clientes'
+    | '/telemetria/eventos'
+    | '/telemetria/integracoes'
+    | '/telemetria/relatorios'
+    | '/telemetria/veiculos'
+    | '/tenants/$tenantId'
     | '/admin/'
     | '/atendimento/'
+    | '/chat/'
     | '/configuracoes/'
-    | '/inbox/'
     | '/admin/tenants/$tenantId'
+    | '/assinaturas/tenants/$tenantId'
+    | '/chat/historico-conversas/$conversationId'
+    | '/chat/inbox/$conversationId'
+    | '/chat/historico-conversas/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/agendamentos'
     | '/agente-ia'
     | '/ajuda'
+    | '/assinaturas'
     | '/atendentes'
+    | '/auditoria'
     | '/automacoes'
     | '/bi'
+    | '/cadastros'
     | '/campanhas'
     | '/chamados'
     | '/chatbot'
-    | '/clientes'
     | '/contatos'
+    | '/controle-tenants'
+    | '/dashboard-admin'
+    | '/dashboard-assinaturas'
+    | '/dashboard-chamados'
+    | '/dashboard-chat'
+    | '/dashboard-telemetria'
     | '/departamentos'
     | '/empresas'
     | '/etiquetas'
     | '/filas'
+    | '/financeiro'
     | '/grupos'
     | '/historico'
+    | '/inbox'
     | '/instancias'
+    | '/licencas'
     | '/login'
+    | '/logs'
     | '/mensagens-rapidas'
+    | '/monitoramento'
     | '/perfil'
     | '/perfis'
+    | '/planos'
+    | '/produtos'
     | '/relatorios'
+    | '/suporte'
+    | '/telemetria'
+    | '/tenants'
     | '/admin/assinaturas'
     | '/admin/auditoria'
     | '/admin/configuracoes'
-    | '/admin/empresas'
+    | '/admin/controle-tenants'
     | '/admin/financeiro'
     | '/admin/licencas'
     | '/admin/logs'
     | '/admin/monitoramento'
     | '/admin/planos'
+    | '/admin/produtos'
     | '/admin/suporte'
     | '/admin/tenants'
-    | '/atendimento/clientes'
+    | '/assinaturas/auditoria'
+    | '/assinaturas/clientes'
+    | '/assinaturas/configuracoes'
+    | '/assinaturas/controle-tenants'
+    | '/assinaturas/financeiro'
+    | '/assinaturas/licencas'
+    | '/assinaturas/logs'
+    | '/assinaturas/monitoramento'
+    | '/assinaturas/planos'
+    | '/assinaturas/produtos'
+    | '/assinaturas/suporte'
+    | '/assinaturas/tenants'
     | '/atendimento/favoritos'
     | '/atendimento/historico'
     | '/atendimento/inbox'
     | '/atendimento/perfil'
+    | '/cadastros/agente-ia'
+    | '/cadastros/assinaturas'
+    | '/cadastros/assinaturas-contratos'
+    | '/cadastros/assinaturas-faturas'
+    | '/cadastros/assinaturas-planos'
+    | '/cadastros/assinaturas-produtos'
+    | '/cadastros/atendentes'
+    | '/cadastros/automacoes'
+    | '/cadastros/campos-adicionais'
+    | '/cadastros/clientes'
+    | '/cadastros/contatos'
+    | '/cadastros/departamentos'
+    | '/cadastros/empresa'
+    | '/cadastros/etiquetas'
+    | '/cadastros/fluxo-bot'
+    | '/cadastros/gerenciar-grupos'
+    | '/cadastros/grupos-whatsapp'
+    | '/cadastros/instancias'
+    | '/cadastros/mensagens-rapidas'
+    | '/cadastros/padrao-cadastros'
+    | '/cadastros/perfis'
+    | '/cadastros/perfis-acesso'
+    | '/chamados/agente-ia'
+    | '/chamados/clientes'
+    | '/chat/$conversationId'
+    | '/chat/agendamentos'
+    | '/chat/automacoes'
+    | '/chat/campanhas'
+    | '/chat/etiquetas'
+    | '/chat/filas'
+    | '/chat/fluxo-bot'
+    | '/chat/grupos'
+    | '/chat/inbox'
+    | '/chat/instancias'
+    | '/chat/mensagens-rapidas'
+    | '/configuracoes/assinaturas'
+    | '/configuracoes/campos-adicionais'
     | '/configuracoes/campos-contato'
+    | '/configuracoes/chamados'
+    | '/configuracoes/chat'
     | '/configuracoes/controle-numeracao'
+    | '/configuracoes/controle-numeracao-chamados'
+    | '/configuracoes/controle-numeracao-chat'
+    | '/configuracoes/dicionario-tabelas'
     | '/configuracoes/empresa'
+    | '/configuracoes/empresas'
+    | '/configuracoes/empresas-campos-adicionais'
+    | '/configuracoes/empresas-dicionario-elementos'
+    | '/configuracoes/empresas-dicionario-tabelas'
+    | '/configuracoes/empresas-financeiro'
+    | '/configuracoes/empresas-menu'
+    | '/configuracoes/empresas-padrao-cadastros'
+    | '/configuracoes/empresas-permissoes'
+    | '/configuracoes/filtros-chat'
     | '/configuracoes/financeiro'
     | '/configuracoes/geral'
     | '/configuracoes/integracoes'
@@ -723,17 +1844,36 @@ export interface FileRouteTypes {
     | '/configuracoes/padrao-cadastros'
     | '/configuracoes/permissoes'
     | '/configuracoes/seguranca'
+    | '/configuracoes/telemetria'
     | '/configuracoes/variaveis'
+    | '/configuracoes/auditoria'
+    | '/configuracoes/dicionario-elementos'
+    | '/configuracoes/eventos-telemetria'
+    | '/configuracoes/integracoes-telemetria'
+    | '/configuracoes/licencas'
+    | '/configuracoes/logs'
+    | '/configuracoes/monitoramento'
+    | '/configuracoes/plataforma'
     | '/impersonation/callback'
     | '/inbox/$conversationId'
     | '/login/portal-cliente'
     | '/portal-cliente/chamados'
     | '/portal-cliente/dashboard'
+    | '/telemetria/clientes'
+    | '/telemetria/eventos'
+    | '/telemetria/integracoes'
+    | '/telemetria/relatorios'
+    | '/telemetria/veiculos'
+    | '/tenants/$tenantId'
     | '/admin'
     | '/atendimento'
+    | '/chat'
     | '/configuracoes'
-    | '/inbox'
     | '/admin/tenants/$tenantId'
+    | '/assinaturas/tenants/$tenantId'
+    | '/chat/historico-conversas/$conversationId'
+    | '/chat/inbox/$conversationId'
+    | '/chat/historico-conversas'
   id:
     | '__root__'
     | '/'
@@ -741,48 +1881,130 @@ export interface FileRouteTypes {
     | '/agendamentos'
     | '/agente-ia'
     | '/ajuda'
+    | '/assinaturas'
     | '/atendentes'
     | '/atendimento'
+    | '/auditoria'
     | '/automacoes'
     | '/bi'
+    | '/cadastros'
     | '/campanhas'
     | '/chamados'
+    | '/chat'
     | '/chatbot'
-    | '/clientes'
     | '/configuracoes'
     | '/contatos'
+    | '/controle-tenants'
+    | '/dashboard-admin'
+    | '/dashboard-assinaturas'
+    | '/dashboard-chamados'
+    | '/dashboard-chat'
+    | '/dashboard-telemetria'
     | '/departamentos'
     | '/empresas'
     | '/etiquetas'
     | '/filas'
+    | '/financeiro'
     | '/grupos'
     | '/historico'
     | '/inbox'
     | '/instancias'
+    | '/licencas'
     | '/login'
+    | '/logs'
     | '/mensagens-rapidas'
+    | '/monitoramento'
     | '/perfil'
     | '/perfis'
+    | '/planos'
+    | '/produtos'
     | '/relatorios'
+    | '/suporte'
+    | '/telemetria'
+    | '/tenants'
     | '/admin/assinaturas'
     | '/admin/auditoria'
     | '/admin/configuracoes'
-    | '/admin/empresas'
+    | '/admin/controle-tenants'
     | '/admin/financeiro'
     | '/admin/licencas'
     | '/admin/logs'
     | '/admin/monitoramento'
     | '/admin/planos'
+    | '/admin/produtos'
     | '/admin/suporte'
     | '/admin/tenants'
-    | '/atendimento/clientes'
+    | '/assinaturas_/auditoria'
+    | '/assinaturas_/clientes'
+    | '/assinaturas_/configuracoes'
+    | '/assinaturas_/controle-tenants'
+    | '/assinaturas_/financeiro'
+    | '/assinaturas_/licencas'
+    | '/assinaturas_/logs'
+    | '/assinaturas_/monitoramento'
+    | '/assinaturas_/planos'
+    | '/assinaturas_/produtos'
+    | '/assinaturas_/suporte'
+    | '/assinaturas_/tenants'
     | '/atendimento/favoritos'
     | '/atendimento/historico'
     | '/atendimento/inbox'
     | '/atendimento/perfil'
+    | '/cadastros_/agente-ia'
+    | '/cadastros_/assinaturas'
+    | '/cadastros_/assinaturas-contratos'
+    | '/cadastros_/assinaturas-faturas'
+    | '/cadastros_/assinaturas-planos'
+    | '/cadastros_/assinaturas-produtos'
+    | '/cadastros_/atendentes'
+    | '/cadastros_/automacoes'
+    | '/cadastros_/campos-adicionais'
+    | '/cadastros_/clientes'
+    | '/cadastros_/contatos'
+    | '/cadastros_/departamentos'
+    | '/cadastros_/empresa'
+    | '/cadastros_/etiquetas'
+    | '/cadastros_/fluxo-bot'
+    | '/cadastros_/gerenciar-grupos'
+    | '/cadastros_/grupos-whatsapp'
+    | '/cadastros_/instancias'
+    | '/cadastros_/mensagens-rapidas'
+    | '/cadastros_/padrao-cadastros'
+    | '/cadastros_/perfis'
+    | '/cadastros_/perfis-acesso'
+    | '/chamados_/agente-ia'
+    | '/chamados_/clientes'
+    | '/chat/$conversationId'
+    | '/chat/agendamentos'
+    | '/chat/automacoes'
+    | '/chat/campanhas'
+    | '/chat/etiquetas'
+    | '/chat/filas'
+    | '/chat/fluxo-bot'
+    | '/chat/grupos'
+    | '/chat/historico-conversas'
+    | '/chat/inbox'
+    | '/chat/instancias'
+    | '/chat/mensagens-rapidas'
+    | '/configuracoes/assinaturas'
+    | '/configuracoes/campos-adicionais'
     | '/configuracoes/campos-contato'
+    | '/configuracoes/chamados'
+    | '/configuracoes/chat'
     | '/configuracoes/controle-numeracao'
+    | '/configuracoes/controle-numeracao-chamados'
+    | '/configuracoes/controle-numeracao-chat'
+    | '/configuracoes/dicionario-tabelas'
     | '/configuracoes/empresa'
+    | '/configuracoes/empresas'
+    | '/configuracoes/empresas-campos-adicionais'
+    | '/configuracoes/empresas-dicionario-elementos'
+    | '/configuracoes/empresas-dicionario-tabelas'
+    | '/configuracoes/empresas-financeiro'
+    | '/configuracoes/empresas-menu'
+    | '/configuracoes/empresas-padrao-cadastros'
+    | '/configuracoes/empresas-permissoes'
+    | '/configuracoes/filtros-chat'
     | '/configuracoes/financeiro'
     | '/configuracoes/geral'
     | '/configuracoes/integracoes'
@@ -790,17 +2012,36 @@ export interface FileRouteTypes {
     | '/configuracoes/padrao-cadastros'
     | '/configuracoes/permissoes'
     | '/configuracoes/seguranca'
+    | '/configuracoes/telemetria'
     | '/configuracoes/variaveis'
+    | '/configuracoes_/auditoria'
+    | '/configuracoes_/dicionario-elementos'
+    | '/configuracoes_/eventos-telemetria'
+    | '/configuracoes_/integracoes-telemetria'
+    | '/configuracoes_/licencas'
+    | '/configuracoes_/logs'
+    | '/configuracoes_/monitoramento'
+    | '/configuracoes_/plataforma'
     | '/impersonation/callback'
     | '/inbox/$conversationId'
     | '/login_/portal-cliente'
     | '/portal-cliente_/chamados'
     | '/portal-cliente_/dashboard'
+    | '/telemetria_/clientes'
+    | '/telemetria_/eventos'
+    | '/telemetria_/integracoes'
+    | '/telemetria_/relatorios'
+    | '/telemetria_/veiculos'
+    | '/tenants_/$tenantId'
     | '/admin/'
     | '/atendimento/'
+    | '/chat/'
     | '/configuracoes/'
-    | '/inbox/'
     | '/admin/tenants/$tenantId'
+    | '/assinaturas_/tenants_/$tenantId'
+    | '/chat/historico-conversas/$conversationId'
+    | '/chat/inbox/$conversationId'
+    | '/chat/historico-conversas/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -809,42 +2050,146 @@ export interface RootRouteChildren {
   AgendamentosRoute: typeof AgendamentosRoute
   AgenteIaRoute: typeof AgenteIaRoute
   AjudaRoute: typeof AjudaRoute
+  AssinaturasRoute: typeof AssinaturasRoute
   AtendentesRoute: typeof AtendentesRoute
   AtendimentoRoute: typeof AtendimentoRouteWithChildren
+  AuditoriaRoute: typeof AuditoriaRoute
   AutomacoesRoute: typeof AutomacoesRoute
   BiRoute: typeof BiRoute
+  CadastrosRoute: typeof CadastrosRoute
   CampanhasRoute: typeof CampanhasRoute
   ChamadosRoute: typeof ChamadosRoute
+  ChatRoute: typeof ChatRouteWithChildren
   ChatbotRoute: typeof ChatbotRoute
-  ClientesRoute: typeof ClientesRoute
   ConfiguracoesRoute: typeof ConfiguracoesRouteWithChildren
   ContatosRoute: typeof ContatosRoute
+  ControleTenantsRoute: typeof ControleTenantsRoute
+  DashboardAdminRoute: typeof DashboardAdminRoute
+  DashboardAssinaturasRoute: typeof DashboardAssinaturasRoute
+  DashboardChamadosRoute: typeof DashboardChamadosRoute
+  DashboardChatRoute: typeof DashboardChatRoute
+  DashboardTelemetriaRoute: typeof DashboardTelemetriaRoute
   DepartamentosRoute: typeof DepartamentosRoute
   EmpresasRoute: typeof EmpresasRoute
   EtiquetasRoute: typeof EtiquetasRoute
   FilasRoute: typeof FilasRoute
+  FinanceiroRoute: typeof FinanceiroRoute
   GruposRoute: typeof GruposRoute
   HistoricoRoute: typeof HistoricoRoute
   InboxRoute: typeof InboxRouteWithChildren
   InstanciasRoute: typeof InstanciasRoute
+  LicencasRoute: typeof LicencasRoute
   LoginRoute: typeof LoginRoute
+  LogsRoute: typeof LogsRoute
   MensagensRapidasRoute: typeof MensagensRapidasRoute
+  MonitoramentoRoute: typeof MonitoramentoRoute
   PerfilRoute: typeof PerfilRoute
   PerfisRoute: typeof PerfisRoute
+  PlanosRoute: typeof PlanosRoute
+  ProdutosRoute: typeof ProdutosRoute
   RelatoriosRoute: typeof RelatoriosRoute
+  SuporteRoute: typeof SuporteRoute
+  TelemetriaRoute: typeof TelemetriaRoute
+  TenantsRoute: typeof TenantsRoute
+  AssinaturasAuditoriaRoute: typeof AssinaturasAuditoriaRoute
+  AssinaturasClientesRoute: typeof AssinaturasClientesRoute
+  AssinaturasConfiguracoesRoute: typeof AssinaturasConfiguracoesRoute
+  AssinaturasControleTenantsRoute: typeof AssinaturasControleTenantsRoute
+  AssinaturasFinanceiroRoute: typeof AssinaturasFinanceiroRoute
+  AssinaturasLicencasRoute: typeof AssinaturasLicencasRoute
+  AssinaturasLogsRoute: typeof AssinaturasLogsRoute
+  AssinaturasMonitoramentoRoute: typeof AssinaturasMonitoramentoRoute
+  AssinaturasPlanosRoute: typeof AssinaturasPlanosRoute
+  AssinaturasProdutosRoute: typeof AssinaturasProdutosRoute
+  AssinaturasSuporteRoute: typeof AssinaturasSuporteRoute
+  AssinaturasTenantsRoute: typeof AssinaturasTenantsRoute
+  CadastrosAgenteIaRoute: typeof CadastrosAgenteIaRoute
+  CadastrosAssinaturasRoute: typeof CadastrosAssinaturasRoute
+  CadastrosAssinaturasContratosRoute: typeof CadastrosAssinaturasContratosRoute
+  CadastrosAssinaturasFaturasRoute: typeof CadastrosAssinaturasFaturasRoute
+  CadastrosAssinaturasPlanosRoute: typeof CadastrosAssinaturasPlanosRoute
+  CadastrosAssinaturasProdutosRoute: typeof CadastrosAssinaturasProdutosRoute
+  CadastrosAtendentesRoute: typeof CadastrosAtendentesRoute
+  CadastrosAutomacoesRoute: typeof CadastrosAutomacoesRoute
+  CadastrosCamposAdicionaisRoute: typeof CadastrosCamposAdicionaisRoute
+  CadastrosClientesRoute: typeof CadastrosClientesRoute
+  CadastrosContatosRoute: typeof CadastrosContatosRoute
+  CadastrosDepartamentosRoute: typeof CadastrosDepartamentosRoute
+  CadastrosEmpresaRoute: typeof CadastrosEmpresaRoute
+  CadastrosEtiquetasRoute: typeof CadastrosEtiquetasRoute
+  CadastrosFluxoBotRoute: typeof CadastrosFluxoBotRoute
+  CadastrosGerenciarGruposRoute: typeof CadastrosGerenciarGruposRoute
+  CadastrosGruposWhatsappRoute: typeof CadastrosGruposWhatsappRoute
+  CadastrosInstanciasRoute: typeof CadastrosInstanciasRoute
+  CadastrosMensagensRapidasRoute: typeof CadastrosMensagensRapidasRoute
+  CadastrosPadraoCadastrosRoute: typeof CadastrosPadraoCadastrosRoute
+  CadastrosPerfisRoute: typeof CadastrosPerfisRoute
+  CadastrosPerfisAcessoRoute: typeof CadastrosPerfisAcessoRoute
+  ChamadosAgenteIaRoute: typeof ChamadosAgenteIaRoute
+  ChamadosClientesRoute: typeof ChamadosClientesRoute
+  ConfiguracoesAuditoriaRoute: typeof ConfiguracoesAuditoriaRoute
+  ConfiguracoesDicionarioElementosRoute: typeof ConfiguracoesDicionarioElementosRoute
+  ConfiguracoesEventosTelemetriaRoute: typeof ConfiguracoesEventosTelemetriaRoute
+  ConfiguracoesIntegracoesTelemetriaRoute: typeof ConfiguracoesIntegracoesTelemetriaRoute
+  ConfiguracoesLicencasRoute: typeof ConfiguracoesLicencasRoute
+  ConfiguracoesLogsRoute: typeof ConfiguracoesLogsRoute
+  ConfiguracoesMonitoramentoRoute: typeof ConfiguracoesMonitoramentoRoute
+  ConfiguracoesPlataformaRoute: typeof ConfiguracoesPlataformaRoute
   ImpersonationCallbackRoute: typeof ImpersonationCallbackRoute
   LoginPortalClienteRoute: typeof LoginPortalClienteRoute
   PortalClienteChamadosRoute: typeof PortalClienteChamadosRoute
   PortalClienteDashboardRoute: typeof PortalClienteDashboardRoute
+  TelemetriaClientesRoute: typeof TelemetriaClientesRoute
+  TelemetriaEventosRoute: typeof TelemetriaEventosRoute
+  TelemetriaIntegracoesRoute: typeof TelemetriaIntegracoesRoute
+  TelemetriaRelatoriosRoute: typeof TelemetriaRelatoriosRoute
+  TelemetriaVeiculosRoute: typeof TelemetriaVeiculosRoute
+  TenantsTenantIdRoute: typeof TenantsTenantIdRoute
+  AssinaturasTenantsTenantIdRoute: typeof AssinaturasTenantsTenantIdRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/tenants': {
+      id: '/tenants'
+      path: '/tenants'
+      fullPath: '/tenants'
+      preLoaderRoute: typeof TenantsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/telemetria': {
+      id: '/telemetria'
+      path: '/telemetria'
+      fullPath: '/telemetria'
+      preLoaderRoute: typeof TelemetriaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/suporte': {
+      id: '/suporte'
+      path: '/suporte'
+      fullPath: '/suporte'
+      preLoaderRoute: typeof SuporteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/relatorios': {
       id: '/relatorios'
       path: '/relatorios'
       fullPath: '/relatorios'
       preLoaderRoute: typeof RelatoriosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/produtos': {
+      id: '/produtos'
+      path: '/produtos'
+      fullPath: '/produtos'
+      preLoaderRoute: typeof ProdutosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/planos': {
+      id: '/planos'
+      path: '/planos'
+      fullPath: '/planos'
+      preLoaderRoute: typeof PlanosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/perfis': {
@@ -861,6 +2206,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PerfilRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/monitoramento': {
+      id: '/monitoramento'
+      path: '/monitoramento'
+      fullPath: '/monitoramento'
+      preLoaderRoute: typeof MonitoramentoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mensagens-rapidas': {
       id: '/mensagens-rapidas'
       path: '/mensagens-rapidas'
@@ -868,11 +2220,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MensagensRapidasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/logs': {
+      id: '/logs'
+      path: '/logs'
+      fullPath: '/logs'
+      preLoaderRoute: typeof LogsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/licencas': {
+      id: '/licencas'
+      path: '/licencas'
+      fullPath: '/licencas'
+      preLoaderRoute: typeof LicencasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/instancias': {
@@ -903,6 +2269,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GruposRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/financeiro': {
+      id: '/financeiro'
+      path: '/financeiro'
+      fullPath: '/financeiro'
+      preLoaderRoute: typeof FinanceiroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/filas': {
       id: '/filas'
       path: '/filas'
@@ -931,6 +2304,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DepartamentosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard-telemetria': {
+      id: '/dashboard-telemetria'
+      path: '/dashboard-telemetria'
+      fullPath: '/dashboard-telemetria'
+      preLoaderRoute: typeof DashboardTelemetriaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard-chat': {
+      id: '/dashboard-chat'
+      path: '/dashboard-chat'
+      fullPath: '/dashboard-chat'
+      preLoaderRoute: typeof DashboardChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard-chamados': {
+      id: '/dashboard-chamados'
+      path: '/dashboard-chamados'
+      fullPath: '/dashboard-chamados'
+      preLoaderRoute: typeof DashboardChamadosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard-assinaturas': {
+      id: '/dashboard-assinaturas'
+      path: '/dashboard-assinaturas'
+      fullPath: '/dashboard-assinaturas'
+      preLoaderRoute: typeof DashboardAssinaturasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard-admin': {
+      id: '/dashboard-admin'
+      path: '/dashboard-admin'
+      fullPath: '/dashboard-admin'
+      preLoaderRoute: typeof DashboardAdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/controle-tenants': {
+      id: '/controle-tenants'
+      path: '/controle-tenants'
+      fullPath: '/controle-tenants'
+      preLoaderRoute: typeof ControleTenantsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/contatos': {
       id: '/contatos'
       path: '/contatos'
@@ -945,18 +2360,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConfiguracoesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/clientes': {
-      id: '/clientes'
-      path: '/clientes'
-      fullPath: '/clientes'
-      preLoaderRoute: typeof ClientesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/chatbot': {
       id: '/chatbot'
       path: '/chatbot'
       fullPath: '/chatbot'
       preLoaderRoute: typeof ChatbotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chat': {
+      id: '/chat'
+      path: '/chat'
+      fullPath: '/chat'
+      preLoaderRoute: typeof ChatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/chamados': {
@@ -973,6 +2388,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CampanhasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cadastros': {
+      id: '/cadastros'
+      path: '/cadastros'
+      fullPath: '/cadastros'
+      preLoaderRoute: typeof CadastrosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/bi': {
       id: '/bi'
       path: '/bi'
@@ -987,6 +2409,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AutomacoesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auditoria': {
+      id: '/auditoria'
+      path: '/auditoria'
+      fullPath: '/auditoria'
+      preLoaderRoute: typeof AuditoriaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/atendimento': {
       id: '/atendimento'
       path: '/atendimento'
@@ -999,6 +2428,13 @@ declare module '@tanstack/react-router' {
       path: '/atendentes'
       fullPath: '/atendentes'
       preLoaderRoute: typeof AtendentesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assinaturas': {
+      id: '/assinaturas'
+      path: '/assinaturas'
+      fullPath: '/assinaturas'
+      preLoaderRoute: typeof AssinaturasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ajuda': {
@@ -1036,19 +2472,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/inbox/': {
-      id: '/inbox/'
-      path: '/'
-      fullPath: '/inbox/'
-      preLoaderRoute: typeof InboxIndexRouteImport
-      parentRoute: typeof InboxRoute
-    }
     '/configuracoes/': {
       id: '/configuracoes/'
       path: '/'
       fullPath: '/configuracoes/'
       preLoaderRoute: typeof ConfiguracoesIndexRouteImport
       parentRoute: typeof ConfiguracoesRoute
+    }
+    '/chat/': {
+      id: '/chat/'
+      path: '/'
+      fullPath: '/chat/'
+      preLoaderRoute: typeof ChatIndexRouteImport
+      parentRoute: typeof ChatRoute
     }
     '/atendimento/': {
       id: '/atendimento/'
@@ -1063,6 +2499,48 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/tenants_/$tenantId': {
+      id: '/tenants_/$tenantId'
+      path: '/tenants/$tenantId'
+      fullPath: '/tenants/$tenantId'
+      preLoaderRoute: typeof TenantsTenantIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/telemetria_/veiculos': {
+      id: '/telemetria_/veiculos'
+      path: '/telemetria/veiculos'
+      fullPath: '/telemetria/veiculos'
+      preLoaderRoute: typeof TelemetriaVeiculosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/telemetria_/relatorios': {
+      id: '/telemetria_/relatorios'
+      path: '/telemetria/relatorios'
+      fullPath: '/telemetria/relatorios'
+      preLoaderRoute: typeof TelemetriaRelatoriosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/telemetria_/integracoes': {
+      id: '/telemetria_/integracoes'
+      path: '/telemetria/integracoes'
+      fullPath: '/telemetria/integracoes'
+      preLoaderRoute: typeof TelemetriaIntegracoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/telemetria_/eventos': {
+      id: '/telemetria_/eventos'
+      path: '/telemetria/eventos'
+      fullPath: '/telemetria/eventos'
+      preLoaderRoute: typeof TelemetriaEventosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/telemetria_/clientes': {
+      id: '/telemetria_/clientes'
+      path: '/telemetria/clientes'
+      fullPath: '/telemetria/clientes'
+      preLoaderRoute: typeof TelemetriaClientesRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/portal-cliente_/dashboard': {
       id: '/portal-cliente_/dashboard'
@@ -1099,11 +2577,74 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ImpersonationCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/configuracoes_/plataforma': {
+      id: '/configuracoes_/plataforma'
+      path: '/configuracoes/plataforma'
+      fullPath: '/configuracoes/plataforma'
+      preLoaderRoute: typeof ConfiguracoesPlataformaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/configuracoes_/monitoramento': {
+      id: '/configuracoes_/monitoramento'
+      path: '/configuracoes/monitoramento'
+      fullPath: '/configuracoes/monitoramento'
+      preLoaderRoute: typeof ConfiguracoesMonitoramentoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/configuracoes_/logs': {
+      id: '/configuracoes_/logs'
+      path: '/configuracoes/logs'
+      fullPath: '/configuracoes/logs'
+      preLoaderRoute: typeof ConfiguracoesLogsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/configuracoes_/licencas': {
+      id: '/configuracoes_/licencas'
+      path: '/configuracoes/licencas'
+      fullPath: '/configuracoes/licencas'
+      preLoaderRoute: typeof ConfiguracoesLicencasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/configuracoes_/integracoes-telemetria': {
+      id: '/configuracoes_/integracoes-telemetria'
+      path: '/configuracoes/integracoes-telemetria'
+      fullPath: '/configuracoes/integracoes-telemetria'
+      preLoaderRoute: typeof ConfiguracoesIntegracoesTelemetriaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/configuracoes_/eventos-telemetria': {
+      id: '/configuracoes_/eventos-telemetria'
+      path: '/configuracoes/eventos-telemetria'
+      fullPath: '/configuracoes/eventos-telemetria'
+      preLoaderRoute: typeof ConfiguracoesEventosTelemetriaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/configuracoes_/dicionario-elementos': {
+      id: '/configuracoes_/dicionario-elementos'
+      path: '/configuracoes/dicionario-elementos'
+      fullPath: '/configuracoes/dicionario-elementos'
+      preLoaderRoute: typeof ConfiguracoesDicionarioElementosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/configuracoes_/auditoria': {
+      id: '/configuracoes_/auditoria'
+      path: '/configuracoes/auditoria'
+      fullPath: '/configuracoes/auditoria'
+      preLoaderRoute: typeof ConfiguracoesAuditoriaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/configuracoes/variaveis': {
       id: '/configuracoes/variaveis'
       path: '/variaveis'
       fullPath: '/configuracoes/variaveis'
       preLoaderRoute: typeof ConfiguracoesVariaveisRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/telemetria': {
+      id: '/configuracoes/telemetria'
+      path: '/telemetria'
+      fullPath: '/configuracoes/telemetria'
+      preLoaderRoute: typeof ConfiguracoesTelemetriaRouteImport
       parentRoute: typeof ConfiguracoesRoute
     }
     '/configuracoes/seguranca': {
@@ -1155,11 +2696,95 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConfiguracoesFinanceiroRouteImport
       parentRoute: typeof ConfiguracoesRoute
     }
+    '/configuracoes/filtros-chat': {
+      id: '/configuracoes/filtros-chat'
+      path: '/filtros-chat'
+      fullPath: '/configuracoes/filtros-chat'
+      preLoaderRoute: typeof ConfiguracoesFiltrosChatRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/empresas-permissoes': {
+      id: '/configuracoes/empresas-permissoes'
+      path: '/empresas-permissoes'
+      fullPath: '/configuracoes/empresas-permissoes'
+      preLoaderRoute: typeof ConfiguracoesEmpresasPermissoesRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/empresas-padrao-cadastros': {
+      id: '/configuracoes/empresas-padrao-cadastros'
+      path: '/empresas-padrao-cadastros'
+      fullPath: '/configuracoes/empresas-padrao-cadastros'
+      preLoaderRoute: typeof ConfiguracoesEmpresasPadraoCadastrosRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/empresas-menu': {
+      id: '/configuracoes/empresas-menu'
+      path: '/empresas-menu'
+      fullPath: '/configuracoes/empresas-menu'
+      preLoaderRoute: typeof ConfiguracoesEmpresasMenuRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/empresas-financeiro': {
+      id: '/configuracoes/empresas-financeiro'
+      path: '/empresas-financeiro'
+      fullPath: '/configuracoes/empresas-financeiro'
+      preLoaderRoute: typeof ConfiguracoesEmpresasFinanceiroRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/empresas-dicionario-tabelas': {
+      id: '/configuracoes/empresas-dicionario-tabelas'
+      path: '/empresas-dicionario-tabelas'
+      fullPath: '/configuracoes/empresas-dicionario-tabelas'
+      preLoaderRoute: typeof ConfiguracoesEmpresasDicionarioTabelasRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/empresas-dicionario-elementos': {
+      id: '/configuracoes/empresas-dicionario-elementos'
+      path: '/empresas-dicionario-elementos'
+      fullPath: '/configuracoes/empresas-dicionario-elementos'
+      preLoaderRoute: typeof ConfiguracoesEmpresasDicionarioElementosRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/empresas-campos-adicionais': {
+      id: '/configuracoes/empresas-campos-adicionais'
+      path: '/empresas-campos-adicionais'
+      fullPath: '/configuracoes/empresas-campos-adicionais'
+      preLoaderRoute: typeof ConfiguracoesEmpresasCamposAdicionaisRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/empresas': {
+      id: '/configuracoes/empresas'
+      path: '/empresas'
+      fullPath: '/configuracoes/empresas'
+      preLoaderRoute: typeof ConfiguracoesEmpresasRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
     '/configuracoes/empresa': {
       id: '/configuracoes/empresa'
       path: '/empresa'
       fullPath: '/configuracoes/empresa'
       preLoaderRoute: typeof ConfiguracoesEmpresaRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/dicionario-tabelas': {
+      id: '/configuracoes/dicionario-tabelas'
+      path: '/dicionario-tabelas'
+      fullPath: '/configuracoes/dicionario-tabelas'
+      preLoaderRoute: typeof ConfiguracoesDicionarioTabelasRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/controle-numeracao-chat': {
+      id: '/configuracoes/controle-numeracao-chat'
+      path: '/controle-numeracao-chat'
+      fullPath: '/configuracoes/controle-numeracao-chat'
+      preLoaderRoute: typeof ConfiguracoesControleNumeracaoChatRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/controle-numeracao-chamados': {
+      id: '/configuracoes/controle-numeracao-chamados'
+      path: '/controle-numeracao-chamados'
+      fullPath: '/configuracoes/controle-numeracao-chamados'
+      preLoaderRoute: typeof ConfiguracoesControleNumeracaoChamadosRouteImport
       parentRoute: typeof ConfiguracoesRoute
     }
     '/configuracoes/controle-numeracao': {
@@ -1169,12 +2794,292 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConfiguracoesControleNumeracaoRouteImport
       parentRoute: typeof ConfiguracoesRoute
     }
+    '/configuracoes/chat': {
+      id: '/configuracoes/chat'
+      path: '/chat'
+      fullPath: '/configuracoes/chat'
+      preLoaderRoute: typeof ConfiguracoesChatRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/chamados': {
+      id: '/configuracoes/chamados'
+      path: '/chamados'
+      fullPath: '/configuracoes/chamados'
+      preLoaderRoute: typeof ConfiguracoesChamadosRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
     '/configuracoes/campos-contato': {
       id: '/configuracoes/campos-contato'
       path: '/campos-contato'
       fullPath: '/configuracoes/campos-contato'
       preLoaderRoute: typeof ConfiguracoesCamposContatoRouteImport
       parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/campos-adicionais': {
+      id: '/configuracoes/campos-adicionais'
+      path: '/campos-adicionais'
+      fullPath: '/configuracoes/campos-adicionais'
+      preLoaderRoute: typeof ConfiguracoesCamposAdicionaisRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/assinaturas': {
+      id: '/configuracoes/assinaturas'
+      path: '/assinaturas'
+      fullPath: '/configuracoes/assinaturas'
+      preLoaderRoute: typeof ConfiguracoesAssinaturasRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/chat/mensagens-rapidas': {
+      id: '/chat/mensagens-rapidas'
+      path: '/mensagens-rapidas'
+      fullPath: '/chat/mensagens-rapidas'
+      preLoaderRoute: typeof ChatMensagensRapidasRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/chat/instancias': {
+      id: '/chat/instancias'
+      path: '/instancias'
+      fullPath: '/chat/instancias'
+      preLoaderRoute: typeof ChatInstanciasRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/chat/inbox': {
+      id: '/chat/inbox'
+      path: '/inbox'
+      fullPath: '/chat/inbox'
+      preLoaderRoute: typeof ChatInboxRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/chat/historico-conversas': {
+      id: '/chat/historico-conversas'
+      path: '/historico-conversas'
+      fullPath: '/chat/historico-conversas'
+      preLoaderRoute: typeof ChatHistoricoConversasRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/chat/grupos': {
+      id: '/chat/grupos'
+      path: '/grupos'
+      fullPath: '/chat/grupos'
+      preLoaderRoute: typeof ChatGruposRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/chat/fluxo-bot': {
+      id: '/chat/fluxo-bot'
+      path: '/fluxo-bot'
+      fullPath: '/chat/fluxo-bot'
+      preLoaderRoute: typeof ChatFluxoBotRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/chat/filas': {
+      id: '/chat/filas'
+      path: '/filas'
+      fullPath: '/chat/filas'
+      preLoaderRoute: typeof ChatFilasRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/chat/etiquetas': {
+      id: '/chat/etiquetas'
+      path: '/etiquetas'
+      fullPath: '/chat/etiquetas'
+      preLoaderRoute: typeof ChatEtiquetasRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/chat/campanhas': {
+      id: '/chat/campanhas'
+      path: '/campanhas'
+      fullPath: '/chat/campanhas'
+      preLoaderRoute: typeof ChatCampanhasRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/chat/automacoes': {
+      id: '/chat/automacoes'
+      path: '/automacoes'
+      fullPath: '/chat/automacoes'
+      preLoaderRoute: typeof ChatAutomacoesRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/chat/agendamentos': {
+      id: '/chat/agendamentos'
+      path: '/agendamentos'
+      fullPath: '/chat/agendamentos'
+      preLoaderRoute: typeof ChatAgendamentosRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/chat/$conversationId': {
+      id: '/chat/$conversationId'
+      path: '/$conversationId'
+      fullPath: '/chat/$conversationId'
+      preLoaderRoute: typeof ChatConversationIdRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/chamados_/clientes': {
+      id: '/chamados_/clientes'
+      path: '/chamados/clientes'
+      fullPath: '/chamados/clientes'
+      preLoaderRoute: typeof ChamadosClientesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chamados_/agente-ia': {
+      id: '/chamados_/agente-ia'
+      path: '/chamados/agente-ia'
+      fullPath: '/chamados/agente-ia'
+      preLoaderRoute: typeof ChamadosAgenteIaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/perfis-acesso': {
+      id: '/cadastros_/perfis-acesso'
+      path: '/cadastros/perfis-acesso'
+      fullPath: '/cadastros/perfis-acesso'
+      preLoaderRoute: typeof CadastrosPerfisAcessoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/perfis': {
+      id: '/cadastros_/perfis'
+      path: '/cadastros/perfis'
+      fullPath: '/cadastros/perfis'
+      preLoaderRoute: typeof CadastrosPerfisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/padrao-cadastros': {
+      id: '/cadastros_/padrao-cadastros'
+      path: '/cadastros/padrao-cadastros'
+      fullPath: '/cadastros/padrao-cadastros'
+      preLoaderRoute: typeof CadastrosPadraoCadastrosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/mensagens-rapidas': {
+      id: '/cadastros_/mensagens-rapidas'
+      path: '/cadastros/mensagens-rapidas'
+      fullPath: '/cadastros/mensagens-rapidas'
+      preLoaderRoute: typeof CadastrosMensagensRapidasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/instancias': {
+      id: '/cadastros_/instancias'
+      path: '/cadastros/instancias'
+      fullPath: '/cadastros/instancias'
+      preLoaderRoute: typeof CadastrosInstanciasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/grupos-whatsapp': {
+      id: '/cadastros_/grupos-whatsapp'
+      path: '/cadastros/grupos-whatsapp'
+      fullPath: '/cadastros/grupos-whatsapp'
+      preLoaderRoute: typeof CadastrosGruposWhatsappRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/gerenciar-grupos': {
+      id: '/cadastros_/gerenciar-grupos'
+      path: '/cadastros/gerenciar-grupos'
+      fullPath: '/cadastros/gerenciar-grupos'
+      preLoaderRoute: typeof CadastrosGerenciarGruposRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/fluxo-bot': {
+      id: '/cadastros_/fluxo-bot'
+      path: '/cadastros/fluxo-bot'
+      fullPath: '/cadastros/fluxo-bot'
+      preLoaderRoute: typeof CadastrosFluxoBotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/etiquetas': {
+      id: '/cadastros_/etiquetas'
+      path: '/cadastros/etiquetas'
+      fullPath: '/cadastros/etiquetas'
+      preLoaderRoute: typeof CadastrosEtiquetasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/empresa': {
+      id: '/cadastros_/empresa'
+      path: '/cadastros/empresa'
+      fullPath: '/cadastros/empresa'
+      preLoaderRoute: typeof CadastrosEmpresaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/departamentos': {
+      id: '/cadastros_/departamentos'
+      path: '/cadastros/departamentos'
+      fullPath: '/cadastros/departamentos'
+      preLoaderRoute: typeof CadastrosDepartamentosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/contatos': {
+      id: '/cadastros_/contatos'
+      path: '/cadastros/contatos'
+      fullPath: '/cadastros/contatos'
+      preLoaderRoute: typeof CadastrosContatosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/clientes': {
+      id: '/cadastros_/clientes'
+      path: '/cadastros/clientes'
+      fullPath: '/cadastros/clientes'
+      preLoaderRoute: typeof CadastrosClientesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/campos-adicionais': {
+      id: '/cadastros_/campos-adicionais'
+      path: '/cadastros/campos-adicionais'
+      fullPath: '/cadastros/campos-adicionais'
+      preLoaderRoute: typeof CadastrosCamposAdicionaisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/automacoes': {
+      id: '/cadastros_/automacoes'
+      path: '/cadastros/automacoes'
+      fullPath: '/cadastros/automacoes'
+      preLoaderRoute: typeof CadastrosAutomacoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/atendentes': {
+      id: '/cadastros_/atendentes'
+      path: '/cadastros/atendentes'
+      fullPath: '/cadastros/atendentes'
+      preLoaderRoute: typeof CadastrosAtendentesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/assinaturas-produtos': {
+      id: '/cadastros_/assinaturas-produtos'
+      path: '/cadastros/assinaturas-produtos'
+      fullPath: '/cadastros/assinaturas-produtos'
+      preLoaderRoute: typeof CadastrosAssinaturasProdutosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/assinaturas-planos': {
+      id: '/cadastros_/assinaturas-planos'
+      path: '/cadastros/assinaturas-planos'
+      fullPath: '/cadastros/assinaturas-planos'
+      preLoaderRoute: typeof CadastrosAssinaturasPlanosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/assinaturas-faturas': {
+      id: '/cadastros_/assinaturas-faturas'
+      path: '/cadastros/assinaturas-faturas'
+      fullPath: '/cadastros/assinaturas-faturas'
+      preLoaderRoute: typeof CadastrosAssinaturasFaturasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/assinaturas-contratos': {
+      id: '/cadastros_/assinaturas-contratos'
+      path: '/cadastros/assinaturas-contratos'
+      fullPath: '/cadastros/assinaturas-contratos'
+      preLoaderRoute: typeof CadastrosAssinaturasContratosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/assinaturas': {
+      id: '/cadastros_/assinaturas'
+      path: '/cadastros/assinaturas'
+      fullPath: '/cadastros/assinaturas'
+      preLoaderRoute: typeof CadastrosAssinaturasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/agente-ia': {
+      id: '/cadastros_/agente-ia'
+      path: '/cadastros/agente-ia'
+      fullPath: '/cadastros/agente-ia'
+      preLoaderRoute: typeof CadastrosAgenteIaRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/atendimento/perfil': {
       id: '/atendimento/perfil'
@@ -1204,12 +3109,89 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AtendimentoFavoritosRouteImport
       parentRoute: typeof AtendimentoRoute
     }
-    '/atendimento/clientes': {
-      id: '/atendimento/clientes'
-      path: '/clientes'
-      fullPath: '/atendimento/clientes'
-      preLoaderRoute: typeof AtendimentoClientesRouteImport
-      parentRoute: typeof AtendimentoRoute
+    '/assinaturas_/tenants': {
+      id: '/assinaturas_/tenants'
+      path: '/assinaturas/tenants'
+      fullPath: '/assinaturas/tenants'
+      preLoaderRoute: typeof AssinaturasTenantsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assinaturas_/suporte': {
+      id: '/assinaturas_/suporte'
+      path: '/assinaturas/suporte'
+      fullPath: '/assinaturas/suporte'
+      preLoaderRoute: typeof AssinaturasSuporteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assinaturas_/produtos': {
+      id: '/assinaturas_/produtos'
+      path: '/assinaturas/produtos'
+      fullPath: '/assinaturas/produtos'
+      preLoaderRoute: typeof AssinaturasProdutosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assinaturas_/planos': {
+      id: '/assinaturas_/planos'
+      path: '/assinaturas/planos'
+      fullPath: '/assinaturas/planos'
+      preLoaderRoute: typeof AssinaturasPlanosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assinaturas_/monitoramento': {
+      id: '/assinaturas_/monitoramento'
+      path: '/assinaturas/monitoramento'
+      fullPath: '/assinaturas/monitoramento'
+      preLoaderRoute: typeof AssinaturasMonitoramentoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assinaturas_/logs': {
+      id: '/assinaturas_/logs'
+      path: '/assinaturas/logs'
+      fullPath: '/assinaturas/logs'
+      preLoaderRoute: typeof AssinaturasLogsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assinaturas_/licencas': {
+      id: '/assinaturas_/licencas'
+      path: '/assinaturas/licencas'
+      fullPath: '/assinaturas/licencas'
+      preLoaderRoute: typeof AssinaturasLicencasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assinaturas_/financeiro': {
+      id: '/assinaturas_/financeiro'
+      path: '/assinaturas/financeiro'
+      fullPath: '/assinaturas/financeiro'
+      preLoaderRoute: typeof AssinaturasFinanceiroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assinaturas_/controle-tenants': {
+      id: '/assinaturas_/controle-tenants'
+      path: '/assinaturas/controle-tenants'
+      fullPath: '/assinaturas/controle-tenants'
+      preLoaderRoute: typeof AssinaturasControleTenantsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assinaturas_/configuracoes': {
+      id: '/assinaturas_/configuracoes'
+      path: '/assinaturas/configuracoes'
+      fullPath: '/assinaturas/configuracoes'
+      preLoaderRoute: typeof AssinaturasConfiguracoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assinaturas_/clientes': {
+      id: '/assinaturas_/clientes'
+      path: '/assinaturas/clientes'
+      fullPath: '/assinaturas/clientes'
+      preLoaderRoute: typeof AssinaturasClientesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assinaturas_/auditoria': {
+      id: '/assinaturas_/auditoria'
+      path: '/assinaturas/auditoria'
+      fullPath: '/assinaturas/auditoria'
+      preLoaderRoute: typeof AssinaturasAuditoriaRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/admin/tenants': {
       id: '/admin/tenants'
@@ -1223,6 +3205,13 @@ declare module '@tanstack/react-router' {
       path: '/suporte'
       fullPath: '/admin/suporte'
       preLoaderRoute: typeof AdminSuporteRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/produtos': {
+      id: '/admin/produtos'
+      path: '/produtos'
+      fullPath: '/admin/produtos'
+      preLoaderRoute: typeof AdminProdutosRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/planos': {
@@ -1260,11 +3249,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminFinanceiroRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/empresas': {
-      id: '/admin/empresas'
-      path: '/empresas'
-      fullPath: '/admin/empresas'
-      preLoaderRoute: typeof AdminEmpresasRouteImport
+    '/admin/controle-tenants': {
+      id: '/admin/controle-tenants'
+      path: '/controle-tenants'
+      fullPath: '/admin/controle-tenants'
+      preLoaderRoute: typeof AdminControleTenantsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/configuracoes': {
@@ -1287,6 +3276,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/assinaturas'
       preLoaderRoute: typeof AdminAssinaturasRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/chat/historico-conversas/': {
+      id: '/chat/historico-conversas/'
+      path: '/'
+      fullPath: '/chat/historico-conversas/'
+      preLoaderRoute: typeof ChatHistoricoConversasIndexRouteImport
+      parentRoute: typeof ChatHistoricoConversasRoute
+    }
+    '/chat/inbox/$conversationId': {
+      id: '/chat/inbox/$conversationId'
+      path: '/$conversationId'
+      fullPath: '/chat/inbox/$conversationId'
+      preLoaderRoute: typeof ChatInboxConversationIdRouteImport
+      parentRoute: typeof ChatInboxRoute
+    }
+    '/chat/historico-conversas/$conversationId': {
+      id: '/chat/historico-conversas/$conversationId'
+      path: '/$conversationId'
+      fullPath: '/chat/historico-conversas/$conversationId'
+      preLoaderRoute: typeof ChatHistoricoConversasConversationIdRouteImport
+      parentRoute: typeof ChatHistoricoConversasRoute
+    }
+    '/assinaturas_/tenants_/$tenantId': {
+      id: '/assinaturas_/tenants_/$tenantId'
+      path: '/assinaturas/tenants/$tenantId'
+      fullPath: '/assinaturas/tenants/$tenantId'
+      preLoaderRoute: typeof AssinaturasTenantsTenantIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/admin/tenants/$tenantId': {
       id: '/admin/tenants/$tenantId'
@@ -1314,12 +3331,13 @@ interface AdminRouteChildren {
   AdminAssinaturasRoute: typeof AdminAssinaturasRoute
   AdminAuditoriaRoute: typeof AdminAuditoriaRoute
   AdminConfiguracoesRoute: typeof AdminConfiguracoesRoute
-  AdminEmpresasRoute: typeof AdminEmpresasRoute
+  AdminControleTenantsRoute: typeof AdminControleTenantsRoute
   AdminFinanceiroRoute: typeof AdminFinanceiroRoute
   AdminLicencasRoute: typeof AdminLicencasRoute
   AdminLogsRoute: typeof AdminLogsRoute
   AdminMonitoramentoRoute: typeof AdminMonitoramentoRoute
   AdminPlanosRoute: typeof AdminPlanosRoute
+  AdminProdutosRoute: typeof AdminProdutosRoute
   AdminSuporteRoute: typeof AdminSuporteRoute
   AdminTenantsRoute: typeof AdminTenantsRouteWithChildren
   AdminIndexRoute: typeof AdminIndexRoute
@@ -1329,12 +3347,13 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAssinaturasRoute: AdminAssinaturasRoute,
   AdminAuditoriaRoute: AdminAuditoriaRoute,
   AdminConfiguracoesRoute: AdminConfiguracoesRoute,
-  AdminEmpresasRoute: AdminEmpresasRoute,
+  AdminControleTenantsRoute: AdminControleTenantsRoute,
   AdminFinanceiroRoute: AdminFinanceiroRoute,
   AdminLicencasRoute: AdminLicencasRoute,
   AdminLogsRoute: AdminLogsRoute,
   AdminMonitoramentoRoute: AdminMonitoramentoRoute,
   AdminPlanosRoute: AdminPlanosRoute,
+  AdminProdutosRoute: AdminProdutosRoute,
   AdminSuporteRoute: AdminSuporteRoute,
   AdminTenantsRoute: AdminTenantsRouteWithChildren,
   AdminIndexRoute: AdminIndexRoute,
@@ -1343,7 +3362,6 @@ const AdminRouteChildren: AdminRouteChildren = {
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 interface AtendimentoRouteChildren {
-  AtendimentoClientesRoute: typeof AtendimentoClientesRoute
   AtendimentoFavoritosRoute: typeof AtendimentoFavoritosRoute
   AtendimentoHistoricoRoute: typeof AtendimentoHistoricoRoute
   AtendimentoInboxRoute: typeof AtendimentoInboxRoute
@@ -1352,7 +3370,6 @@ interface AtendimentoRouteChildren {
 }
 
 const AtendimentoRouteChildren: AtendimentoRouteChildren = {
-  AtendimentoClientesRoute: AtendimentoClientesRoute,
   AtendimentoFavoritosRoute: AtendimentoFavoritosRoute,
   AtendimentoHistoricoRoute: AtendimentoHistoricoRoute,
   AtendimentoInboxRoute: AtendimentoInboxRoute,
@@ -1364,10 +3381,89 @@ const AtendimentoRouteWithChildren = AtendimentoRoute._addFileChildren(
   AtendimentoRouteChildren,
 )
 
+interface ChatHistoricoConversasRouteChildren {
+  ChatHistoricoConversasConversationIdRoute: typeof ChatHistoricoConversasConversationIdRoute
+  ChatHistoricoConversasIndexRoute: typeof ChatHistoricoConversasIndexRoute
+}
+
+const ChatHistoricoConversasRouteChildren: ChatHistoricoConversasRouteChildren =
+  {
+    ChatHistoricoConversasConversationIdRoute:
+      ChatHistoricoConversasConversationIdRoute,
+    ChatHistoricoConversasIndexRoute: ChatHistoricoConversasIndexRoute,
+  }
+
+const ChatHistoricoConversasRouteWithChildren =
+  ChatHistoricoConversasRoute._addFileChildren(
+    ChatHistoricoConversasRouteChildren,
+  )
+
+interface ChatInboxRouteChildren {
+  ChatInboxConversationIdRoute: typeof ChatInboxConversationIdRoute
+}
+
+const ChatInboxRouteChildren: ChatInboxRouteChildren = {
+  ChatInboxConversationIdRoute: ChatInboxConversationIdRoute,
+}
+
+const ChatInboxRouteWithChildren = ChatInboxRoute._addFileChildren(
+  ChatInboxRouteChildren,
+)
+
+interface ChatRouteChildren {
+  ChatConversationIdRoute: typeof ChatConversationIdRoute
+  ChatAgendamentosRoute: typeof ChatAgendamentosRoute
+  ChatAutomacoesRoute: typeof ChatAutomacoesRoute
+  ChatCampanhasRoute: typeof ChatCampanhasRoute
+  ChatEtiquetasRoute: typeof ChatEtiquetasRoute
+  ChatFilasRoute: typeof ChatFilasRoute
+  ChatFluxoBotRoute: typeof ChatFluxoBotRoute
+  ChatGruposRoute: typeof ChatGruposRoute
+  ChatHistoricoConversasRoute: typeof ChatHistoricoConversasRouteWithChildren
+  ChatInboxRoute: typeof ChatInboxRouteWithChildren
+  ChatInstanciasRoute: typeof ChatInstanciasRoute
+  ChatMensagensRapidasRoute: typeof ChatMensagensRapidasRoute
+  ChatIndexRoute: typeof ChatIndexRoute
+}
+
+const ChatRouteChildren: ChatRouteChildren = {
+  ChatConversationIdRoute: ChatConversationIdRoute,
+  ChatAgendamentosRoute: ChatAgendamentosRoute,
+  ChatAutomacoesRoute: ChatAutomacoesRoute,
+  ChatCampanhasRoute: ChatCampanhasRoute,
+  ChatEtiquetasRoute: ChatEtiquetasRoute,
+  ChatFilasRoute: ChatFilasRoute,
+  ChatFluxoBotRoute: ChatFluxoBotRoute,
+  ChatGruposRoute: ChatGruposRoute,
+  ChatHistoricoConversasRoute: ChatHistoricoConversasRouteWithChildren,
+  ChatInboxRoute: ChatInboxRouteWithChildren,
+  ChatInstanciasRoute: ChatInstanciasRoute,
+  ChatMensagensRapidasRoute: ChatMensagensRapidasRoute,
+  ChatIndexRoute: ChatIndexRoute,
+}
+
+const ChatRouteWithChildren = ChatRoute._addFileChildren(ChatRouteChildren)
+
 interface ConfiguracoesRouteChildren {
+  ConfiguracoesAssinaturasRoute: typeof ConfiguracoesAssinaturasRoute
+  ConfiguracoesCamposAdicionaisRoute: typeof ConfiguracoesCamposAdicionaisRoute
   ConfiguracoesCamposContatoRoute: typeof ConfiguracoesCamposContatoRoute
+  ConfiguracoesChamadosRoute: typeof ConfiguracoesChamadosRoute
+  ConfiguracoesChatRoute: typeof ConfiguracoesChatRoute
   ConfiguracoesControleNumeracaoRoute: typeof ConfiguracoesControleNumeracaoRoute
+  ConfiguracoesControleNumeracaoChamadosRoute: typeof ConfiguracoesControleNumeracaoChamadosRoute
+  ConfiguracoesControleNumeracaoChatRoute: typeof ConfiguracoesControleNumeracaoChatRoute
+  ConfiguracoesDicionarioTabelasRoute: typeof ConfiguracoesDicionarioTabelasRoute
   ConfiguracoesEmpresaRoute: typeof ConfiguracoesEmpresaRoute
+  ConfiguracoesEmpresasRoute: typeof ConfiguracoesEmpresasRoute
+  ConfiguracoesEmpresasCamposAdicionaisRoute: typeof ConfiguracoesEmpresasCamposAdicionaisRoute
+  ConfiguracoesEmpresasDicionarioElementosRoute: typeof ConfiguracoesEmpresasDicionarioElementosRoute
+  ConfiguracoesEmpresasDicionarioTabelasRoute: typeof ConfiguracoesEmpresasDicionarioTabelasRoute
+  ConfiguracoesEmpresasFinanceiroRoute: typeof ConfiguracoesEmpresasFinanceiroRoute
+  ConfiguracoesEmpresasMenuRoute: typeof ConfiguracoesEmpresasMenuRoute
+  ConfiguracoesEmpresasPadraoCadastrosRoute: typeof ConfiguracoesEmpresasPadraoCadastrosRoute
+  ConfiguracoesEmpresasPermissoesRoute: typeof ConfiguracoesEmpresasPermissoesRoute
+  ConfiguracoesFiltrosChatRoute: typeof ConfiguracoesFiltrosChatRoute
   ConfiguracoesFinanceiroRoute: typeof ConfiguracoesFinanceiroRoute
   ConfiguracoesGeralRoute: typeof ConfiguracoesGeralRoute
   ConfiguracoesIntegracoesRoute: typeof ConfiguracoesIntegracoesRoute
@@ -1375,14 +3471,37 @@ interface ConfiguracoesRouteChildren {
   ConfiguracoesPadraoCadastrosRoute: typeof ConfiguracoesPadraoCadastrosRoute
   ConfiguracoesPermissoesRoute: typeof ConfiguracoesPermissoesRoute
   ConfiguracoesSegurancaRoute: typeof ConfiguracoesSegurancaRoute
+  ConfiguracoesTelemetriaRoute: typeof ConfiguracoesTelemetriaRoute
   ConfiguracoesVariaveisRoute: typeof ConfiguracoesVariaveisRoute
   ConfiguracoesIndexRoute: typeof ConfiguracoesIndexRoute
 }
 
 const ConfiguracoesRouteChildren: ConfiguracoesRouteChildren = {
+  ConfiguracoesAssinaturasRoute: ConfiguracoesAssinaturasRoute,
+  ConfiguracoesCamposAdicionaisRoute: ConfiguracoesCamposAdicionaisRoute,
   ConfiguracoesCamposContatoRoute: ConfiguracoesCamposContatoRoute,
+  ConfiguracoesChamadosRoute: ConfiguracoesChamadosRoute,
+  ConfiguracoesChatRoute: ConfiguracoesChatRoute,
   ConfiguracoesControleNumeracaoRoute: ConfiguracoesControleNumeracaoRoute,
+  ConfiguracoesControleNumeracaoChamadosRoute:
+    ConfiguracoesControleNumeracaoChamadosRoute,
+  ConfiguracoesControleNumeracaoChatRoute:
+    ConfiguracoesControleNumeracaoChatRoute,
+  ConfiguracoesDicionarioTabelasRoute: ConfiguracoesDicionarioTabelasRoute,
   ConfiguracoesEmpresaRoute: ConfiguracoesEmpresaRoute,
+  ConfiguracoesEmpresasRoute: ConfiguracoesEmpresasRoute,
+  ConfiguracoesEmpresasCamposAdicionaisRoute:
+    ConfiguracoesEmpresasCamposAdicionaisRoute,
+  ConfiguracoesEmpresasDicionarioElementosRoute:
+    ConfiguracoesEmpresasDicionarioElementosRoute,
+  ConfiguracoesEmpresasDicionarioTabelasRoute:
+    ConfiguracoesEmpresasDicionarioTabelasRoute,
+  ConfiguracoesEmpresasFinanceiroRoute: ConfiguracoesEmpresasFinanceiroRoute,
+  ConfiguracoesEmpresasMenuRoute: ConfiguracoesEmpresasMenuRoute,
+  ConfiguracoesEmpresasPadraoCadastrosRoute:
+    ConfiguracoesEmpresasPadraoCadastrosRoute,
+  ConfiguracoesEmpresasPermissoesRoute: ConfiguracoesEmpresasPermissoesRoute,
+  ConfiguracoesFiltrosChatRoute: ConfiguracoesFiltrosChatRoute,
   ConfiguracoesFinanceiroRoute: ConfiguracoesFinanceiroRoute,
   ConfiguracoesGeralRoute: ConfiguracoesGeralRoute,
   ConfiguracoesIntegracoesRoute: ConfiguracoesIntegracoesRoute,
@@ -1390,6 +3509,7 @@ const ConfiguracoesRouteChildren: ConfiguracoesRouteChildren = {
   ConfiguracoesPadraoCadastrosRoute: ConfiguracoesPadraoCadastrosRoute,
   ConfiguracoesPermissoesRoute: ConfiguracoesPermissoesRoute,
   ConfiguracoesSegurancaRoute: ConfiguracoesSegurancaRoute,
+  ConfiguracoesTelemetriaRoute: ConfiguracoesTelemetriaRoute,
   ConfiguracoesVariaveisRoute: ConfiguracoesVariaveisRoute,
   ConfiguracoesIndexRoute: ConfiguracoesIndexRoute,
 }
@@ -1400,12 +3520,10 @@ const ConfiguracoesRouteWithChildren = ConfiguracoesRoute._addFileChildren(
 
 interface InboxRouteChildren {
   InboxConversationIdRoute: typeof InboxConversationIdRoute
-  InboxIndexRoute: typeof InboxIndexRoute
 }
 
 const InboxRouteChildren: InboxRouteChildren = {
   InboxConversationIdRoute: InboxConversationIdRoute,
-  InboxIndexRoute: InboxIndexRoute,
 }
 
 const InboxRouteWithChildren = InboxRoute._addFileChildren(InboxRouteChildren)
@@ -1416,33 +3534,103 @@ const rootRouteChildren: RootRouteChildren = {
   AgendamentosRoute: AgendamentosRoute,
   AgenteIaRoute: AgenteIaRoute,
   AjudaRoute: AjudaRoute,
+  AssinaturasRoute: AssinaturasRoute,
   AtendentesRoute: AtendentesRoute,
   AtendimentoRoute: AtendimentoRouteWithChildren,
+  AuditoriaRoute: AuditoriaRoute,
   AutomacoesRoute: AutomacoesRoute,
   BiRoute: BiRoute,
+  CadastrosRoute: CadastrosRoute,
   CampanhasRoute: CampanhasRoute,
   ChamadosRoute: ChamadosRoute,
+  ChatRoute: ChatRouteWithChildren,
   ChatbotRoute: ChatbotRoute,
-  ClientesRoute: ClientesRoute,
   ConfiguracoesRoute: ConfiguracoesRouteWithChildren,
   ContatosRoute: ContatosRoute,
+  ControleTenantsRoute: ControleTenantsRoute,
+  DashboardAdminRoute: DashboardAdminRoute,
+  DashboardAssinaturasRoute: DashboardAssinaturasRoute,
+  DashboardChamadosRoute: DashboardChamadosRoute,
+  DashboardChatRoute: DashboardChatRoute,
+  DashboardTelemetriaRoute: DashboardTelemetriaRoute,
   DepartamentosRoute: DepartamentosRoute,
   EmpresasRoute: EmpresasRoute,
   EtiquetasRoute: EtiquetasRoute,
   FilasRoute: FilasRoute,
+  FinanceiroRoute: FinanceiroRoute,
   GruposRoute: GruposRoute,
   HistoricoRoute: HistoricoRoute,
   InboxRoute: InboxRouteWithChildren,
   InstanciasRoute: InstanciasRoute,
+  LicencasRoute: LicencasRoute,
   LoginRoute: LoginRoute,
+  LogsRoute: LogsRoute,
   MensagensRapidasRoute: MensagensRapidasRoute,
+  MonitoramentoRoute: MonitoramentoRoute,
   PerfilRoute: PerfilRoute,
   PerfisRoute: PerfisRoute,
+  PlanosRoute: PlanosRoute,
+  ProdutosRoute: ProdutosRoute,
   RelatoriosRoute: RelatoriosRoute,
+  SuporteRoute: SuporteRoute,
+  TelemetriaRoute: TelemetriaRoute,
+  TenantsRoute: TenantsRoute,
+  AssinaturasAuditoriaRoute: AssinaturasAuditoriaRoute,
+  AssinaturasClientesRoute: AssinaturasClientesRoute,
+  AssinaturasConfiguracoesRoute: AssinaturasConfiguracoesRoute,
+  AssinaturasControleTenantsRoute: AssinaturasControleTenantsRoute,
+  AssinaturasFinanceiroRoute: AssinaturasFinanceiroRoute,
+  AssinaturasLicencasRoute: AssinaturasLicencasRoute,
+  AssinaturasLogsRoute: AssinaturasLogsRoute,
+  AssinaturasMonitoramentoRoute: AssinaturasMonitoramentoRoute,
+  AssinaturasPlanosRoute: AssinaturasPlanosRoute,
+  AssinaturasProdutosRoute: AssinaturasProdutosRoute,
+  AssinaturasSuporteRoute: AssinaturasSuporteRoute,
+  AssinaturasTenantsRoute: AssinaturasTenantsRoute,
+  CadastrosAgenteIaRoute: CadastrosAgenteIaRoute,
+  CadastrosAssinaturasRoute: CadastrosAssinaturasRoute,
+  CadastrosAssinaturasContratosRoute: CadastrosAssinaturasContratosRoute,
+  CadastrosAssinaturasFaturasRoute: CadastrosAssinaturasFaturasRoute,
+  CadastrosAssinaturasPlanosRoute: CadastrosAssinaturasPlanosRoute,
+  CadastrosAssinaturasProdutosRoute: CadastrosAssinaturasProdutosRoute,
+  CadastrosAtendentesRoute: CadastrosAtendentesRoute,
+  CadastrosAutomacoesRoute: CadastrosAutomacoesRoute,
+  CadastrosCamposAdicionaisRoute: CadastrosCamposAdicionaisRoute,
+  CadastrosClientesRoute: CadastrosClientesRoute,
+  CadastrosContatosRoute: CadastrosContatosRoute,
+  CadastrosDepartamentosRoute: CadastrosDepartamentosRoute,
+  CadastrosEmpresaRoute: CadastrosEmpresaRoute,
+  CadastrosEtiquetasRoute: CadastrosEtiquetasRoute,
+  CadastrosFluxoBotRoute: CadastrosFluxoBotRoute,
+  CadastrosGerenciarGruposRoute: CadastrosGerenciarGruposRoute,
+  CadastrosGruposWhatsappRoute: CadastrosGruposWhatsappRoute,
+  CadastrosInstanciasRoute: CadastrosInstanciasRoute,
+  CadastrosMensagensRapidasRoute: CadastrosMensagensRapidasRoute,
+  CadastrosPadraoCadastrosRoute: CadastrosPadraoCadastrosRoute,
+  CadastrosPerfisRoute: CadastrosPerfisRoute,
+  CadastrosPerfisAcessoRoute: CadastrosPerfisAcessoRoute,
+  ChamadosAgenteIaRoute: ChamadosAgenteIaRoute,
+  ChamadosClientesRoute: ChamadosClientesRoute,
+  ConfiguracoesAuditoriaRoute: ConfiguracoesAuditoriaRoute,
+  ConfiguracoesDicionarioElementosRoute: ConfiguracoesDicionarioElementosRoute,
+  ConfiguracoesEventosTelemetriaRoute: ConfiguracoesEventosTelemetriaRoute,
+  ConfiguracoesIntegracoesTelemetriaRoute:
+    ConfiguracoesIntegracoesTelemetriaRoute,
+  ConfiguracoesLicencasRoute: ConfiguracoesLicencasRoute,
+  ConfiguracoesLogsRoute: ConfiguracoesLogsRoute,
+  ConfiguracoesMonitoramentoRoute: ConfiguracoesMonitoramentoRoute,
+  ConfiguracoesPlataformaRoute: ConfiguracoesPlataformaRoute,
   ImpersonationCallbackRoute: ImpersonationCallbackRoute,
   LoginPortalClienteRoute: LoginPortalClienteRoute,
   PortalClienteChamadosRoute: PortalClienteChamadosRoute,
   PortalClienteDashboardRoute: PortalClienteDashboardRoute,
+  TelemetriaClientesRoute: TelemetriaClientesRoute,
+  TelemetriaEventosRoute: TelemetriaEventosRoute,
+  TelemetriaIntegracoesRoute: TelemetriaIntegracoesRoute,
+  TelemetriaRelatoriosRoute: TelemetriaRelatoriosRoute,
+  TelemetriaVeiculosRoute: TelemetriaVeiculosRoute,
+  TenantsTenantIdRoute: TenantsTenantIdRoute,
+  AssinaturasTenantsTenantIdRoute: AssinaturasTenantsTenantIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

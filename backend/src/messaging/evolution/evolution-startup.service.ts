@@ -12,6 +12,8 @@ import { MessagingConnectionsService } from "../messaging-connections.service";
 @Injectable()
 export class EvolutionStartupService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(EvolutionStartupService.name);
+  private stopping = false;
+  private work?: Promise<void>;
   private reconciliationTimer: NodeJS.Timeout | null = null;
 
   constructor(
@@ -43,14 +45,23 @@ export class EvolutionStartupService implements OnModuleInit, OnModuleDestroy {
     }
 
     if (evolutionEnabled && webhookConfigured && this.connections) {
-      await this.reconcileWebhooks();
-      this.reconciliationTimer = setInterval(() => void this.reconcileWebhooks(), 10 * 60_000);
+      await this.scheduleReconciliation();
+      this.reconciliationTimer = setInterval(() => void this.scheduleReconciliation(), 10 * 60_000);
       this.reconciliationTimer.unref?.();
     }
   }
 
-  onModuleDestroy() {
+  async onModuleDestroy() {
+    this.stopping = true;
     if (this.reconciliationTimer) clearInterval(this.reconciliationTimer);
+    await this.work;
+  }
+  private scheduleReconciliation() {
+    if (this.stopping || this.work) return this.work;
+    this.work = this.reconcileWebhooks().finally(() => {
+      this.work = undefined;
+    });
+    return this.work;
   }
 
   private async reconcileWebhooks() {

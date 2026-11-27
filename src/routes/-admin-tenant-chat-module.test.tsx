@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import * as React from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ configuration: vi.fn(), update: vi.fn() }));
+vi.mock("@/modules/control/api",()=>({controlApi:{detail:vi.fn().mockResolvedValue({root:false})}}));
+vi.mock("@/lib/unified-session-runtime",()=>({usePresentedSession:(select:any)=>select({user:{id:"synthetic-user",empresaId:"synthetic-root",permissions:["central.access","platform.tenants.read","platform.tenants.update"]}}),captureUnifiedSessionRequestGuard:()=>()=>{}}));
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
   createFileRoute: () => (config: unknown) => config,
@@ -26,6 +29,7 @@ vi.mock("@/lib/trixus-api", () => ({
         },
       ],
       total: 1,
+      page: 1,
       totalPages: 1,
     }),
     plans: vi.fn().mockResolvedValue({ items: [] }),
@@ -68,19 +72,12 @@ async function openConfiguration(chat?: boolean) {
     limits: {},
     overrides: { limits: {}, modules: {} },
   });
-  await React.act(async () => root.render(<Page />));
+  await React.act(async () => root.render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><Page /></QueryClientProvider>));
   await React.act(async () => {
     await settle();
     await settle();
   });
-  await React.act(async () =>
-    host
-      .querySelector<HTMLButtonElement>('[aria-label="Ações da Tenant synthetic"]')!
-      .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
-  );
-  const action = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) =>
-    item.textContent?.includes("Configuração da Tenant"),
-  )!;
+  const action = host.querySelector<HTMLButtonElement>('button[title="Configuração da Tenant"]')!;
   await React.act(async () => action.click());
   await React.act(async () => {
     await settle();
@@ -94,14 +91,10 @@ it("lets Platform enable Chat without forcing it back on when saving a disabled 
   expect(toggle.disabled).toBe(false);
   expect(toggle.getAttribute("aria-checked")).toBe("false");
   const save = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-    (button) => button.textContent?.trim() === "Salvar",
+    (button) => button.textContent?.trim() === "Salvar alterações",
   )!;
   await React.act(async () => save.click());
-  expect(api.update.mock.calls[0][1].modules).toEqual({
-    chat: false,
-    campaigns: false,
-    tickets: true,
-  });
+  expect(api.update.mock.calls[0][1].modules).toEqual({});
 });
 it("allows toggling Chat and preserves legacy responses without a Chat field", async () => {
   await openConfiguration();
@@ -109,7 +102,7 @@ it("allows toggling Chat and preserves legacy responses without a Chat field", a
   expect(toggle.getAttribute("aria-checked")).toBe("true");
   await React.act(async () => toggle.click());
   const save = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-    (button) => button.textContent?.trim() === "Salvar",
+    (button) => button.textContent?.trim() === "Salvar alterações",
   )!;
   await React.act(async () => save.click());
   expect(api.update.mock.calls[0][1].modules.chat).toBe(false);
@@ -118,13 +111,21 @@ it("honors explicit Chat opt-out, preserves legacy defaults and blocks unresolve
   expect(tenantModules({ chat: false, tickets: true })).toEqual({
     chat: false,
     campaigns: false,
+    subscriptions: false,
     tickets: true,
+    telemetry: false,
   });
   expect(tenantModules({ tickets: true }).chat).toBe(true);
   expect(tenantModules(undefined).chat).toBe(true);
   expect(tenantModules(undefined, false)).toEqual({
     chat: false,
     campaigns: false,
+    subscriptions: false,
     tickets: false,
+    telemetry: false,
   });
 });
+
+it("requires an explicit resolved Telemetry license independently of Chat",()=>{expect(tenantModules({chat:false,telemetry:true})).toEqual({chat:false,campaigns:false,tickets:false,subscriptions:false,telemetry:true});expect(tenantModules({telemetry:false}).telemetry).toBe(false);expect(tenantModules({telemetry:true},false).telemetry).toBe(false);});
+
+vi.mock("@/lib/session",()=>({useSession:(select:any)=>select({user:{id:"synthetic-user",empresaId:"synthetic-root",permissions:["central.access","platform.tenants.read","platform.tenants.update"]}})}));

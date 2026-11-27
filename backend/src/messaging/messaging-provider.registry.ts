@@ -1,4 +1,5 @@
-import { Inject, Injectable } from "@nestjs/common";
+import {MetaMessagingProvider} from './meta/meta-messaging.provider';
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { MessagingProviderType } from "../generated/prisma";
 import {
   capabilityForMessageType,
@@ -18,9 +19,11 @@ export class MessagingProviderRegistry {
     developmentProvider: DevelopmentMessagingProvider,
     @Inject(EvolutionMessagingProvider)
     evolutionProvider: EvolutionMessagingProvider,
+    @Optional() @Inject(MetaMessagingProvider) metaProvider?: MetaMessagingProvider,
   ) {
     this.register(developmentProvider);
     this.register(evolutionProvider);
+    if(metaProvider)this.register(metaProvider);
   }
 
   resolve(providerType: MessagingProviderType) {

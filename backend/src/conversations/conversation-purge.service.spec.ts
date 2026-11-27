@@ -26,6 +26,8 @@ function conversationDb() {
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     outboxEvent: {
+      create: vi.fn().mockResolvedValue({ id: "cleanup-obligation" }),
+      update: vi.fn().mockResolvedValue({ id: "cleanup-obligation" }),
       findMany: vi.fn().mockResolvedValue([
         {
           id: "outbox-a",
@@ -132,6 +134,31 @@ describe("ConversationPurgeService", () => {
     await expect(
       service.purgeConversation("conversation-a", impact.snapshotToken, "tenant-a"),
     ).resolves.toEqual({ status: "deleted", cleanup: "pending" });
+    expect(prisma.outboxEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        type: "messaging.media.cleanup.requested",
+        payload: { objectKeys: ["tenants/a/media.jpg"] },
+      }),
+    });
+    expect(prisma.outboxEvent.update).not.toHaveBeenCalled();
+  });
+
+  it("keeps cleanup pending for the Chat owner without touching Directory's filesystem", async () => {
+    const { prisma } = conversationDb();
+    const storage = { deleteObject: vi.fn().mockResolvedValue(undefined) };
+    const service = new ConversationPurgeService(prisma as never, storage as never, true);
+    const impact = await service.conversationImpact("conversation-a", "tenant-a");
+    await expect(
+      service.purgeConversation("conversation-a", impact.snapshotToken, "tenant-a"),
+    ).resolves.toEqual({ status: "deleted", cleanup: "pending" });
+    expect(storage.deleteObject).not.toHaveBeenCalled();
+    expect(prisma.outboxEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        type: "messaging.media.cleanup.requested",
+        payload: { objectKeys: ["tenants/a/media.jpg"] },
+      }),
+    });
+    expect(prisma.outboxEvent.update).not.toHaveBeenCalled();
   });
 
   it("blocks contact deletion while a campaign recipient is active", async () => {

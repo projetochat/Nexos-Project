@@ -1,3 +1,5 @@
+import {RefreshButton,RefreshLoading,RefreshContent,useManualRefresh} from "@/components/trixus-library";
+import { IndicatorCard } from "@/components/trixus-library";
 import * as React from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import {
@@ -10,22 +12,23 @@ import {
   Server,
   Zap,
 } from "lucide-react";
-import { Alert, Badge, Button, Card, SectionHeader } from "@/components/ui-kit";
+import { Alert, Badge, Button, Card, SectionHeader } from "@/components/trixus-library";
 import { platformApi, type PlatformHealth } from "@/lib/trixus-api";
 
 export const Route = createFileRoute("/admin/monitoramento")({
-  head: () => ({ meta: [{ title: "Trixus" }] }),
+  head: () => ({ meta: [{ title: "Trixus | App" }] }),
   beforeLoad: () => {
-    throw redirect({ to: "/admin/configuracoes", search: { tab: "monitoramento" } });
+    throw redirect({ to: "/configuracoes/monitoramento" });
   },
 });
 
 export function MonitoramentoSettingsContent() {
+  const manualRefresh=useManualRefresh();
   const [health, setHealth] = React.useState<PlatformHealth | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
   const load = React.useCallback(() => {
-    platformApi
+    return platformApi
       .health()
       .then((result) => {
         setHealth(result);
@@ -97,18 +100,17 @@ export function MonitoramentoSettingsContent() {
         title="Monitoramento de infraestrutura"
         subtitle="Health administrativo protegido. REST permanece a fonte da verdade; polling/refetch oficial: PLATFORM_REALTIME_DEFERRED_TO_POST_MVP."
         actions={
-          <Button variant="secondary" onClick={load}>
-            <RefreshCw className="h-4 w-4" /> Atualizar
-          </Button>
+          <RefreshButton refresh={manualRefresh} onRefresh={load}/>
         }
       />
+      <RefreshContent refreshing={manualRefresh.refreshing}>
       {error && (
         <Alert tone="destructive" title="Health indisponivel">
           {error}
         </Alert>
       )}
       {health && (
-        <div className="mb-6 grid gap-4 md:grid-cols-4">
+        <div className="mb-6 grid gap-3 md:grid-cols-4">
           <StatusCard label="Database" value={health.database} />
           <StatusCard label="Redis" value={health.redis} />
           <StatusCard label="Realtime" value={health.realtime.status} />
@@ -145,6 +147,7 @@ export function MonitoramentoSettingsContent() {
           )}
         </div>
       </Card>
+      </RefreshContent>
     </>
   );
 }
@@ -152,12 +155,7 @@ export function MonitoramentoSettingsContent() {
 function StatusCard({ label, value }: { label: string; value: string }) {
   const ok = ["up", "configured", "healthy"].includes(value);
   return (
-    <Card>
-      <div className="text-xs uppercase tracking-widest text-muted-foreground">{label}</div>
-      <div className={`mt-2 text-2xl font-semibold ${ok ? "text-success" : "text-warning"}`}>
-        {value}
-      </div>
-    </Card>
+    <IndicatorCard label={label} value={value} valueClassName={ok ? "text-success" : "text-warning"} />
   );
 }
 

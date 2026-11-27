@@ -1,4 +1,4 @@
-import { useSession } from "@/lib/session";
+import { usePresentedSession as useSession } from "@/lib/unified-session-runtime";
 
 export type ChatPerms = {
   pode_editar_contato: boolean;

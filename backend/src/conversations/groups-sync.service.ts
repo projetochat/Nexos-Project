@@ -1,3 +1,7 @@
+import {
+  upsertGroupContact,
+  fillGroupContactPicture,
+} from "../directory/group-contact.participant";
 import { Inject, Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
 import {
   ConversationStatus,
@@ -26,6 +30,8 @@ type GroupPictureTarget = {
   conversationId: string;
   instanceName: string;
   groupJid: string;
+  expectedGroupImageUrl: string | null;
+  expectedContactAvatarUrl: string | null;
 };
 
 @Injectable()
@@ -35,6 +41,8 @@ export class GroupsSyncService implements OnModuleDestroy {
   private readonly recentPictureAttempts = new Map<string, number>();
   private pendingPictures: GroupPictureTarget[] = [];
   private drainingPictures = false;
+  private stopping = false;
+  private pictureWork?: Promise<void>;
   private pictureDrainTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -42,8 +50,12 @@ export class GroupsSyncService implements OnModuleDestroy {
     @Inject(EvolutionClient) private readonly evolution: EvolutionClient,
   ) {}
 
-  onModuleDestroy() {
+  async onModuleDestroy() {
+    this.stopping = true;
     if (this.pictureDrainTimer) clearTimeout(this.pictureDrainTimer);
+    await this.pictureWork;
+    this.pendingPictures = [];
+    this.queuedPictureKeys.clear();
   }
 
   async reconcileGroupParticipantNames(input: { tenantId: string; connectionIds?: string[] }) {
@@ -298,6 +310,7 @@ export class GroupsSyncService implements OnModuleDestroy {
   }
 
   private enqueueGroupPicture(target: GroupPictureTarget) {
+    if (this.stopping) return;
     const key = `${target.tenantId}:${target.conversationId}`;
     const now = Date.now();
     const lastAttempt = this.recentPictureAttempts.get(key);
@@ -318,10 +331,10 @@ export class GroupsSyncService implements OnModuleDestroy {
   }
 
   private schedulePictureDrain() {
-    if (this.pictureDrainTimer || this.drainingPictures) return;
+    if (this.stopping || this.pictureDrainTimer || this.drainingPictures) return;
     this.pictureDrainTimer = setTimeout(() => {
       this.pictureDrainTimer = null;
-      void this.drainPictures();
+      this.pictureWork = this.drainPictures();
     }, 250);
   }
 
@@ -329,7 +342,7 @@ export class GroupsSyncService implements OnModuleDestroy {
     if (this.drainingPictures) return;
     this.drainingPictures = true;
     try {
-      while (this.pendingPictures.length) {
+      while (!this.stopping && this.pendingPictures.length) {
         const target = this.pendingPictures.shift();
         if (!target) break;
         const key = `${target.tenantId}:${target.conversationId}`;
@@ -338,19 +351,12 @@ export class GroupsSyncService implements OnModuleDestroy {
         const imageUrl = await this.safeGroupPicture(target.instanceName, target.groupJid);
         if (!imageUrl) continue;
         await this.prisma.$transaction([
-          this.prisma.contact.updateMany({
-            where: {
-              tenantId: target.tenantId,
-              id: target.contactId,
-              OR: [{ avatarUrl: null }, { avatarUrl: "" }],
-            },
-            data: { avatarUrl: imageUrl },
-          }),
+          fillGroupContactPicture(this.prisma, target.tenantId, target.contactId, imageUrl, target.expectedContactAvatarUrl),
           this.prisma.conversation.updateMany({
             where: {
               tenantId: target.tenantId,
               id: target.conversationId,
-              OR: [{ groupImageUrl: null }, { groupImageUrl: "" }],
+              groupImageUrl: target.expectedGroupImageUrl,
             },
             data: { groupImageUrl: imageUrl },
           }),
@@ -479,28 +485,12 @@ export class GroupsSyncService implements OnModuleDestroy {
             ? departmentId
             : null;
       }
-      const contact = await tx.contact.upsert({
-        where: {
-          tenantId_normalizedPhone: {
-            tenantId,
-            normalizedPhone: `group:${group.groupJid}`,
-          },
-        },
-        update: {
-          name: group.subject,
-          phone: group.groupJid,
-          avatarUrl: group.imageUrl ?? undefined,
-          instance: connection.externalReference,
-          archivedAt: null,
-        },
-        create: {
-          tenantId,
-          name: group.subject,
-          phone: group.groupJid,
-          normalizedPhone: `group:${group.groupJid}`,
-          avatarUrl: group.imageUrl ?? undefined,
-          instance: connection.externalReference,
-        },
+      const contact = await upsertGroupContact(tx, {
+        tenantId,
+        groupJid: group.groupJid,
+        name: group.subject,
+        instance: connection.externalReference,
+        avatarUrl: group.imageUrl ?? undefined,
       });
 
       const previousMetadata = groupMetadataObject(existingConversation?.groupMetadataJson);
@@ -627,6 +617,8 @@ export class GroupsSyncService implements OnModuleDestroy {
       return {
         skipped: false as const,
         contactId: contact.id,
+        expectedGroupImageUrl: existingConversation?.groupImageUrl ?? null,
+        expectedContactAvatarUrl: contact.avatarUrl ?? null,
         conversationId: conversation.id,
         created: !existingConversation,
         participants: participants.length,
@@ -635,13 +627,15 @@ export class GroupsSyncService implements OnModuleDestroy {
     });
 
     if (result.skipped) return result;
-    if (!group.imageUrl) {
+    if (!group.imageUrl && !isManualGroupPicture(result.expectedGroupImageUrl) && !isManualGroupPicture(result.expectedContactAvatarUrl)) {
       this.enqueueGroupPicture({
         tenantId,
         contactId: result.contactId,
         conversationId: result.conversationId,
         instanceName: connection.externalReference,
         groupJid: group.groupJid,
+        expectedGroupImageUrl: result.expectedGroupImageUrl,
+        expectedContactAvatarUrl: result.expectedContactAvatarUrl,
       });
     }
 
@@ -831,4 +825,8 @@ function groupMetadataObject(value: unknown) {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
+}
+
+function isManualGroupPicture(value: string | null) {
+  return value?.trim().toLowerCase().startsWith("data:") ?? false;
 }

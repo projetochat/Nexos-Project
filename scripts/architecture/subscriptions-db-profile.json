@@ -1,0 +1,693 @@
+{
+  "schemaVersion": 1,
+  "service": "subscriptions",
+  "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+  "scope": "current 19 commercial routes and their authentication/entitlement dependencies; prepared only",
+  "activationApproved": false,
+  "requiresCustomerTimestampWriteAcknowledgement": true,
+  "tables": [
+    {
+      "model": "Customer",
+      "table": "customers",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "status",
+          "archivedAt"
+        ],
+        "UPDATE": [
+          "updatedAt"
+        ]
+      },
+      "reason": "active customer snapshot plus FOR SHARE; UPDATE(updatedAt) is a residual write capability, explicitly acknowledged before SQL preparation"
+    },
+    {
+      "model": "CustomerBranch",
+      "table": "customer_branches",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "name",
+          "city",
+          "state",
+          "status",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "current authentication and entitlement guard reads; not domain ownership"
+    },
+    {
+      "model": "CustomerDepartment",
+      "table": "customer_departments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "name",
+          "managerContactId",
+          "active",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "current authentication and entitlement guard reads; not domain ownership"
+    },
+    {
+      "model": "TenantMembership",
+      "table": "tenant_memberships",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "userId",
+          "roleId",
+          "presentation_name",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "last_access_at"
+        ]
+      },
+      "reason": "current authentication and entitlement guard reads; not domain ownership"
+    },
+    {
+      "model": "Tenant",
+      "table": "tenants",
+      "grants": {
+        "SELECT": [
+          "id",
+          "name",
+          "slug",
+          "legalName",
+          "displayName",
+          "status",
+          "timezone",
+          "locale",
+          "document",
+          "billingEmail",
+          "technicalEmail",
+          "responsibleName",
+          "responsibleEmail",
+          "responsiblePhone",
+          "responsibleTitle",
+          "notes",
+          "maxUsers",
+          "maxConnections",
+          "featureOverrides",
+          "limitOverrides",
+          "authRevokedAt",
+          "activatedAt",
+          "suspendedAt",
+          "terminatedAt",
+          "suspensionReason",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "current authentication and entitlement guard reads; not domain ownership"
+    },
+    {
+      "model": "Role",
+      "table": "roles",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "key",
+          "name",
+          "description",
+          "metadata",
+          "system",
+          "active",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "current authentication and entitlement guard reads; not domain ownership"
+    },
+    {
+      "model": "ImpersonationSession",
+      "table": "impersonation_sessions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "actorUserId",
+          "tenantId",
+          "impersonatedMembershipId",
+          "reason",
+          "status",
+          "expiresAt",
+          "handoffCodeHash",
+          "handoffChallenge",
+          "handoffExpiresAt",
+          "handoffConsumedAt",
+          "stoppedAt",
+          "createdAt"
+        ]
+      },
+      "reason": "current authentication and entitlement guard reads; not domain ownership"
+    },
+    {
+      "model": "TenantSubscription",
+      "table": "tenant_subscriptions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "planId",
+          "clientId",
+          "status",
+          "startsAt",
+          "trialEndsAt",
+          "currentPeriodStart",
+          "currentPeriodEnd",
+          "cancelAtPeriodEnd",
+          "indefinite",
+          "monthlyValueCents",
+          "discountCents",
+          "couponCode",
+          "notes",
+          "cancelledAt",
+          "suspensionReason",
+          "limitsSnapshot",
+          "featuresSnapshot",
+          "compositionSnapshot",
+          "commercialSnapshot",
+          "planVersionId",
+          "revision",
+          "createdByUserId",
+          "createdAt",
+          "updatedAt",
+          "customerTenantId",
+          "customerId",
+          "creationRequestId",
+          "creationRequestHash"
+        ]
+      },
+      "reason": "current authentication and entitlement guard reads; not domain ownership"
+    },
+    {
+      "model": "Plan",
+      "table": "plans",
+      "grants": {
+        "SELECT": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "status",
+          "billingPeriod",
+          "priceCents",
+          "currency",
+          "trialDays",
+          "features",
+          "limits",
+          "createdAt",
+          "updatedAt",
+          "archivedAt",
+          "composition",
+          "version",
+          "effectiveAt"
+        ]
+      },
+      "reason": "current authentication and entitlement guard reads; not domain ownership"
+    },
+    {
+      "model": "Contact",
+      "table": "contacts",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "active",
+          "archivedAt"
+        ]
+      },
+      "reason": "current authentication and entitlement guard reads; not domain ownership"
+    },
+    {
+      "model": "TenantOnboarding",
+      "table": "tenant_onboarding_states",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "status"
+        ]
+      },
+      "reason": "current authentication and entitlement guard reads; not domain ownership"
+    },
+    {
+      "model": "AuthSession",
+      "table": "auth_sessions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "userId",
+          "tenantId",
+          "membershipId",
+          "portalAccessId",
+          "impersonationSessionId",
+          "parentSessionId",
+          "revokedAt",
+          "expiresAt"
+        ]
+      },
+      "reason": "current authentication and entitlement guard reads; not domain ownership"
+    },
+    {
+      "model": "User",
+      "table": "users",
+      "grants": {
+        "SELECT": [
+          "id",
+          "status",
+          "platformRole"
+        ]
+      },
+      "reason": "current authentication and entitlement guard reads; not domain ownership"
+    },
+    {
+      "model": "RolePermission",
+      "table": "role_permissions",
+      "grants": {
+        "SELECT": [
+          "roleId",
+          "permissionId"
+        ]
+      },
+      "reason": "current authentication and entitlement guard reads; not domain ownership"
+    },
+    {
+      "model": "CustomerPortalAccess",
+      "table": "customer_portal_accesses",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "membershipId",
+          "active",
+          "contactId",
+          "customerId",
+          "branchId",
+          "departmentId",
+          "accessProfile"
+        ]
+      },
+      "reason": "current authentication and entitlement guard reads; not domain ownership"
+    },
+    {
+      "model": "PlatformSetting",
+      "table": "platform_settings",
+      "grants": {
+        "SELECT": [
+          "key",
+          "value"
+        ]
+      },
+      "reason": "current authentication and entitlement guard reads; not domain ownership"
+    },
+    {
+      "model": "ProductMembershipAccess",
+      "table": "product_membership_access",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "membershipId",
+          "productId",
+          "active"
+        ]
+      },
+      "reason": "current authentication and entitlement guard reads; not domain ownership"
+    },
+    {
+      "model": "SQL:commercial_products",
+      "table": "commercial_products",
+      "grants": {
+        "SELECT": [
+          "id",
+          "ownerTenantId",
+          "code",
+          "name",
+          "description",
+          "icon",
+          "status",
+          "items",
+          "revision",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "ownerTenantId",
+          "code",
+          "name",
+          "description",
+          "icon",
+          "status",
+          "items",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "code",
+          "name",
+          "description",
+          "icon",
+          "status",
+          "items",
+          "revision",
+          "archivedAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "commercial domain owner; histories/audit/idempotency append-only, counter lastNumber mutable"
+    },
+    {
+      "model": "SQL:commercial_plans",
+      "table": "commercial_plans",
+      "grants": {
+        "SELECT": [
+          "id",
+          "ownerTenantId",
+          "code",
+          "name",
+          "status",
+          "currency",
+          "priceCents",
+          "composition",
+          "revision",
+          "version",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "ownerTenantId",
+          "code",
+          "name",
+          "status",
+          "currency",
+          "priceCents",
+          "composition",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "code",
+          "name",
+          "status",
+          "currency",
+          "priceCents",
+          "composition",
+          "revision",
+          "version",
+          "archivedAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "commercial domain owner; histories/audit/idempotency append-only, counter lastNumber mutable"
+    },
+    {
+      "model": "SQL:commercial_contracts",
+      "table": "commercial_contracts",
+      "grants": {
+        "SELECT": [
+          "id",
+          "ownerTenantId",
+          "customerId",
+          "planId",
+          "planVersionId",
+          "code",
+          "status",
+          "currency",
+          "amountCents",
+          "discountCents",
+          "startsAt",
+          "endsAt",
+          "cancelledAt",
+          "compositionSnapshot",
+          "commercialSnapshot",
+          "revision",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "ownerTenantId",
+          "customerId",
+          "planId",
+          "planVersionId",
+          "code",
+          "currency",
+          "amountCents",
+          "discountCents",
+          "startsAt",
+          "endsAt",
+          "compositionSnapshot",
+          "commercialSnapshot",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "code",
+          "customerId",
+          "planId",
+          "planVersionId",
+          "currency",
+          "amountCents",
+          "discountCents",
+          "startsAt",
+          "endsAt",
+          "compositionSnapshot",
+          "commercialSnapshot",
+          "status",
+          "cancelledAt",
+          "revision",
+          "updatedAt"
+        ]
+      },
+      "reason": "commercial domain owner; histories/audit/idempotency append-only, counter lastNumber mutable"
+    },
+    {
+      "model": "SQL:commercial_invoices",
+      "table": "commercial_invoices",
+      "grants": {
+        "SELECT": [
+          "contractRevision",
+          "commercialSnapshot",
+          "id",
+          "ownerTenantId",
+          "contractId",
+          "number",
+          "status",
+          "currency",
+          "totalCents",
+          "paidCents",
+          "dueAt",
+          "referenceAt",
+          "revision",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "ownerTenantId",
+          "contractId",
+          "contractRevision",
+          "commercialSnapshot",
+          "number",
+          "currency",
+          "totalCents",
+          "dueAt",
+          "referenceAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "status",
+          "paidCents",
+          "revision",
+          "updatedAt"
+        ]
+      },
+      "reason": "commercial domain owner; histories/audit/idempotency append-only, counter lastNumber mutable"
+    },
+    {
+      "model": "SQL:commercial_plan_versions",
+      "table": "commercial_plan_versions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "ownerTenantId",
+          "planId",
+          "number",
+          "snapshot",
+          "actorUserId",
+          "createdAt"
+        ],
+        "INSERT": [
+          "id",
+          "ownerTenantId",
+          "planId",
+          "number",
+          "snapshot",
+          "actorUserId"
+        ]
+      },
+      "reason": "commercial domain owner; histories/audit/idempotency append-only, counter lastNumber mutable"
+    },
+    {
+      "model": "SQL:commercial_contract_history",
+      "table": "commercial_contract_history",
+      "grants": {
+        "SELECT": [
+          "id",
+          "ownerTenantId",
+          "contractId",
+          "number",
+          "action",
+          "reason",
+          "snapshot",
+          "actorUserId",
+          "createdAt"
+        ],
+        "INSERT": [
+          "id",
+          "ownerTenantId",
+          "contractId",
+          "number",
+          "action",
+          "reason",
+          "snapshot",
+          "actorUserId"
+        ]
+      },
+      "reason": "commercial domain owner; histories/audit/idempotency append-only, counter lastNumber mutable"
+    },
+    {
+      "model": "SQL:commercial_invoice_history",
+      "table": "commercial_invoice_history",
+      "grants": {
+        "SELECT": [
+          "id",
+          "ownerTenantId",
+          "invoiceId",
+          "number",
+          "action",
+          "reason",
+          "snapshot",
+          "actorUserId",
+          "createdAt"
+        ],
+        "INSERT": [
+          "id",
+          "ownerTenantId",
+          "invoiceId",
+          "number",
+          "action",
+          "reason",
+          "snapshot",
+          "actorUserId"
+        ]
+      },
+      "reason": "commercial domain owner; histories/audit/idempotency append-only, counter lastNumber mutable"
+    },
+    {
+      "model": "SQL:commercial_audit_logs",
+      "table": "commercial_audit_logs",
+      "grants": {
+        "INSERT": [
+          "id",
+          "ownerTenantId",
+          "actorUserId",
+          "action",
+          "entityId",
+          "previous",
+          "next",
+          "reason"
+        ]
+      },
+      "reason": "commercial domain owner; histories/audit/idempotency append-only, counter lastNumber mutable"
+    },
+    {
+      "model": "SQL:commercial_operations",
+      "table": "commercial_operations",
+      "grants": {
+        "SELECT": [
+          "ownerTenantId",
+          "operation",
+          "key",
+          "fingerprint",
+          "entityId"
+        ],
+        "INSERT": [
+          "id",
+          "ownerTenantId",
+          "operation",
+          "key",
+          "fingerprint",
+          "entityId"
+        ]
+      },
+      "reason": "commercial domain owner; histories/audit/idempotency append-only, counter lastNumber mutable"
+    },
+    {
+      "model": "SQL:commercial_invoice_counters",
+      "table": "commercial_invoice_counters",
+      "grants": {
+        "SELECT": [
+          "ownerTenantId",
+          "year",
+          "lastNumber"
+        ],
+        "INSERT": [
+          "ownerTenantId",
+          "year",
+          "lastNumber"
+        ],
+        "UPDATE": [
+          "lastNumber"
+        ]
+      },
+      "reason": "commercial domain owner; histories/audit/idempotency append-only, counter lastNumber mutable"
+    },
+    {
+      "model": "SubscriptionDashboardConfiguration",
+      "table": "subscription_dashboard_configurations",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "revision",
+          "configuration",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "tenantId",
+          "revision",
+          "configuration",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "revision",
+          "configuration",
+          "updatedAt"
+        ]
+      },
+      "reason": "Versioned dashboard configuration scoped to authenticated ownerTenantId; requires subscriptions.dashboard.configure for writes"
+    }
+  ],
+  "limitations": [
+    "No SQL row-level tenant isolation. Application authorization and tenant filters remain mandatory.",
+    "UPDATE(updatedAt) on customers is a real residual cross-domain write capability required by the unchanged FOR SHARE. It is not a lock-only permission.",
+    "Shared authorization reads include legacy plans/subscriptions and setting values; grants do not filter keys or rows.",
+    "No role or current environment change is authorized by this prepared profile.",
+    "Independent build, process isolation, worker cutover and complete security acceptance are separate work."
+  ]
+}

@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 const routeFiles = [
-  "admin.empresas.tsx",
   "admin.assinaturas.tsx",
   "admin.financeiro.tsx",
   "admin.tenants.tsx",
@@ -23,20 +22,12 @@ describe("cor dos rodapés integrados de grade", () => {
     it(`usa o fundo do cabeçalho em ${routeFile}`, () => {
       const source = readFileSync(new URL(`./${routeFile}`, import.meta.url), "utf8");
 
-      const effectiveSource = source.includes("GridPaginationFooter")
-        ? `${source}\n${sharedFooterSource}`
-        : source;
-
-      if (routeFile === "contatos.tsx") {
-        expect(effectiveSource).toContain(
-          "flex items-center justify-between gap-2 bg-surface-2 px-3 py-1.5",
-        );
-        expect(effectiveSource).toContain('"mt-3 overflow-hidden rounded-xl border border-border"');
-        expect(effectiveSource).toContain("md:border-x-0 md:border-b-0");
-      } else {
-        expect(effectiveSource).toContain("border-t border-border bg-surface-2 px-3 py-1.5");
-      }
-      expect(effectiveSource).not.toContain("bg-surface-1 px-3 py-1.5");
+      expect(source).toMatch(/GridPaginationFooter|ListFooter/);
+      expect(sharedFooterSource).toContain("data-listing-footer");
+      const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+      const chromeRule = styles.slice(styles.indexOf("table thead, table thead > tr"), styles.indexOf("}", styles.indexOf("table thead, table thead > tr")));
+      expect(chromeRule).toContain("[data-listing-footer]");
+      expect(chromeRule).toContain("background-color:var(--listing-chrome-background,var(--surface-1)) !important");
     });
   }
 });

@@ -1,0 +1,58 @@
+export { RecordActionGroup } from "./record-action-group";
+/** Public entry for the existing shared components. Keep legacy imports compatible during migration. */
+export { Button, CloseButton, Card, Badge, Input, SearchInput, Textarea, Select, Field, Avatar, Skeleton, Alert, KPI, SectionHeader, EmptyState, InstanceFilterSelect, LogoMark } from "../ui-kit";
+export { RefreshButton, RefreshLoading, RefreshContent, useManualRefresh } from "../refresh-button";
+export { ClearFiltersButton } from "../clear-filters-button";
+export { ExportExcelButton } from "../export-excel-button";
+export { GridPaginationFooter } from "../grid-pagination-footer";
+export { RecordActionsHeader } from "../record-actions-header";
+export { FilterGrid } from "../filter-grid";
+export { FilterPeriodDateFields } from "../filter-period-date-fields";
+export { IndicatorCard, ResponsiveIndicatorLabel } from "../indicator-card";
+export { Modal, ConfirmDialog } from "../modal";
+export { DeletionConfirmDialog } from "../deletion-confirm-dialog";
+export { ConfirmationWarning } from "./confirmation-warning";
+export type { FilterDateSelection } from "../filter-period-date-fields";
+export { RecordAction } from "./record-action";
+export { DataTable, DataTableHead, DataTableBody, DataTableFoot, DataTableRow, DataTableHeaderCell, DataTableCell } from "./table";
+export { PresentationToggleButton } from "./presentation-toggle";
+export { PANEL_SECTION_GAP, PANEL_GRID_GAP } from "./layout";
+export { DateInput } from "./date-input";
+export { DateTimeInput } from "./date-time-input";
+export { ReadonlySection } from "./readonly-section";
+export { SectionStack } from "./section-stack";
+export { RecordCard, RecordCardSection, RecordCardFooter } from "./record-card";
+
+export { deletionDependencyIcon } from "./deletion-dependency-icon";
+
+export { ColorInput } from "./color-input";
+
+export { ChoiceIndicator } from "./choice-indicator";
+
+export { SHELL_COLUMN_CLASS, SHELL_SCROLL_CONTENT_CLASS, SHELL_FULL_CONTENT_CLASS } from "./shell-layout";
+
+export { CompactFinancialTable } from "./compact-financial-table";
+
+export { displayDateTime } from "@/lib/format";
+export { permissionControlDisabled } from "@/lib/access-profile-permission-tree";
+
+export { ColumnSortButton, columnSortAria, nextColumnSort, sortTableRecords } from "./column-sort";
+export type { ColumnSortState } from "./column-sort";
+
+export { loadSortedTablePage } from "./sorted-table-page";
+
+export {RecordStatusFilter,matchesRecordStatus,type RecordStatusFilterValue} from "../record-status-filter";
+
+export {RecordAuditFooter} from "./record-audit-footer";
+export {QUEUE_ICON_COLOR} from "@/lib/queue-prefs";
+export { DashboardComponentRenderer, type DashboardVisualDatum } from "../dashboard-component-renderer";
+export { DashboardMaximizeFrame } from "../dashboard-maximize-frame";
+
+export { DashboardDrillScroll, useDashboardDrillPages } from "./dashboard-drill-scroll";
+
+export { DashboardGrid } from "./dashboard-grid";
+
+export { PasswordVisibilityInput } from "./password-input";
+export {settingsRestoredMessage} from "@/lib/settings-restored-message";
+export {ReadonlyRecordModal} from './readonly-record-modal';
+export {ReadonlyAttachment} from './readonly-attachment';

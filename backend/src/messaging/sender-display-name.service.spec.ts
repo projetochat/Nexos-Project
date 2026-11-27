@@ -42,8 +42,8 @@ describe("SenderDisplayNameService", () => {
     const db = {
       tenantMembership: {
         findFirst: vi.fn().mockResolvedValue({
-          presentationName: null,
-          user: { name: "Rafael" },
+          presentationName: "Rafael",
+          user: { name: "Nome de outra empresa" },
         }),
       },
     };

@@ -1,3 +1,5 @@
+import { unexpectedDependency } from "../../test-support/unexpected-dependency";
+import { resolve as resolveTestPath } from "node:path";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CrmController } from "./crm.controller";
@@ -10,6 +12,7 @@ function controllerWith(prisma: Record<string, unknown>) {
     {} as never,
     {} as never,
     {} as never,
+    unexpectedDependency<ConstructorParameters<typeof CrmController>[6]>("CrmController.argument7"),
   );
 }
 
@@ -30,9 +33,9 @@ describe("unified customer department for contacts", () => {
 
   it("backfills only one existing match and keeps the legacy catalog", () => {
     const migration = readFileSync(
-      new URL(
+      resolveTestPath(
+        __dirname,
         "../../prisma/migrations/20261022220000_unify_contact_customer_departments/migration.sql",
-        import.meta.url,
       ),
       "utf8",
     );

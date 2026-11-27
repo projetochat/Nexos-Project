@@ -26,6 +26,7 @@ const conversation = {
     email: "maria@example.com",
     departmentName: "Comercial",
     customer: {
+      id: "customer-a",
       tenantId: "tenant-a",
       name: "Cliente XPTO",
       archivedAt: null,
@@ -70,6 +71,8 @@ function setup(
   } = {},
 ) {
   const tx = {
+    // Positive fixtures include the frozen legacy contract already required by connection licensing.
+    tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
     message: {
       findFirst: vi.fn().mockResolvedValue(options.existing ?? null),
       create: vi.fn().mockImplementation(async ({ data }) => message(data)),
@@ -103,6 +106,7 @@ function setup(
     },
     schedule: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     tenantMembership: tx.tenantMembership,
+    customerCustomFieldValue: { findMany: vi.fn().mockResolvedValue([]) },
     contactCustomFieldValue: {
       findMany: vi.fn().mockResolvedValue([
         {
@@ -141,6 +145,7 @@ function setup(
 describe("MessagingOutboundService scheduled messages", () => {
   it("renders current conversation variables and atomically creates Message, Outbox and schedule link", async () => {
     const { service, prisma, tx, dispatcher } = setup();
+    prisma.customerCustomFieldValue.findMany.mockResolvedValue([{ tenantId: "tenant-a", customerId: "customer-a", fieldId: "field-a", fieldTable: "CUSTOMERS", value: "Corporativo", field: { tenantId: "tenant-a", table: "CUSTOMERS", archivedAt: null, label: "Plano", variableKey: "plano", type: "TEXT", mask: null } }]);
 
     await expect(
       service.queueScheduledMessage({
@@ -150,15 +155,21 @@ describe("MessagingOutboundService scheduled messages", () => {
         occurrenceAt,
         conversationId: "conversation-a",
         createdByMembershipId: "membership-a",
-        content: "Olá, {{nome}} da {{cliente}} / {{empresa}} — plano {{plano}} / {{departamento}}",
+        content: "Olá, {{nome}} da {{cliente}} / {{empresa}} — plano {{plano}} / {{departamento}} / {{cliente.plano}}",
       }),
     ).resolves.toMatchObject({ created: true });
 
+    expect(tx.tenantSubscription.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenantId: "tenant-a" }),
+        select: { compositionSnapshot: true },
+      }),
+    );
     expect(tx.message.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           clientMessageId: "schedule:schedule-a:2026-09-27T14:00:00.000Z",
-          content: "Olá, Maria da Cliente XPTO / Cliente XPTO — plano Premium / Financeiro",
+          content: "Olá, Maria da Cliente XPTO / Cliente XPTO — plano Premium / Financeiro / Corporativo",
           authorMembershipId: "membership-a",
           status: "QUEUED",
         }),
@@ -183,7 +194,7 @@ describe("MessagingOutboundService scheduled messages", () => {
         where: {
           tenantId: "tenant-a",
           contactId: "contact-a",
-          field: { tenantId: "tenant-a", archivedAt: null },
+          field: { tenantId: "tenant-a", table: "CONTACTS", archivedAt: null },
         },
       }),
     );
@@ -211,6 +222,7 @@ describe("MessagingOutboundService scheduled messages", () => {
     });
 
     expect(prisma.contactCustomFieldValue.findMany).not.toHaveBeenCalled();
+    expect(prisma.customerCustomFieldValue.findMany).not.toHaveBeenCalled();
     expect(tx.message.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ content: "Plano: {{plano}}" }),

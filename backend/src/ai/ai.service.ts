@@ -392,7 +392,7 @@ export class AiService {
         mediaState: true,
         createdAt: true,
         participantName: true,
-        authorMembership: { select: { presentationName: true, user: { select: { name: true } } } },
+        authorMembership: { select: { presentationName: true } },
       },
     });
     const messages = rows.reverse();
@@ -782,7 +782,7 @@ function buildPrompt(
     id: string;
     createdAt: Date;
     direction: string;
-    authorMembership: { presentationName: string | null; user: { name: string } } | null;
+    authorMembership: { presentationName: string | null } | null;
     participantName: string | null;
     content: string | null;
     mediaCaption: string | null;
@@ -796,7 +796,6 @@ function buildPrompt(
     direction: message.direction,
     author:
       message.authorMembership?.presentationName ??
-      message.authorMembership?.user.name ??
       message.participantName ??
       null,
     text: String(message.content ?? message.mediaCaption ?? "").slice(0, 4000),

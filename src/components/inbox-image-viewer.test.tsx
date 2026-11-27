@@ -49,7 +49,7 @@ it("hides advanced viewing controls and aligns actions with rotation controls on
     expect(closeWrapper.className).toContain("ml-auto");
     expect(closeWrapper.className).toContain("sm:ml-0");
     expect(closeButton.className).toContain("border-border");
-    expect(closeButton.className).toContain("bg-surface-2");
+    expect(closeButton.className).toContain("bg-control");
     expect(closeButton.className).toContain("hover:bg-surface-3");
   } finally {
     await React.act(() => root.unmount());

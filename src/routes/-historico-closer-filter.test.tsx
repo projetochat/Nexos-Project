@@ -13,8 +13,8 @@ vi.mock("@/components/active-conversation-orchestrator", () => ({
   ActiveConversationOrchestrator: () => null,
 }));
 vi.mock("@/lib/realtime/client", () => ({ onRealtimeEvent: () => () => {} }));
-vi.mock("@/lib/session", () => ({
-  useSession: (selector: (value: unknown) => unknown) =>
+vi.mock("@/lib/unified-session-runtime", () => ({
+  usePresentedSession: (selector: (value: unknown) => unknown) =>
     selector({
       user: {
         id: "synthetic-phone-viewer",
@@ -30,7 +30,10 @@ vi.mock("@/lib/trixus-api", () => ({
   connectionsApi: { listChatScope: vi.fn().mockResolvedValue([]) },
   organizationApi: { listChatDepartments: vi.fn().mockResolvedValue([]) },
 }));
-vi.mock("./inbox.$conversationId", () => ({ ContactPanel: () => null, MessageBubble: () => null }));
+vi.mock("@/modules/chat/conversation", () => ({
+  ContactPanel: () => null,
+  MessageBubble: () => null,
+}));
 import { HistoricoPage } from "./-historico-page";
 let root: Root;
 let host: HTMLDivElement;
@@ -107,7 +110,9 @@ it("filters by the real closer membership, preserves period and clears the filte
     page: 1,
   });
   expect(api.history.mock.lastCall?.[0]).not.toHaveProperty("assignedMembershipId");
-  expect(localStorage.getItem("trixus.history.filters.synthetic-phone-viewer")).toContain(closerId);
+  expect(
+    localStorage.getItem("trixus.history.filters.no-tenant.internal.synthetic-phone-viewer"),
+  ).toContain(closerId);
   await React.act(async () => {
     select.value = "";
     select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -118,7 +123,7 @@ it("filters by the real closer membership, preserves period and clears the filte
 });
 it("restores the closer filter saved for this viewer", async () => {
   localStorage.setItem(
-    "trixus.history.filters.synthetic-phone-viewer",
+    "trixus.history.filters.no-tenant.internal.synthetic-phone-viewer",
     JSON.stringify({ search: "", filters: { period: "today", closedByMembershipId: closerId } }),
   );
   await renderHistory();
@@ -127,3 +132,5 @@ it("restores the closer filter saved for this viewer", async () => {
     closerId,
   );
 });
+
+vi.mock("@/hooks/use-chat-filter-configuration",()=>({useChatFilterConfiguration:()=>({data:{configuration:{search:true,instances:true,customers:true,private:true,groups:true,unread:true}},refetch:vi.fn()}),useChatContactFilterCatalog:()=>({data:[],refetch:vi.fn()})}));

@@ -9,6 +9,7 @@ const NATIVE_VARIABLE_KEYS = new Set<string>(NATIVE_RESERVED_VARIABLE_KEYS);
 const LEGACY_STOP_WORDS = new Set<string>(CONTACT_CUSTOM_FIELD_VARIABLE_KEY_STOP_WORDS);
 
 export type TemplateCustomField = {
+  table?: "CONTACTS" | "CUSTOMERS";
   label?: string | null;
   variableKey?: string | null;
   type?: string | null;
@@ -22,10 +23,13 @@ export type TemplateContext = {
   email?: string | null;
   instance?: string | null;
   department?: string | null;
+  profile?: string | null;
   customer?: string | null;
   /** Values keyed by the persisted technical key. */
   customFields?: Record<string, string | number | boolean | null | undefined>;
   customFieldValues?: TemplateCustomField[];
+  customerCustomFields?: Record<string, string | number | boolean | null | undefined>;
+  customerCustomFieldValues?: TemplateCustomField[];
   now?: Date;
   timezone?: string | null;
 };
@@ -40,7 +44,7 @@ export class MissingMessageClockError extends Error {
 export function resolveMessageTemplate(text: string, context: TemplateContext = {}) {
   const requestedKeys = new Set(
     Array.from(text.matchAll(/{{\s*([^{}]+?)\s*}}/g), (match) =>
-      normalizeWords(match[1] ?? "").join("_"),
+      normalizeVariable(match[1] ?? ""),
     ).filter(Boolean),
   );
   const values: Record<string, string> = {
@@ -54,13 +58,45 @@ export function resolveMessageTemplate(text: string, context: TemplateContext = 
     cliente: context.customer?.trim() ?? "",
     empresa: context.customer?.trim() ?? "",
   };
+  values["contato.nome"] = values.nome;
+  values["contato.telefone"] = values.telefone;
+  values["contato.whatsapp"] = values.whatsapp;
+  values["contato.email"] = values.email;
+  values["cliente.nome"] = values.cliente;
+  values["contato.cliente"] = values.cliente;
+  values["contato.departamento"] = values.departamento;
+  values["contato.perfil"] = context.profile?.trim() ?? "";
   for (const [technicalKey, value] of Object.entries(context.customFields ?? {})) {
+    if (technicalKey.includes(".")) continue;
     const key = normalizeWords(technicalKey).join("_");
     if (key && requestedKeys.has(key) && !NATIVE_VARIABLE_KEYS.has(key)) {
       values[key] = renderUntyped(value);
     }
   }
-  const fields = (context.customFieldValues ?? []).map((field) => {
+  for (const [scope, source] of [
+    ["contato", context.customFields], ["cliente", context.customerCustomFields],
+  ] as const) {
+    for (const [technicalKey, value] of Object.entries(source ?? {})) {
+      if (technicalKey.includes(".")) continue;
+      const key = `${scope}.${normalizeWords(technicalKey).join("_")}`;
+      if (requestedKeys.has(key) && !(key in values)) values[key] = renderUntyped(value);
+    }
+  }
+  for (const [scope, source] of [
+    ["contato", context.customFieldValues], ["cliente", context.customerCustomFieldValues],
+  ] as const) {
+    for (const field of source ?? []) {
+      if (field.table && field.table !== (scope === "contato" ? "CONTACTS" : "CUSTOMERS")) continue;
+      if (!field.variableKey || field.variableKey.includes(".")) continue;
+      const key = `${scope}.${normalizeWords(field.variableKey).join("_")}`;
+      if (requestedKeys.has(key) && !(key in values)) {
+        values[key] = renderCustomField(field, context.timezone);
+      }
+    }
+  }
+  const fields = (context.customFieldValues ?? []).filter((field) =>
+    (!field.table || field.table === "CONTACTS") && !field.variableKey?.includes("."),
+  ).map((field) => {
     const officialKey = normalizeWords(field.variableKey ?? "").join("_");
     const labelWords = normalizeWords(field.label ?? "");
     const meaningful = labelWords.filter((word) => !LEGACY_STOP_WORDS.has(word));
@@ -90,7 +126,7 @@ export function resolveMessageTemplate(text: string, context: TemplateContext = 
     for (const alias of safeAliases) registerCustomValue(values, alias, rendered);
   }
   return text.replace(/{{\s*([^{}]+?)\s*}}/g, (token, rawKey: string) => {
-    const key = normalizeWords(rawKey).join("_");
+    const key = normalizeVariable(rawKey);
     if (key === "saudacao" || key === "cumprimento") {
       if (!context.now) throw new MissingMessageClockError();
       return greeting(context.now, context.timezone);
@@ -170,6 +206,11 @@ function parseMultipleValues(value: string | number | boolean) {
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
+}
+
+// Scope separators are semantic: never collapse contato.codigo into contato_codigo.
+function normalizeVariable(value: string) {
+  return value.split(".").map((part) => normalizeWords(part).join("_")).join(".");
 }
 
 function normalizeWords(value: string) {

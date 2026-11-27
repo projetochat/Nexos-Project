@@ -4,6 +4,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { MessagingOutboundQueue } from "../queue/messaging-outbound.queue";
 import { RealtimeService } from "../realtime/realtime.service";
 import { FileStorageProvider } from "../tickets/storage/file-storage.provider";
+import { processLiveness } from "./liveness";
 
 @Controller("health")
 export class HealthController {
@@ -15,15 +16,8 @@ export class HealthController {
     @Inject(FileStorageProvider) private readonly storage: FileStorageProvider,
   ) {}
 
-  @Get("live")
   liveness() {
-    return {
-      ok: true,
-      service: "trixus-api",
-      status: "alive",
-      uptimeSeconds: Math.floor(process.uptime()),
-      timestamp: new Date().toISOString(),
-    };
+    return processLiveness();
   }
 
   @Get("ready")

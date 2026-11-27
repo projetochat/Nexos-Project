@@ -1,18 +1,15 @@
+import { emphasizeQuotedNames } from "@/lib/quoted-name";
+import { deletionDependencyIcon } from "./trixus-library/deletion-dependency-icon";
+import { ConfirmationWarning } from "./trixus-library/confirmation-warning";
+import {completeManualRefreshFeedback} from "@/hooks/use-manual-refresh";
+import {RefreshLoading} from "@/components/refresh-button";
 "use client";
 
 import * as React from "react";
 import {
   AlertCircle,
-  AlertTriangle,
-  Building2,
-  Headphones,
   LoaderCircle,
-  MessageCircle,
   RefreshCw,
-  ShieldCheck,
-  Tag,
-  UserRound,
-  UsersRound,
   X,
 } from "lucide-react";
 
@@ -84,6 +81,10 @@ export type DeletionConfirmationResult =
 
 type DeletionConfirmDialogProps = {
   open: boolean;
+  /** Open the confirmation only once its initial impact or error is available. */
+  deferInitialOpen?: boolean;
+  /** Presentation order only; backend dependencies and snapshot remain unchanged. */
+  dependencyOrder?: readonly string[];
   variant?: "default" | "compact";
   compactDescription?: React.ReactNode;
   showRecordDetails?: boolean;
@@ -110,6 +111,8 @@ type DialogError = {
 
 export function DeletionConfirmDialog({
   open,
+  deferInitialOpen = false,
+  dependencyOrder,
   variant = "default",
   compactDescription,
   showRecordDetails = true,
@@ -133,12 +136,17 @@ export function DeletionConfirmDialog({
   const requestController = React.useRef<AbortController | null>(null);
   const submitController = React.useRef<AbortController | null>(null);
   const busyRef = React.useRef(false);
+  const formatErrorRef = React.useRef(formatError);
   const loadImpactRef = React.useRef(loadImpact);
   const onConfirmRef = React.useRef(onConfirm);
   const resourceKeyRef = React.useRef(resourceKey);
   const cancelRef = React.useRef<HTMLButtonElement>(null);
   const confirmButtonId = React.useId();
   const initialFocusAppliedRef = React.useRef(false);
+
+  React.useEffect(() => {
+    formatErrorRef.current = formatError;
+  }, [formatError]);
 
   React.useEffect(() => {
     loadImpactRef.current = loadImpact;
@@ -160,6 +168,8 @@ export function DeletionConfirmDialog({
 
   const requestImpact = React.useCallback(
     async (mode: "initial" | "refresh") => {
+      if(mode==="refresh"&&busyRef.current)return;
+      const started=Date.now();
       requestController.current?.abort();
       const controller = new AbortController();
       requestController.current = controller;
@@ -174,16 +184,20 @@ export function DeletionConfirmDialog({
         setAnnouncement(
           mode === "initial" ? "Dependências carregadas." : "Dependências atualizadas.",
         );
+        if(mode==="refresh")await completeManualRefreshFeedback(started);
+        if(controller.signal.aborted)return;
         setPhase("idle");
       } catch (loadError) {
         if (controller.signal.aborted) return;
-        setError({ kind: "load", message: formatError(loadError) });
+        setError({ kind: "load", message: formatErrorRef.current(loadError) });
+        if(mode==="refresh")await completeManualRefreshFeedback(started);
+        if(controller.signal.aborted)return;
         setPhase("idle");
       } finally {
         if (!controller.signal.aborted) setBusy(false);
       }
     },
-    [formatError, replaceImpact, setBusy],
+    [replaceImpact, setBusy],
   );
 
   React.useEffect(() => {
@@ -215,6 +229,13 @@ export function DeletionConfirmDialog({
     [],
   );
 
+  const dependencies = impact?.dependencies ?? [];
+  const orderedDependencies = dependencyOrder
+    ? [...dependencies].sort((a, b) => {
+        const rank = (id: string) => { const index = dependencyOrder.indexOf(id); return index < 0 ? dependencyOrder.length : index; };
+        return rank(a.id) - rank(b.id);
+      })
+    : dependencies;
   const isBusy = phase !== "idle";
   const isCommitting = phase === "submitting";
 
@@ -307,8 +328,11 @@ export function DeletionConfirmDialog({
             ? "Excluindo…"
             : null;
 
+  // Do not render an empty generic confirmation during the exit animation.
+  if (!open) return null;
+
   return (
-    <AlertDialog open={open} onOpenChange={handleOpenChange}>
+    <AlertDialog open={open && (!deferInitialOpen || impact !== null || error !== null)} onOpenChange={handleOpenChange}>
       <AlertDialogContent
         aria-busy={isBusy}
         overlayClassName="z-[290]"
@@ -346,7 +370,7 @@ export function DeletionConfirmDialog({
             {statusText ?? announcement}
           </div>
 
-          {phase === "loading" && !impact ? (
+          {phase === "refreshing" ? <RefreshLoading label="Atualizando dependências..."/> : phase === "loading" && !impact ? (
             <LoadingState compact={compact} />
           ) : error && !impact ? (
             <ErrorState
@@ -357,20 +381,11 @@ export function DeletionConfirmDialog({
             />
           ) : impact ? (
             <div className="space-y-3 text-sm text-foreground">
-              <section className="flex items-start gap-3">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "flex shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive",
-                    "h-9 w-9 rounded-lg",
-                  )}
-                >
-                  <AlertTriangle className="h-4 w-4" />
-                </span>
+              <ConfirmationWarning>
                 <div className="min-w-0 pt-1">
                   <p className="text-muted-foreground">
                     {compact
-                      ? (compactDescription ?? impact.prompt)
+                      ? emphasizeQuotedNames(compactDescription ?? impact.prompt)
                       : emphasizeRecordName(impact.prompt, impact.record.name)}
                   </p>
                   {!compact && showRecordDetails && (
@@ -389,7 +404,7 @@ export function DeletionConfirmDialog({
                     </>
                   )}
                 </div>
-              </section>
+              </ConfirmationWarning>
 
               {changedMessage && (
                 <StatusCard tone="warning" title="Dependências atualizadas">
@@ -420,11 +435,10 @@ export function DeletionConfirmDialog({
               {!compact && impact.dependencies.length > 0 && (
                 <section className="overflow-hidden rounded-xl border border-border bg-surface-1 px-4">
                   <ul className="divide-y divide-border">
-                    {impact.dependencies.map((dependency) => (
+                    {orderedDependencies.map((dependency) => (
                       <DependencyRow
                         key={dependency.id}
                         dependency={dependency}
-                        contextTitle={impact.title}
                       />
                     ))}
                   </ul>
@@ -438,12 +452,10 @@ export function DeletionConfirmDialog({
                 >
                   <ul className="space-y-2">
                     {impact.consequences.map((consequence) => (
-                      <li key={consequence.id} className="flex items-start gap-3 text-sm">
-                        <AlertCircle
-                          aria-hidden="true"
-                          className="mt-0.5 h-5 w-5 shrink-0 text-destructive"
-                        />
-                        <span>{consequence.text}</span>
+                      <li key={consequence.id} className="flex items-center gap-3 text-left text-sm">
+                        <ConfirmationWarning icon={AlertCircle} iconBackground={false}>
+                          <span>{consequence.text}</span>
+                        </ConfirmationWarning>
                       </li>
                     ))}
                   </ul>
@@ -457,7 +469,7 @@ export function DeletionConfirmDialog({
           <AlertDialogCancel
             ref={cancelRef}
             disabled={isCommitting}
-            className="mt-0 h-8 min-w-20 rounded-lg"
+            className="mt-0 min-h-8 min-w-20 rounded-lg"
           >
             Cancelar
           </AlertDialogCancel>
@@ -466,7 +478,7 @@ export function DeletionConfirmDialog({
             type="button"
             variant="destructive"
             size="sm"
-            className="h-8 min-w-20 rounded-lg whitespace-normal"
+            className="registration-action-button min-h-8 min-w-20 rounded-lg whitespace-normal"
             disabled={
               !impact ||
               isBusy ||
@@ -547,7 +559,7 @@ function ErrorState({
     >
       <p className="font-semibold text-foreground">{title}</p>
       <p className="mt-1 text-sm text-muted-foreground">{error}</p>
-      <Button type="button" variant="ghost" size="sm" className="mt-3" onClick={onRetry}>
+      <Button type="button" variant="secondary" size="sm" className="mt-3" onClick={onRetry}>
         <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
         {actionLabel}
       </Button>
@@ -580,12 +592,10 @@ function StatusCard({
 
 function DependencyRow({
   dependency,
-  contextTitle,
 }: {
   dependency: DeletionDependency;
-  contextTitle: string;
 }) {
-  const Icon = dependencyIcon(dependency.id, dependency.label, contextTitle);
+  const Icon = deletionDependencyIcon(dependency.id, dependency.label);
   return (
     <li className="flex min-h-12 items-center gap-3 py-3">
       <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-muted-foreground" />
@@ -595,15 +605,3 @@ function DependencyRow({
   );
 }
 
-function dependencyIcon(id: string, label: string, contextTitle: string) {
-  const value = `${id} ${label}`.toLowerCase();
-  if (contextTitle.toLowerCase().includes("etiqueta")) return Tag;
-  if (value.includes("perfil")) return ShieldCheck;
-  if (value.includes("atendente"))
-    return contextTitle.toLowerCase().includes("perfil") ? UsersRound : Headphones;
-  if (value.includes("empresa")) return Building2;
-  if (value.includes("etiqueta")) return Tag;
-  if (value.includes("contato")) return UserRound;
-  if (value.includes("conversa") || value.includes("histórico")) return MessageCircle;
-  return UsersRound;
-}

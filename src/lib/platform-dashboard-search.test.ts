@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 import {
   normalizePlatformDashboardSearch,
@@ -62,6 +62,11 @@ describe("Platform dashboard URL filters", () => {
     });
 
     const defaults = platformDashboardFiltersFromSearch({});
+    expect(defaults.period).toBe("today");
+    expect(
+      platformDashboardFiltersFromSearch(normalizePlatformDashboardSearch({ period: "month" }))
+        .period,
+    ).toBe("month");
     expect(platformDashboardSearchFromFilters(defaults)).toEqual({
       clientId: undefined,
       tenantId: undefined,
@@ -74,8 +79,9 @@ describe("Platform dashboard URL filters", () => {
   it("wires route search to filter changes while refresh only refetches current filters", () => {
     expect(routeSource).toContain("validateSearch:");
     expect(routeSource).toContain("platformDashboardFiltersFromSearch(search)");
-    expect(routeSource).toContain("search: platformDashboardSearchFromFilters");
-    expect(routeSource).toContain("onClear={() => void navigate({ search: {}, replace: true })}");
-    expect(routeSource).toContain("await dashboardQuery.refetch({ throwOnError: true })");
+    expect(routeSource).toContain("onSearch(platformDashboardSearchFromFilters({ ...filters, ...patch }))");
+    expect(routeSource).toContain("onSearch={(search) => void navigate({ search, replace: true })}");
+    expect(routeSource).toContain("onClear={() => onSearch({})}");
+    expect(routeSource).toContain("onRefresh={()=>dashboardQuery.refetch({throwOnError:true})}");
   });
 });

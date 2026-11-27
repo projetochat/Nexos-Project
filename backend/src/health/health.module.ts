@@ -4,9 +4,10 @@ import { QueueModule } from "../queue/queue.module";
 import { RealtimeModule } from "../realtime/realtime.module";
 import { StorageModule } from "../tickets/storage/storage.module";
 import { HealthController } from "./health.controller";
+import { LivenessModule } from "./liveness.module";
 
 @Module({
-  imports: [CampaignsModule, QueueModule, RealtimeModule, StorageModule],
+  imports: [LivenessModule, CampaignsModule, QueueModule, RealtimeModule, StorageModule],
   controllers: [HealthController],
 })
 export class HealthModule {}

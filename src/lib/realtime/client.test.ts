@@ -338,4 +338,34 @@ describe("realtime client runtime state", () => {
     });
     client.disconnectRealtime();
   });
+  it("does not apply a redelivered durable event twice while preserving a later distinct event", async () => {
+    vi.stubEnv("VITE_TRIXUS_REALTIME_ENABLED", "true");
+    localStorage.setItem("trixus.api.accessToken", "access");
+    const client = await import("./client");
+    await client.connectRealtime();
+    const receive = lastSocket?.on.mock.calls.find(([name]) => name === "message.created")?.[1];
+    const apply = vi.fn();
+    const off = client.onRealtimeEvent(apply);
+    const envelope = {
+      eventId: "stable-outbox-id",
+      version: 1,
+      event: "message.created",
+      occurredAt: "2026-11-05T12:00:00Z",
+      data: { conversationId: "conversation-a", message: { id: "message-a" } },
+    };
+    receive(envelope);
+    receive({ ...envelope });
+    receive({
+      ...envelope,
+      eventId: "later-outbox-id",
+      data: { conversationId: "conversation-a", message: { id: "message-b" } },
+    });
+    expect(apply).toHaveBeenCalledTimes(2);
+    expect(apply.mock.calls.map(([event]) => event.data.message.id)).toEqual([
+      "message-a",
+      "message-b",
+    ]);
+    off();
+    client.disconnectRealtime();
+  });
 });

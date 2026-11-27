@@ -1,3 +1,13 @@
+import { ConversationRoutingCoordinator } from "../conversations/conversation-routing-coordinator.service";
+import { MessagingMediaCleanupProcessor } from "./messaging-media-cleanup.processor";
+import { ConversationRoutingPresence } from "../conversations/conversation-routing-presence.service";
+import { MessagingRetentionProducer } from "./messaging-retention.producer";
+import { MessagingHistoryImportProducer } from "./messaging-history-import.producer";
+import { TicketEventBridgeController } from "./ticket-event-bridge.controller";
+import { DirectoryEventOutboxWorker } from "./directory-event-outbox.worker";
+import { DirectoryRemoteBridge } from "../directory/directory-remote-bridge";
+import { DirectoryBridgeController } from "./directory-bridge.controller";
+import { ProductConnectionLicenseService } from "../platform/product-connection-license.service";
 import { Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
 import { AuthModule } from "../auth/auth.module";
@@ -40,8 +50,18 @@ import { MessagingServicePauseService } from "./messaging-service-pause.service"
     PlatformModule,
     JwtModule.register({}),
   ],
-  controllers: [MessagingConnectionsController, EvolutionWebhookController],
+  controllers: [
+    DirectoryBridgeController,
+    TicketEventBridgeController,
+    MessagingConnectionsController,
+    EvolutionWebhookController,
+  ],
   providers: [
+    ConversationRoutingCoordinator,
+    ConversationRoutingPresence,
+    DirectoryRemoteBridge,
+    DirectoryEventOutboxWorker,
+    ProductConnectionLicenseService,
     DevelopmentMessagingProvider,
     EvolutionClient,
     EvolutionStartupService,
@@ -50,21 +70,26 @@ import { MessagingServicePauseService } from "./messaging-service-pause.service"
     EvolutionWebhookTranslator,
     MessagingConnectionsService,
     MessagingServicePauseService,
+    { provide: MessagingRetentionProducer, useExisting: MessagingServicePauseService },
     MessagingProviderRegistry,
     MessagingMediaStorageService,
     MessagingMediaCleanupService,
+    { provide: MessagingMediaCleanupProcessor, useExisting: MessagingMediaCleanupService },
     VoiceAudioTranscoderService,
     MessagingOutboundService,
     SenderDisplayNameService,
     MessagingOutboundWorker,
     MessagingInboundService,
     MessagingHistoryImportService,
+    { provide: MessagingHistoryImportProducer, useExisting: MessagingHistoryImportService },
     ContactProfilePictureSyncService,
     MessagingReactionService,
     MessagingStatusService,
     GroupsSyncService,
   ],
   exports: [
+    ConversationRoutingCoordinator,
+    ConversationRoutingPresence,
     MessagingOutboundService,
     MessagingInboundService,
     MessagingHistoryImportService,

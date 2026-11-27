@@ -7,6 +7,7 @@ import { AttachmentSecurityScanner } from "./attachment-security-scanner";
 import { StorageModule } from "./storage/storage.module";
 import { TicketsController } from "./tickets.controller";
 import { TicketsService } from "./tickets.service";
+import { TicketAttachmentCleanupProcessor } from "./ticket-attachment-cleanup.processor";
 import { TicketAttachmentCleanupService } from "./ticket-attachment-cleanup.service";
 import { EmailModule } from "../email/email.module";
 import { MessagingModule } from "../messaging/messaging.module";
@@ -22,7 +23,12 @@ import { MessagingModule } from "../messaging/messaging.module";
     MessagingModule,
   ],
   controllers: [TicketsController],
-  providers: [TicketsService, AttachmentSecurityScanner, TicketAttachmentCleanupService],
+  providers: [
+    TicketsService,
+    AttachmentSecurityScanner,
+    TicketAttachmentCleanupService,
+    { provide: TicketAttachmentCleanupProcessor, useExisting: TicketAttachmentCleanupService },
+  ],
   exports: [TicketsService],
 })
 export class TicketsModule {}

@@ -9,6 +9,7 @@ describe("realtime instance access", () => {
       const socket = {
         data: {
           context: {
+            exp: Math.floor(Date.now() / 1000) + 300,
             membershipId: "member-a",
             tenantId: "tenant-a",
             userId: "user-a",
@@ -100,7 +101,12 @@ describe("realtime instance access", () => {
       },
     };
     const service = new RealtimeService({} as never, prisma as never);
-    const context = { membershipId: "member-a", userId: "user-a", tenantId: "tenant-a" } as never;
+    const context = {
+      exp: Math.floor(Date.now() / 1000) + 300,
+      membershipId: "member-a",
+      userId: "user-a",
+      tenantId: "tenant-a",
+    } as never;
     expect(await service.canAccessConversation(context, "other-chat")).toBe(false);
     expect(await service.canAccessConversation(context, "vocical-chat")).toBe(true);
     role.metadata.connectionIds = [];
@@ -109,15 +115,33 @@ describe("realtime instance access", () => {
 
   it("does not broadcast conversation data to sockets outside the instance", async () => {
     const allowed = {
-      data: { context: { membershipId: "allowed", tenantId: "tenant-a" } },
+      data: {
+        context: {
+          exp: Math.floor(Date.now() / 1000) + 300,
+          membershipId: "allowed",
+          tenantId: "tenant-a",
+        },
+      },
       emit: vi.fn(),
     };
     const denied = {
-      data: { context: { membershipId: "denied", tenantId: "tenant-a" } },
+      data: {
+        context: {
+          exp: Math.floor(Date.now() / 1000) + 300,
+          membershipId: "denied",
+          tenantId: "tenant-a",
+        },
+      },
       emit: vi.fn(),
     };
     const withoutPermission = {
-      data: { context: { membershipId: "without-permission", tenantId: "tenant-a" } },
+      data: {
+        context: {
+          exp: Math.floor(Date.now() / 1000) + 300,
+          membershipId: "without-permission",
+          tenantId: "tenant-a",
+        },
+      },
       emit: vi.fn(),
     };
     const prisma = {
@@ -165,7 +189,13 @@ describe("realtime instance access", () => {
 
   it("broadcasts contact updates independently from the Chat instance scope", async () => {
     const socket = {
-      data: { context: { membershipId: "contact-reader", tenantId: "tenant-a" } },
+      data: {
+        context: {
+          exp: Math.floor(Date.now() / 1000) + 300,
+          membershipId: "contact-reader",
+          tenantId: "tenant-a",
+        },
+      },
       emit: vi.fn(),
     };
     const prisma = {
@@ -305,6 +335,7 @@ function portalRealtimeFixture(input: {
       {
         data: {
           context: {
+            exp: Math.floor(Date.now() / 1000) + 300,
             userId: `user-${portalAccessId}`,
             tenantId: "tenant-a",
             membershipId: `membership-${portalAccessId}`,

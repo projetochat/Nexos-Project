@@ -1,73 +1,52 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-
-const source = readFileSync(new URL("./admin.financeiro.tsx", import.meta.url), "utf8");
-
-describe("visualização card/lista do Financeiro Platform", () => {
-  it("mantém cards obrigatórios no mobile e oferece os dois modos no desktop", () => {
-    expect(source).toContain(
-      'const [viewMode, setViewMode] = React.useState<"cards" | "list">("list")',
-    );
-    expect(source).toContain('if (isMobile) {\n      setViewMode("cards");\n      return;');
-    expect(source).toContain('className="mt-3 hidden justify-end gap-1 md:flex"');
-    expect(source).toContain('aria-label="Visualização das faturas"');
-    expect(source).toContain('aria-label="Visualizar faturas em cards"');
-    expect(source).toContain('aria-label="Visualizar faturas em lista"');
-    expect(source).toContain("data-platform-card-shell");
-    expect(source).toContain('? "mt-4 space-y-3"');
-    expect(source).toContain('className={viewMode === "list" ? "mt-4" : "hidden"}');
-    expect(source).toContain("sm:grid-cols-2 xl:grid-cols-3");
+const route = readFileSync(new URL("./admin.financeiro.tsx", import.meta.url), "utf8");
+const source = readFileSync(new URL("../modules/financial-ledger/workspace.tsx", import.meta.url), "utf8");
+const css = readFileSync(new URL("../components/trixus-library/compact-financial-table.css", import.meta.url), "utf8");
+describe("visualização atual card/lista do Financeiro", () => {
+  it("monta o workspace real e força cards no mobile sem seletores de apresentação", () => {
+    expect(route).toContain('return <FinancialWorkspace />');
+    expect(source).toContain('mobile = useIsMobile()');
+    expect(source).toContain('React.useState<"list" | "cards">("list")');
+    expect(source).toContain('!mobile && (');
+    expect(source).toContain('<PresentationToggleButton');
+    expect(source).toContain('onClick={() => setView("cards")}');
+    expect(source).toContain('onClick={() => setView("list")}');
+    expect(source).toContain('mobile || view === "cards" ? (');
+    expect(source).toContain('grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3');
   });
-
-  it("remove os checkboxes dos cards e da tabela sem alterar as ações", () => {
-    expect(source).not.toContain("Selecionar todas as faturas visíveis");
-    expect(source).not.toContain("toggleAllVisible");
-    expect(source).not.toContain("selectedIds");
-    expect(source.match(/<InvoiceActions/g)).toHaveLength(2);
-    expect(source).not.toContain("aria-label={`Selecionar fatura ${row.number}`}");
-
-    const tableStart = source.indexOf("data-platform-desktop-table");
-    const tableEnd = source.indexOf("<InvoiceForm", tableStart);
-    const tableSource = source.slice(tableStart, tableEnd);
-    expect(tableSource).not.toContain('type="checkbox"');
-    expect(tableSource).not.toContain("Selecionar todas as faturas visíveis");
+  it("oferece seleção múltipla na grade preservando as quatro ações e permissões", () => {
+    expect(source).toContain('aria-label="Selecionar registros desta página"');
+    expect(source).toContain('aria-label={`Selecionar documento ${r.number} de ${r.name}`}');
+    expect(source).toContain('previous =>');
+    for (const label of ['Visualizar','Duplicar','Editar','Excluir']) expect(source).toContain(`label="${label}"`);
+    expect(source).toContain('permission="platform.finance.update"');
+    expect(source).toContain('permission={row.invoice ? "platform.subscriptions.update" : "platform.finance.update"}');
+    expect(source).toContain('actions(r)');
   });
-
-  it("apresenta o vencimento no padrão dd/mm/aaaa sem alterar o valor do formulário", () => {
-    expect(source.match(/formatInvoiceDueDate\(row\.dueAt\)/g)).toHaveLength(2);
-    expect(source).toContain("formatInvoiceDueDate(invoice.dueAt)");
-    expect(source).toContain("value={dueAt} readOnly={false} onChange={setDueAt}");
-    expect(source).toContain("dueAt: new Date(`${dueAt}T12:00:00`).toISOString()");
-    expect(source).toContain("return `${isoDate[3]}/${isoDate[2]}/${isoDate[1]}`");
+  it("preserva datas ISO do formulário com DateInput reutilizável e apresenta dd/mm/aaaa", () => {
+    expect(source).toContain('<DateInput readOnly={false} value={dueAt} onChange={setDueAt} />');
+    expect(source).toContain('r.dueAt.slice(0, 10).split("-").reverse().join("/")');
+    expect(source).toContain('dueAt,');
+    expect(source).toContain('issuedAt,');
   });
-
-  it("padroniza a grade sem balão externo e mantém o rodapé separado", () => {
-    expect(source).toContain('<thead className="bg-surface-2">');
-    expect(source).toContain("<GridPaginationFooter");
-    expect(source).toContain("visible={pagedRows.length}");
-    expect(source).toContain("total={filtered.length}");
-    expect(source.match(/\{paginationFooter\}/g)).toHaveLength(2);
-    expect(source.match(/pagedRows\.map/g)).toHaveLength(2);
-    expect(source).toContain('className="overflow-hidden rounded-xl border border-border"');
-    expect(source).not.toContain("md:bg-card md:shadow-card");
-    expect(source).toContain('<col className="w-[13%]" />');
-    expect(source).toContain('<col className="w-[12%]" />');
-    expect(source.match(/<col className="w-\[/g)).toHaveLength(9);
-    expect(source).not.toContain("Possui Cupom");
-    expect(source).not.toContain('row.discountCents > 0 ? "Sim" : "Não"');
-    expect(source).toContain('className="truncate px-2 py-3 text-muted-foreground"');
-    expect(source).toContain('className="whitespace-nowrap px-2 py-3"');
-    expect(source).toContain(
-      ': "mt-3 flex min-w-max justify-end gap-1.5 md:mt-0 md:justify-center"',
-    );
-    expect(source).toContain("flex h-9 w-9 shrink-0 items-center justify-center");
+  it("mantém cards soltos e paginação própria ou integrada segundo o modo", () => {
+    expect(source).toContain('<RecordCard key={r.source + r.id}>');
+    expect(source).toContain('placement={mobile || view === "cards" ? "cards" : "integrated"}');
+    expect(source).toContain('visible={paged.length}');
+    expect(source).toContain('total={filtered.length}');
+    expect(source.slice(0, source.indexOf("function EntryForm")).match(/\{footer\}/g)).toHaveLength(2);
+    expect(source).toContain('<DataTableHead>');
+    expect(css).toContain('--listing-chrome-background: var(--financial-table-band)');
+    expect(source).toContain('financialTableTotals(filtered)');
   });
-
-  it("alinha as ações dos cards à direita sem alterar a tabela", () => {
-    expect(source).toContain('placement="card"');
-    expect(source).toContain('? "mt-3 flex justify-end gap-1.5"');
-    expect(source).toContain(
-      ': "mt-3 flex min-w-max justify-end gap-1.5 md:mt-0 md:justify-center"',
-    );
+  it("alinha ações à direita e permite somente operações válidas", () => {
+    expect(source).toContain('className="flex justify-end gap-2"');
+    expect(source).toContain('row.status === "VOID"');
+    expect(source).toContain('["PAID", "VOID", "RELEASED"].includes(row.status)');
+    expect(source).not.toContain('row.entry?.subscriptionId');
+    expect(source).toContain('(row.paidCents ?? 0) > 0');
+    expect(source).toContain('row.invoice?.released || row.invoice?.releasedAt || row.invoice?.paidAt');
+    expect(source).toContain('<RecordActionGroup>');
   });
 });

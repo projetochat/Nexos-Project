@@ -1,0 +1,1375 @@
+{
+  "schemaVersion": 1,
+  "service": "identity",
+  "scope": "Prepared existing HTTP surface with reviewed explicit column capabilities; shared-primary and cross-domain residual authority; no production activation",
+  "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
+  "activationApproved": false,
+  "requiresIdentityAuthorityAcknowledgement": true,
+  "tables": [
+    {
+      "model": "User",
+      "table": "users",
+      "grants": {
+        "SELECT": [
+          "id",
+          "email",
+          "avatar_url",
+          "keep_sidebar_collapsed",
+          "chat_bubble_color",
+          "chat_bubble_text_color",
+          "customer_bubble_color",
+          "customer_bubble_text_color",
+          "chat_background_color",
+          "chat_background_mode",
+          "passwordHash",
+          "status",
+          "platformRole",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "email",
+          "passwordHash",
+          "status",
+          "platformRole",
+          "keep_sidebar_collapsed",
+          "chat_background_mode",
+          "createdAt",
+          "updatedAt",
+          "avatar_url"
+        ],
+        "UPDATE": [
+          "passwordHash",
+          "updatedAt",
+          "email",
+          "status",
+          "avatar_url",
+          "keep_sidebar_collapsed",
+          "chat_bubble_color",
+          "chat_bubble_text_color",
+          "customer_bubble_color",
+          "customer_bubble_text_color",
+          "chat_background_color",
+          "chat_background_mode"
+        ]
+      },
+      "reason": "credential verification/reset and new invitation identity; INSERT includes Prisma default platformRole and preferences, a real residual authority; no UPDATE of platformRole/name/status/email",
+      "tableGrants": [
+        "DELETE"
+      ]
+    },
+    {
+      "model": "Tenant",
+      "table": "tenants",
+      "grants": {
+        "SELECT": [
+          "id",
+          "name",
+          "slug",
+          "legalName",
+          "displayName",
+          "status",
+          "timezone",
+          "locale",
+          "document",
+          "billingEmail",
+          "technicalEmail",
+          "responsibleName",
+          "responsibleEmail",
+          "responsiblePhone",
+          "responsibleTitle",
+          "notes",
+          "maxUsers",
+          "maxConnections",
+          "featureOverrides",
+          "limitOverrides",
+          "authRevokedAt",
+          "activatedAt",
+          "suspendedAt",
+          "terminatedAt",
+          "suspensionReason",
+          "createdAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "authRevokedAt",
+          "updatedAt",
+          "technicalEmail",
+          "timezone",
+          "responsibleName",
+          "responsibleEmail"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes"
+    },
+    {
+      "model": "TenantMembership",
+      "table": "tenant_memberships",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "userId",
+          "roleId",
+          "presentation_name",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "last_access_at"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "userId",
+          "roleId",
+          "presentation_name",
+          "status",
+          "createdAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "roleId",
+          "status",
+          "updatedAt",
+          "presentation_name",
+          "last_access_at"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes",
+      "tableGrants": [
+        "DELETE"
+      ]
+    },
+    {
+      "model": "Role",
+      "table": "roles",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "key",
+          "name",
+          "description",
+          "metadata",
+          "system",
+          "active",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "key",
+          "name",
+          "description",
+          "metadata",
+          "system",
+          "active",
+          "createdAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "name",
+          "description",
+          "active",
+          "metadata",
+          "updatedAt"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes",
+      "tableGrants": [
+        "DELETE"
+      ]
+    },
+    {
+      "model": "RolePermission",
+      "table": "role_permissions",
+      "grants": {
+        "SELECT": [
+          "roleId",
+          "permissionId"
+        ],
+        "INSERT": [
+          "roleId",
+          "permissionId"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes",
+      "tableGrants": [
+        "DELETE"
+      ]
+    },
+    {
+      "model": "Department",
+      "table": "departments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "description",
+          "color",
+          "icon",
+          "active",
+          "inactivityClosureEnabled",
+          "inactivityTimeoutMinutes",
+          "inactivityClosureMessage",
+          "createdAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "name",
+          "updatedAt"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes"
+    },
+    {
+      "model": "DepartmentMembership",
+      "table": "department_memberships",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "departmentId",
+          "membershipId",
+          "createdAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "departmentId",
+          "membershipId",
+          "createdAt"
+        ]
+      },
+      "reason": "invitation replaces department links; DELETE is not SQL-scoped to validated invitation or tenant",
+      "tableGrants": [
+        "DELETE"
+      ]
+    },
+    {
+      "model": "Customer",
+      "table": "customers",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "email",
+          "phone",
+          "notes",
+          "responsibleContactName",
+          "color",
+          "personType",
+          "status",
+          "legalName",
+          "document",
+          "addressFullEnabled",
+          "postalCode",
+          "street",
+          "addressNumber",
+          "addressWithoutNumber",
+          "complement",
+          "neighborhood",
+          "city",
+          "state",
+          "country",
+          "city_id",
+          "archivedAt",
+          "createdAt",
+          "updatedAt",
+          "registrationNumber"
+        ],
+        "UPDATE": [
+          "name",
+          "updatedAt"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes"
+    },
+    {
+      "model": "Contact",
+      "table": "contacts",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "departmentId",
+          "contactDepartmentId",
+          "contactProfileId",
+          "name",
+          "phone",
+          "normalizedPhone",
+          "email",
+          "avatarUrl",
+          "departmentName",
+          "companyRole",
+          "instance",
+          "instanceIds",
+          "customerBranchId",
+          "customerDepartmentId",
+          "customerAccessProfile",
+          "active",
+          "portalMembershipId",
+          "portal_login",
+          "portalAccessActive",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "portalMembershipId",
+          "portalAccessActive",
+          "updatedAt",
+          "name"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes"
+    },
+    {
+      "model": "CustomerBranch",
+      "table": "customer_branches",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "name",
+          "city",
+          "state",
+          "status",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes"
+    },
+    {
+      "model": "CustomerDepartment",
+      "table": "customer_departments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "name",
+          "managerContactId",
+          "active",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "name",
+          "updatedAt"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes"
+    },
+    {
+      "model": "CustomerPortalAccess",
+      "table": "customer_portal_accesses",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "contactId",
+          "membershipId",
+          "login",
+          "accessProfile",
+          "branchId",
+          "departmentId",
+          "active",
+          "revokedAt",
+          "createdAt",
+          "updatedAt",
+          "userId"
+        ],
+        "UPDATE": [
+          "userId",
+          "membershipId",
+          "active",
+          "updatedAt"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes"
+    },
+    {
+      "model": "AuthSession",
+      "table": "auth_sessions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "userId",
+          "tenantId",
+          "membershipId",
+          "impersonationSessionId",
+          "portalAccessId",
+          "parentSessionId",
+          "expiresAt",
+          "revokedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "userId",
+          "tenantId",
+          "membershipId",
+          "impersonationSessionId",
+          "portalAccessId",
+          "parentSessionId",
+          "expiresAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "revokedAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes"
+    },
+    {
+      "model": "ImpersonationSession",
+      "table": "impersonation_sessions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "actorUserId",
+          "tenantId",
+          "impersonatedMembershipId",
+          "reason",
+          "status",
+          "expiresAt",
+          "handoffCodeHash",
+          "handoffChallenge",
+          "handoffExpiresAt",
+          "handoffConsumedAt",
+          "stoppedAt",
+          "createdAt"
+        ],
+        "INSERT": [
+          "id",
+          "actorUserId",
+          "tenantId",
+          "impersonatedMembershipId",
+          "reason",
+          "status",
+          "expiresAt",
+          "handoffCodeHash",
+          "handoffChallenge",
+          "handoffExpiresAt",
+          "handoffConsumedAt",
+          "stoppedAt",
+          "createdAt"
+        ],
+        "UPDATE": [
+          "status",
+          "stoppedAt",
+          "handoffConsumedAt"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes"
+    },
+    {
+      "model": "UserInvitation",
+      "table": "user_invitations",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "email",
+          "roleId",
+          "departmentIds",
+          "tokenHash",
+          "status",
+          "expiresAt",
+          "invitedByMembershipId",
+          "contactId",
+          "portalAccessId",
+          "acceptedAt",
+          "revokedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "status",
+          "acceptedAt",
+          "revokedAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "email",
+          "roleId",
+          "departmentIds",
+          "tokenHash",
+          "status",
+          "expiresAt",
+          "invitedByMembershipId",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes",
+      "tableGrants": [
+        "DELETE"
+      ]
+    },
+    {
+      "model": "PasswordResetToken",
+      "table": "password_reset_tokens",
+      "grants": {
+        "SELECT": [
+          "id",
+          "userId",
+          "tokenHash",
+          "expiresAt",
+          "usedAt",
+          "createdAt"
+        ],
+        "INSERT": [
+          "id",
+          "userId",
+          "tokenHash",
+          "expiresAt",
+          "createdAt"
+        ],
+        "UPDATE": [
+          "usedAt"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes"
+    },
+    {
+      "model": "PlatformSetting",
+      "table": "platform_settings",
+      "grants": {
+        "SELECT": [
+          "key",
+          "value"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes"
+    },
+    {
+      "model": "TenantSubscription",
+      "table": "tenant_subscriptions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "planId",
+          "clientId",
+          "status",
+          "startsAt",
+          "trialEndsAt",
+          "currentPeriodStart",
+          "currentPeriodEnd",
+          "cancelAtPeriodEnd",
+          "indefinite",
+          "monthlyValueCents",
+          "discountCents",
+          "couponCode",
+          "notes",
+          "cancelledAt",
+          "suspensionReason",
+          "limitsSnapshot",
+          "featuresSnapshot",
+          "compositionSnapshot",
+          "commercialSnapshot",
+          "planVersionId",
+          "revision",
+          "createdByUserId",
+          "createdAt",
+          "updatedAt",
+          "customerTenantId",
+          "customerId",
+          "creationRequestId",
+          "creationRequestHash"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes"
+    },
+    {
+      "model": "Plan",
+      "table": "plans",
+      "grants": {
+        "SELECT": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "status",
+          "billingPeriod",
+          "priceCents",
+          "currency",
+          "trialDays",
+          "features",
+          "limits",
+          "createdAt",
+          "updatedAt",
+          "archivedAt",
+          "composition",
+          "version",
+          "effectiveAt"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes"
+    },
+    {
+      "model": "ProductMembershipAccess",
+      "table": "product_membership_access",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "membershipId",
+          "productId",
+          "active",
+          "createdByUserId",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "tenantId",
+          "productId",
+          "membershipId",
+          "active",
+          "createdByUserId",
+          "createdAt",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "active",
+          "updatedAt"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes"
+    },
+    {
+      "model": "TenantOnboarding",
+      "table": "tenant_onboarding_states",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "status"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes"
+    },
+    {
+      "model": "PlatformAuditLog",
+      "table": "platform_audit_logs",
+      "grants": {
+        "SELECT": [
+          "id",
+          "actorUserId",
+          "actorPlatformRole",
+          "action",
+          "targetType",
+          "targetId",
+          "tenantId",
+          "impersonationSessionId",
+          "requestId",
+          "ipHash",
+          "userAgentHash",
+          "metadataJson",
+          "createdAt"
+        ],
+        "INSERT": [
+          "id",
+          "actorUserId",
+          "actorPlatformRole",
+          "action",
+          "targetType",
+          "targetId",
+          "tenantId",
+          "metadataJson",
+          "createdAt",
+          "impersonationSessionId"
+        ]
+      },
+      "reason": "current IdentityModule credential/session/invitation/context graph; broad scalar reads reflect existing Prisma includes"
+    },
+    {
+      "model": "OutboxEvent",
+      "table": "outbox_events",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "type",
+          "aggregateId",
+          "payload",
+          "status",
+          "attempts",
+          "processingAt",
+          "processedAt",
+          "lastError",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "type",
+          "aggregateId",
+          "payload",
+          "status",
+          "attempts",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "reason": "conditional login metric enqueue only; default create projection requires current scalar reads; no dispatcher/collector grant"
+    },
+    {
+      "model": "ProcessorSubscriberCheckpoint",
+      "table": "processor_subscriber_checkpoints",
+      "grants": {
+        "SELECT": [
+          "subscriber",
+          "state"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "ProcessorAggregateCursor",
+      "table": "processor_aggregate_cursors",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "subscriber",
+          "aggregateKey",
+          "sequence"
+        ],
+        "INSERT": [
+          "tenantId",
+          "subscriber",
+          "aggregateKey",
+          "sequence"
+        ],
+        "UPDATE": [
+          "sequence"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "ProcessorEventDelivery",
+      "table": "processor_event_deliveries",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "eventId",
+          "subscriber",
+          "aggregateKey",
+          "version",
+          "checksum"
+        ],
+        "INSERT": [
+          "id",
+          "tenantId",
+          "eventId",
+          "subscriber",
+          "aggregateKey",
+          "sequence",
+          "version",
+          "checksum"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "Permission",
+      "table": "permissions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "description",
+          "createdAt"
+        ],
+        "INSERT": [
+          "id",
+          "description",
+          "createdAt"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "MessagingConnection",
+      "table": "messaging_connections",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "status",
+          "providerType",
+          "archivedAt"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "DepartmentConnection",
+      "table": "department_messaging_connections",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "departmentId",
+          "connectionId",
+          "createdAt"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "TenantProtocolConfiguration",
+      "table": "tenant_protocol_configurations",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "module",
+          "format",
+          "digits",
+          "reset",
+          "customPattern",
+          "updatedAt",
+          "yearDigits"
+        ],
+        "INSERT": [
+          "tenantId",
+          "module",
+          "format",
+          "digits",
+          "reset",
+          "customPattern",
+          "updatedAt",
+          "yearDigits"
+        ],
+        "UPDATE": [
+          "format",
+          "digits",
+          "reset",
+          "customPattern",
+          "updatedAt",
+          "yearDigits"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "ProtocolSequenceCounter",
+      "table": "protocol_sequence_counters",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "module",
+          "periodKey",
+          "lastNumber",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "tenantId",
+          "module",
+          "periodKey",
+          "lastNumber",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "lastNumber",
+          "updatedAt"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation; 2026-11-13 settings.manage explicit protocol sequence advance under module/counter locks, append-only audit in same transaction."
+    },
+    {
+      "model": "Invoice",
+      "table": "invoices",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "subscriptionId",
+          "number",
+          "status",
+          "currency",
+          "subtotalCents",
+          "discountCents",
+          "totalCents",
+          "paidCents",
+          "released",
+          "releasedAt",
+          "dueAt",
+          "paidAt",
+          "cancelledAt",
+          "externalReference",
+          "referenceDate",
+          "reference",
+          "couponCode",
+          "notes",
+          "createdAt",
+          "updatedAt",
+          "financialDetails"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "TenantRegistrationCaseSettings",
+      "table": "tenant_registration_case_settings",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "contacts",
+          "contact_companies",
+          "contact_departments",
+          "contact_profiles",
+          "attendants",
+          "access_profiles",
+          "departments",
+          "tags",
+          "bot_flows",
+          "automations",
+          "ai_agents",
+          "ticket_titles",
+          "created_at",
+          "updated_at"
+        ],
+        "INSERT": [
+          "tenantId"
+        ],
+        "UPDATE": [
+          "contacts",
+          "contact_companies",
+          "contact_departments",
+          "contact_profiles",
+          "attendants",
+          "access_profiles",
+          "departments",
+          "tags",
+          "bot_flows",
+          "automations",
+          "ai_agents",
+          "ticket_titles",
+          "updated_at"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "Message",
+      "table": "messages",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "authorMembershipId",
+          "participantName"
+        ],
+        "UPDATE": [
+          "participantName",
+          "updatedAt"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "Conversation",
+      "table": "conversations",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "assignedMembershipId",
+          "assignedMembershipNameSnapshot",
+          "protocol"
+        ],
+        "UPDATE": [
+          "assignedMembershipNameSnapshot",
+          "updatedAt"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "MessageReaction",
+      "table": "message_reactions",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "actorMembershipId",
+          "externalParticipantName"
+        ],
+        "UPDATE": [
+          "externalParticipantName",
+          "updatedAt"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "TicketHistory",
+      "table": "ticket_history",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "actorMembershipId",
+          "metadata"
+        ],
+        "UPDATE": [
+          "metadata"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "Notification",
+      "table": "notifications",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "membershipId"
+        ],
+        "UPDATE": [
+          "membershipId"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "Ticket",
+      "table": "tickets",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "createdByMembershipId",
+          "createdByNameSnapshot",
+          "title",
+          "protocol",
+          "number"
+        ],
+        "UPDATE": [
+          "createdByNameSnapshot",
+          "updatedAt",
+          "title"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "TicketComment",
+      "table": "ticket_comments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "authorMembershipId",
+          "authorNameSnapshot"
+        ],
+        "UPDATE": [
+          "authorNameSnapshot",
+          "updatedAt"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "TicketApproval",
+      "table": "ticket_approvals",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "requestedByMembershipId",
+          "requestedByNameSnapshot"
+        ],
+        "UPDATE": [
+          "requestedByNameSnapshot"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "TicketAttachment",
+      "table": "ticket_attachments",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "uploadedByMembershipId",
+          "uploadedByNameSnapshot"
+        ],
+        "UPDATE": [
+          "uploadedByNameSnapshot"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "Campaign",
+      "table": "campaigns",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "createdByMembershipId",
+          "createdByNameSnapshot"
+        ],
+        "UPDATE": [
+          "createdByNameSnapshot",
+          "updatedAt"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "ContactProfile",
+      "table": "contact_profiles",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "archivedAt"
+        ],
+        "UPDATE": [
+          "name",
+          "updatedAt"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "Tag",
+      "table": "tags",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "archivedAt"
+        ],
+        "UPDATE": [
+          "name",
+          "updatedAt"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "AutomationRule",
+      "table": "automation_rules",
+      "grants": {
+        "SELECT": [
+          "id",
+          "tenantId",
+          "name",
+          "archivedAt"
+        ],
+        "UPDATE": [
+          "name",
+          "updatedAt"
+        ]
+      },
+      "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
+    },
+    {
+      "model": "TenantMenuConfiguration",
+      "table": "tenant_menu_configurations",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "revision",
+          "configuration",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "tenantId",
+          "revision",
+          "configuration",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "revision",
+          "configuration",
+          "updatedAt"
+        ]
+      },
+      "reason": "Tenant-wide menu customization by authenticated tenant with explicit menu.configure; no tenantId update/delete; application tenant filtering retained"
+    },
+    {
+      "model": "CustomerCommercialProfile",
+      "table": "customer_commercial_profiles",
+      "grants": {
+        "SELECT": [
+          "id",
+          "customerTenantId",
+          "customerId"
+        ]
+      },
+      "reason": "Canonical Customer owns common registration; profile stores only protected commercial recipient/lifecycle and explicit identity. No duplicated name/document/address projection."
+    },
+    {
+      "model": "ConversationProtocolCounter",
+      "table": "conversation_protocol_counters",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "lastNumber"
+        ]
+      },
+      "reason": "2026-11-13 read-only legacy GLOBAL baseline prevents protocol advance regression when current counter is absent; no legacy counter mutation."
+    },
+    {
+      "model": "TicketProtocolCounter",
+      "table": "ticket_protocol_counters",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "lastNumber"
+        ]
+      },
+      "reason": "2026-11-13 read-only legacy GLOBAL baseline prevents protocol advance regression when current counter is absent; no legacy counter mutation."
+    },
+    {
+      "model": "MembershipVacationPlan",
+      "table": "membership_vacation_plans",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "membershipId",
+          "enabled",
+          "startsAt",
+          "endsAt",
+          "substituteMembershipId",
+          "redirectNewConversations",
+          "preservePreferredSignature",
+          "version",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "tenantId",
+          "membershipId",
+          "enabled",
+          "startsAt",
+          "endsAt",
+          "substituteMembershipId",
+          "redirectNewConversations",
+          "preservePreferredSignature",
+          "version",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "enabled",
+          "startsAt",
+          "endsAt",
+          "substituteMembershipId",
+          "redirectNewConversations",
+          "preservePreferredSignature",
+          "version",
+          "updatedAt"
+        ]
+      },
+      "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
+    },
+    {
+      "model": "ConversationRoutingHistory",
+      "table": "conversation_routing_history",
+      "grants": {
+        "INSERT": [
+          "id",
+          "tenantId",
+          "actorMembershipId",
+          "source",
+          "targetType",
+          "targetId",
+          "action",
+          "before",
+          "after",
+          "reason"
+        ],
+        "SELECT": [
+          "tenantId",
+          "actorMembershipId"
+        ]
+      },
+      "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
+    },
+    {
+      "model": "DepartmentRoutingPolicy",
+      "table": "department_routing_policies",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "cursorMembershipId"
+        ]
+      },
+      "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
+    },
+    {
+      "model": "DepartmentRoutingParticipant",
+      "table": "department_routing_participants",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "membershipId"
+        ]
+      },
+      "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
+    },
+    {
+      "model": "ContactRoutingPreference",
+      "table": "contact_routing_preferences",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "preferredMembershipId"
+        ]
+      },
+      "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
+    },
+    {
+      "model": "ConversationRoutingState",
+      "table": "conversation_routing_states",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "preferredMembershipId",
+          "substituteMembershipId"
+        ]
+      },
+      "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
+    }
+  ],
+  "limitations": [
+    "Identity must read stored password hashes and write passwordHash for validated recovery/setup flows; no SQL actor/token proof is enforced by these grants.",
+    "New invitation identity uses native Prisma INSERT defaults including platformRole; SQL can create a new privileged identity. This is residual authority to resolve/review before activation, not a route allowing privilege selection. Existing users can be edited and orphan accounts deleted through the reviewed IAM contracts; platformRole UPDATE remains denied. Tenant/binding/session checks remain application-enforced.",
+    "Department link DELETE, membership changes, Portal/legacy contact linking, tenant authRevokedAt and outbox insertion are real cross-domain SQL capabilities.",
+    "SELECT is broad for current Prisma includes/default returns, including customer/contact fields and other outbox payloads; no RLS or SQL key/type/tenant scope.",
+    "Login-attempt limits are per-process memory, not distributed admission control.",
+    "No current environment activation; key transition/rotation, cleanup ownership and deferred findings still gate cutover."
+  ],
+  "residualCapabilitiesReview": "etapa10-readiness-20261105; detailed delta and SQL/HTTP positive/negative proofs required before activation",
+  "originalAdministratorClaim": {
+    "signature": "public.claim_original_tenant_administrator(text,text,text)",
+    "migrationFile": "backend/prisma/migrations/20261114003000_original_tenant_administrator/migration.sql",
+    "migrationSha256": "68dc089b865e4676aa8e715d991f63104abc944c6e6649b7c83bfefb5eda6258",
+    "sourceMd5": "a27864840dd3fa507007f678cbacbf81",
+    "reason": "2026-11-14 original-only administrator assignment; insert-once fixed marker+audit under tenant lock, no generic settings write."
+  }
+}

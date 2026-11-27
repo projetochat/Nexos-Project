@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({
   updateConnection: vi.fn(),
   updateAgent: vi.fn(),
+  createAgent: vi.fn(),
   saved: vi.fn(),
   close: vi.fn(),
 }));
@@ -19,6 +20,7 @@ vi.mock("@/lib/trixus-api", () => ({
   aiApi: {
     updateConnection: api.updateConnection,
     updateAgent: api.updateAgent,
+    createAgent: api.createAgent,
     providerModels: vi.fn().mockResolvedValue([]),
   },
 }));
@@ -92,7 +94,7 @@ async function render(kind: "connection" | "agent") {
 }
 function saveButton() {
   return [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
-    ["Salvar conexão", "Salvar"].includes(b.textContent?.trim() ?? ""),
+    ["Salvar alterações", "Salvar"].includes(b.textContent?.trim() ?? ""),
   )!;
 }
 it("shows validation progress, retains the edited connection and marks only invalid credentials", async () => {
@@ -122,6 +124,15 @@ it("shows validation progress, retains the edited connection and marks only inva
   expect(document.querySelector('input[type="password"]')?.getAttribute("aria-invalid")).toBe(
     "true",
   );
+  const alert = document.querySelector<HTMLElement>('[role="alert"]')!;
+  const keyInput = document.querySelector<HTMLInputElement>('input[type="password"]')!;
+  expect(alert.closest(".border-t")?.contains(saveButton())).toBe(true);
+  expect(alert.parentElement).toBe(saveButton().parentElement?.parentElement);
+  expect(
+    alert.compareDocumentPosition(saveButton()) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(keyInput.getAttribute("aria-describedby")).toBe(alert.id);
+
   expect(
     document.querySelector<HTMLInputElement>('input[placeholder="Ex.: OpenAI principal"]')?.value,
   ).toBe("Conexão sintética");
@@ -208,4 +219,13 @@ it("keeps the agent pending during validation and reports transient errors witho
   expect(document.querySelector('[aria-label="Conexão de IA"]')?.getAttribute("aria-invalid")).toBe(
     "false",
   );
+});
+
+it("keeps an agent copy as a new editable draft until explicit save", async () => {
+ await React.act(async () => root.render(<QueryClientProvider client={client}><AgentEditor mode="create" agent={{...(agent as any),name:"Agente sintético - Cópia"}} connections={[connection]} onClose={api.close} onSaved={api.saved}/></QueryClientProvider>));
+ expect([...document.querySelectorAll<HTMLInputElement>("input")].some(input=>input.value==="Agente sintético - Cópia")).toBe(true);
+ expect(api.createAgent).not.toHaveBeenCalled();expect(api.updateAgent).not.toHaveBeenCalled();
+ const cancel=[...document.querySelectorAll<HTMLButtonElement>("button")].find(button=>button.textContent?.trim()==="Cancelar")!;
+ await React.act(async()=>cancel.click());
+ expect(api.close).toHaveBeenCalled();expect(api.createAgent).not.toHaveBeenCalled();expect(api.updateAgent).not.toHaveBeenCalled();
 });

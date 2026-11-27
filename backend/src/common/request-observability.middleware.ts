@@ -1,6 +1,7 @@
 import { Logger } from "@nestjs/common";
 import type { NextFunction, Request, Response } from "express";
 import { randomUUID } from "node:crypto";
+import { operationalRoute, technicalTelemetry, withCorrelation } from "./technical-telemetry";
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9._:-]{1,64}$/;
 const logger = new Logger("HttpRequest");
@@ -20,10 +21,16 @@ export function requestObservability(request: Request, response: Response, next:
       event: "http.request.completed",
       requestId,
       method: request.method,
-      path: request.path,
+      path: operationalRoute(request),
       statusCode: response.statusCode,
       durationMs: Math.round(durationMs * 100) / 100,
     });
+    technicalTelemetry.observe(
+      request.method,
+      operationalRoute(request),
+      response.statusCode,
+      durationMs,
+    );
   });
-  next();
+  withCorrelation(requestId, next);
 }

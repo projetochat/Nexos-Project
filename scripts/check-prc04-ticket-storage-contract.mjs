@@ -6,7 +6,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const files = {
   api: "src/lib/trixus-api.ts",
-  page: "src/routes/chamados.tsx",
+  page: "src/modules/tickets/page.tsx",
   controller: "backend/src/tickets/tickets.controller.ts",
   service: "backend/src/tickets/tickets.service.ts",
   ticketingDoc: "docs/TICKETING.md",

@@ -1,0 +1,9 @@
+# Prepared local packaging only. The runtime image is separately built and pinned by content ID.
+ARG TRIXUS_RUNTIME_IMAGE=scratch
+FROM ${TRIXUS_RUNTIME_IMAGE}
+WORKDIR /app/backend/runtime
+COPY --chown=10001:10001 artifact/ ./
+ENV NODE_ENV=production
+USER 10001:10001
+RUN TRIXUS_RUNTIME_VERIFY_ONLY=true /usr/bin/node runtime-launcher.mjs
+CMD ["/usr/bin/node", "runtime-launcher.mjs"]

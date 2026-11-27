@@ -7,8 +7,8 @@ type DbClient = PrismaService | Prisma.TransactionClient;
 
 /**
  * Resolves the human name that may be prefixed to WhatsApp messages.
- * The administrator's immutable user name is deliberately never used here
- * when a presentation name has been configured for the tenant membership.
+ * The tenant membership is the canonical source; names from other companies
+ * or global login credentials must never be used as a display-name fallback.
  */
 @Injectable()
 export class SenderDisplayNameService {
@@ -30,21 +30,19 @@ export class SenderDisplayNameService {
       },
       select: {
         presentationName: true,
-        user: { select: { name: true } },
       },
     });
 
     const presentationName = membership?.presentationName?.trim();
     const isAdministrator = current.roleKey === "tenant_admin";
-    // Legacy administrators without a configured presentation name receive a neutral label;
-    // their immutable system name must never leak into external WhatsApp content.
+    // Legacy administrators without a configured name receive a neutral label.
     const name =
-      presentationName || (isAdministrator ? "Administrador" : membership?.user.name?.trim());
+      presentationName || (isAdministrator ? "Administrador" : null);
     const source = presentationName
       ? "presentation_name"
       : isAdministrator
         ? "administrator_fallback"
-        : "user_name";
+        : "unavailable";
 
     this.logger.log({
       event: "messaging.outbound.sender_name_resolved",

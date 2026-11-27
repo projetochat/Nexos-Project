@@ -4,7 +4,9 @@ import { AiCredentialEncryptionService } from "./ai-credential-encryption.servic
 
 describe("AiCredentialEncryptionService", () => {
   const key = Buffer.alloc(32, 7).toString("base64");
-  const service = new AiCredentialEncryptionService({ get: () => key } as ConfigService);
+  const service = new AiCredentialEncryptionService(
+    new ConfigService({ AI_CREDENTIALS_ENCRYPTION_KEY: key }),
+  );
   const credential = ["sk", "private", "example", "value"].join("-");
 
   it("encrypts with tenant-bound authenticated data and never stores plaintext", () => {

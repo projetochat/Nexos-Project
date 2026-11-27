@@ -13,6 +13,16 @@ const planFeatures = {
 };
 
 describe("PlanEntitlementService tenant overrides", () => {
+  it("masks Campaigns when Chat is disabled and restores its saved setting when Chat returns", async () => {
+    const record = subscription({ chat: false }, {});
+    const prisma = { tenantSubscription: { findFirst: vi.fn().mockResolvedValue(record) } };
+    const service = new PlanEntitlementService(prisma as never);
+    expect((await service.getEntitlements("tenant-a")).features.campaigns).toBe(false);
+    expect(record.featuresSnapshot.campaigns).toBe(true);
+    record.tenant.featureOverrides = { chat: true };
+    expect((await service.getEntitlements("tenant-a")).features.campaigns).toBe(true);
+  });
+
   it("isolates module and limit overrides by tenant without changing the plan snapshot", async () => {
     const subscriptions = {
       "tenant-a": subscription({ campaigns: false }, { maxContacts: 25 }),
@@ -28,7 +38,7 @@ describe("PlanEntitlementService tenant overrides", () => {
     const service = new PlanEntitlementService(prisma as never);
 
     await expect(service.getEntitlements("tenant-a")).resolves.toMatchObject({
-      features: { chat: true, campaigns: false, tickets: true },
+      features: { chat: true, campaigns: true, tickets: true },
       limits: { maxContacts: 25 },
     });
     await expect(service.getEntitlements("tenant-b")).resolves.toMatchObject({

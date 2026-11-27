@@ -4,6 +4,12 @@ export class AssignConversationDto {
   @IsOptional()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(1000)
+  interventionReason?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
   @MaxLength(191)
   departmentId?: string | null;
 

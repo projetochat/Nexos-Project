@@ -1,3 +1,4 @@
+import { DirectoryTagsService } from "./directory-tags.service";
 import {
   BadRequestException,
   Body,
@@ -37,6 +38,9 @@ export class TagsController {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(RealtimePublisher) private readonly realtime: RealtimePublisher,
   ) {}
+  private get directoryCatalog() {
+    return new DirectoryTagsService(this.prisma, this.realtime);
+  }
 
   @Get("tags")
   @RequireAnyPermission("chat.tags.read", "contacts.update")
@@ -44,60 +48,13 @@ export class TagsController {
     @CurrentUser() current: AuthenticatedUser,
     @Query("scope") scope?: "catalog" | "active",
   ) {
-    const tags = await this.prisma.tag.findMany({
-      where: {
-        tenantId: current.tenantId,
-        archivedAt: null,
-        ...(scope === "catalog" ? {} : { active: true }),
-      },
-      orderBy: [{ name: "asc" }],
-    });
-    return tags.map(serializeTag);
+    return this.directoryCatalog.list(current, scope);
   }
 
   @Post("tags")
   @RequirePermissions("chat.tags.create")
   async create(@Body() dto: CreateTagDto, @CurrentUser() current: AuthenticatedUser) {
-    const name = await normalizeRegistrationText(this.prisma, current.tenantId, "tags", dto.name);
-    await this.assertTagNameAvailable(name, current.tenantId);
-    const archived = await this.prisma.tag.findFirst({
-      where: {
-        tenantId: current.tenantId,
-        archivedAt: { not: null },
-        normalizedName: normalizeName(name),
-      },
-    });
-    if (archived) {
-      const tag = await this.prisma.tag.update({
-        where: { tenantId_id: { tenantId: current.tenantId, id: archived.id } },
-        data: {
-          name,
-          normalizedName: normalizeName(name),
-          description: cleanOptional(dto.description),
-          color: dto.color ?? archived.color,
-          active: dto.active ?? true,
-          notifyOnNewConversation: dto.notifyOnNewConversation ?? false,
-          archivedAt: null,
-        },
-      });
-      return serializeTag(tag);
-    }
-    try {
-      const tag = await this.prisma.tag.create({
-        data: {
-          tenantId: current.tenantId,
-          name,
-          normalizedName: normalizeName(name),
-          description: cleanOptional(dto.description),
-          color: dto.color ?? "#3B82F6",
-          active: dto.active ?? true,
-          notifyOnNewConversation: dto.notifyOnNewConversation ?? false,
-        },
-      });
-      return serializeTag(tag);
-    } catch (error) {
-      handleUniqueTag(error, name);
-    }
+    return this.directoryCatalog.create(dto, current);
   }
 
   @Patch("tags/:id")
@@ -107,27 +64,7 @@ export class TagsController {
     @Body() dto: UpdateTagDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.findTagOrThrow(id, current.tenantId);
-    const name = dto.name
-      ? await normalizeRegistrationText(this.prisma, current.tenantId, "tags", dto.name)
-      : undefined;
-    if (name) await this.assertTagNameAvailable(name, current.tenantId, id);
-    try {
-      const tag = await this.prisma.tag.update({
-        where: { tenantId_id: { tenantId: current.tenantId, id } },
-        data: {
-          name,
-          normalizedName: name ? normalizeName(name) : undefined,
-          description: dto.description === undefined ? undefined : cleanOptional(dto.description),
-          color: dto.color,
-          active: dto.active,
-          notifyOnNewConversation: dto.notifyOnNewConversation,
-        },
-      });
-      return serializeTag(tag);
-    } catch (error) {
-      handleUniqueTag(error, name);
-    }
+    return this.directoryCatalog.update(id, dto, current);
   }
 
   @Delete("tags/:id")
@@ -137,38 +74,13 @@ export class TagsController {
     @Body() dto: ConfirmDeletionDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(
-        Prisma.sql`SELECT id FROM "tags" WHERE id = ${id} AND "tenantId" = ${current.tenantId} FOR UPDATE`,
-      );
-      const impact = await this.buildDeletionPreview(id, current.tenantId, tx);
-      if (impact.snapshotToken !== dto.snapshotToken) {
-        return {
-          status: "changed" as const,
-          impact,
-          message: "Os vínculos da etiqueta mudaram. Revise os dados atualizados.",
-        };
-      }
-      const campaigns = await tx.campaign.findMany({
-        where: { tenantId: current.tenantId, audienceTagIds: { has: id } },
-        select: { id: true, audienceTagIds: true },
-      });
-      await tx.contactTag.deleteMany({ where: { tenantId: current.tenantId, tagId: id } });
-      for (const campaign of campaigns) {
-        await tx.campaign.update({
-          where: { tenantId_id: { tenantId: current.tenantId, id: campaign.id } },
-          data: { audienceTagIds: campaign.audienceTagIds.filter((tagId) => tagId !== id) },
-        });
-      }
-      await tx.tag.delete({ where: { tenantId_id: { tenantId: current.tenantId, id } } });
-      return { status: "deleted" as const };
-    });
+    return this.directoryCatalog.archive(id, dto, current);
   }
 
   @Get("tags/:id/deletion-preview")
   @RequirePermissions("chat.tags.delete")
   deletionPreview(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
-    return this.buildDeletionPreview(id, current.tenantId);
+    return this.directoryCatalog.deletionPreview(id, current);
   }
 
   private async buildDeletionPreview(
@@ -234,20 +146,7 @@ export class TagsController {
     @Param("tagId") tagId: string,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.findContactOrThrow(contactId, current.tenantId);
-    await this.findTagOrThrow(tagId, current.tenantId, true);
-    await this.prisma.contactTag.upsert({
-      where: { contactId_tagId: { contactId, tagId } },
-      update: {},
-      create: { tenantId: current.tenantId, contactId, tagId },
-    });
-    const contact = await this.contactWithTags(contactId, current.tenantId);
-    this.realtime.publishContactTagsUpdated({
-      tenantId: current.tenantId,
-      contactId,
-      tags: contact.tags.map((item) => serializeTag(item.tag)),
-    });
-    return contact.tags.map((item) => serializeTag(item.tag));
+    return this.directoryCatalog.assign(contactId, tagId, current);
   }
 
   @Delete("contacts/:id/tags/:tagId")
@@ -257,17 +156,7 @@ export class TagsController {
     @Param("tagId") tagId: string,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    await this.findContactOrThrow(contactId, current.tenantId);
-    await this.prisma.contactTag.deleteMany({
-      where: { tenantId: current.tenantId, contactId, tagId },
-    });
-    const contact = await this.contactWithTags(contactId, current.tenantId);
-    this.realtime.publishContactTagsUpdated({
-      tenantId: current.tenantId,
-      contactId,
-      tags: contact.tags.map((item) => serializeTag(item.tag)),
-    });
-    return contact.tags.map((item) => serializeTag(item.tag));
+    return this.directoryCatalog.remove(contactId, tagId, current);
   }
 
   private async findTagOrThrow(id: string, tenantId: string, requireActive = false) {

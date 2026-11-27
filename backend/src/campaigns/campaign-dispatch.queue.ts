@@ -1,4 +1,5 @@
-import { Inject, Injectable, OnModuleDestroy } from "@nestjs/common";
+import type Redis from "ioredis";
+import { Inject, Injectable, OnApplicationShutdown } from "@nestjs/common";
 import { JobsOptions, Queue } from "bullmq";
 import { RedisConnectionFactory } from "../queue/messaging-outbound.queue";
 
@@ -18,7 +19,9 @@ const CAMPAIGN_JOB_OPTIONS: JobsOptions = {
 };
 
 @Injectable()
-export class CampaignDispatchQueue implements OnModuleDestroy {
+export class CampaignDispatchQueue implements OnApplicationShutdown {
+  private stopping = false;
+  private connection: Redis | null = null;
   private queue: Queue<CampaignDispatchJob> | null = null;
 
   constructor(@Inject(RedisConnectionFactory) private readonly redis: RedisConnectionFactory) {}
@@ -56,15 +59,30 @@ export class CampaignDispatchQueue implements OnModuleDestroy {
   }
 
   getQueue() {
-    if (!this.redis.enabled()) throw new Error("Trixus queue is disabled.");
-    this.queue ??= new Queue<CampaignDispatchJob>(CAMPAIGN_DISPATCH_QUEUE, {
-      connection: this.redis.createConnection("trixus-campaign-queue"),
-    });
+    if (this.stopping || !this.redis.enabled())
+      throw new Error("Trixus queue is disabled or stopping.");
+    if (!this.queue) {
+      const connection = this.redis.createConnection("trixus-campaign-queue");
+      try {
+        this.queue = new Queue<CampaignDispatchJob>(CAMPAIGN_DISPATCH_QUEUE, { connection });
+        this.connection = connection;
+      } catch (error) {
+        connection.disconnect();
+        throw error;
+      }
+    }
     return this.queue;
   }
 
-  async onModuleDestroy() {
-    await this.queue?.close();
+  async onApplicationShutdown() {
+    this.stopping = true;
+    try {
+      await this.queue?.close();
+    } finally {
+      this.queue = null;
+      this.connection?.disconnect();
+      this.connection = null;
+    }
   }
 }
 

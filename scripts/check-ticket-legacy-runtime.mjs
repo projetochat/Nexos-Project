@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
-const chamados = readFileSync(resolve(root, "src/routes/chamados.tsx"), "utf8");
+const chamados = readFileSync(resolve(root, "src/modules/tickets/page.tsx"), "utf8");
 const inbox = readFileSync(resolve(root, "src/routes/inbox.$conversationId.tsx"), "utf8");
 const api = readFileSync(resolve(root, "src/lib/trixus-api.ts"), "utf8");
 const editor = readFileSync(resolve(root, "src/components/ticket-rich-text-editor.tsx"), "utf8");

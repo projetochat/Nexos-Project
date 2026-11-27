@@ -184,3 +184,40 @@ describe("resolveMessageTemplate", () => {
     ).toBe("texto literal");
   });
 });
+
+ describe("additional field namespaces", () => {
+  it("separates contact and customer keys and preserves only contact legacy aliases", () => {
+    expect(resolveMessageTemplate("{{contato.codigo}}|{{cliente.codigo}}|{{codigo}}|{{contato_codigo}}", {
+      customFieldValues: [{ variableKey: "codigo", value: "C1" }],
+      customerCustomFieldValues: [{ variableKey: "codigo", value: "E1" }],
+    })).toBe("C1|E1|C1|{{contato_codigo}}");
+    expect(resolveMessageTemplate("{{contato.codigo}}|{{codigo}}", {
+      customerCustomFields: { codigo: "E1" },
+    })).toBe("{{contato.codigo}}|{{codigo}}");
+  });
+  it("does not flatten scopes and does not let dotted technical keys inject scopes", () => {
+    expect(resolveMessageTemplate("{{contato.codigo}}|{{contato_codigo}}|{{cliente.codigo}}", {
+      customFields: { contato_codigo: "legacy", "cliente.codigo": "wrong" },
+    })).toBe("{{contato.codigo}}|legacy|{{cliente.codigo}}");
+  });
+  it("offers native scoped names without allowing custom fields to override them", () => {
+    expect(resolveMessageTemplate("{{contato.nome}}|{{cliente.nome}}", {
+      contactName: "Ana", customer: "Acme", customFields: { nome: "other" },
+      customerCustomFields: { nome: "other" },
+    })).toBe("Ana|Acme");
+  });
+ });
+
+ it("rejects definitions supplied through the other entity source", () => {
+  expect(resolveMessageTemplate("{{contato.codigo}}|{{cliente.codigo}}|{{codigo}}", {
+    customFieldValues: [{table:"CUSTOMERS", variableKey:"codigo", value:"wrong"}],
+    customerCustomFieldValues: [{table:"CONTACTS", variableKey:"codigo", value:"wrong"}],
+  })).toBe("{{contato.codigo}}|{{cliente.codigo}}|{{codigo}}");
+ });
+
+it('resolves qualified contact relationships and preserves saved legacy tokens',()=>{
+ const context={customer:'Empresa',department:'Comercial',profile:'Gestor'};
+ expect(resolveMessageTemplate('{{contato.cliente}} / {{contato.departamento}} / {{contato.perfil}} / {{cliente.nome}} / {{departamento}}',context)).toBe('Empresa / Comercial / Gestor / Empresa / Comercial');
+ expect(resolveMessageTemplate('{{contato.perfil}}',{profile:null})).toBe('');
+ expect(resolveMessageTemplate('{{contato.perfil}}',{profile:'Gestor',customFields:{perfil:'Incorreto'}})).toBe('Gestor');
+});

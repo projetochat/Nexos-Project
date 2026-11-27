@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 const source = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
@@ -8,7 +8,7 @@ describe("PACK 10 D27 readonly actions", () => {
     const groups = source("./grupos.tsx");
 
     expect(groups).toContain('permissions.includes("groups.read")');
-    expect(groups).toContain('title="Visualizar grupo"');
+    expect(groups).toContain('label="Visualizar grupo"');
     expect(groups).toContain('openGroupDetail(group, "view")');
     expect(groups).toContain('canManage={canUpdate && groupDetailMode === "edit"}');
   });

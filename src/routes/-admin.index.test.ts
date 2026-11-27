@@ -1,3 +1,6 @@
+import {createElement} from "react";
+import {renderToStaticMarkup} from "react-dom/server";
+import {DashboardSettingsButton} from "@/components/module-dashboard-settings";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import type { PlatformDashboardResponse } from "@/lib/platform-dashboard-api";
@@ -114,8 +117,8 @@ describe("Platform dashboard presentation contract", () => {
       (item) => item.id === "percentageByClient",
     )!;
     expect(resolvePlatformData(volume, dashboard)).toEqual([
-      { nome: "Cliente A", total: 20 },
-      { nome: "Sem cliente", total: 10 },
+      { id: "a", nome: "Cliente A", total: 20 },
+      { id: "__without_client__", nome: "Sem cliente", total: 10 },
     ]);
     expect(resolvePlatformData(percentage, dashboard)).toHaveLength(2);
   });
@@ -133,16 +136,16 @@ describe("Platform dashboard presentation contract", () => {
   });
 
   it("shows platform KPI counters in two columns on mobile", () => {
-    expect(dashboardSource).toContain('className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"');
+    expect(dashboardSource).toContain('className="grid grid-cols-2 gap-3 sm:gap-3 md:grid-cols-4 xl:grid-cols-5"');
   });
 
-  it("shows only the dashboard settings gear on mobile and keeps the desktop label", () => {
-    expect(dashboardSource).toContain('className="max-sm:!w-9 max-sm:!px-0"');
-    expect(dashboardSource).toContain('aria-label="Config. Dashboard"');
-    expect(dashboardSource).toContain('<Settings className="h-4 w-4" />');
-    expect(dashboardSource).toContain(
-      '<span className="hidden sm:inline">Config. Dashboard</span>',
-    );
+  it("uses the shared accessible dashboard configuration control", () => {
+    expect(dashboardSource).toContain("<DashboardSettingsButton");
+    const settingsSource=readFileSync(new URL("../components/module-dashboard-settings.tsx", import.meta.url),"utf8");
+    const rendered=renderToStaticMarkup(createElement(DashboardSettingsButton,{onClick:()=>{}}));
+    expect(rendered).toContain('aria-label="Config. Dashboard"');
+    expect(settingsSource).toContain('<Settings className="h-4 w-4" />');
+    expect(settingsSource).toContain('className="hidden sm:inline"');
   });
 
   it("wraps visible dashboard components with the hover-only maximize control", () => {

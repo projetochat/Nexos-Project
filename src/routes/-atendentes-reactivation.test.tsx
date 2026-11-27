@@ -1,3 +1,4 @@
+import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
 // @vitest-environment jsdom
 import * as React from "react";
 import { createRoot } from "react-dom/client";
@@ -37,14 +38,14 @@ it("reactivates an inactive account without requesting a password", async () => 
   try {
     await React.act(async () =>
       root.render(
-        <AtendenteForm
+        <QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><AtendenteForm
           open
           initial={initial}
           atendentes={[initial]}
           perfis={profiles}
           onClose={vi.fn()}
           onSubmit={submit}
-        />,
+        /></QueryClientProvider>,
       ),
     );
     let password = document.querySelector<HTMLInputElement>('[aria-label="Senha do atendente"]')!;
@@ -56,21 +57,21 @@ it("reactivates an inactive account without requesting a password", async () => 
     expect(password.disabled).toBe(true);
     expect(password.getAttribute("aria-required")).toBe("false");
     const save = [...document.querySelectorAll("button")].find(
-      (item) => item.textContent === "Salvar",
+      (item) => item.textContent === "Salvar alterações",
     )!;
     await React.act(async () => save.click());
     expect(submit).toHaveBeenCalledWith(expect.objectContaining({ ativo: true, senha: undefined }));
     const active = { ...initial, ativo: true };
     await React.act(async () =>
       root.render(
-        <AtendenteForm
+        <QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><AtendenteForm
           open
           initial={active}
           atendentes={[active]}
           perfis={profiles}
           onClose={vi.fn()}
           onSubmit={submit}
-        />,
+        /></QueryClientProvider>,
       ),
     );
     password = document.querySelector<HTMLInputElement>('[aria-label="Senha do atendente"]')!;
@@ -112,14 +113,14 @@ it("requires a password after unlocking password editing", async () => {
   try {
     await React.act(async () =>
       root.render(
-        <AtendenteForm
+        <QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><AtendenteForm
           open
           initial={active}
           atendentes={[active]}
           perfis={profiles}
           onClose={vi.fn()}
           onSubmit={submit}
-        />,
+        /></QueryClientProvider>,
       ),
     );
     await React.act(async () =>
@@ -131,7 +132,7 @@ it("requires a password after unlocking password editing", async () => {
     expect(password.disabled).toBe(false);
     expect(password.getAttribute("aria-required")).toBe("true");
     const save = [...document.querySelectorAll("button")].find(
-      (item) => item.textContent === "Salvar",
+      (item) => item.textContent === "Salvar alterações",
     )!;
     await React.act(async () => save.click());
     expect(submit).not.toHaveBeenCalled();

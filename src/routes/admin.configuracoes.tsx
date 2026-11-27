@@ -1,9 +1,18 @@
+import {registrationSaveLabel} from "@/lib/registration-button";
+import {SettingsBackLink} from "@/components/settings-hub";
+import {useSearch as useRootSearch} from "@tanstack/react-router";
+import {redirect as rootScreenRedirect} from "@tanstack/react-router";
+import { CentralAction } from "@/components/central-action";
 import * as React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AdminContainer } from "@/components/admin-shell";
-import { Card, SectionHeader, Field, Input, Button } from "@/components/ui-kit";
+import { Card, SectionHeader, Field, Input, Button, Select } from "@/components/trixus-library";
 import { toast } from "sonner";
-import { platformApi, type PlatformSettings } from "@/lib/trixus-api";
+import {
+  platformApi,
+  type PlatformSettings,
+  type PlatformRootTenantRegistry,
+} from "@/lib/trixus-api";
 import { LicencasSettingsContent } from "./admin.licencas";
 import { MonitoramentoSettingsContent } from "./admin.monitoramento";
 import { LogsSettingsContent } from "./admin.logs";
@@ -19,12 +28,13 @@ const settingsTabs = [
 
 type SettingsTab = (typeof settingsTabs)[number]["value"];
 
-function normalizeTab(value: unknown): SettingsTab {
+export function normalizeTab(value: unknown): SettingsTab {
   return settingsTabs.some((tab) => tab.value === value) ? (value as SettingsTab) : "plataforma";
 }
 
 export const Route = createFileRoute("/admin/configuracoes")({
-  head: () => ({ meta: [{ title: "Trixus" }] }),
+ beforeLoad: ({search})=>{throw rootScreenRedirect({to:"/assinaturas/configuracoes",search:search as never,replace:true});},
+  head: () => ({ meta: [{ title: "Trixus | App" }] }),
   validateSearch: (search: Record<string, unknown>) => ({ tab: normalizeTab(search.tab) }),
   component: PlatformSettingsPage,
 });
@@ -35,34 +45,12 @@ const fallbackSettings: PlatformSettings = {
   defaultCurrency: "BRL",
 };
 
-function PlatformSettingsPage() {
-  const { tab } = Route.useSearch();
+export function PlatformSettingsPage() {
+  const {tab}=useRootSearch({strict:false}) as {tab:ReturnType<typeof normalizeTab>};
 
   return (
     <AdminContainer>
-      <nav
-        aria-label="Seções de configurações"
-        className="mb-7 overflow-x-auto border-b border-border"
-      >
-        <div className="flex min-w-max gap-1">
-          {settingsTabs.map((item) => (
-            <Link
-              key={item.value}
-              to="/admin/configuracoes"
-              search={{ tab: item.value }}
-              aria-current={tab === item.value ? "page" : undefined}
-              className={`relative px-4 py-3 text-sm font-medium transition-colors hover:text-foreground ${
-                tab === item.value ? "text-foreground" : "text-muted-foreground"
-              }`}
-            >
-              {item.label}
-              {tab === item.value && (
-                <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-accent" />
-              )}
-            </Link>
-          ))}
-        </div>
-      </nav>
+      <SettingsBackLink/>
       {tab === "plataforma" && <PlatformSettingsContent />}
       {tab === "licencas" && <LicencasSettingsContent />}
       {tab === "monitoramento" && <MonitoramentoSettingsContent />}
@@ -72,7 +60,7 @@ function PlatformSettingsPage() {
   );
 }
 
-function PlatformSettingsContent() {
+export function PlatformSettingsContent() {
   const [form, setForm] = React.useState<PlatformSettings>(fallbackSettings);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
@@ -112,7 +100,7 @@ function PlatformSettingsContent() {
         <p className="mt-1 text-xs text-muted-foreground">
           Estas configurações são persistidas, auditadas e usadas pelo backend.
         </p>
-        <div className="mt-5 grid gap-4 sm:grid-cols-3">
+        <div className="mt-5 grid gap-3 sm:grid-cols-3">
           <Field label="Dias de trial padrão">
             <Input
               type="number"
@@ -155,16 +143,144 @@ function PlatformSettingsContent() {
           </Field>
         </div>
         <div className="mt-6 flex justify-end border-t border-border pt-4">
-          <Button
-            variant="primary"
-            className="save-action-button"
-            onClick={save}
-            disabled={loading || saving}
-          >
-            {saving ? "Salvando..." : "Salvar alterações"}
-          </Button>
+          <CentralAction permission="platform.settings.update">
+            <Button
+              variant="primary"
+              className="save-action-button"
+              onClick={save}
+              disabled={loading || saving}
+            >
+              {saving ? "Salvando..." : registrationSaveLabel(true)}
+            </Button>
+          </CentralAction>
         </div>
       </Card>
+      <RootTenantSettings />
     </>
+  );
+}
+
+function RootTenantSettings() {
+  const [registry, setRegistry] = React.useState<PlatformRootTenantRegistry | null>(null);
+  const [selected, setSelected] = React.useState("");
+  const [confirmation, setConfirmation] = React.useState("");
+  const [error, setError] = React.useState<string | null>(null);
+  const [saving, setSaving] = React.useState(false);
+  React.useEffect(() => {
+    let active = true;
+    platformApi
+      .rootTenant()
+      .then((result) => {
+        if (active) {
+          setRegistry(result);
+          setSelected(result.tenantId ?? "");
+        }
+      })
+      .catch((e) => {
+        if (active) setError((e as Error).message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  async function save() {
+    if (!registry?.canUpdate || !selected || confirmation.trim() !== selected) return;
+    setSaving(true);
+    setError(null);
+    try {
+      setRegistry(
+        await platformApi.updateRootTenant({
+          tenantId: selected,
+          confirmRootTenantId: confirmation.trim(),
+        }),
+      );
+      setConfirmation("");
+      toast.success("Tenant raiz configurada com confirmação e histórico.");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <Card className="mt-6 max-w-2xl">
+      <h3 className="text-sm font-semibold">Tenant raiz TRIXUS</h3>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Selecione o ambiente operacional da equipe. Esta configuração não cria usuários, vínculos ou
+        tenants e não concede permissões globais.
+      </p>
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {!registry && !error && (
+        <p className="mt-3 text-sm text-muted-foreground">Carregando configuração...</p>
+      )}
+      {registry && (
+        <div className="mt-3 space-y-3">
+          <p className="text-sm">
+            Identificador atual:{" "}
+            <span className="break-all font-mono">{registry.tenantId ?? "Não configurado"}</span>
+          </p>
+          {registry.locked ? (
+            <p className="text-sm text-muted-foreground">
+              Definida pela configuração protegida do ambiente. A alteração por esta tela está
+              bloqueada.
+            </p>
+          ) : !registry.options.length ? (
+            <p className="text-sm text-muted-foreground">
+              Nenhuma tenant operacional com vínculo ativo autorizado está disponível para sua
+              identidade. É necessário configurar esse vínculo pelo fluxo de acesso existente.
+            </p>
+          ) : (
+            <>
+              <Field label="Tenant operacional">
+                <Select
+                  disabled={!registry.canUpdate || saving}
+                  value={selected}
+                  onChange={(e) => {
+                    setSelected(e.target.value);
+                    setConfirmation("");
+                  }}
+                >
+                  <option value="">Selecione uma tenant</option>
+                  {registry.options.map((tenant) => (
+                    <option key={tenant.id} value={tenant.id}>
+                      {tenant.name} · {tenant.slug}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              {selected && (
+                <p className="break-all text-xs text-muted-foreground">
+                  Identificador selecionado: {selected}
+                </p>
+              )}
+              <Field label="Confirme digitando o identificador da tenant">
+                <Input
+                  disabled={!registry.canUpdate || saving}
+                  value={confirmation}
+                  onChange={(e) => setConfirmation(e.target.value)}
+                  autoComplete="off"
+                />
+              </Field>
+              <div className="flex justify-end">
+                <CentralAction permission="platform.settings.update">
+                  <Button
+                    disabled={
+                      !registry.canUpdate || saving || !selected || confirmation.trim() !== selected
+                    }
+                    onClick={() => void save()}
+                  >
+                    {saving ? "Salvando..." : "Confirmar tenant raiz"}
+                  </Button>
+                </CentralAction>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </Card>
   );
 }

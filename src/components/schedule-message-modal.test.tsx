@@ -83,7 +83,7 @@ it("reuses the rich editor, custom variables and a saved attachment while editin
             conversationId="conversation-1"
             initialContent="Mensagem inicial"
             identifier="composer-1"
-            customFields={[{ label: "Código do cliente", variableKey: "codigo_cliente" }]}
+            customFields={[{ label: "Código do cliente", variableKey: "codigo_cliente", table: "CUSTOMERS" }]}
           />
         </QueryClientProvider>,
       ),
@@ -104,16 +104,16 @@ it("reuses the rich editor, custom variables and a saved attachment while editin
       (button) => button.textContent?.trim() === "Escolher data e hora",
     )!;
     await React.act(async () => chooseDate.click());
-    const scheduleInput = document.querySelector<HTMLInputElement>('input[type="date"]');
+    const scheduleInput = document.querySelector<HTMLInputElement>('[aria-label="Data do agendamento"]');
     expect(scheduleInput?.className).toContain("min-w-0");
     expect(scheduleInput?.className).toContain("max-w-full");
     expect(document.querySelector('[aria-label="Hora do agendamento"]')).not.toBeNull();
     const variables = document.querySelector<HTMLButtonElement>('[aria-label="Inserir variável"]')!;
     await React.act(async () => variables.click());
-    expect(document.body.textContent).toContain("{{codigo_cliente}}");
+    expect(document.body.textContent).toContain("{{cliente.codigo_cliente}}");
     expect(
       document.querySelector(
-        '[aria-label*="Inserir variável {{codigo_cliente}}: Campo adicional: Código do cliente."]',
+        '[aria-label*="Inserir variável {{cliente.codigo_cliente}}: Campo adicional de Clientes: Código do cliente."]',
       ),
     ).not.toBeNull();
 
@@ -354,7 +354,7 @@ it("offers three future slots and saves the selected suggestion only after confi
       "13:00",
       "08:00",
     ]);
-    expect(document.querySelector('input[type="date"]')).toBeNull();
+    expect(document.querySelector('[aria-label="Data do agendamento"]')).toBeNull();
     expect(document.querySelector('input[type="time"]')).toBeNull();
     await React.act(async () => options[0].click());
     expect(api.save).not.toHaveBeenCalled();
@@ -414,23 +414,26 @@ it("reveals independent custom date/time fields and rejects past or incomplete v
     await React.act(async () => choose.click());
     const date = document.querySelector<HTMLInputElement>('[aria-label="Data do agendamento"]')!;
     const time = document.querySelector<HTMLInputElement>('[aria-label="Hora do agendamento"]')!;
-    expect(date.type).toBe("date");
+    expect(date.type).toBe("text");
+    expect(date.inputMode).toBe("numeric");
+    expect(date.placeholder).toBe("dd/mm/aaaa");
+    expect(date.parentElement?.querySelector('input[type="date"][aria-hidden="true"]')).not.toBeNull();
     expect(time.type).toBe("text");
     expect(time.inputMode).toBe("numeric");
     expect(time.placeholder).toBe("00:00");
-    expect(date.value).toBe("2026-10-29");
+    expect(date.value).toBe("29/10/2026");
     expect(time.value).toBe("08:00");
     const confirm = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
       (button) => button.textContent?.trim() === "Agendar",
     )!;
-    await change(date, "2026-10-28");
+    await change(date, "28/10/2026");
     expect(confirm.disabled).toBe(true);
     expect(document.body.textContent).toContain("Escolha um horário futuro.");
-    await change(date, "2026-10-30");
+    await change(date, "30/10/2026");
     await change(time, "");
     expect(confirm.disabled).toBe(true);
     await React.act(async () => choose.click());
-    expect(date.value).toBe("2026-10-30");
+    expect(date.value).toBe("30/10/2026");
     expect(time.value).toBe("");
     await change(time, "25:61");
     expect(confirm.disabled).toBe(true);

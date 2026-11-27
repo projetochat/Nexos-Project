@@ -1,3 +1,4 @@
+import { unexpectedDependency } from "../../test-support/unexpected-dependency";
 import { describe, expect, it, vi } from "vitest";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
@@ -5,14 +6,17 @@ import { ConversationsController } from "./conversations.controller";
 import { BulkCloseConversationsDto } from "./dto/bulk-close-conversations.dto";
 import type { AuthenticatedUser } from "../auth/auth.types";
 
-const user = {
+const user: AuthenticatedUser = {
+  userId: "user-a",
+  roleId: "role-a",
+  platformRole: "USER",
   tenantId: "tenant-a",
   membershipId: "member-a",
   roleKey: "agent",
   connectionIds: ["allowed"],
   chatDepartmentIds: ["department-a"],
   permissions: [],
-} as AuthenticatedUser;
+};
 function setup(rows: Array<{ id: string; protocol: string | null }>) {
   const tx = {
     conversation: {
@@ -38,6 +42,9 @@ function setup(rows: Array<{ id: string; protocol: string | null }>) {
     messages as never,
     realtime as never,
     {} as never,
+    unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
+      "ConversationsController.argument5",
+    ),
   );
   return { controller, tx, db, messages, realtime };
 }

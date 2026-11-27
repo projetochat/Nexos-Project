@@ -12,7 +12,14 @@ type GridPaginationFooterProps = {
   onPageSize: (pageSize: number) => void;
   pageSizeOptions?: readonly number[];
   suffix?: string;
-  ariaLabelPrefix: string;
+  placement?: "integrated" | "cards";
+  ariaLabelPrefix?: string;
+  pageSizeLabel?: string;
+  disabled?: boolean;
+  as?: "div" | "footer";
+  navigationDisabled?: boolean;
+  selectAttributes?: Record<`data-${string}`, string | boolean>;
+  footerAttributes?: React.HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, string | boolean>;
 };
 
 export function GridPaginationFooter({
@@ -25,14 +32,22 @@ export function GridPaginationFooter({
   onPageSize,
   pageSizeOptions = [10, 25, 50],
   suffix,
-  ariaLabelPrefix,
+  ariaLabelPrefix = "",
+  disabled = false,
+  footerAttributes,
+  selectAttributes,
+  pageSizeLabel,
+  placement = "integrated",
+  as: Container = "div",
+  navigationDisabled = false,
 }: GridPaginationFooterProps) {
+  const { className = "", ...rootAttributes } = footerAttributes ?? {};
   return (
-    <div className="flex items-center justify-between gap-2 border-t border-border bg-surface-2 px-3 py-1.5 text-xs text-muted-foreground sm:px-4">
+    <Container {...rootAttributes} data-listing-footer data-pagination-placement={placement} className={`flex items-center justify-between gap-2 border-t border-border bg-secondary px-3 py-1.5 text-xs text-muted-foreground sm:px-4 ${placement === "cards" ? "mt-3 overflow-hidden rounded-xl border shadow-card" : ""} ${className}`}>
       <div className="flex min-w-0 items-center gap-2">
         <span className="shrink-0 leading-tight sm:leading-normal">
-          <span className="block sm:inline">Mostrando</span>
-          <span className="block sm:inline">
+          <span className="inline">Mostrando</span>
+          <span className="inline">
             {" "}
             {visible} de {total}
             {suffix ? ` ${suffix}` : ""}
@@ -40,10 +55,12 @@ export function GridPaginationFooter({
         </span>
         <div className="w-16 shrink-0">
           <Select
+            {...selectAttributes}
+            disabled={disabled}
             value={String(pageSize)}
             onChange={(event) => onPageSize(Number(event.target.value))}
             className="!h-6 !min-h-6 !w-full !rounded-md !px-2 !py-0 !pr-6 !text-xs"
-            aria-label={`Itens por página de ${ariaLabelPrefix}`}
+            aria-label={pageSizeLabel ?? `Itens por página${ariaLabelPrefix ? ` de ${ariaLabelPrefix}` : ""}`}
           >
             {pageSizeOptions.map((option) => (
               <option key={option} value={option}>
@@ -59,8 +76,8 @@ export function GridPaginationFooter({
           variant="ghost"
           size="sm"
           className="!h-7 !min-h-7 !w-7 !p-0"
-          aria-label={`Página anterior de ${ariaLabelPrefix}`}
-          disabled={page <= 1}
+          aria-label={`Página anterior${ariaLabelPrefix ? ` de ${ariaLabelPrefix}` : ""}`}
+          disabled={disabled || navigationDisabled || page <= 1}
           onClick={() => onPage(page - 1)}
         >
           <ChevronLeft className="h-3.5 w-3.5" />
@@ -73,13 +90,13 @@ export function GridPaginationFooter({
           variant="ghost"
           size="sm"
           className="!h-7 !min-h-7 !w-7 !p-0"
-          aria-label={`Próxima página de ${ariaLabelPrefix}`}
-          disabled={page >= totalPages}
+          aria-label={`Próxima página${ariaLabelPrefix ? ` de ${ariaLabelPrefix}` : ""}`}
+          disabled={disabled || navigationDisabled || page >= totalPages}
           onClick={() => onPage(page + 1)}
         >
           <ChevronRight className="h-3.5 w-3.5" />
         </Button>
       </div>
-    </div>
+    </Container>
   );
 }

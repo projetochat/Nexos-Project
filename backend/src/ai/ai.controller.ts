@@ -29,7 +29,8 @@ import {
 import { AiService } from "./ai.service";
 
 @Controller("ai")
-@UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireTenantFeature("tickets")
+@UseGuards(JwtAuthGuard, PermissionsGuard, TenantFeatureGuard)
 export class AiController {
   constructor(@Inject(AiService) private readonly ai: AiService) {}
 

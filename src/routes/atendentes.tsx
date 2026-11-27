@@ -1,6 +1,28 @@
+import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
+import {ReadonlySection,ReadonlyRecordModal} from '@/components/trixus-library';
+import { MembershipVacationEditor } from "@/modules/directory/membership-vacation-editor";
+import type { ApiVacationDraft } from "@/lib/trixus-api";
+import {RecordStatusFilter,type RecordStatusFilterValue} from "@/components/trixus-library";
+import {RecordAuditFooter as EntityFormLog} from "@/components/trixus-library";
+import { SearchableSelect } from "@/components/searchable-select";
+import { ColumnSortButton, nextColumnSort, sortTableRecords, type ColumnSortState } from "@/components/trixus-library/column-sort";
+import { RecordCard, RecordCardSection, RecordCardFooter } from "@/components/trixus-library";
+import { RecordAction } from "@/components/trixus-library";
+import { PresentationToggleButton } from "@/components/trixus-library";
+import { DataTable, DataTableHead, DataTableRow, DataTableHeaderCell, DataTableBody, DataTableCell } from "@/components/trixus-library";
+import { GridPaginationFooter } from "@/components/trixus-library";
+import { RefreshContent, useManualRefresh } from "@/components/trixus-library";
+import {RecordActionsHeader} from "@/components/trixus-library";
+import { FilterGrid } from "@/components/trixus-library";
+import {recordCountLabel} from "@/lib/record-count-label";
+import { ExportExcelButton } from "@/components/trixus-library";
+import {registrationSaveLabel} from "@/lib/registration-button";
+import {redirect as registrationRedirect} from "@tanstack/react-router";
 import { sortAtendentes } from "@/lib/attendant-sort";
 import { usePhotoCropper } from "@/hooks/use-photo-cropper";
 import * as React from "react";
+import { tenantModules, useTenantEntitlements } from "@/hooks/use-tenant-entitlements";
+import { isChatOnlyTenant } from "@/lib/registration-catalog";
 import { createPortal } from "react-dom";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -22,7 +44,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, PageContainer } from "@/components/app-shell";
-import { ClearFiltersButton } from "@/components/clear-filters-button";
 import {
   SectionHeader,
   Card,
@@ -33,18 +54,22 @@ import {
   Input,
   SearchInput,
   Select,
-} from "@/components/ui-kit";
-import { Modal } from "@/components/modal";
-import { DeletionConfirmDialog } from "@/components/deletion-confirm-dialog";
+} from "@/components/trixus-library";
+import { Modal } from "@/components/trixus-library";
+import { DeletionConfirmDialog } from "@/components/trixus-library";
 import { Switch } from "@/components/ui/switch";
 import { useDisclosure } from "@/hooks/use-disclosure";
 import { num } from "@/lib/format";
-import { useSession } from "@/lib/session";
+import {
+  capturePresentedSessionUpdater,
+  usePresentedSession as useSession,
+} from "@/lib/unified-session-runtime";
 import { sortByOptionLabel } from "@/lib/sort-options";
 import { requiredFieldClassName, showRequiredFieldsToast } from "@/lib/required-fields";
 import { organizationApi, type ApiUserMembership } from "@/lib/trixus-api";
 
-export const Route = createFileRoute("/atendentes")({ component: AtendentesPage });
+export const Route = createFileRoute("/atendentes")({
+  beforeLoad: ({search}) => {throw registrationRedirect({to:"/cadastros/atendentes",search:search as never,replace:true});}, component: AtendentesPage });
 
 const TONE = { online: "success", ausente: "warning", offline: "default" } as const;
 const DEFAULT_PAGE_SIZE = 25;
@@ -52,6 +77,8 @@ const PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
 type AttendantViewMode = "cards" | "list";
 
 type Atendente = {
+  vacationEnabled?: boolean;
+  vacation?: ApiVacationDraft;
   id: string;
   userId: string;
   nome: string;
@@ -68,6 +95,7 @@ type Atendente = {
   avatarUrl?: string;
   createdAt?: string;
   updatedAt?: string;
+  lastAccessAt?: string | null;
 };
 
 function normalizeAtendenteName(value: string) {
@@ -79,15 +107,18 @@ function normalizeAtendenteName(value: string) {
     .toLocaleLowerCase("pt-BR");
 }
 
-function AtendentesPage() {
+export function AtendentesPage() {
+  const manualRefresh = useManualRefresh();
   const qc = useQueryClient();
   const sessionUser = useSession((state) => state.user);
+  const entitlements = useTenantEntitlements();
+  const attendantOnly = isChatOnlyTenant(tenantModules(entitlements.data?.features, entitlements.isSuccess), sessionUser?.permissions);
   const canCreate = sessionUser?.permissions?.includes("users.create") ?? false;
   const canUpdate = sessionUser?.permissions?.includes("users.update") ?? false;
   const canDelete = sessionUser?.permissions?.includes("users.delete") ?? false;
   const canView = sessionUser?.permissions?.includes("users.read") ?? false;
-  const { data: memberships = [], isLoading } = useQuery({
-    queryKey: ["trixus", "users"],
+  const { data: memberships = [], isLoading, isFetching, isError } = useQuery({
+    queryKey: ["trixus", "users", "vacation-status"],
     queryFn: organizationApi.listUsers,
   });
   const { data: perfis = [] } = useQuery({
@@ -95,9 +126,17 @@ function AtendentesPage() {
     queryFn: organizationApi.listRoles,
   });
 
+  const { data: userCapabilities } = useQuery({
+    queryKey: ["trixus", "administrator-assignment", sessionUser?.empresaId, sessionUser?.id],
+    queryFn: organizationApi.userCapabilities,
+    enabled: !!sessionUser?.empresaId && (canCreate || canUpdate),
+    staleTime: 0,
+  });
+  const canAssignAdministrator = userCapabilities?.capabilities.canAssignAdministratorProfile === true;
+
   const perfisAtribuiveis = React.useMemo(
-    () => perfis.filter((perfil) => perfil.key !== "tenant_admin" && perfil.active !== false),
-    [perfis],
+    () => perfis.filter((perfil) => (perfil.key !== "tenant_admin" || canAssignAdministrator) && perfil.active !== false),
+    [perfis, canAssignAdministrator],
   );
 
   const atendentes = React.useMemo(
@@ -143,7 +182,7 @@ function AtendentesPage() {
   });
 
   const update = useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       id,
       data,
       reactivating,
@@ -151,32 +190,40 @@ function AtendentesPage() {
       id: string;
       data: Partial<Atendente>;
       reactivating: boolean;
-    }) =>
-      organizationApi.updateUser(id, {
-        email: data.email,
+    }) => {
+      const updateSession = capturePresentedSessionUpdater();
+      const previous = atendentes.find((attendant) => attendant.id === id);
+      const membership = await organizationApi.updateUser(id, {
+        ...(data.email?.trim().toLowerCase() !== previous?.email.trim().toLowerCase() ? { email: data.email } : {}),
         name: data.nome,
         password: data.senha || undefined,
+        vacation: data.vacation,
         ...(reactivating ? { status: "ACTIVE" as const } : {}),
         roleId: data.perfilId,
-        avatarUrl: data.avatarUrl ?? null,
+        ...((data.avatarUrl ?? null) !== (previous?.avatarUrl ?? null) ? { avatarUrl: data.avatarUrl ?? null } : {}),
         membershipStatus: data.ativo === false ? "DISABLED" : "ACTIVE",
-      }),
-    onSuccess: (membership) => {
+      });
+      return { membership, updateSession };
+    },
+    onSuccess: ({ membership, updateSession }) => {
       qc.invalidateQueries({ queryKey: ["trixus", "users"] });
-      syncSessionUserFromMembership(membership, sessionUser?.id);
+      qc.invalidateQueries({ queryKey: ["trixus", "membership-vacation"] });
+      syncSessionUserFromMembership(membership, sessionUser?.id, updateSession);
       toast.success("Atendente atualizado");
       setEditing(null);
     },
     onError: (error) => toast.error((error as Error).message),
   });
 
-  const filtered = atendentes.filter((a) => {
+  const [columnSort, setColumnSort] = React.useState<ColumnSortState>(null);
+  const filtered = sortTableRecords(atendentes.filter((a) => {
     if (perfilFilter && a.perfilId !== perfilFilter) return false;
     if (ativoFilter === "active" && !a.ativo) return false;
     if (ativoFilter === "inactive" && a.ativo) return false;
     if (query) return (a.nome + a.email + a.cargo).toLowerCase().includes(query.toLowerCase());
     return true;
-  });
+  }), columnSort, (a, field) => field === "profile" ? perfis.find(p => p.id === a.perfilId)?.name ?? "" : field === "active" ? a.ativo ? "Ativo" : "Inativo" : field === "vacation" ? a.vacationEnabled === undefined ? null : a.vacationEnabled ? "Ativado" : "Desativado" : field === "lastAccess" ? a.lastAccessAt ? new Date(a.lastAccessAt).getTime() : null : field === "email" ? a.email : a.nome);
+  const toggleColumnSort = (field:string) => {setColumnSort(previous => nextColumnSort(previous,field));setPage(1);};
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageSafe = Math.min(page, totalPages);
   const paginated = filtered.slice((pageSafe - 1) * pageSize, pageSafe * pageSize);
@@ -190,12 +237,12 @@ function AtendentesPage() {
     const isCurrentUser = a.userId === sessionUser?.id;
 
     return (
-      <Card key={a.id} padding={false} className="overflow-hidden">
-        <div className="flex min-w-0 items-center gap-3 p-4">
+      <RecordCard key={a.id} padding={false} className="overflow-hidden">
+        <RecordCardSection className="flex min-w-0 items-center gap-3 p-4">
           <Avatar name={a.nome} src={a.avatarUrl} size={40} />
           <div className="min-w-0">
             <p className="truncate font-semibold">{a.nome}</p>
-            <p className="truncate text-xs text-muted-foreground">{perfil?.name ?? "-"}</p>
+            <p className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"><RoleName role={perfil} /></p>
             <p className="truncate text-xs text-muted-foreground">{a.email}</p>
           </div>
           <div className="ml-auto shrink-0 self-start">
@@ -203,125 +250,51 @@ function AtendentesPage() {
               {a.ativo ? "Ativo" : "Inativo"}
             </Badge>
           </div>
-        </div>
-        {(canView || (a.perfilKey !== "tenant_admin" && (canCreate || canUpdate || canDelete))) && (
-          <div className="mx-4 flex justify-end gap-1 border-t border-border py-2">
+        </RecordCardSection>
+        {(canView || ((a.perfilKey !== "tenant_admin" || (isCurrentUser && canAssignAdministrator)) && (canCreate || canUpdate || canDelete))) && (
+          <RecordCardFooter data-record-actions className="mx-4 flex justify-end gap-1 border-t border-border py-2"><RecordActionGroup>
             {canView && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setViewing(a)}
-                title="Visualizar"
-                aria-label={`Visualizar ${a.nome}`}
-              >
-                <Eye className="h-3.5 w-3.5" />
-              </Button>
+              <RecordAction icon={<Eye />} label="Visualizar" ariaLabel={`Visualizar ${a.nome}`} onClick={() => setViewing(a)} success />
             )}
-            {a.perfilKey !== "tenant_admin" && canCreate && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setDuplicating(a)}
-                title="Duplicar"
-                aria-label={`Duplicar ${a.nome}`}
-              >
-                <Copy className="h-3.5 w-3.5" />
-              </Button>
+            {(a.perfilKey !== "tenant_admin" || (isCurrentUser && canAssignAdministrator)) && canCreate && (
+              <RecordAction icon={<Copy />} label="Duplicar" ariaLabel={`Duplicar ${a.nome}`} onClick={() => setDuplicating(a)} />
             )}
-            {a.perfilKey !== "tenant_admin" && canUpdate && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setEditing(a)}
-                title="Editar"
-                aria-label={`Editar ${a.nome}`}
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </Button>
+            {(a.perfilKey !== "tenant_admin" || (isCurrentUser && canAssignAdministrator)) && canUpdate && (
+              <RecordAction icon={<Pencil />} label="Editar" ariaLabel={`Editar ${a.nome}`} onClick={() => setEditing(a)} className="action-hover-warning" />
             )}
-            {a.perfilKey !== "tenant_admin" && canDelete && !isCurrentUser && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="action-hover-destructive"
-                onClick={() => setRemoving(a)}
-                title="Excluir"
-                aria-label={`Excluir ${a.nome}`}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
+            {((a.perfilKey === "tenant_admin" && canView) || (canDelete && !isCurrentUser)) && (
+              <RecordAction icon={<Trash2 />} label="Excluir" ariaLabel={`Excluir ${a.nome}`} disabled={a.perfilKey === "tenant_admin"} onClick={() => { if (a.perfilKey !== "tenant_admin") setRemoving(a); }} danger />
             )}
-          </div>
+          </RecordActionGroup></RecordCardFooter>
         )}
-      </Card>
+      </RecordCard>
     );
   };
 
-  const paginationControls = (
-    <>
-      <div className="flex min-w-0 items-center gap-2">
-        <span className="shrink-0 leading-tight sm:leading-normal">
-          Mostrando {num(paginated.length)} de {num(filtered.length)}
-        </span>
-        <Select
-          value={String(pageSize)}
-          onChange={(event) => setPageSize(Number(event.target.value))}
-          className="!h-6 !min-h-6 !w-16 !rounded-md !px-2 !py-0 !pr-7 text-xs"
-          aria-label="Registros por página"
-        >
-          {PAGE_SIZE_OPTIONS.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </Select>
-      </div>
-      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="!h-7 !min-h-7 !w-7 !p-0"
-          aria-label="Página anterior de atendentes"
-          disabled={pageSafe === 1}
-          onClick={() => setPage((p) => Math.max(1, p - 1))}
-        >
-          <ChevronLeft className="h-3.5 w-3.5" />
-        </Button>
-        <span className="font-mono">
-          {pageSafe} / {totalPages}
-        </span>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="!h-7 !min-h-7 !w-7 !p-0"
-          aria-label="Próxima página de atendentes"
-          disabled={pageSafe === totalPages}
-          onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-        >
-          <ChevronRight className="h-3.5 w-3.5" />
-        </Button>
-      </div>
-    </>
-  );
+  const paginationControls = <GridPaginationFooter visible={num(paginated.length)} total={num(filtered.length)}
+    page={pageSafe} totalPages={totalPages} pageSize={pageSize} pageSizeOptions={PAGE_SIZE_OPTIONS}
+    onPage={next=>setPage(Math.max(1,Math.min(totalPages,next)))} onPageSize={setPageSize}
+    ariaLabelPrefix="atendentes" pageSizeLabel="Registros por página" />;
 
   return (
     <AppShell>
-      <PageContainer className="max-w-[96rem] lg:px-8 xl:px-10 2xl:px-12">
+      <PageContainer>
         <SectionHeader
-          title="Atendentes"
-          subtitle={`${num(atendentes.length)} atendentes cadastrados.`}
+          title={attendantOnly ? "Atendentes" : "Usuários/Atendentes"}
+          subtitle={recordCountLabel(atendentes.length)}
           subtitleClassName="hidden sm:block"
-          actions={
+          actions={<>
+            {
             canCreate ? (
               <Button variant="primary" size="sm" onClick={novo.show}>
                 <Plus className="h-3.5 w-3.5" /> Novo Atendente
               </Button>
-            ) : null
+            ) : null}</>
           }
         />
 
-        <Card className="mb-4 p-4">
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(140px,0.7fr))_auto]">
+        <Card className="mb-3 p-4">
+          <FilterGrid clearFilters={{active: hasFilters, onClear: clearFilters}} className="grid grid-cols-2 gap-3 xl:grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(140px,0.7fr))_auto]">
             <div className="col-span-2 xl:col-span-1">
               <label className="mb-1 block text-xs font-medium text-muted-foreground">Busca</label>
               <SearchInput
@@ -338,45 +311,33 @@ function AtendentesPage() {
                 </option>
               ))}
             </FilterSelect>
-            <FilterSelect label="Ativo" value={ativoFilter} onChange={setAtivoFilter}>
-              <option value="">Todos</option>
-              <option value="active">Ativos</option>
-              <option value="inactive">Inativos</option>
-            </FilterSelect>
-            {hasFilters && (
-              <div className="flex items-end">
-                <ClearFiltersButton onClick={clearFilters} />
-              </div>
-            )}
-          </div>
+            <RecordStatusFilter allLabel="Todos" activeLabel="Ativos" inactiveLabel="Inativos" value={(ativoFilter || "all") as RecordStatusFilterValue} onChange={value=>setAtivoFilter(value === "all" ? "" : value)}/>
+            
+          </FilterGrid>
         </Card>
 
-        <div
+        <RefreshContent refreshing={manualRefresh.refreshing}>
+        <div data-listing-toolbar
           className="mb-3 hidden items-center justify-end gap-1 md:flex"
           aria-label="Visualização de atendentes"
         >
-          <Button
+          <ExportExcelButton fileName="usuarios-atendentes" headers={["Nome","Perfil","E-mail","Situação"]} rows={paginated.map(row=>[row.nome,perfis.find(p=>p.id===row.perfilId)?.name ?? "—",row.email,row.ativo ? "Ativo" : "Inativo"])} disabled={isLoading || isFetching || isError || !canView} />
+          <PresentationToggleButton mode="cards" data-presentation-toggle
             type="button"
             variant={viewMode === "cards" ? "primary" : "secondary"}
             size="icon"
             onClick={() => setViewMode("cards")}
             aria-label="Visualizar atendentes em cards"
             aria-pressed={viewMode === "cards"}
-            title="Cards"
-          >
-            <LayoutGrid className="h-4 w-4" />
-          </Button>
-          <Button
+            title="Cards" />
+          <PresentationToggleButton mode="list" data-presentation-toggle
             type="button"
             variant={viewMode === "list" ? "primary" : "secondary"}
             size="icon"
             onClick={() => setViewMode("list")}
             aria-label="Visualizar atendentes em lista"
             aria-pressed={viewMode === "list"}
-            title="Lista"
-          >
-            <List className="h-4 w-4" />
-          </Button>
+            title="Lista" />
         </div>
 
         <div className="space-y-3 md:hidden">
@@ -387,14 +348,14 @@ function AtendentesPage() {
           {!isLoading && filtered.length === 0 && (
             <Card className="p-8 text-center text-sm text-muted-foreground">Nenhum resultado.</Card>
           )}
-          <div className="flex items-center justify-between gap-2 overflow-hidden rounded-xl border border-border bg-surface-2 px-3 py-1.5 text-xs text-muted-foreground sm:px-4">
+          <div className="overflow-hidden rounded-xl border border-border">
             {paginationControls}
           </div>
         </div>
 
         {viewMode === "cards" && (
           <div className="hidden space-y-3 md:block">
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-3 md:grid-cols-3 2xl:grid-cols-4">
               {isLoading && (
                 <Card className="p-8 text-center text-sm text-muted-foreground md:col-span-2 xl:col-span-3">
                   Carregando...
@@ -407,7 +368,7 @@ function AtendentesPage() {
                 </Card>
               )}
             </div>
-            <div className="flex items-center justify-between gap-2 overflow-hidden rounded-xl border border-border bg-surface-2 px-3 py-1.5 text-xs text-muted-foreground sm:px-4">
+            <div className="overflow-hidden rounded-xl border border-border">
               {paginationControls}
             </div>
           </div>
@@ -418,118 +379,90 @@ function AtendentesPage() {
           className={viewMode === "list" ? "hidden overflow-hidden p-0 md:block" : "hidden"}
         >
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1100px] table-fixed text-sm">
-              <thead className="border-b border-border bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground">
-                <tr>
-                  <th className="w-[28%] rounded-tl-lg px-3 py-3 font-medium sm:px-4">Atendente</th>
-                  <th className="w-[20%] px-3 py-3 font-medium sm:px-4">Perfil</th>
-                  <th className="w-[24%] px-3 py-3 font-medium sm:px-4">E-mail</th>
-                  <th className="w-[10%] px-3 py-3 font-medium sm:px-4">Ativo</th>
-                  <th className="w-[16%] rounded-tr-lg px-2 py-3 text-center font-medium">Ações</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
+            <DataTable className="w-full min-w-[1100px] table-fixed text-sm">
+              <DataTableHead className="border-b border-border bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground">
+                <DataTableRow>
+                  <DataTableHeaderCell aria-sort={columnSort?.field === "name" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="w-[22%] rounded-tl-lg px-3 py-3 font-medium sm:px-4"><ColumnSortButton label="Atendente" direction={columnSort?.field === "name" ? columnSort.direction : undefined} onClick={() => toggleColumnSort("name")}/></DataTableHeaderCell>
+                  <DataTableHeaderCell aria-sort={columnSort?.field === "profile" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="w-[16%] px-3 py-3 font-medium sm:px-4"><ColumnSortButton label="Perfil" direction={columnSort?.field === "profile" ? columnSort.direction : undefined} onClick={() => toggleColumnSort("profile")}/></DataTableHeaderCell>
+                  <DataTableHeaderCell aria-sort={columnSort?.field === "email" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="w-[22%] px-3 py-3 font-medium sm:px-4"><ColumnSortButton label="E-mail" direction={columnSort?.field === "email" ? columnSort.direction : undefined} onClick={() => toggleColumnSort("email")}/></DataTableHeaderCell>
+                  <DataTableHeaderCell aria-sort={columnSort?.field === "vacation" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="w-[10%] px-3 py-3 font-medium sm:px-4"><ColumnSortButton label="Modo férias" direction={columnSort?.field === "vacation" ? columnSort.direction : undefined} onClick={() => toggleColumnSort("vacation")}/></DataTableHeaderCell>
+                  <DataTableHeaderCell aria-sort={columnSort?.field === "lastAccess" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="w-[16%] px-3 py-3 font-medium sm:px-4"><ColumnSortButton label="Último acesso" direction={columnSort?.field === "lastAccess" ? columnSort.direction : undefined} onClick={() => toggleColumnSort("lastAccess")}/></DataTableHeaderCell>
+                    <DataTableHeaderCell aria-sort={columnSort?.field === "active" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="w-[8%] px-3 py-3 font-medium sm:px-4"><ColumnSortButton label="Ativo" direction={columnSort?.field === "active" ? columnSort.direction : undefined} onClick={() => toggleColumnSort("active")}/></DataTableHeaderCell>
+                  <RecordActionsHeader className="w-[16%] rounded-tr-lg px-2 py-3 text-center font-medium">Ações</RecordActionsHeader>
+                </DataTableRow>
+              </DataTableHead>
+              <DataTableBody className="divide-y divide-border">
                 {isLoading && (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-12 text-center text-muted-foreground">
+                  <DataTableRow>
+                    <DataTableCell colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
                       Carregando...
-                    </td>
-                  </tr>
+                    </DataTableCell>
+                  </DataTableRow>
                 )}
                 {!isLoading &&
                   paginated.map((a) => {
                     const perfil = perfis.find((p) => p.id === a.perfilId);
                     const isCurrentUser = a.userId === sessionUser?.id;
                     return (
-                      <tr key={a.id} className="transition hover:bg-surface-1">
-                        <td className="px-3 py-3 sm:px-4">
+                      <DataTableRow key={a.id} className="transition hover:bg-surface-1">
+                        <DataTableCell className="px-3 py-3 sm:px-4">
                           <div className="flex items-center gap-3">
                             <Avatar name={a.nome} src={a.avatarUrl} size={30} />
                             <p className="truncate font-medium">{a.nome}</p>
                           </div>
-                        </td>
-                        <td className="px-3 py-3 text-muted-foreground sm:px-4">
-                          <span className="truncate">{perfil?.name ?? "-"}</span>
-                        </td>
-                        <td className="px-3 py-3 text-muted-foreground sm:px-4">
+                        </DataTableCell>
+                        <DataTableCell className="px-3 py-3 text-muted-foreground sm:px-4">
+                          <span className="flex min-w-0 items-center gap-2"><RoleName role={perfil} /></span>
+                        </DataTableCell>
+                        <DataTableCell className="px-3 py-3 text-muted-foreground sm:px-4">
                           <span className="block truncate">{a.email}</span>
-                        </td>
-                        <td className="px-3 py-3 sm:px-4">
+                        </DataTableCell>
+                        <DataTableCell className="px-3 py-3 sm:px-4">{a.vacationEnabled === undefined ? <span className="text-muted-foreground">—</span> : <Badge tone={a.vacationEnabled ? "success" : "default"}>{a.vacationEnabled ? "Ativado" : "Desativado"}</Badge>}</DataTableCell>
+                        <DataTableCell className="px-3 py-3 text-muted-foreground sm:px-4"><span className="whitespace-nowrap">{formatDateTime(a.lastAccessAt)}</span></DataTableCell>
+                        <DataTableCell className="px-3 py-3 sm:px-4">
                           <Badge tone={a.ativo ? "success" : "destructive"}>
                             {a.ativo ? "Ativo" : "Inativo"}
                           </Badge>
-                        </td>
-                        <td className="px-2 py-3">
+                        </DataTableCell>
+                        <DataTableCell className="px-2 py-3">
                           {(canView ||
-                            (a.perfilKey !== "tenant_admin" &&
+                            ((a.perfilKey !== "tenant_admin" || (isCurrentUser && canAssignAdministrator)) &&
                               (canCreate || canUpdate || canDelete))) && (
-                            <div className="mx-auto grid w-[156px] grid-cols-4 gap-1">
+                            <div className="mx-auto flex w-full max-w-[156px] justify-end gap-1"><RecordActionGroup>
                               {canView && (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => setViewing(a)}
-                                  title="Visualizar"
-                                  aria-label={`Visualizar ${a.nome}`}
-                                >
-                                  <Eye className="h-3.5 w-3.5" />
-                                </Button>
+                                <RecordAction icon={<Eye />} label="Visualizar" ariaLabel={`Visualizar ${a.nome}`} onClick={() => setViewing(a)} success />
                               )}
-                              {a.perfilKey !== "tenant_admin" && canCreate && (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => setDuplicating(a)}
-                                  title="Duplicar"
-                                  aria-label="Duplicar"
-                                >
-                                  <Copy className="h-3.5 w-3.5" />
-                                </Button>
+                              {(a.perfilKey !== "tenant_admin" || (isCurrentUser && canAssignAdministrator)) && canCreate && (
+                                <RecordAction icon={<Copy />} label="Duplicar" ariaLabel="Duplicar" onClick={() => setDuplicating(a)} />
                               )}
-                              {a.perfilKey !== "tenant_admin" && canUpdate && (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => setEditing(a)}
-                                  title="Editar"
-                                  aria-label="Editar"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </Button>
+                              {(a.perfilKey !== "tenant_admin" || (isCurrentUser && canAssignAdministrator)) && canUpdate && (
+                                <RecordAction icon={<Pencil />} label="Editar" ariaLabel="Editar" onClick={() => setEditing(a)} className="action-hover-warning" />
                               )}
-                              {a.perfilKey !== "tenant_admin" && canDelete && !isCurrentUser && (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="action-hover-destructive"
-                                  onClick={() => setRemoving(a)}
-                                  title="Excluir"
-                                  aria-label={`Excluir ${a.nome}`}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
+                              {((a.perfilKey === "tenant_admin" && canView) || (canDelete && !isCurrentUser)) && (
+                                <RecordAction icon={<Trash2 />} label="Excluir" ariaLabel={`Excluir ${a.nome}`} disabled={a.perfilKey === "tenant_admin"} onClick={() => { if (a.perfilKey !== "tenant_admin") setRemoving(a); }} danger />
                               )}
-                            </div>
+                            </RecordActionGroup></div>
                           )}
-                        </td>
-                      </tr>
+                        </DataTableCell>
+                      </DataTableRow>
                     );
                   })}
                 {!isLoading && filtered.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-12 text-center text-muted-foreground">
+                  <DataTableRow>
+                    <DataTableCell colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
                       Nenhum resultado.
-                    </td>
-                  </tr>
+                    </DataTableCell>
+                  </DataTableRow>
                 )}
-              </tbody>
-            </table>
+              </DataTableBody>
+            </DataTable>
           </div>
-          <div className="flex items-center justify-between gap-2 border-t border-border bg-surface-2 px-3 py-1.5 text-xs text-muted-foreground sm:px-4">
+          <div className="overflow-hidden">
             {paginationControls}
           </div>
         </Card>
 
+        </RefreshContent>
         {canCreate && (
           <AtendenteForm
             open={novo.open}
@@ -569,7 +502,7 @@ function AtendentesPage() {
             perfis={sortByOptionLabel(
               perfis.filter(
                 (p) =>
-                  p.active !== false && (p.key !== "tenant_admin" || p.id === editing?.perfilId),
+                  p.active !== false && (p.key !== "tenant_admin" || canAssignAdministrator || p.id === editing?.perfilId),
               ),
               (p) => p.name,
             ).map((p) => ({
@@ -619,7 +552,7 @@ function AtendentesPage() {
           }}
           onDeleted={() => {
             qc.invalidateQueries({ queryKey: ["trixus", "users"] });
-            toast.success("Atendente excluído");
+            
             setRemoving(null);
           }}
           formatError={(error) => (error as Error).message}
@@ -650,7 +583,14 @@ export function AtendenteForm({
   protectOwnAccess?: boolean;
   readOnly?: boolean;
 }) {
+  const {data: emailCapabilities} = useQuery({queryKey:["trixus","administrator-email-edit",initial?.id],queryFn:organizationApi.userCapabilities,enabled:open && initial?.perfilKey === "tenant_admin"});
+  const administratorEmailProtected = Boolean(initial?.perfilKey === "tenant_admin" && !clone && emailCapabilities?.capabilities.canEditAdministratorEmail !== true);
   const [form, setForm] = React.useState<Partial<Atendente>>({});
+  const entitlements = useTenantEntitlements(open);
+  const [vacationValid,setVacationValid] = React.useState(true);
+  const [vacationError,setVacationError] = React.useState<string>();
+  React.useEffect(()=>{setVacationValid(true);},[open,initial?.id]);
+  const [profileQuery, setProfileQuery] = React.useState("");
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [showPassword, setShowPassword] = React.useState(false);
   const [passwordUnlocked, setPasswordUnlocked] = React.useState(false);
@@ -695,6 +635,7 @@ export function AtendenteForm({
             ativo: true,
           },
     );
+    setProfileQuery("");
     setErrors({});
     setShowPassword(false);
     setPasswordUnlocked(false);
@@ -742,16 +683,29 @@ export function AtendenteForm({
     }
     if (form.senha && form.senha.length > 0 && form.senha.length < 6)
       errs.senha = "Senha mínima de 6 caracteres.";
-    if (Object.keys(errs).length) {
+    if(form.vacation?.enabled){
+      if(!form.vacation.substituteMembershipId) requiredFields.push("Atendente substituto");
+      if(!form.vacation.startsAt) requiredFields.push("Período inicial");
+      if(!form.vacation.endsAt) requiredFields.push("Período final");
+    }
+    if (Object.keys(errs).length || requiredFields.length) {
       setErrors(errs);
       if (requiredFields.length) showRequiredFieldsToast(requiredFields);
       else toast.error("Revise os campos inválidos.");
       return;
     }
+    if(!vacationValid){toast.error(vacationError??"Revise o período e o atendente substituto.");return;}
     onSubmit({ ...form, senha: passwordLocked ? undefined : form.senha });
   };
 
   const canShowPassword = !passwordLocked;
+  if(readOnly)return <ReadonlyRecordModal open={open} onClose={onClose} title="Visualizar Atendente" createdAt={initial?.createdAt} updatedAt={initial?.updatedAt}>
+    <ReadonlySection title="Dados gerais" rows={[
+      ["Foto",form.avatarUrl?<img src={form.avatarUrl} alt={form.nome} className="h-20 w-20 rounded-full object-cover"/>:<Avatar name={form.nome??"?"} size={80}/>],
+      ["Situação",form.ativo!==false?"Ativo":"Inativo"],["Nome",form.nome||"-"],["Perfil de acesso",perfis.find(profile=>profile.id===form.perfilId)?.nome||"-"],["E-mail",form.email||"-"],
+    ]}/>
+    {initial&&entitlements.data?.features.chat===true&&<MembershipVacationEditor membershipId={initial.id} readOnly onChange={()=>{}}/>}
+  </ReadonlyRecordModal>;
 
   return (
     <>
@@ -771,6 +725,7 @@ export function AtendenteForm({
         footer={
           <div className="flex w-full items-center justify-between gap-2">
             <EntityFormLog
+              show={!!initial && !clone}
               createdAt={initial && !clone ? initial.createdAt : undefined}
               updatedAt={initial && !clone ? initial.updatedAt : undefined}
             />
@@ -786,8 +741,7 @@ export function AtendenteForm({
                   onClick={submit}
                   disabled={Boolean(errors.nome || errors.email)}
                 >
-                  Salvar
-                </Button>
+                  {registrationSaveLabel(Boolean(initial) && !clone)}</Button>
               )}
             </div>
           </div>
@@ -863,7 +817,7 @@ export function AtendenteForm({
               />
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-3">
               <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
                 <Switch
                   checked={form.ativo !== false}
@@ -873,7 +827,7 @@ export function AtendenteForm({
                 />
                 <span>Ativo</span>
               </label>
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-3 md:grid-cols-2">
                 <Field
                   label="Nome *"
                   error={errors.nome?.startsWith("Já existe") ? errors.nome : undefined}
@@ -898,24 +852,24 @@ export function AtendenteForm({
                   />
                 </Field>
                 <Field label="Perfil de acesso *">
-                  <Select
+                  <SearchableSelect
+                    portal
+                    label="Perfil de acesso"
                     value={form.perfilId ?? ""}
-                    disabled={protectOwnAccess}
-                    onChange={(e) => {
-                      const perfilId = e.target.value || undefined;
-                      setForm({ ...form, perfilId });
-                      if (perfilId) setErrors((current) => ({ ...current, perfilId: "" }));
+                    selectedName={perfis.find((perfil) => perfil.id === form.perfilId)?.nome}
+                    options={perfis.filter((perfil) => perfil.nome.toLocaleLowerCase("pt-BR").includes(profileQuery.toLocaleLowerCase("pt-BR"))).map((perfil) => ({ id: perfil.id, name: perfil.nome }))}
+                    query={profileQuery}
+                    onQuery={setProfileQuery}
+                    defaultOpen={!initial && !readOnly}
+                    disabled={protectOwnAccess || readOnly}
+                    placeholder="Escolha um perfil"
+                    required
+                    invalid={Boolean(errors.perfilId)}
+                    onChange={(perfilId) => {
+                      setForm((current) => ({ ...current, perfilId }));
+                      setErrors((current) => ({ ...current, perfilId: "" }));
                     }}
-                    aria-invalid={Boolean(errors.perfilId)}
-                    className={requiredFieldClassName(Boolean(errors.perfilId))}
-                  >
-                    <option value="">Selecione...</option>
-                    {perfis.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.nome}
-                      </option>
-                    ))}
-                  </Select>
+                  />
                 </Field>
                 <Field
                   label="E-mail (login) *"
@@ -923,6 +877,8 @@ export function AtendenteForm({
                 >
                   <Input
                     type="email"
+                    disabled={administratorEmailProtected}
+                    title={administratorEmailProtected ? "Alteração disponível somente na tenant raiz." : undefined}
                     value={form.email ?? ""}
                     onChange={(e) => {
                       const email = e.target.value.toLocaleLowerCase("en-US");
@@ -1013,6 +969,7 @@ export function AtendenteForm({
             </div>
           </div>
         </fieldset>
+        {initial&&!clone&&entitlements.data?.features.chat===true&&<div className="mt-4"><MembershipVacationEditor membershipId={initial.id} readOnly={readOnly} onChange={(vacation,valid,error)=>{setForm(current=>({...current,vacation}));setVacationValid(valid);setVacationError(error);}}/></div>}
       </Modal>
       {photoCrop.dialog}
       <AtendenteCameraModal
@@ -1245,29 +1202,14 @@ function PhotoPreviewModal({
   );
 }
 
-function EntityFormLog({
-  createdAt,
-  updatedAt,
-}: {
-  createdAt?: string | null;
-  updatedAt?: string | null;
-}) {
-  if (!createdAt && !updatedAt) return <span aria-hidden="true" />;
-  return (
-    <div className="min-w-0 text-left text-[11px] leading-4 text-muted-foreground sm:text-xs sm:leading-5">
-      <div className="truncate">
-        <span className="font-semibold text-foreground">Criado:</span> {formatDateTime(createdAt)}
-      </div>
-      <div className="truncate">
-        <span className="font-semibold text-foreground">Editado:</span> {formatDateTime(updatedAt)}
-      </div>
-    </div>
-  );
-}
 
-function syncSessionUserFromMembership(membership: ApiUserMembership, currentUserId?: string) {
+function syncSessionUserFromMembership(
+  membership: ApiUserMembership,
+  currentUserId: string | undefined,
+  updateSession: ReturnType<typeof capturePresentedSessionUpdater>,
+) {
   if (!currentUserId || membership.user.id !== currentUserId) return;
-  useSession.setState((state) => ({
+  updateSession((state) => ({
     user: state.user
       ? {
           ...state.user,
@@ -1321,6 +1263,8 @@ function toAtendente(membership: ApiUserMembership): Atendente {
     avatarUrl: membership.user.avatarUrl ?? undefined,
     createdAt: membership.createdAt,
     updatedAt: membership.updatedAt,
+    lastAccessAt: membership.lastAccessAt,
+    vacationEnabled: membership.vacationEnabled,
   };
 }
 
@@ -1332,4 +1276,9 @@ function formatDateTime(value?: string | null) {
   })
     .format(new Date(value))
     .replace(",", "");
+}
+
+function RoleName({ role }: { role?: { name: string; metadata?: unknown } }) {
+  const color = (role?.metadata as { color?: string } | null)?.color ?? "#3B82F6";
+  return <>{role && <span aria-hidden="true" data-profile-color style={{ backgroundColor: color }} className="h-2 w-2 shrink-0 rounded-full" />}<span className="truncate">{role?.name ?? "-"}</span></>;
 }

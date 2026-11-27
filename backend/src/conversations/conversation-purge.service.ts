@@ -1,4 +1,21 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { deleteContactAtSnapshot } from "../directory/contact-deletion.participant";
+import {
+  deleteContactCampaignRecipients,
+  detachCampaignMessages,
+} from "../campaigns/contact-reference.participant";
+import {
+  detachTicketRequesterContact,
+  detachTicketConversations,
+} from "../tickets/contact-reference.participant";
+import { revokeContactPortalAccessesParticipant } from "../auth/provisioning/contact-portal-revocation.participant";
+import { MESSAGING_MEDIA_CLEANUP_REQUESTED } from "../messaging/media-cleanup.contract";
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from "@nestjs/common";
 import { CampaignRecipientStatus, OutboxEventStatus, Prisma } from "../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
 import {
@@ -7,6 +24,9 @@ import {
   type DeletionImpactPreview,
 } from "../common/deletion-impact";
 import { MessagingMediaStorageService } from "../messaging/media/messaging-media-storage.service";
+
+export const DEFER_PURGE_MEDIA_CLEANUP = Symbol("DEFER_PURGE_MEDIA_CLEANUP");
+class ContactDeleteChanged extends Error {}
 
 type DatabaseClient = PrismaService | Prisma.TransactionClient;
 
@@ -21,6 +41,7 @@ export class ConversationPurgeService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(MessagingMediaStorageService)
     private readonly mediaStorage: MessagingMediaStorageService,
+    @Optional() @Inject(DEFER_PURGE_MEDIA_CLEANUP) private readonly deferMediaCleanup = false,
   ) {}
 
   async conversationImpact(id: string, tenantId: string): Promise<DeletionImpactPreview> {
@@ -41,10 +62,17 @@ export class ConversationPurgeService {
         return { kind: "changed" as const, impact: current };
       if (current.blockedReason) throw new BadRequestException(current.blockedReason);
       await this.purgeConversationsInTransaction(tx, state, tenantId);
-      return { kind: "deleted" as const, mediaStorageKeys: state.mediaStorageKeys };
+      const cleanupEventId = await this.recordMediaCleanup(
+        tx,
+        tenantId,
+        id,
+        state.mediaStorageKeys,
+      );
+      return { kind: "deleted" as const, mediaStorageKeys: state.mediaStorageKeys, cleanupEventId };
     });
     if (result.kind === "changed") return changedDeletion(result.impact);
     const cleanup = await this.cleanupMedia(result.mediaStorageKeys);
+    await this.completeMediaCleanup(result.cleanupEventId, cleanup);
     return { status: "deleted" as const, cleanup };
   }
 
@@ -57,49 +85,63 @@ export class ConversationPurgeService {
     if (snapshotToken !== preview.snapshotToken) return changedDeletion(preview);
     if (preview.blockedReason) throw new BadRequestException(preview.blockedReason);
 
-    const result = await this.prisma.$transaction(async (tx) => {
-      const state = await this.loadContactState(tx, id, tenantId);
-      const current = this.contactImpactFromState(state);
-      if (snapshotToken !== current.snapshotToken)
-        return { kind: "changed" as const, impact: current };
-      if (current.blockedReason) throw new BadRequestException(current.blockedReason);
+    const result = await this.prisma
+      .$transaction(
+        async (tx) => {
+          await tx.$queryRaw(
+            Prisma.sql`SELECT id FROM contacts WHERE id=${id} AND "tenantId"=${tenantId} FOR UPDATE`,
+          );
+          const state = await this.loadContactState(tx, id, tenantId);
+          const current = this.contactImpactFromState(state);
+          if (snapshotToken !== current.snapshotToken)
+            return { kind: "changed" as const, impact: current };
+          if (current.blockedReason) throw new BadRequestException(current.blockedReason);
 
-      const recipientIds = state.recipients.map((recipient) => recipient.id);
-      if (recipientIds.length) {
-        await tx.message.updateMany({
-          where: { tenantId, campaignRecipientId: { in: recipientIds } },
-          data: { campaignRecipientId: null },
-        });
-        await tx.outboxEvent.deleteMany({
-          where: {
+          const recipientIds = state.recipients.map((recipient) => recipient.id);
+          if (recipientIds.length) {
+            await tx.message.updateMany({
+              where: { tenantId, campaignRecipientId: { in: recipientIds } },
+              data: { campaignRecipientId: null },
+            });
+            await tx.outboxEvent.deleteMany({
+              where: {
+                tenantId,
+                aggregateId: { in: recipientIds },
+                status: { not: OutboxEventStatus.PROCESSING },
+              },
+            });
+            await deleteContactCampaignRecipients(tx, tenantId, recipientIds);
+          }
+          await detachTicketRequesterContact(tx, tenantId, id);
+          await this.revokeContactPortalAccesses(tx, id, tenantId);
+          await this.purgeConversationsInTransaction(tx, state.conversations, tenantId);
+          const deleted = await deleteContactAtSnapshot(tx, tenantId, id, state.contact.updatedAt);
+          if (deleted.count !== 1) throw new ContactDeleteChanged();
+          const cleanupEventId = await this.recordMediaCleanup(
+            tx,
             tenantId,
-            aggregateId: { in: recipientIds },
-            status: { not: OutboxEventStatus.PROCESSING },
-          },
-        });
-        await tx.campaignRecipient.deleteMany({ where: { tenantId, id: { in: recipientIds } } });
-      }
-      await tx.ticket.updateMany({
-        where: { tenantId, requesterContactId: id },
-        data: { requesterContactId: null },
+            id,
+            state.conversations.mediaStorageKeys,
+          );
+          return {
+            kind: "deleted" as const,
+            mediaStorageKeys: state.conversations.mediaStorageKeys,
+            cleanupEventId,
+          };
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      )
+      .catch(async (error) => {
+        if (
+          error instanceof ContactDeleteChanged ||
+          (error && typeof error === "object" && "code" in error && error.code === "P2034")
+        )
+          return { kind: "changed" as const, impact: await this.contactImpact(id, tenantId) };
+        throw error;
       });
-      await this.revokeContactPortalAccesses(tx, id, tenantId);
-      await this.purgeConversationsInTransaction(tx, state.conversations, tenantId);
-      const deleted = await tx.contact.deleteMany({
-        where: { id, tenantId, updatedAt: state.contact.updatedAt },
-      });
-      if (deleted.count !== 1)
-        return {
-          kind: "changed" as const,
-          impact: await this.contactImpactFromDatabase(tx, id, tenantId),
-        };
-      return {
-        kind: "deleted" as const,
-        mediaStorageKeys: state.conversations.mediaStorageKeys,
-      };
-    });
     if (result.kind === "changed") return changedDeletion(result.impact);
     const cleanup = await this.cleanupMedia(result.mediaStorageKeys);
+    await this.completeMediaCleanup(result.cleanupEventId, cleanup);
     return { status: "deleted" as const, cleanup };
   }
 
@@ -108,30 +150,7 @@ export class ConversationPurgeService {
     contactId: string,
     tenantId: string,
   ) {
-    const portalAccessIds = (
-      await tx.customerPortalAccess.findMany({
-        where: { tenantId, contactId },
-        select: { id: true },
-      })
-    ).map((access) => access.id);
-    if (!portalAccessIds.length) return;
-    const revokedAt = new Date();
-    await tx.userInvitation.updateMany({
-      where: {
-        tenantId,
-        portalAccessId: { in: portalAccessIds },
-        status: "PENDING",
-      },
-      data: { status: "REVOKED", revokedAt },
-    });
-    await tx.authSession.updateMany({
-      where: { tenantId, portalAccessId: { in: portalAccessIds }, revokedAt: null },
-      data: { revokedAt },
-    });
-    await tx.customerPortalAccess.updateMany({
-      where: { tenantId, id: { in: portalAccessIds } },
-      data: { active: false },
-    });
+    return revokeContactPortalAccessesParticipant(tx, contactId, tenantId);
   }
 
   private async contactImpactFromDatabase(db: DatabaseClient, id: string, tenantId: string) {
@@ -280,7 +299,49 @@ export class ConversationPurgeService {
   private async loadContactState(db: DatabaseClient, id: string, tenantId: string) {
     const contact = await db.contact.findFirst({
       where: { id, tenantId },
-      select: { id: true, name: true, phone: true, normalizedPhone: true, updatedAt: true },
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        normalizedPhone: true,
+        updatedAt: true,
+        tickets: { orderBy: { id: "asc" }, select: { id: true, updatedAt: true } },
+        customFieldValues: {
+          orderBy: { id: "asc" },
+          select: { id: true, fieldId: true, value: true, updatedAt: true },
+        },
+        tags: { orderBy: { tagId: "asc" }, select: { tagId: true, createdAt: true } },
+        messagingPreferences: { orderBy: { id: "asc" }, select: { id: true, updatedAt: true } },
+        leads: { orderBy: { id: "asc" }, select: { id: true, updatedAt: true } },
+        customerPortalAccesses: {
+          orderBy: { id: "asc" },
+          select: {
+            id: true,
+            active: true,
+            updatedAt: true,
+            invitations: {
+              orderBy: { id: "asc" },
+              select: { id: true, status: true, updatedAt: true },
+            },
+            sessions: {
+              orderBy: { id: "asc" },
+              select: { id: true, updatedAt: true, revokedAt: true },
+            },
+          },
+        },
+        managedCustomerDepartments: {
+          orderBy: { id: "asc" },
+          select: { id: true, updatedAt: true },
+        },
+        ticketApprovals: {
+          orderBy: { id: "asc" },
+          select: { id: true, status: true, requestedAt: true, decidedAt: true },
+        },
+        portalInvitations: {
+          orderBy: { id: "asc" },
+          select: { id: true, status: true, updatedAt: true },
+        },
+      },
     });
     if (!contact) throw new NotFoundException("Contato não encontrado.");
     const conversationIds = (
@@ -343,6 +404,17 @@ export class ConversationPurgeService {
     return {
       snapshotToken: deletionSnapshot({
         contact: [state.contact.id, state.contact.updatedAt],
+        references: {
+          tickets: state.contact.tickets,
+          fields: state.contact.customFieldValues,
+          tags: state.contact.tags,
+          preferences: state.contact.messagingPreferences,
+          leads: state.contact.leads,
+          portal: state.contact.customerPortalAccesses,
+          managedDepartments: state.contact.managedCustomerDepartments,
+          approvals: state.contact.ticketApprovals,
+          invitations: state.contact.portalInvitations,
+        },
         conversations: state.conversations.conversations.map((conversation) => [
           conversation.id,
           conversation.updatedAt,
@@ -353,6 +425,7 @@ export class ConversationPurgeService {
           recipient.status,
           recipient.updatedAt,
         ]),
+        conversationOutbox: state.conversations.outbox,
         recipientOutbox: state.recipientOutbox.map((event) => [
           event.id,
           event.status,
@@ -419,15 +492,9 @@ export class ConversationPurgeService {
     const conversationIds = state.conversations.map((conversation) => conversation.id);
     if (!conversationIds.length) return;
     if (state.messageIds.length) {
-      await tx.campaignRecipient.updateMany({
-        where: { tenantId, messageId: { in: state.messageIds } },
-        data: { messageId: null },
-      });
+      await detachCampaignMessages(tx, tenantId, state.messageIds);
     }
-    await tx.ticket.updateMany({
-      where: { tenantId, conversationId: { in: conversationIds } },
-      data: { conversationId: null },
-    });
+    await detachTicketConversations(tx, tenantId, conversationIds);
     await tx.outboxEvent.deleteMany({
       where: {
         tenantId,
@@ -443,7 +510,35 @@ export class ConversationPurgeService {
     }
   }
 
+  private async recordMediaCleanup(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    aggregateId: string,
+    objectKeys: string[],
+  ) {
+    if (!objectKeys.length) return null;
+    const event = await tx.outboxEvent.create({
+      data: {
+        tenantId,
+        aggregateId,
+        type: MESSAGING_MEDIA_CLEANUP_REQUESTED,
+        payload: { objectKeys: [...new Set(objectKeys)] },
+      },
+    });
+    return event.id;
+  }
+  private async completeMediaCleanup(id: string | null, cleanup: string) {
+    if (id && cleanup === "completed")
+      await this.prisma.outboxEvent
+        .update({
+          where: { id },
+          data: { status: OutboxEventStatus.PROCESSED, processedAt: new Date() },
+        })
+        .catch(() => undefined);
+  }
+
   private async cleanupMedia(keys: string[]) {
+    if (this.deferMediaCleanup && keys.length) return "pending";
     const results = await Promise.allSettled(
       keys.map((key) => this.mediaStorage.deleteObject(key)),
     );

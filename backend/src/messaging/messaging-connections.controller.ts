@@ -1,7 +1,14 @@
+import { PlanConnectionMigrationDto, ApplyConnectionMigrationDto } from "./dto/migrate-connection.dto";
+import {
+  ProductConnectionLicenseService,
+  UpdateConnectionProductsDto,
+} from "../platform/product-connection-license.service";
 import {
   Body,
   BadRequestException,
+  ForbiddenException,
   Controller,
+  Query,
   Delete,
   Get,
   Header,
@@ -27,7 +34,25 @@ export class MessagingConnectionsController {
   constructor(
     @Inject(MessagingConnectionsService)
     private readonly connections: MessagingConnectionsService,
+    @Inject(ProductConnectionLicenseService)
+    private readonly productLicenses: ProductConnectionLicenseService,
   ) {}
+
+  @Get(":id/products")
+  @RequirePermissions("connections.read")
+  products(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
+    return this.productLicenses.list(id, current);
+  }
+
+  @Patch(":id/products")
+  @RequirePermissions("connections.update")
+  updateProducts(
+    @Param("id") id: string,
+    @Body() dto: UpdateConnectionProductsDto,
+    @CurrentUser() current: AuthenticatedUser,
+  ) {
+    return this.productLicenses.replace(id, dto, current);
+  }
 
   @Get()
   @RequirePermissions("connections.read")
@@ -44,8 +69,8 @@ export class MessagingConnectionsController {
     "campaigns.read",
     "tickets.read",
   )
-  listChatScope(@CurrentUser() current: AuthenticatedUser) {
-    return this.connections.listChatScope(current);
+  listChatScope(@CurrentUser() current: AuthenticatedUser, @Query("historical") historical?: string) {
+    return this.connections.listChatScope(current, historical === "true" && current.permissions?.includes("history.read"));
   }
 
   @Get("health/evolution")
@@ -167,6 +192,19 @@ export class MessagingConnectionsController {
   @RequirePermissions("connections.delete")
   logout(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
     return this.connections.logout(id, current);
+  }
+
+  @Post(":id/migration/preview")
+  @RequirePermissions("connections.update")
+  previewMigration(@Param("id") id:string,@Body() dto:PlanConnectionMigrationDto,@CurrentUser() current:AuthenticatedUser) { return this.connections.previewMigration(id,dto.destinationId,current); }
+
+  @Post(":id/migration")
+  @RequirePermissions("connections.update")
+  migrate(@Param("id") id:string,@Body() dto:ApplyConnectionMigrationDto,@CurrentUser() current:AuthenticatedUser) {
+    if (dto.deleteSource && !current.permissions?.includes("connections.delete")) {
+      throw new ForbiddenException("Seu perfil não permite excluir instâncias.");
+    }
+    return this.connections.applyMigration(id,dto.token,current,dto.deleteSource === true);
   }
 
   @Delete(":id")

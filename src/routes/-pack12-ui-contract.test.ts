@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 const routeSource = (name: string) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
@@ -8,7 +8,11 @@ describe("PACK 12 UI contracts", () => {
     const source = routeSource("contatos.tsx");
     expect(source).toContain("text-base outline-none sm:text-sm");
     expect(source).toContain('type={variant === "datetime" ? "datetime-local" : "date"}');
-    expect(source).toContain("picker.showPicker()");
+    expect(source).toContain("nativeDateInputValue(value,variant)");
+    const input = readFileSync(new URL("../components/ui-kit.tsx", import.meta.url), "utf8");
+    expect(input).toContain("if (isNativeDate) return <MaskedDateControl");
+    const control = readFileSync(new URL("../components/masked-date-control.tsx", import.meta.url), "utf8");
+    expect(control).toContain("showPicker");
   });
 
   it("does not expose history deletion in the conversation header", () => {

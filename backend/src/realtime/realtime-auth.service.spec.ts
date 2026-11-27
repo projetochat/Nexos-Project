@@ -9,7 +9,11 @@ describe("RealtimeAuthService", () => {
     await expect(service.assertSession(context)).resolves.toBeUndefined();
     const prisma = (
       service as unknown as {
-        prisma: { tenantSubscription: { findFirst: ReturnType<typeof vi.fn> } };
+        prisma: {
+          tenantSubscription: {
+            findFirst: ReturnType<typeof vi.fn<() => Promise<Record<string, unknown> | null>>>;
+          };
+        };
       }
     ).prisma;
     const subscription = await prisma.tenantSubscription.findFirst();
@@ -43,7 +47,11 @@ describe("RealtimeAuthService", () => {
     const service = serviceWith({ onboardingStatus: "PENDING", chatEnabled: false });
     const prisma = (
       service as unknown as {
-        prisma: { tenantSubscription: { findFirst: ReturnType<typeof vi.fn> } };
+        prisma: {
+          tenantSubscription: {
+            findFirst: ReturnType<typeof vi.fn<() => Promise<Record<string, unknown> | null>>>;
+          };
+        };
       }
     ).prisma;
     prisma.tenantSubscription.findFirst.mockRejectedValueOnce(
@@ -128,7 +136,7 @@ describe("RealtimeAuthService", () => {
     });
   });
 
-  it.each([undefined, "COMPLETED"])(
+  it.each([undefined, "COMPLETED"] as const)(
     "preserves realtime access for legacy or completed onboarding state %s",
     async (onboardingStatus) => {
       const service = serviceWith({ onboardingStatus });
@@ -143,7 +151,11 @@ describe("RealtimeAuthService", () => {
     const context = await service.authenticate("access-token");
     const prisma = (
       service as unknown as {
-        prisma: { tenantMembership: { findFirst: ReturnType<typeof vi.fn> } };
+        prisma: {
+          tenantMembership: {
+            findFirst: ReturnType<typeof vi.fn<() => Promise<Record<string, unknown> | null>>>;
+          };
+        };
       }
     ).prisma;
     prisma.tenantMembership.findFirst.mockResolvedValueOnce(null);
@@ -157,7 +169,11 @@ describe("RealtimeAuthService", () => {
     const context = await service.authenticate("access-token");
     const prisma = (
       service as unknown as {
-        prisma: { impersonationSession: { findFirst: ReturnType<typeof vi.fn> } };
+        prisma: {
+          impersonationSession: {
+            findFirst: ReturnType<typeof vi.fn<() => Promise<Record<string, unknown> | null>>>;
+          };
+        };
       }
     ).prisma;
     prisma.impersonationSession.findFirst.mockResolvedValueOnce(null);

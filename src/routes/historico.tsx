@@ -1,17 +1,2 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { HistoricoPage } from "./-historico-page";
-
-export const Route = createFileRoute("/historico")({
-  validateSearch: (search) => ({
-    conversationId:
-      typeof search.conversationId === "string" && search.conversationId.trim()
-        ? search.conversationId
-        : undefined,
-  }),
-  component: HistoricoRoute,
-});
-
-function HistoricoRoute() {
-  const { conversationId } = Route.useSearch();
-  return <HistoricoPage initialConversationId={conversationId} />;
-}
+import {createFileRoute,redirect} from "@tanstack/react-router";
+export const Route=createFileRoute("/historico")({beforeLoad: ({search,location})=>{throw redirect({href:"/chat/historico-conversas"+location.pathname.slice(10)+location.searchStr,replace:true});}});

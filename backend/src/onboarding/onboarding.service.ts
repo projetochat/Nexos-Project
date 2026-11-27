@@ -1,3 +1,4 @@
+import { ensureOnboardingDepartmentConnection } from "../directory/onboarding-connection.participant";
 import {
   BadRequestException,
   ConflictException,
@@ -388,17 +389,7 @@ export class OnboardingService {
     }
 
     const connectionId = connections[0].id;
-    await tx.departmentConnection.upsert({
-      where: {
-        tenantId_departmentId_connectionId: {
-          tenantId,
-          departmentId: department.id,
-          connectionId,
-        },
-      },
-      create: { tenantId, departmentId: department.id, connectionId },
-      update: {},
-    });
+    await ensureOnboardingDepartmentConnection(tx, tenantId, department.id, connectionId);
     return { departmentId: department.id, connectionId, repaired: true };
   }
 

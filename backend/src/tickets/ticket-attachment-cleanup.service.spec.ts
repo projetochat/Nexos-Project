@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { TicketAttachmentCleanupProcessor } from "./ticket-attachment-cleanup.processor";
 import { OutboxEventStatus } from "../generated/prisma";
 import {
   TICKET_ATTACHMENT_CLEANUP_REQUESTED,
@@ -6,6 +7,15 @@ import {
 } from "./ticket-attachment-cleanup.service";
 
 describe("TicketAttachmentCleanupService", () => {
+  it("supports passive API processing without starting any poller", async () => {
+    const prisma = cleanupPrisma();
+    const storage = { deleteObject: vi.fn().mockResolvedValue(undefined) };
+    const processor = new TicketAttachmentCleanupProcessor(prisma as never, storage as never);
+    expect("onApplicationBootstrap" in processor).toBe(false);
+    expect("onModuleDestroy" in processor).toBe(false);
+    await expect(processor.process("event-a")).resolves.toBe(true);
+    expect(storage.deleteObject).toHaveBeenCalledTimes(2);
+  });
   it("deletes every storage object and marks the durable event processed", async () => {
     const prisma = cleanupPrisma();
     const storage = { deleteObject: vi.fn().mockResolvedValue(undefined) };
@@ -13,9 +23,19 @@ describe("TicketAttachmentCleanupService", () => {
 
     await expect(service.process("event-a")).resolves.toBe(true);
 
-    expect(storage.deleteObject.mock.calls.map(([key]) => key)).toEqual(["object-a", "object-b"]);
-    expect(prisma.outboxEvent.update).toHaveBeenCalledWith({
-      where: { id: "event-a" },
+    expect(storage.deleteObject.mock.calls.map(([key]) => key)).toEqual([
+      "tenants/tenant-a/tickets/ticket-a/object-a",
+      "tenants/tenant-a/tickets/ticket-a/object-b",
+    ]);
+    expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        id: "event-a",
+        status: "PROCESSING",
+        processingAt: expect.any(Date),
+        payload: expect.objectContaining({
+          equals: expect.objectContaining({ ticketId: "ticket-a" }),
+        }),
+      }),
       data: expect.objectContaining({ status: OutboxEventStatus.PROCESSED, lastError: null }),
     });
   });
@@ -27,8 +47,15 @@ describe("TicketAttachmentCleanupService", () => {
 
     await expect(service.process("event-a")).resolves.toBe(false);
 
-    expect(prisma.outboxEvent.update).toHaveBeenCalledWith({
-      where: { id: "event-a" },
+    expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        id: "event-a",
+        status: "PROCESSING",
+        processingAt: expect.any(Date),
+        payload: expect.objectContaining({
+          equals: expect.objectContaining({ ticketId: "ticket-a" }),
+        }),
+      }),
       data: expect.objectContaining({
         status: OutboxEventStatus.FAILED,
         lastError: "storage offline",
@@ -53,13 +80,26 @@ describe("TicketAttachmentCleanupService", () => {
 });
 
 function cleanupPrisma() {
+  const event = {
+    id: "event-a",
+    tenantId: "tenant-a",
+    status: "PROCESSING",
+    processingAt: new Date(),
+    payload: {
+      ticketId: "ticket-a",
+      objectKeys: [
+        "tenants/tenant-a/tickets/ticket-a/object-a",
+        "tenants/tenant-a/tickets/ticket-a/object-b",
+      ],
+    },
+  };
   return {
     outboxEvent: {
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-      findUnique: vi.fn().mockResolvedValue({
-        id: "event-a",
-        payload: { objectKeys: ["object-a", "object-b"] },
+      updateMany: vi.fn().mockImplementation(async ({ data }) => {
+        if (data.processingAt) event.processingAt = data.processingAt;
+        return { count: 1 };
       }),
+      findUnique: vi.fn().mockImplementation(async () => event),
       update: vi.fn(),
       findMany: vi.fn(),
     },

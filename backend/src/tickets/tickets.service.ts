@@ -1,3 +1,36 @@
+import { ticketDashboardSegmentWhere } from "./ticket-dashboard-drill";
+import { validateDashboardComponents } from "../common/dashboard-component-configuration";
+import { TICKET_DASHBOARD_WIDGETS } from "./dashboard-configuration";
+import {
+  defaultTicketDashboardWidgets,
+  validateTicketDashboardWidgets,
+} from "./dashboard-configuration";
+import {
+  preparePortalAccess,
+  revokePortalAccess,
+  deactivatePortalAssignment,
+  updatePortalAssignment,
+  createPortalInvitation,
+  revokeUndeliveredPortalInvitation,
+} from "../auth/provisioning/portal-access-management.participant";
+import { queuePortalMessage } from "../messaging/portal-message.participant";
+import { hostname } from "node:os";
+import { isTicketObjectKey, ticketCleanupPayload } from "./ticket-file-ownership";
+import { TicketEventOutbox } from "./ticket-event.outbox";
+import type { TicketEventMethod, TicketEventInput } from "./ticket-event-contract";
+import {
+  TicketPortalEmailOutbox,
+  TicketEmailDeliveryUncertain,
+  type TicketEmailLease,
+} from "./ticket-portal-email.outbox";
+import {
+  ticketCreateCommand,
+  ticketCreateActorFingerprint,
+  TICKET_CREATE_RECEIPT,
+  readTicketCreateReceipt,
+  lockTicketCreateCommand,
+  recordTicketCreateReceipt,
+} from "./ticket-create-command";
 import { conversationVisibilityWhere } from "../conversations/conversation-visibility";
 import {
   parseTicketImageReference,
@@ -27,11 +60,7 @@ import { normalizeRegistrationText } from "../common/registration-case";
 import {
   Prisma,
   AiExecutionStatus,
-  ConversationStatus,
   CustomerAccessProfile,
-  MessageDirection,
-  MessageStatus,
-  MessageType,
   MessagingConnectionStatus,
   MessagingProviderType,
   ProtocolModule,
@@ -49,8 +78,7 @@ import { PlanEntitlementService } from "../platform/plan-entitlement.service";
 import { TransactionalEmailService } from "../email/transactional-email.service";
 import { MessagingMediaStorageService } from "../messaging/media/messaging-media-storage.service";
 import { RealtimePublisher } from "../realtime/realtime.publisher";
-import { OUTBOX_MESSAGING_OUTBOUND_REQUESTED } from "../queue/messaging-outbound.queue";
-import { AttachmentSecurityScanner } from "./attachment-security-scanner";
+import { AttachmentSecurityScanner, AttachmentScanException } from "./attachment-security-scanner";
 import { CreateTicketDto } from "./dto/create-ticket.dto";
 import { CreateTicketCommentDto } from "./dto/create-ticket-comment.dto";
 import { ListTicketsQueryDto } from "./dto/list-tickets-query.dto";
@@ -70,8 +98,8 @@ import {
 import { FileStorageProvider } from "./storage/file-storage.provider";
 import {
   TICKET_ATTACHMENT_CLEANUP_REQUESTED,
-  TicketAttachmentCleanupService,
-} from "./ticket-attachment-cleanup.service";
+  TicketAttachmentCleanupProcessor,
+} from "./ticket-attachment-cleanup.processor";
 import {
   htmlToText,
   sanitizeFileName,
@@ -105,8 +133,10 @@ type PreparedTicketAttachment = {
   mimeType: string;
   body: Buffer;
   checksum: string;
-  scanStatus: "NOT_SCANNED";
+  scanStatus: "CLEAN";
 };
+
+const ticketFileWriter = { host: hostname(), pid: process.pid, boot: randomUUID() };
 
 @Injectable()
 export class TicketsService {
@@ -116,13 +146,17 @@ export class TicketsService {
     @Inject(AttachmentSecurityScanner) private readonly scanner: AttachmentSecurityScanner,
     @Inject(RealtimePublisher) private readonly realtime: RealtimePublisher,
     @Inject(PlanEntitlementService) private readonly entitlements: PlanEntitlementService,
-    @Inject(TicketAttachmentCleanupService)
-    private readonly attachmentCleanup: TicketAttachmentCleanupService,
+    @Inject(TicketAttachmentCleanupProcessor)
+    private readonly attachmentCleanup: TicketAttachmentCleanupProcessor,
     @Inject(MessagingMediaStorageService)
     private readonly messagingMediaStorage: MessagingMediaStorageService,
     @Optional()
     @Inject(TransactionalEmailService)
     private readonly email?: TransactionalEmailService,
+    @Optional()
+    @Inject(TicketPortalEmailOutbox)
+    private readonly portalEmailOutbox?: TicketPortalEmailOutbox,
+    @Optional() @Inject(TicketEventOutbox) private readonly ticketEventOutbox?: TicketEventOutbox,
   ) {}
 
   async list(query: ListTicketsQueryDto, current: AuthenticatedUser) {
@@ -132,7 +166,7 @@ export class TicketsService {
     const [items, total] = await Promise.all([
       this.prisma.ticket.findMany({
         where,
-        orderBy: orderBy(query.sort),
+        orderBy: orderBy(query.sort, query.sortDirection),
         skip: (page - 1) * pageSize,
         take: pageSize,
         include: ticketInclude,
@@ -148,6 +182,17 @@ export class TicketsService {
     };
   }
 
+  async dashboardDrillDown(query: ListTicketsQueryDto, current: AuthenticatedUser, group: string, segment: string) {
+    if (current.roleKey === "customer_portal") throw new ForbiddenException("Dashboard interno indisponível para o Portal.");
+    const where: Prisma.TicketWhereInput = {AND: [await this.visibleWhere(current, query), ticketDashboardSegmentWhere(group, segment)]};
+    const page = query.page ?? 1, pageSize = Math.min(query.pageSize ?? 25, 100);
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.ticket.findMany({where, include: ticketInclude, orderBy: [{createdAt: "desc"}, {id: "asc"}], skip: (page - 1) * pageSize, take: pageSize}),
+      this.prisma.ticket.count({where}),
+    ]);
+    return {items: items.map(serializeTicketList), total, page, pageSize, hasNext: page * pageSize < total};
+  }
+
   async summary(query: ListTicketsQueryDto, current: AuthenticatedUser) {
     const where = await this.visibleWhere(current, query);
     const grouped = await this.prisma.ticket.groupBy({
@@ -158,6 +203,96 @@ export class TicketsService {
     const counts = Object.fromEntries(Object.values(TicketStatus).map((status) => [status, 0]));
     for (const item of grouped) counts[item.status] = item._count._all;
     return { total: grouped.reduce((total, item) => total + item._count._all, 0), counts };
+  }
+
+  async dashboard(query: ListTicketsQueryDto, current: AuthenticatedUser) {
+    if (current.roleKey === "customer_portal")
+      throw new ForbiddenException("Dashboard interno indisponível para o Portal.");
+    const where = await this.visibleWhere(current, query);
+    const [groups, recent] = await Promise.all([
+      this.prisma.ticket.groupBy({ by: ["category", "status"], where, _count: { _all: true } }),
+      this.prisma.ticket.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        take: 8,
+        select: {
+          id: true,
+          protocol: true,
+          title: true,
+          createdAt: true,
+          department: { select: { id: true, name: true, color: true } },
+        },
+      }),
+    ]);
+    const empty = () => ({
+      total: 0,
+      counts: Object.fromEntries(Object.values(TicketStatus).map((status) => [status, 0])),
+    });
+    const summary = empty();
+    const categories = Object.values(TicketCategory).map((category) => ({ category, ...empty() }));
+    for (const group of groups) {
+      const count = group._count._all;
+      summary.total += count;
+      summary.counts[group.status] += count;
+      const category = categories.find((item) => item.category === group.category)!;
+      category.total += count;
+      category.counts[group.status] += count;
+    }
+    return { summary, categories, recent: { items: recent }, drillDownSupported: true };
+  }
+
+  async dashboardConfiguration(current: AuthenticatedUser) {
+    const rows = await this.prisma.$queryRaw<
+      Array<{ revision: number; configuration: unknown; components: unknown }>
+    >(
+      Prisma.sql`SELECT "revision","configuration","components" FROM "ticket_dashboard_configurations" WHERE "tenantId"=${current.tenantId}`,
+    );
+    return {
+      revision: rows[0]?.revision ?? 0,
+      widgets: rows[0]
+        ? validateTicketDashboardWidgets(rows[0].configuration)
+        : defaultTicketDashboardWidgets(),
+      components: rows[0]?.components
+        ? validateDashboardComponents(rows[0].components, TICKET_DASHBOARD_WIDGETS)
+        : null,
+      canConfigure: current.permissions?.includes("tickets.dashboard.configure") === true,
+    };
+  }
+
+  async updateDashboardConfiguration(
+    current: AuthenticatedUser,
+    expectedRevision: number,
+    value: unknown,
+    componentValue?: unknown,
+  ) {
+    const widgets = validateTicketDashboardWidgets(value);
+    const components =
+      componentValue === undefined
+        ? undefined
+        : validateDashboardComponents(componentValue, TICKET_DASHBOARD_WIDGETS);
+    if (!Number.isInteger(expectedRevision) || expectedRevision < 0)
+      throw new BadRequestException("Revisão inválida.");
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(
+        Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${"tickets-dashboard:" + current.tenantId},0))::text`,
+      );
+      const before = await tx.$queryRaw<Array<{ revision: number; components: unknown }>>(
+        Prisma.sql`SELECT "revision","components" FROM "ticket_dashboard_configurations" WHERE "tenantId"=${current.tenantId} FOR UPDATE`,
+      );
+      if ((before[0]?.revision ?? 0) !== expectedRevision)
+        throw new ConflictException(
+          "O dashboard foi alterado por outra pessoa. Atualize antes de salvar.",
+        );
+      const rows = await tx.$queryRaw<Array<{ revision: number }>>(
+        Prisma.sql`INSERT INTO "ticket_dashboard_configurations" ("tenantId","revision","configuration","components","updatedAt") VALUES (${current.tenantId},1,${JSON.stringify(widgets)}::jsonb,${JSON.stringify(components ?? before[0]?.components ?? null)}::jsonb,NOW()) ON CONFLICT ("tenantId") DO UPDATE SET "revision"="ticket_dashboard_configurations"."revision"+1,"configuration"=EXCLUDED."configuration","components"=EXCLUDED."components","updatedAt"=NOW() RETURNING "revision"`,
+      );
+      return {
+        revision: rows[0].revision,
+        widgets,
+        components: components ?? before[0]?.components ?? null,
+        canConfigure: true,
+      };
+    });
   }
 
   async portalDashboard(query: ListTicketsQueryDto, current: AuthenticatedUser) {
@@ -433,19 +568,14 @@ export class TicketsService {
       userId: null,
       membershipId: null,
     };
-    const access = existingAccess
-      ? await this.prisma.customerPortalAccess.update({
-          where: { id: existingAccess.id },
-          data: accessData,
-        })
-      : await this.prisma.customerPortalAccess.create({
-          data: {
-            tenantId: current.tenantId,
-            customerId,
-            contactId: contact.id,
-            ...accessData,
-          },
-        });
+    const access = await preparePortalAccess(
+      this.prisma,
+      current.tenantId,
+      customerId,
+      contact.id,
+      existingAccess?.id ?? null,
+      accessData,
+    );
     return this.inviteCustomerPortalAccess(access.id, current);
   }
 
@@ -471,23 +601,7 @@ export class TicketsService {
     if (!access) throw new NotFoundException("Acesso do contato não encontrado.");
     const revokedAt = new Date();
     await this.prisma.$transaction(async (tx) => {
-      await tx.userInvitation.updateMany({
-        where: { tenantId: current.tenantId, portalAccessId: access.id, status: "PENDING" },
-        data: { status: "REVOKED", revokedAt },
-      });
-      await tx.authSession.updateMany({
-        where: { tenantId: current.tenantId, portalAccessId: access.id, revokedAt: null },
-        data: { revokedAt },
-      });
-      await tx.customerPortalAccess.update({
-        where: { id: access.id },
-        data: {
-          active: false,
-          revokedAt,
-          userId: null,
-          membershipId: null,
-        },
-      });
+      await revokePortalAccess(tx, current.tenantId, access.id, revokedAt);
     });
     const removalContent = customerPortalWhatsAppRemoval({
       contactName: access.contact.name,
@@ -582,22 +696,7 @@ export class TicketsService {
     if (dto.active === false) {
       const revokedAt = new Date();
       await this.prisma.$transaction(async (tx) => {
-        await tx.customerPortalAccess.update({
-          where: { id: access.id },
-          data: { ...accessData, active: false },
-        });
-        await tx.userInvitation.updateMany({
-          where: {
-            tenantId: current.tenantId,
-            portalAccessId: access.id,
-            status: "PENDING",
-          },
-          data: { status: "REVOKED", revokedAt },
-        });
-        await tx.authSession.updateMany({
-          where: { tenantId: current.tenantId, portalAccessId: access.id, revokedAt: null },
-          data: { revokedAt },
-        });
+        await deactivatePortalAssignment(tx, current.tenantId, access.id, accessData, revokedAt);
       });
       return {
         contactId: access.contact.id,
@@ -608,10 +707,7 @@ export class TicketsService {
       };
     }
 
-    await this.prisma.customerPortalAccess.update({
-      where: { id: access.id },
-      data: accessData,
-    });
+    await updatePortalAssignment(this.prisma, access.id, accessData);
 
     if (dto.active === true && !access.active) {
       return this.inviteCustomerPortalAccess(access.id, current, { forceDelivery: true });
@@ -755,30 +851,6 @@ export class TicketsService {
 
     const token = randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + 48 * 60 * 60_000);
-    const invitation = await this.prisma.$transaction(async (tx) => {
-      const role = await this.ensureCustomerPortalRole(tx, current.tenantId);
-      const revokedAt = new Date();
-      await tx.customerPortalAccess.update({
-        where: { id: access.id },
-        data: { active: false },
-      });
-      await tx.authSession.updateMany({
-        where: { tenantId: current.tenantId, portalAccessId: access.id, revokedAt: null },
-        data: { revokedAt },
-      });
-      return tx.userInvitation.create({
-        data: {
-          tenantId: current.tenantId,
-          contactId: access.contact.id,
-          portalAccessId: access.id,
-          email,
-          roleId: role.id,
-          tokenHash: hashPortalToken(token),
-          expiresAt,
-          invitedByMembershipId: current.membershipId,
-        },
-      });
-    });
     const acceptUrl = `${tenantAppUrl()}/login/portal-cliente?invite=${encodeURIComponent(token)}`;
     const contact = {
       id: access.contact.id,
@@ -797,8 +869,33 @@ export class TicketsService {
         access.department?.name ?? access.contact.customerDepartment?.name ?? "Não definido",
       branchName: access.branch?.name ?? access.contact.customerBranch?.name ?? "Não definida",
     };
+    let emailEffectId: TicketEmailLease | null = null;
+    const invitation = await this.prisma.$transaction(async (tx) => {
+      const created = await createPortalInvitation(
+        tx,
+        current.tenantId,
+        access.id,
+        access.contact.id,
+        email,
+        hashPortalToken(token),
+        expiresAt,
+        current.membershipId,
+      );
+      if (usesEmailLogin && this.portalEmailOutbox) {
+        emailEffectId = await this.portalEmailOutbox.record(tx, current.tenantId, created.id, {
+          to: email,
+          contactName: access.contact.name,
+          customerName: access.customer.name,
+          ...invitationDetails,
+          acceptUrl,
+          expiresAt,
+        });
+      }
+      return created;
+    });
     const emailAttempt = usesEmailLogin
       ? Promise.resolve().then(async () => {
+          if (this.portalEmailOutbox) return this.portalEmailOutbox.deliverRecorded(emailEffectId);
           if (!this.email) return { delivered: false, provider: "local-preview" as const };
           this.email.assertInvitationDeliveryReady();
           return this.email.sendCustomerPortalInvitation({
@@ -826,6 +923,9 @@ export class TicketsService {
         : {
             delivered: false,
             provider: "email" as const,
+            ...(emailResult.reason instanceof TicketEmailDeliveryUncertain
+              ? { queued: true as const }
+              : {}),
             error: portalDeliveryErrorMessage(emailResult.reason),
           };
     const whatsappDelivery =
@@ -840,11 +940,11 @@ export class TicketsService {
     const whatsappSucceeded = Boolean(
       whatsappDelivery.delivered || ("queued" in whatsappDelivery && whatsappDelivery.queued),
     );
-    if (!emailSucceeded && !whatsappSucceeded) {
-      await this.prisma.userInvitation.updateMany({
-        where: { id: invitation.id, tenantId: current.tenantId, status: "PENDING" },
-        data: { status: "REVOKED", revokedAt: new Date() },
-      });
+    const emailRecoveryPending = Boolean(
+      emailDelivery && "queued" in emailDelivery && emailDelivery.queued,
+    );
+    if (!emailSucceeded && !emailRecoveryPending && !whatsappSucceeded) {
+      await revokeUndeliveredPortalInvitation(this.prisma, current.tenantId, invitation.id);
       if (!usesEmailLogin && whatsappResult.status === "rejected") throw whatsappResult.reason;
       throw new BadRequestException(
         "Não foi possível enviar o acesso por e-mail nem por WhatsApp. Verifique os canais e tente novamente.",
@@ -861,30 +961,6 @@ export class TicketsService {
       deliveries: { email: emailDelivery, whatsapp: whatsappDelivery },
       ...(exposeLocalTokens() ? { acceptUrl } : {}),
     };
-  }
-
-  private async ensureCustomerPortalRole(tx: Prisma.TransactionClient, tenantId: string) {
-    const role = await tx.role.upsert({
-      where: { tenantId_key: { tenantId, key: "customer_portal" } },
-      create: {
-        tenantId,
-        key: "customer_portal",
-        name: "Portal do cliente",
-        description: "Acesso restrito do cliente aos próprios chamados.",
-        system: true,
-        active: true,
-      },
-      update: { active: true },
-    });
-    const portalPermissions = ["tickets.read", "tickets.create", "tickets.update"];
-    await tx.rolePermission.deleteMany({
-      where: { roleId: role.id, permissionId: { notIn: portalPermissions } },
-    });
-    await tx.rolePermission.createMany({
-      data: portalPermissions.map((permissionId) => ({ roleId: role.id, permissionId })),
-      skipDuplicates: true,
-    });
-    return role;
   }
 
   private async assertPortalLoginIdentity(
@@ -1040,81 +1116,9 @@ export class TicketsService {
       );
     }
 
-    const queued = await this.prisma.$transaction(async (tx) => {
-      const startedAt = new Date();
-      const outboundAt = new Date(startedAt.getTime() + 1);
-      const closedAt = new Date(startedAt.getTime() + 2);
-      const { protocol } = await nextProtocol(
-        tx,
-        input.current.tenantId,
-        ProtocolModule.CHAT,
-        startedAt,
-      );
-      const startNote = `Conversa iniciada - protocolo ${protocol}.`;
-      const endNote = `Conversa encerrada - protocolo ${protocol}.`;
-      const conversation = await tx.conversation.create({
-        data: {
-          tenantId: input.current.tenantId,
-          contactId: input.contact.id,
-          connectionId: connection.id,
-          assignedMembershipId: input.current.membershipId,
-          status: ConversationStatus.FECHADA,
-          protocol,
-          createdAt: startedAt,
-          closedAt,
-          lastMessagePreview: endNote,
-          lastMessageAt: closedAt,
-        },
-        select: { id: true },
-      });
-      await tx.message.createMany({
-        data: [
-          {
-            tenantId: input.current.tenantId,
-            conversationId: conversation.id,
-            direction: MessageDirection.SYSTEM,
-            type: MessageType.SYSTEM,
-            authorMembershipId: input.current.membershipId,
-            content: startNote,
-            createdAt: startedAt,
-          },
-          {
-            tenantId: input.current.tenantId,
-            conversationId: conversation.id,
-            direction: MessageDirection.SYSTEM,
-            type: MessageType.SYSTEM,
-            authorMembershipId: input.current.membershipId,
-            content: endNote,
-            createdAt: closedAt,
-          },
-        ],
-      });
-      const message = await tx.message.create({
-        data: {
-          tenantId: input.current.tenantId,
-          conversationId: conversation.id,
-          connectionId: connection.id,
-          direction: MessageDirection.OUTBOUND,
-          type: MessageType.TEXT,
-          status: MessageStatus.QUEUED,
-          authorMembershipId: input.current.membershipId,
-          content: input.content,
-          clientMessageId: input.clientMessageId,
-          queuedAt: outboundAt,
-          createdAt: outboundAt,
-        },
-        select: { id: true },
-      });
-      await tx.outboxEvent.create({
-        data: {
-          tenantId: input.current.tenantId,
-          type: OUTBOX_MESSAGING_OUTBOUND_REQUESTED,
-          aggregateId: message.id,
-          payload: { tenantId: input.current.tenantId, messageId: message.id },
-        },
-      });
-      return { conversationId: conversation.id, messageId: message.id, protocol };
-    });
+    const queued = await this.prisma.$transaction((tx) =>
+      queuePortalMessage(tx, { ...input, connectionId: connection.id }),
+    );
     return {
       delivered: false,
       queued: true as const,
@@ -1128,9 +1132,43 @@ export class TicketsService {
     return serializeTicket(ticket);
   }
 
+  async createCommandResult(key: string, current: AuthenticatedUser) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key))
+      throw new BadRequestException("Comando inválido.");
+    const receipt = await this.prisma.outboxEvent.findUnique({
+      where: {
+        tenantId_type_aggregateId: {
+          tenantId: current.tenantId,
+          type: TICKET_CREATE_RECEIPT,
+          aggregateId: `tickets:create:${key}`,
+        },
+      },
+      select: { payload: true },
+    });
+    if (!receipt) return { status: "pending" as const };
+    const payload = receipt.payload as { actorFingerprint?: string; ticketId?: string } | null;
+    if (!payload?.ticketId || payload.actorFingerprint !== ticketCreateActorFingerprint(current))
+      return { status: "unavailable" as const };
+    try {
+      return {
+        status: "committed" as const,
+        ticket: serializeTicket(await this.findVisibleTicket(payload.ticketId, current)),
+      };
+    } catch (error) {
+      if (error instanceof NotFoundException || error instanceof ForbiddenException)
+        return { status: "unavailable" as const };
+      throw error;
+    }
+  }
+
   async create(dto: CreateTicketDto, current: AuthenticatedUser) {
     await this.entitlements.assertFeature(current.tenantId, "tickets");
-    const portalContext = await this.portalCreateContext(current);
+    const command = ticketCreateCommand(dto, current);
+    if (command) {
+      const previousId = await readTicketCreateReceipt(this.prisma, command);
+      if (previousId) return serializeTicket(await this.findVisibleTicket(previousId, current));
+    }
+    const portalContext = await this.portalCreateContext(current, dto.customerDepartmentId);
     const input: CreateTicketDto = portalContext
       ? {
           ...dto,
@@ -1273,9 +1311,29 @@ export class TicketsService {
       );
     }
     html = replaceTicketImageSources(html, imageReplacements);
+    // Persist object identities before any external write. A process crash leaves
+    // an auditable staging record; an unknown commit never relies on memory alone.
+    const staging = aiAttachments.length
+      ? await this.prisma.outboxEvent.create({
+          data: {
+            tenantId: current.tenantId,
+            type: "ticket.attachments.staging.v1",
+            aggregateId: `tickets:staging:${ticketId}`,
+            status: "PROCESSING",
+            processingAt: new Date(),
+            payload: {
+              ticketId,
+              fencing: "ticket-files-v1",
+              writer: ticketFileWriter,
+              objectKeys: aiAttachments.map((attachment) => attachment.objectKey),
+            },
+          },
+        })
+      : null;
     const storedAiObjectKeys: string[] = [];
     try {
       for (const attachment of aiAttachments) {
+        if (staging) await this.renewTicketFileStage(staging.id, current);
         storedAiObjectKeys.push(attachment.objectKey);
         await this.storage.completeUpload({
           objectKey: attachment.objectKey,
@@ -1285,14 +1343,24 @@ export class TicketsService {
         });
       }
     } catch (error) {
-      await Promise.all(
-        storedAiObjectKeys.map((key) => this.storage.deleteObject(key).catch(() => undefined)),
-      );
+      await this.cleanupProvisionalTicketFiles(ticketId, storedAiObjectKeys, current);
       throw error;
     }
     let ticket: TicketWithRelations;
+    let replayed = false;
     try {
       ticket = await this.prisma.$transaction(async (tx) => {
+        if (command) {
+          await lockTicketCreateCommand(tx, command);
+          const previousId = await readTicketCreateReceipt(tx, command);
+          if (previousId) {
+            replayed = true;
+            return tx.ticket.findUniqueOrThrow({
+              where: { tenantId_id: { tenantId: current.tenantId, id: previousId } },
+              include: ticketInclude,
+            });
+          }
+        }
         const highestTicket = await tx.ticket.aggregate({
           where: { tenantId: current.tenantId },
           _max: { number: true },
@@ -1407,25 +1475,123 @@ export class TicketsService {
             { automatic: true },
           );
         }
-        return aiAttachments.length
-          ? tx.ticket.findUniqueOrThrow({
+        if (staging) {
+          const completedStage = await tx.outboxEvent.updateMany({
+            where: {
+              id: staging.id,
+              tenantId: current.tenantId,
+              type: "ticket.attachments.staging.v1",
+              status: "PROCESSING",
+              lastError: null,
+            },
+            data: { status: "PROCESSED", processedAt: new Date(), processingAt: null },
+          });
+          if (completedStage.count !== 1)
+            throw new ConflictException({ code: "TICKET_FILE_STAGE_FENCED" });
+        }
+        if (command) await recordTicketCreateReceipt(tx, command, created.id);
+        const completed = aiAttachments.length
+          ? await tx.ticket.findUniqueOrThrow({
               where: { tenantId_id: { tenantId: current.tenantId, id: created.id } },
               include: ticketInclude,
             })
           : created;
+        await this.recordTicketEvent(tx, "publishTicketCreated", {
+          tenantId: current.tenantId,
+          ticketId: completed.id,
+          ticket: serializeTicketList(completed),
+        });
+        return completed;
       });
     } catch (error) {
-      await Promise.all(
-        storedAiObjectKeys.map((key) => this.storage.deleteObject(key).catch(() => undefined)),
-      );
+      // An ambiguous COMMIT must never delete files of a successfully created ticket.
+      // If the DB is unavailable, retain the objects for reconciliation instead.
+      if (storedAiObjectKeys.length) {
+        const committed = await this.prisma.ticket
+          .findUnique({
+            where: { tenantId_id: { tenantId: current.tenantId, id: ticketId } },
+            select: { id: true },
+          })
+          .catch(() => undefined);
+        if (committed === null)
+          await this.cleanupProvisionalTicketFiles(ticketId, storedAiObjectKeys, current);
+      }
       throw error;
     }
-    this.realtime.publishTicketCreated({
+    if (replayed) {
+      await this.cleanupProvisionalTicketFiles(ticketId, storedAiObjectKeys, current);
+      return serializeTicket(await this.findVisibleTicket(ticket.id, current));
+    }
+    await this.publishTicketEvent("publishTicketCreated", {
       tenantId: current.tenantId,
       ticketId: ticket.id,
       ticket: serializeTicketList(ticket),
     });
     return serializeTicket(ticket);
+  }
+
+  private async renewTicketFileStage(id: string, current: AuthenticatedUser) {
+    const lease = await this.prisma.outboxEvent.updateMany({
+      where: {
+        id,
+        tenantId: current.tenantId,
+        type: "ticket.attachments.staging.v1",
+        status: "PROCESSING",
+        lastError: null,
+      },
+      data: { processingAt: new Date() },
+    });
+    if (lease.count !== 1) throw new ConflictException({ code: "TICKET_FILE_STAGE_FENCED" });
+  }
+  private async cleanupProvisionalTicketFiles(
+    ticketId: string,
+    objectKeys: string[],
+    current: AuthenticatedUser,
+    identity = ticketId,
+  ) {
+    if (!objectKeys.length) return;
+    const event = await this.recordProvisionalTicketCleanup(
+      this.prisma,
+      ticketId,
+      objectKeys,
+      current,
+      identity,
+    );
+    await this.attachmentCleanup.process(event.id);
+  }
+  private recordProvisionalTicketCleanup(
+    db: Pick<Prisma.TransactionClient, "outboxEvent">,
+    ticketId: string,
+    objectKeys: string[],
+    current: AuthenticatedUser,
+    identity = ticketId,
+  ) {
+    const payload = ticketCleanupPayload(ticketId, objectKeys);
+    return db.outboxEvent.upsert({
+      where: {
+        tenantId_type_aggregateId: {
+          tenantId: current.tenantId,
+          type: TICKET_ATTACHMENT_CLEANUP_REQUESTED,
+          aggregateId: `tickets:provisional:${identity}`,
+        },
+      },
+      create: {
+        tenantId: current.tenantId,
+        type: TICKET_ATTACHMENT_CLEANUP_REQUESTED,
+        aggregateId: `tickets:provisional:${identity}`,
+        payload,
+      },
+      // A late write may finish after the previous sweep. A fresh generation
+      // prevents that older sweep from acknowledging this new cleanup request.
+      update: {
+        payload,
+        status: "PENDING",
+        processingAt: null,
+        processedAt: null,
+        attempts: 0,
+        lastError: null,
+      },
+    });
   }
 
   async update(id: string, dto: UpdateTicketDto, current: AuthenticatedUser) {
@@ -1505,9 +1671,14 @@ export class TicketsService {
           { automatic: true, reason: "category.changed_to_development" },
         );
       }
+      await this.recordTicketEvent(tx, "publishTicketUpdated", {
+        tenantId: current.tenantId,
+        ticketId: updated.id,
+        reason: "ticket.updated",
+      });
       return updated;
     });
-    this.realtime.publishTicketUpdated({
+    await this.publishTicketEvent("publishTicketUpdated", {
       tenantId: current.tenantId,
       ticketId: updated.id,
       reason: "ticket.updated",
@@ -1541,9 +1712,15 @@ export class TicketsService {
         status,
         tx,
       );
+      await this.recordTicketEvent(tx, "publishTicketStatusUpdated", {
+        tenantId: current.tenantId,
+        ticketId: updated.id,
+        status,
+        updatedAt: updated.updatedAt,
+      });
       return updated;
     });
-    this.realtime.publishTicketStatusUpdated({
+    await this.publishTicketEvent("publishTicketStatusUpdated", {
       tenantId: current.tenantId,
       ticketId: updated.id,
       status,
@@ -1579,9 +1756,15 @@ export class TicketsService {
         next,
         tx,
       );
+      await this.recordTicketEvent(tx, "publishTicketAssignmentUpdated", {
+        tenantId: current.tenantId,
+        ticketId: updated.id,
+        assignedMembershipId: next,
+        updatedAt: updated.updatedAt,
+      });
       return updated;
     });
-    this.realtime.publishTicketAssignmentUpdated({
+    await this.publishTicketEvent("publishTicketAssignmentUpdated", {
       tenantId: current.tenantId,
       ticketId: updated.id,
       assignedMembershipId: next,
@@ -1608,9 +1791,14 @@ export class TicketsService {
         next,
         tx,
       );
+      await this.recordTicketEvent(tx, "publishTicketUpdated", {
+        tenantId: current.tenantId,
+        ticketId: updated.id,
+        reason: "ticket.department.changed",
+      });
       return updated;
     });
-    this.realtime.publishTicketUpdated({
+    await this.publishTicketEvent("publishTicketUpdated", {
       tenantId: current.tenantId,
       ticketId: updated.id,
       reason: "ticket.department.changed",
@@ -1647,6 +1835,8 @@ export class TicketsService {
               approvals: state.approvals.length,
             },
             objectKeys: state.attachments.map((attachment) => attachment.objectKey),
+            watch: true,
+            cleanupGeneration: randomUUID(),
           },
         },
       });
@@ -1665,12 +1855,17 @@ export class TicketsService {
       await tx.ticket.delete({
         where: { tenantId_id: { tenantId: current.tenantId, id: state.ticket.id } },
       });
+      await this.recordTicketEvent(tx, "publishTicketUpdated", {
+        tenantId: current.tenantId,
+        ticketId: id,
+        reason: "ticket.deleted",
+      });
       return { status: "deleted" as const, cleanupEventId: cleanupEvent.id };
     });
     if (result.status === "changed") return result;
 
     const cleanupCompleted = await this.attachmentCleanup.process(result.cleanupEventId);
-    this.realtime.publishTicketUpdated({
+    await this.publishTicketEvent("publishTicketUpdated", {
       tenantId: current.tenantId,
       ticketId: id,
       reason: "ticket.deleted",
@@ -1850,7 +2045,7 @@ export class TicketsService {
       },
       orderBy: { createdAt: "asc" },
       include: {
-        authorMembership: { include: { user: { select: { id: true, name: true, email: true } } } },
+        authorMembership: { include: { user: { select: { id: true, email: true } } } },
       },
     });
     return comments.map(serializeComment);
@@ -1875,7 +2070,7 @@ export class TicketsService {
         },
         include: {
           authorMembership: {
-            include: { user: { select: { id: true, name: true, email: true } } },
+            include: { user: { select: { id: true, email: true } } },
           },
         },
       });
@@ -1891,9 +2086,14 @@ export class TicketsService {
           },
         });
       }
+      await this.recordTicketEvent(tx, "publishTicketCommentCreated", {
+        tenantId: current.tenantId,
+        ticketId: ticket.id,
+        comment: serializeComment(comment),
+      });
       return comment;
     });
-    this.realtime.publishTicketCommentCreated({
+    await this.publishTicketEvent("publishTicketCommentCreated", {
       tenantId: current.tenantId,
       ticketId: ticket.id,
       comment: serializeComment(comment),
@@ -1930,9 +2130,14 @@ export class TicketsService {
         createdAt: existing.createdAt,
         editedAt,
       });
+      await this.recordTicketEvent(tx, "publishTicketUpdated", {
+        tenantId: current.tenantId,
+        ticketId: ticket.id,
+        reason: "comment.edited",
+      });
       return comment;
     });
-    this.realtime.publishTicketUpdated({
+    await this.publishTicketEvent("publishTicketUpdated", {
       tenantId: current.tenantId,
       ticketId: ticket.id,
       reason: "comment.edited",
@@ -2042,9 +2247,14 @@ export class TicketsService {
         tx,
         { kind: approval.kind },
       );
+      await this.recordTicketEvent(tx, "publishTicketUpdated", {
+        tenantId: current.tenantId,
+        ticketId: ticket.id,
+        reason: "ticket.approval.requested",
+      });
       return { approval, comment: serializeComment(comment) };
     });
-    this.publishWorkflowUpdate(ticket.id, current, "ticket.approval.requested");
+    await this.publishWorkflowUpdate(ticket.id, current, "ticket.approval.requested");
     return result;
   }
 
@@ -2108,9 +2318,14 @@ export class TicketsService {
         updatedApproval.status,
         tx,
       );
+      await this.recordTicketEvent(tx, "publishTicketUpdated", {
+        tenantId: current.tenantId,
+        ticketId: ticket.id,
+        reason: "ticket.approval.decided",
+      });
       return { approval: updatedApproval, comment: serializeComment(comment) };
     });
-    this.publishWorkflowUpdate(ticket.id, current, "ticket.approval.decided");
+    await this.publishWorkflowUpdate(ticket.id, current, "ticket.approval.decided");
     return result;
   }
 
@@ -2205,9 +2420,14 @@ export class TicketsService {
         approved ? TicketStatus.VALIDADO : TicketStatus.REPROVADO,
         tx,
       );
+      await this.recordTicketEvent(tx, "publishTicketUpdated", {
+        tenantId: current.tenantId,
+        ticketId: ticket.id,
+        reason: "ticket.solution.validated",
+      });
       return serializeComment(comment);
     });
-    this.publishWorkflowUpdate(ticket.id, current, "ticket.solution.validated");
+    await this.publishWorkflowUpdate(ticket.id, current, "ticket.solution.validated");
     return result;
   }
 
@@ -2255,6 +2475,12 @@ export class TicketsService {
     );
     const body = await readLimitedRequest(req, this.maxAttachmentSizeBytes());
     this.validateAttachment(declaredMimeType, body.byteLength);
+    await this.entitlements.assertWithinLimit(
+      current.tenantId,
+      "maxStorageBytes",
+      usage.storageBytes,
+      body.byteLength,
+    );
     const detectedMimeType = detectMimeType(body, declaredMimeType);
     if (detectedMimeType !== declaredMimeType) {
       throw canonicalException(
@@ -2279,9 +2505,11 @@ export class TicketsService {
         originalNameSanitized: safeName,
         mimeType: declaredMimeType,
         sizeBytes: body.byteLength,
+        checksum: createHash("sha256").update(body).digest("hex"),
       },
     });
 
+    let inspected: "NOT_SCANNED" | "CLEAN" | "BLOCKED" = "NOT_SCANNED";
     try {
       await this.storage.completeUpload({
         objectKey,
@@ -2293,38 +2521,88 @@ export class TicketsService {
       if (!stored.exists || stored.sizeBytes !== body.byteLength) {
         throw new Error("ATTACHMENT_OBJECT_MISSING");
       }
-      const scanStatus = await this.scanner.scan();
+      const scanStatus = await this.inspectTicketBytes(body);
+      if (scanStatus !== "CLEAN") throw new AttachmentScanException("NOT_SCANNED");
+      inspected = scanStatus;
       const updated = await this.prisma.$transaction(async (tx) => {
-        const updated = await tx.ticketAttachment.update({
-          where: { tenantId_id: { tenantId: current.tenantId, id: created.id } },
+        const admitted = await tx.ticketAttachment.updateMany({
+          where: { id: created.id, tenantId: current.tenantId, status: "PENDING", deletedAt: null },
           data: { status: TicketAttachmentStatus.READY, scanStatus },
+        });
+        if (admitted.count !== 1)
+          throw new ConflictException({ code: "TICKET_ATTACHMENT_UPLOAD_FENCED" });
+        const updated = await tx.ticketAttachment.findUniqueOrThrow({
+          where: { tenantId_id: { tenantId: current.tenantId, id: created.id } },
           include: {
             uploadedByMembership: {
               select: {
                 id: true,
                 presentationName: true,
-                user: { select: { name: true } },
-              },
+                    },
             },
           },
         });
         await this.recordHistory(ticket.id, current, "attachment.created", null, updated.id, tx);
+        await this.recordTicketEvent(tx, "publishTicketAttachmentCreated", {
+          tenantId: current.tenantId,
+          ticketId: ticket.id,
+          attachment: serializeAttachment(updated),
+        });
         return updated;
       });
-      this.realtime.publishTicketAttachmentCreated({
+      await this.publishTicketEvent("publishTicketAttachmentCreated", {
         tenantId: current.tenantId,
         ticketId: ticket.id,
         attachment: serializeAttachment(updated),
       });
       return serializeAttachment(updated);
     } catch (error) {
-      await this.storage.deleteObject(objectKey).catch(() => undefined);
-      await this.prisma.ticketAttachment
-        .update({
+      if (error instanceof AttachmentScanException) inspected = error.scanStatus;
+      const persisted = await this.prisma.ticketAttachment
+        .findUnique({
           where: { tenantId_id: { tenantId: current.tenantId, id: created.id } },
-          data: { status: TicketAttachmentStatus.REJECTED, deletedAt: new Date() },
+          select: { status: true },
         })
         .catch(() => undefined);
+      // READY proves the commit succeeded. Unknown DB outcome retains the PENDING
+      // row and object for reconciliation; neither case authorizes destructive cleanup.
+      if (persisted?.status === TicketAttachmentStatus.PENDING) {
+        const cleanupEvent = await this.prisma.$transaction(async (tx) => {
+          // A late READY commit can win after our read. The conditional write
+          // waits on that transaction and cannot reject its confirmed object.
+          const rejected = await tx.ticketAttachment.updateMany({
+            where: {
+              tenantId: current.tenantId,
+              id: created.id,
+              status: TicketAttachmentStatus.PENDING,
+            },
+            data: {
+              status: TicketAttachmentStatus.REJECTED,
+              scanStatus: inspected,
+              deletedAt: new Date(),
+            },
+          });
+          if (rejected.count !== 1) return null;
+          return this.recordProvisionalTicketCleanup(
+            tx,
+            ticket.id,
+            [objectKey],
+            current,
+            `attachment:${created.id}`,
+          );
+        });
+        if (cleanupEvent) await this.attachmentCleanup.process(cleanupEvent.id);
+      } else if (
+        persisted === null ||
+        (persisted && persisted.status !== TicketAttachmentStatus.READY)
+      ) {
+        await this.cleanupProvisionalTicketFiles(
+          ticket.id,
+          [objectKey],
+          current,
+          `attachment:${created.id}`,
+        );
+      }
       if (error instanceof HttpException) throw error;
       throw canonicalException(
         HttpStatus.SERVICE_UNAVAILABLE,
@@ -2348,8 +2626,7 @@ export class TicketsService {
           select: {
             id: true,
             presentationName: true,
-            user: { select: { name: true } },
-          },
+            },
         },
       },
       orderBy: { createdAt: "desc" },
@@ -2362,6 +2639,15 @@ export class TicketsService {
     const attachment = await this.findAttachment(ticket.id, attachmentId, current);
     if (attachment.status !== TicketAttachmentStatus.READY || attachment.deletedAt)
       throw new NotFoundException("Atrixus não encontrado.");
+    if (attachment.scanStatus !== "CLEAN" || !attachment.checksum) {
+      throw new ForbiddenException({
+        code: "ATTACHMENT_SCAN_REQUIRED",
+        message: "O arquivo aguarda uma inspeção de segurança concluída.",
+      });
+    }
+    if (!isTicketObjectKey(attachment.objectKey, current.tenantId, ticket.id)) {
+      throw new NotFoundException("Atrixus não encontrado.");
+    }
     const object = await this.storage.headObject(attachment.objectKey);
     if (!object.exists) {
       throw canonicalException(
@@ -2371,6 +2657,15 @@ export class TicketsService {
       );
     }
     const stored = await this.storage.getDownloadObject(attachment.objectKey);
+    if (
+      stored.body.length !== attachment.sizeBytes ||
+      createHash("sha256").update(stored.body).digest("hex") !== attachment.checksum
+    ) {
+      throw new ConflictException({
+        code: "ATTACHMENT_CHECKSUM_MISMATCH",
+        message: "Não foi possível confirmar a integridade do arquivo.",
+      });
+    }
     return { attachment, body: stored.body };
   }
 
@@ -2383,15 +2678,36 @@ export class TicketsService {
         data: { status: TicketAttachmentStatus.DELETED, deletedAt: new Date() },
       });
       await this.recordHistory(ticket.id, current, "attachment.removed", attachment.id, null, tx);
-      return updated;
+      const cleanupEvent = await tx.outboxEvent.upsert({
+        where: {
+          tenantId_type_aggregateId: {
+            tenantId: current.tenantId,
+            type: TICKET_ATTACHMENT_CLEANUP_REQUESTED,
+            aggregateId: `tickets:attachment:${attachment.id}`,
+          },
+        },
+        create: {
+          tenantId: current.tenantId,
+          type: TICKET_ATTACHMENT_CLEANUP_REQUESTED,
+          aggregateId: `tickets:attachment:${attachment.id}`,
+          payload: ticketCleanupPayload(ticket.id, [attachment.objectKey]),
+        },
+        update: {},
+      });
+      await this.recordTicketEvent(tx, "publishTicketAttachmentRemoved", {
+        tenantId: current.tenantId,
+        ticketId: ticket.id,
+        attachmentId: attachment.id,
+      });
+      return { attachment: updated, cleanupEventId: cleanupEvent.id };
     });
-    await this.storage.deleteObject(attachment.objectKey).catch(() => undefined);
-    this.realtime.publishTicketAttachmentRemoved({
+    await this.attachmentCleanup.process(updated.cleanupEventId);
+    await this.publishTicketEvent("publishTicketAttachmentRemoved", {
       tenantId: current.tenantId,
       ticketId: ticket.id,
       attachmentId: attachment.id,
     });
-    return serializeAttachment(updated);
+    return serializeAttachment(updated.attachment);
   }
 
   private async visibleWhere(
@@ -2480,24 +2796,47 @@ export class TicketsService {
     if (current.roleKey !== "customer_portal") {
       throw new ForbiddenException("Contexto disponível somente para o Portal do Cliente.");
     }
-    const context = await this.portalCreateContext(current);
+    const context = await this.portalCreateContext(current, undefined, true);
     if (!context) throw new ForbiddenException("O acesso do cliente não está configurado.");
     return {
       customer: { id: context.customerId, name: context.customerName },
-      department: {
-        id: context.customerDepartmentId,
-        name: context.customerDepartmentName,
-      },
+      department: context.customerDepartmentId
+        ? {
+            id: context.customerDepartmentId,
+            name: context.customerDepartmentName,
+          }
+        : null,
       contact: { id: context.contactId, name: context.contactName },
       branch: { id: context.customerBranchId, name: context.customerBranchName },
-      serviceDepartment: {
-        id: context.serviceDepartmentId,
-        name: context.serviceDepartmentName,
-      },
+      serviceDepartment: context.serviceDepartmentId
+        ? {
+            id: context.serviceDepartmentId,
+            name: context.serviceDepartmentName,
+          }
+        : null,
+      ...(context.accessProfile === CustomerAccessProfile.FULL_ACCESS
+        ? {
+            accessProfile: context.accessProfile,
+            departments: await this.prisma.customerDepartment.findMany({
+              where: {
+                tenantId: current.tenantId,
+                customerId: context.customerId,
+                active: true,
+                archivedAt: null,
+              },
+              select: { id: true, name: true },
+              orderBy: [{ name: "asc" }, { id: "asc" }],
+            }),
+          }
+        : {}),
     };
   }
 
-  private async portalCreateContext(current: AuthenticatedUser) {
+  private async portalCreateContext(
+    current: AuthenticatedUser,
+    selectedDepartmentId?: string | null,
+    allowEmptyFullDepartment = false,
+  ) {
     if (current.roleKey !== "customer_portal") return null;
     const access = await this.portalAccess(current);
     if (
@@ -2509,27 +2848,35 @@ export class TicketsService {
       throw new ForbiddenException("O acesso do cliente não está ativo ou configurado.");
     }
     const customerDepartmentId =
-      access.departmentId ?? access.contact.customerDepartment?.id ?? null;
+      (access.accessProfile === CustomerAccessProfile.FULL_ACCESS ? selectedDepartmentId : null) ||
+      access.departmentId ||
+      access.contact.customerDepartment?.id ||
+      null;
     const customerBranchId = access.branchId;
     if (!customerBranchId)
       throw new ForbiddenException(
         "O acesso do cliente precisa estar vinculado a uma filial ativa.",
       );
-    if (!customerDepartmentId)
+    if (
+      !customerDepartmentId &&
+      !(allowEmptyFullDepartment && access.accessProfile === CustomerAccessProfile.FULL_ACCESS)
+    )
       throw new ForbiddenException(
         "O contato precisa estar vinculado a um departamento ativo para abrir chamados.",
       );
     const [customerDepartment, customerBranch] = await Promise.all([
-      this.prisma.customerDepartment.findFirst({
-        where: {
-          id: customerDepartmentId,
-          tenantId: current.tenantId,
-          customerId: access.customerId,
-          active: true,
-          archivedAt: null,
-        },
-        select: { id: true, name: true },
-      }),
+      customerDepartmentId
+        ? this.prisma.customerDepartment.findFirst({
+            where: {
+              id: customerDepartmentId,
+              tenantId: current.tenantId,
+              customerId: access.customerId,
+              active: true,
+              archivedAt: null,
+            },
+            select: { id: true, name: true },
+          })
+        : Promise.resolve(null),
       this.prisma.customerBranch.findFirst({
         where: {
           id: customerBranchId,
@@ -2541,41 +2888,45 @@ export class TicketsService {
         select: { id: true, name: true },
       }),
     ]);
-    if (!customerDepartment || !customerBranch) {
+    if ((customerDepartmentId && !customerDepartment) || !customerBranch) {
       throw new ForbiddenException("A filial ou o departamento selecionado não está ativo.");
     }
-    const matchedServiceDepartment = await this.prisma.department.findFirst({
-      where: {
-        tenantId: current.tenantId,
-        active: true,
-        name: { equals: customerDepartment.name, mode: "insensitive" },
-      },
-      select: { id: true, name: true },
-    });
-    const serviceDepartment =
-      matchedServiceDepartment ??
-      (await this.prisma.department.findFirst({
-        where: {
-          tenantId: current.tenantId,
-          active: true,
-          name: { equals: "Atendimento", mode: "insensitive" },
-        },
-        select: { id: true, name: true },
-      }));
-    if (!serviceDepartment) {
+    const matchedServiceDepartment = customerDepartment
+      ? await this.prisma.department.findFirst({
+          where: {
+            tenantId: current.tenantId,
+            active: true,
+            name: { equals: customerDepartment.name, mode: "insensitive" },
+          },
+          select: { id: true, name: true },
+        })
+      : null;
+    const serviceDepartment = customerDepartment
+      ? (matchedServiceDepartment ??
+        (await this.prisma.department.findFirst({
+          where: {
+            tenantId: current.tenantId,
+            active: true,
+            name: { equals: "Atendimento", mode: "insensitive" },
+          },
+          select: { id: true, name: true },
+        })))
+      : null;
+    if (customerDepartment && !serviceDepartment) {
       throw new ConflictException({ code: "TICKET_SERVICE_DEPARTMENT_MAPPING_REQUIRED" });
     }
     return {
+      accessProfile: access.accessProfile,
       contactId: access.contactId,
       contactName: access.contact.name,
       customerId: access.customerId,
       customerName: access.customer.name,
-      customerDepartmentId,
-      customerDepartmentName: customerDepartment.name,
+      customerDepartmentId: customerDepartmentId ?? "",
+      customerDepartmentName: customerDepartment?.name ?? "",
       customerBranchId,
       customerBranchName: customerBranch.name,
-      serviceDepartmentId: serviceDepartment.id,
-      serviceDepartmentName: serviceDepartment.name,
+      serviceDepartmentId: serviceDepartment?.id ?? "",
+      serviceDepartmentName: serviceDepartment?.name ?? "",
     };
   }
 
@@ -2724,8 +3075,16 @@ export class TicketsService {
       data.originBranchId = branch.id;
     }
     if (dto.conversationId) {
+      if (!current.permissions?.includes("conversations.read")) {
+        throw new ForbiddenException("Sem permissão para acessar a conversa de origem.");
+      }
       const conversation = await this.prisma.conversation.findFirst({
-        where: { tenantId: current.tenantId, id: dto.conversationId },
+        where: {
+          AND: [
+            { tenantId: current.tenantId, id: dto.conversationId, archivedAt: null },
+            conversationVisibilityWhere(current),
+          ],
+        },
         include: { contact: { select: { id: true, customerId: true } } },
       });
       if (!conversation) throw new BadRequestException("Conversation invalida.");
@@ -2801,19 +3160,57 @@ export class TicketsService {
         created.id,
         tx,
       );
+      await this.recordTicketEvent(tx, "publishTicketCommentCreated", {
+        tenantId: current.tenantId,
+        ticketId: ticket.id,
+        comment: serializeComment(created),
+      });
+      await this.recordTicketEvent(tx, "publishTicketUpdated", {
+        tenantId: current.tenantId,
+        ticketId: ticket.id,
+        reason: `ticket.dialog.${dialogType.toLowerCase()}`,
+      });
       return created;
     });
-    this.realtime.publishTicketCommentCreated({
+    await this.publishTicketEvent("publishTicketCommentCreated", {
       tenantId: current.tenantId,
       ticketId: ticket.id,
       comment: serializeComment(comment),
     });
-    this.publishWorkflowUpdate(ticket.id, current, `ticket.dialog.${dialogType.toLowerCase()}`);
+    await this.publishWorkflowUpdate(
+      ticket.id,
+      current,
+      `ticket.dialog.${dialogType.toLowerCase()}`,
+    );
     return serializeComment(comment);
   }
 
-  private publishWorkflowUpdate(ticketId: string, current: AuthenticatedUser, reason: string) {
-    this.realtime.publishTicketUpdated({ tenantId: current.tenantId, ticketId, reason });
+  private async publishWorkflowUpdate(
+    ticketId: string,
+    current: AuthenticatedUser,
+    reason: string,
+  ) {
+    await this.publishTicketEvent("publishTicketUpdated", {
+      tenantId: current.tenantId,
+      ticketId,
+      reason,
+    });
+  }
+
+  private async recordTicketEvent(
+    tx: Prisma.TransactionClient,
+    method: TicketEventMethod,
+    input: TicketEventInput,
+  ) {
+    await this.ticketEventOutbox?.record(tx, method, input);
+  }
+
+  private async publishTicketEvent(method: TicketEventMethod, input: TicketEventInput) {
+    if (this.ticketEventOutbox?.enabled()) {
+      await this.ticketEventOutbox.flushTicket(input.tenantId, input.ticketId);
+      return;
+    }
+    (this.realtime[method] as (input: unknown) => void).call(this.realtime, input);
   }
 
   private async initialApprovalPlan(
@@ -3055,7 +3452,13 @@ export class TicketsService {
     let totalSize = 0;
     for (const message of messages) {
       const mimeType = (message.mediaMimeType ?? "application/octet-stream").toLowerCase();
-      const body = await this.messagingMediaStorage.readObject(message.mediaStorageKey!);
+      if (
+        !message.mediaStorageKey?.startsWith(
+          `tenants/${current.tenantId}/messages/${conversationId}/`,
+        )
+      )
+        throw new NotFoundException("Evidência da conversa indisponível.");
+      const body = await this.messagingMediaStorage.readObject(message.mediaStorageKey);
       this.validateAttachment(mimeType, body.byteLength);
       const detectedMimeType = detectMimeType(body, mimeType);
       if (detectedMimeType !== mimeType) {
@@ -3079,7 +3482,7 @@ export class TicketsService {
         mimeType,
         body,
         checksum: message.mediaChecksum ?? createHash("sha256").update(body).digest("hex"),
-        scanStatus: await this.scanner.scan(),
+        scanStatus: await this.inspectTicketBytes(body),
       });
     }
     const usage = await this.entitlements.getUsage(current.tenantId);
@@ -3125,6 +3528,12 @@ export class TicketsService {
     );
   }
 
+  private async inspectTicketBytes(body: Buffer): Promise<"CLEAN"> {
+    const result = await this.scanner.scan(body);
+    if (result !== "CLEAN") throw new AttachmentScanException("NOT_SCANNED");
+    return result;
+  }
+
   private async validatePersistedTicketImages(
     html: string,
     ticketId: string,
@@ -3138,6 +3547,7 @@ export class TicketsService {
       const attachment = await this.findAttachment(ticketId, reference.attachmentId, current);
       if (
         attachment.status !== TicketAttachmentStatus.READY ||
+        attachment.scanStatus !== "CLEAN" ||
         attachment.deletedAt ||
         !/^image\/(?:png|jpeg|gif|webp)$/i.test(attachment.mimeType)
       ) {
@@ -3177,6 +3587,12 @@ export class TicketsService {
       ) {
         throw new BadRequestException("Imagem do chamado indisponível.");
       }
+      if (
+        !attachment.objectKey.startsWith(
+          `tenants/${current.tenantId}/tickets/${reference.ticketId}/`,
+        )
+      )
+        throw new NotFoundException("Imagem do chamado indisponível.");
       const body = (await this.storage.getDownloadObject(attachment.objectKey)).body;
       this.validateAttachment(attachment.mimeType, body.byteLength);
       if (detectMimeType(body, attachment.mimeType) !== attachment.mimeType) {
@@ -3193,7 +3609,7 @@ export class TicketsService {
         mimeType: attachment.mimeType,
         body,
         checksum: createHash("sha256").update(body).digest("hex"),
-        scanStatus: await this.scanner.scan(),
+        scanStatus: await this.inspectTicketBytes(body),
         objectKey: `tenants/${current.tenantId}/tickets/${ticketId}/${id}/${fileName}`,
       });
     }
@@ -3279,15 +3695,15 @@ const ticketInclude = {
   customer: { select: { id: true, name: true, email: true, phone: true } },
   customerDepartment: { select: { id: true, name: true, managerContactId: true } },
   originBranch: { select: { id: true, name: true, city: true, state: true } },
-  assignedMembership: { include: { user: { select: { id: true, name: true, email: true } } } },
-  createdByMembership: { include: { user: { select: { id: true, name: true, email: true } } } },
+  assignedMembership: { include: { user: { select: { id: true, email: true } } } },
+  createdByMembership: { include: { user: { select: { id: true, email: true } } } },
   conversation: { select: { id: true, protocol: true, status: true } },
   _count: { select: { comments: true, attachments: true } },
 } satisfies Prisma.TicketInclude;
 
 const commentInclude = {
   authorMembership: {
-    include: { user: { select: { id: true, name: true, email: true } } },
+    include: { user: { select: { id: true, email: true } } },
   },
 } satisfies Prisma.TicketCommentInclude;
 
@@ -3338,13 +3754,14 @@ function serializeTicket(ticket: TicketWithRelations) {
 
 function serializeMembership(membership: {
   id: string;
-  user: { id: string; name: string; email: string };
+  presentationName: string | null;
+  user: { id: string; email: string };
 }) {
-  return { id: membership.id, user: membership.user };
+  return { id: membership.id, user: { ...membership.user, name: membership.presentationName?.trim() || membership.user.email } };
 }
 
 function serializeHistoricalMembership(
-  membership: { id: string; user: { id: string; name: string; email: string } } | null,
+  membership: { id: string; presentationName: string | null; user: { id: string; email: string } } | null,
   nameSnapshot: string | null,
 ) {
   if (membership) return serializeMembership(membership);
@@ -3367,7 +3784,7 @@ function serializeComment(comment: {
   editedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
-  authorMembership: { id: string; user: { id: string; name: string; email: string } } | null;
+  authorMembership: { id: string; presentationName: string | null; user: { id: string; email: string } } | null;
   authorNameSnapshot: string | null;
 }) {
   return {
@@ -3394,7 +3811,6 @@ function serializeAttachment(attachment: {
   uploadedByMembership?: {
     id: string;
     presentationName: string | null;
-    user: { name: string };
   } | null;
   originalNameSanitized: string;
   mimeType: string;
@@ -3411,7 +3827,6 @@ function serializeAttachment(attachment: {
       id: attachment.uploadedByMembership?.id ?? attachment.uploadedByMembershipId ?? "deleted",
       name:
         attachment.uploadedByMembership?.presentationName?.trim() ||
-        attachment.uploadedByMembership?.user.name ||
         attachment.uploadedByNameSnapshot?.trim() ||
         "Usuário removido",
     },
@@ -3613,7 +4028,11 @@ function canonicalException(status: HttpStatus, code: string, message: string) {
   return new HttpException({ code, message }, status);
 }
 
-function orderBy(sort?: string): Prisma.TicketOrderByWithRelationInput[] {
+export function orderBy(sort?: string, direction?: "asc" | "desc"): Prisma.TicketOrderByWithRelationInput[] {
+  if (direction) {
+    if (sort === "customer") return [{customer:{name:direction}},{id:"asc"}];
+    if (sort && ["number","title","priority","status","category","createdAt","closedAt","updatedAt"].includes(sort)) return [{[sort]:direction},{id:"asc"}];
+  }
   if (sort === "priority") return [{ priority: "desc" }, { createdAt: "desc" }];
   if (sort === "updatedAt") return [{ updatedAt: "desc" }];
   return [{ createdAt: "desc" }];

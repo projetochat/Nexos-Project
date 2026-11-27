@@ -1,3 +1,5 @@
+import { authenticationErrorMessage } from "@/lib/auth-error-message";
+import { publicAssetUrl } from "@/lib/public-runtime-config";
 import * as React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
@@ -15,7 +17,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui-kit";
+import { Button } from "@/components/trixus-library";
 import {
   acceptTenantInvitation,
   CUSTOMER_PORTAL_TICKETS_PATH,
@@ -30,7 +32,7 @@ import {
 } from "@/lib/trixus-api";
 
 export const Route = createFileRoute("/login_/portal-cliente")({
-  head: () => ({ meta: [{ title: "Portal do Cliente | Trixus" }] }),
+  head: () => ({ meta: [{ title: "Trixus | App" }] }),
   component: CustomerPortalLoginPage,
 });
 
@@ -204,7 +206,7 @@ function CustomerPortalLoginPage() {
       <div className="relative z-10 mx-auto grid min-h-dvh w-full max-w-[1500px] content-start items-start gap-3 px-5 pb-8 pt-20 sm:gap-8 sm:px-8 sm:py-8 lg:content-center lg:grid-cols-[minmax(0,1.1fr)_minmax(390px,510px)] lg:items-center lg:gap-16 lg:px-16 xl:px-20">
         <section className="mx-auto w-full max-w-2xl lg:mx-0" aria-labelledby="portal-welcome">
           <img
-            src="/trixus-logo-wordmark.png"
+            src={publicAssetUrl("/trixus-logo-wordmark.png")}
             alt="Trixus — Soluções que conectam"
             className="mx-auto mb-6 h-auto w-44 object-contain sm:w-52 lg:mx-0 lg:mb-10 lg:w-64"
           />
@@ -218,7 +220,7 @@ function CustomerPortalLoginPage() {
               Portal do Cliente
             </span>
           </h1>
-          <p className="mt-4 hidden max-w-xl text-base leading-relaxed text-slate-600 sm:block sm:text-lg">
+          <p className="mt-3 hidden max-w-xl text-base leading-relaxed text-slate-600 sm:block sm:text-lg">
             Acesse seus chamados, acompanhe solicitações e consulte informações dos seus
             atendimentos.
           </p>
@@ -265,7 +267,7 @@ function CustomerPortalLoginPage() {
           ) : null}
 
           {selection ? (
-            <form onSubmit={handleSelection} className="space-y-4">
+            <form data-native-validation-only onSubmit={handleSelection} className="space-y-3">
               <div className="space-y-2">
                 {(selection.destinations ?? []).map((destination) => (
                   <label
@@ -303,7 +305,7 @@ function CustomerPortalLoginPage() {
               </PortalSubmitButton>
             </form>
           ) : (
-            <form onSubmit={handleLogin} className="space-y-5">
+            <form data-native-validation-only onSubmit={handleLogin} className="space-y-5">
               <PortalField label="Login" htmlFor="portal-login">
                 <UserRound className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
                 <input
@@ -392,7 +394,11 @@ function CustomerPortalActivationPage({
 
       <section className="relative z-10 w-full max-w-[466px] rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_24px_70px_rgba(31,78,140,0.14)] sm:p-8">
         <div className="mb-6 flex items-center justify-center gap-3" aria-label="Trixus">
-          <img src="/trixus-logo.png" alt="" className="h-9 w-12 object-contain" />
+          <img
+            src={publicAssetUrl("/trixus-logo.png")}
+            alt=""
+            className="h-9 w-12 object-contain"
+          />
           <span className="text-2xl font-bold tracking-[-0.03em]">Trixus</span>
         </div>
         <div className="text-center">
@@ -466,7 +472,7 @@ function ActivationForm({
   onSubmit: (event: React.FormEvent) => void;
 }) {
   return (
-    <form onSubmit={onSubmit} className="space-y-5">
+    <form data-native-validation-only onSubmit={onSubmit} className="space-y-5">
       {preview?.contact ? (
         <div className="space-y-3 rounded-xl border border-slate-200 bg-[#f8fbff] p-4 text-sm sm:p-5">
           <ActivationInfoRow icon={UserRound} label="Nome" value={preview.contact.name} />
@@ -627,8 +633,7 @@ function PortalAlert({ children }: { children: React.ReactNode }) {
 }
 
 function portalErrorMessage(error: unknown) {
-  if (error instanceof Error && error.message.trim()) return error.message;
-  return "Não foi possível acessar o Portal do Cliente. Verifique suas credenciais.";
+  return authenticationErrorMessage(error, "Não foi possível acessar o Portal do Cliente agora. Tente novamente em instantes.");
 }
 
 function emptyTicketSearch() {

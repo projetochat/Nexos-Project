@@ -1,3 +1,4 @@
+import { unexpectedDependency } from "../../test-support/unexpected-dependency";
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -17,6 +18,7 @@ function controllerWith(prisma: unknown) {
     {} as never,
     {} as never,
     {} as never,
+    unexpectedDependency<ConstructorParameters<typeof CrmController>[6]>("CrmController.argument7"),
   );
 }
 

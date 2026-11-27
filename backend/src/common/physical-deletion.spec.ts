@@ -1,3 +1,4 @@
+import { unexpectedDependency } from "../../test-support/unexpected-dependency";
 import { describe, expect, it, vi } from "vitest";
 import { CrmController } from "../crm/crm.controller";
 import { TagsController } from "../crm/tags.controller";
@@ -225,6 +226,12 @@ describe("physical deletion previews and commits", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof CrmController>[5]>(
+        "CrmController.argument6",
+      ),
+      unexpectedDependency<ConstructorParameters<typeof CrmController>[6]>(
+        "CrmController.argument7",
+      ),
     );
 
     const impact = await controller.customFieldDeletionPreview("field-a", current);
@@ -258,6 +265,12 @@ describe("physical deletion previews and commits", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof CrmController>[5]>(
+        "CrmController.argument6",
+      ),
+      unexpectedDependency<ConstructorParameters<typeof CrmController>[6]>(
+        "CrmController.argument7",
+      ),
     );
     const impact = await controller.customFieldDeletionPreview("field-a", current);
 

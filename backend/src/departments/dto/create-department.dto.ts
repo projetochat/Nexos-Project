@@ -1,5 +1,8 @@
+import { Type } from "class-transformer";
+import { UpdateDepartmentRoutingDto } from "./update-department-routing.dto";
 import {
   ArrayUnique,
+  ValidateNested,
   IsArray,
   IsBoolean,
   IsHexColor,
@@ -27,6 +30,11 @@ export const DEPARTMENT_ICONS = [
 ] as const;
 
 export class CreateDepartmentDto {
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => UpdateDepartmentRoutingDto)
+  routing?: UpdateDepartmentRoutingDto;
+
   @IsString()
   @MinLength(2)
   name!: string;

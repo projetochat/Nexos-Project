@@ -2,6 +2,7 @@ import type { DashboardComponentConfig } from "@/lib/dashboard-components";
 import { apiRequest, type OperationalPeriod } from "@/lib/trixus-api";
 
 export type PlatformDashboardFilters = {
+  includeDrillDown?: boolean;
   clientId?: string;
   tenantId?: string;
   period: OperationalPeriod;
@@ -9,8 +10,19 @@ export type PlatformDashboardFilters = {
   end?: string;
 };
 
+export type PlatformLoginEnvironments = {
+  local: number;
+  homologation: number;
+  production: number;
+};
+
+export type PlatformLoginAggregation = {
+  status: "disabled" | "available" | "unavailable" | "ambiguous";
+  updatedAt?: string | null;
+};
+
 export type PlatformClientVolumetryCounts = {
-  logins: number;
+  logins: number | null;
   instances: number;
   contacts: number;
   attendants: number;
@@ -26,9 +38,16 @@ export type PlatformClientVolumetryCounts = {
 export type PlatformClientVolumetryRow = PlatformClientVolumetryCounts & {
   clientId: string | null;
   clientName: string;
+  loginEnvironments?: PlatformLoginEnvironments | null;
 };
 
 export type PlatformDashboardResponse = {
+  drillDownSupported?: boolean;
+  drillDown?: {
+    messagesByTenant:Array<{tenantId:string;tenantName:string;clientId:string|null;total:number}>;
+    volumetryByTenant:Array<{tenantId:string;tenantName:string;clientId:string|null;counts:PlatformClientVolumetryCounts}>;
+    subscriptionsByTenant:Array<{planId:string;tenantId:string|null;tenantName:string;total:number}>;
+  };
   range: { start: string; end: string; timezone: string };
   filters: {
     clients: Array<{ id: string; name: string; tenantId: string | null }>;
@@ -77,7 +96,10 @@ export type PlatformDashboardResponse = {
   operation: { openTickets: number; openInvoices: number; overdueInvoices: number };
   clientVolumetry: {
     rows: PlatformClientVolumetryRow[];
-    totals: PlatformClientVolumetryCounts;
+    totals: PlatformClientVolumetryCounts & {
+      loginEnvironments?: PlatformLoginEnvironments | null;
+    };
+    loginAggregation?: PlatformLoginAggregation;
   };
   semantics: Record<string, unknown>;
 };

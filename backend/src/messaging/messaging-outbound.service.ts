@@ -1,3 +1,14 @@
+import {preparedTemplateFingerprint} from './meta/meta-template';
+import type {PreparedMetaTemplate} from './meta/meta-template';
+import {MetaMessagingProvider} from './meta/meta-messaging.provider';
+import { sanitizeReaction } from "./reaction-emoji";
+import { acknowledgeReactionResponse } from "./confirmed-reaction-response";
+import {BotFlowRuntime} from "../bot-flows/bot-flow-runtime.service";
+import { assertQueuedMessageRoutingAuthor } from "./queued-message-routing-author";
+import { assertRoutingSendAccess, readConversationRoutingState } from "../conversations/conversation-routing-access";
+import { loadCustomerTemplateFields } from "./customer-template-fields";
+import { linkClaimedScheduleMessage } from "../schedules/message-link.participant";
+import { assertProductConnectionUse } from "../platform/product-connection-license.service";
 import { roleConnectionIds } from "../auth/connection-access";
 import { conversationVisibilityWhere } from "../conversations/conversation-visibility";
 import { effectivePermissions } from "../auth/effective-permissions";
@@ -9,6 +20,7 @@ import {
 } from "./service-availability";
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -32,13 +44,10 @@ import {
   Prisma,
 } from "../generated/prisma";
 
-export class ScheduledMessagePermanentError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ScheduledMessagePermanentError";
-  }
-}
+import { ScheduledMessagePermanentError } from "../contracts/scheduled-message.v1";
+export { ScheduledMessagePermanentError } from "../contracts/scheduled-message.v1";
 import { PrismaService } from "../prisma/prisma.service";
+import { correlationMetadata } from "../common/technical-telemetry";
 import { RealtimePublisher } from "../realtime/realtime.publisher";
 import { SendMessageDto } from "../conversations/dto/send-message.dto";
 import {
@@ -70,7 +79,7 @@ import { InvalidMessageTimezoneError } from "./message-local-time";
 const messageInclude = {
   authorMembership: {
     include: {
-      user: { select: { id: true, email: true, name: true, avatarUrl: true } },
+      user: { select: { id: true, email: true, avatarUrl: true } },
     },
   },
   reactions: true,
@@ -82,7 +91,6 @@ const messageInclude = {
       authorMembership: {
         select: {
           presentationName: true,
-          user: { select: { name: true } },
         },
       },
       mediaStorageKey: true,
@@ -148,9 +156,10 @@ export class MessagingOutboundService {
     @Inject(SenderDisplayNameService)
     private readonly senderDisplayName?: SenderDisplayNameService,
     @Optional() @Inject(MESSAGE_CLOCK) private readonly messageClock?: MessageClock,
+    @Optional() @Inject(BotFlowRuntime) private readonly botFlows?: BotFlowRuntime,
   ) {}
 
-  async sendText(conversationId: string, dto: SendMessageDto, current: AuthenticatedUser) {
+  async sendText(conversationId: string, dto: SendMessageDto, current: AuthenticatedUser, metaTemplate?:PreparedMetaTemplate) {
     const originalContent = cleanMessageContent(dto.content);
     const conversation = await this.findVisibleConversation(this.prisma, conversationId, current, {
       contact: true,
@@ -169,11 +178,13 @@ export class MessagingOutboundService {
           },
           include: messageInclude,
         });
-        if (existing) return { message: existing, dispatch: false };
+        if(existing){if(metaTemplate){const previous=await tx.$queryRaw<Array<{request:PreparedMetaTemplate}>>(Prisma.sql`SELECT request FROM trixus_meta_cloud.template_requests WHERE tenant_id=${current.tenantId}AND message_id=${existing.id}`);if(preparedTemplateFingerprint(previous[0]?.request)!==preparedTemplateFingerprint(metaTemplate))throw new ConflictException('Identificador de envio já utilizado por outra mensagem.');}return{message:existing,dispatch:false};}
       }
 
+      await assertRoutingSendAccess(tx,current.tenantId,conversationId,current.membershipId,effectiveAt);
+      await this.botFlows?.stop(tx,current.tenantId,conversationId);
       const connection = await this.resolveConnection(tx, current.tenantId, conversation);
-      const content = await this.prepareOutboundText(
+      const content = metaTemplate?metaTemplate.rendered:await this.prepareOutboundText(
         tx,
         originalContent,
         conversation,
@@ -209,7 +220,12 @@ export class MessagingOutboundService {
         },
         include: messageInclude,
       });
-      const job: MessagingOutboundJob = { tenantId: current.tenantId, messageId: message.id };
+      if(metaTemplate){if(connection.providerType!==MessagingProviderType.META_CLOUD)throw new BadRequestException('Modelo exclusivo da API Oficial.');await tx.$executeRaw(Prisma.sql`INSERT INTO trixus_meta_cloud.template_requests(tenant_id,message_id,connection_id,request)VALUES(${current.tenantId},${message.id},${connection.id},${JSON.stringify(metaTemplate)}::jsonb)`);}
+      const job: MessagingOutboundJob = {
+        tenantId: current.tenantId,
+        messageId: message.id,
+        ...correlationMetadata(),
+      };
       await tx.outboxEvent.create({
         data: {
           tenantId: current.tenantId,
@@ -244,6 +260,16 @@ export class MessagingOutboundService {
       });
     }
     return this.serialize(prepared.message);
+  }
+
+  /** Best-effort post-commit notification; durable outbox remains the recovery path. */
+  async publishQueuedBotMessages(tenantId:string,ids:string[]){
+    const messages=await this.prisma.message.findMany({where:{tenantId,id:{in:ids},clientMessageId:{startsWith:"bot:"}},include:messageInclude,orderBy:[{createdAt:"asc"},{id:"asc"}],take:100});
+    for(const message of messages){
+      this.realtime?.publishMessageCreated({tenantId,conversationId:message.conversationId,connectionId:message.connectionId,message:this.serialize(message)});
+      this.realtime?.publishConversationUpdated({tenantId,conversationId:message.conversationId,reason:"bot.queued"});
+      void this.outboxDispatcher.dispatchMessage(message.id).catch(()=>this.logger.warn({event:"messaging.bot.immediate_dispatch_pending",tenantId,messageId:message.id}));
+    }
   }
 
   /** Queues a system-configured message (welcome/absence) without an agent author. */
@@ -294,7 +320,7 @@ export class MessagingOutboundService {
           tenantId: input.tenantId,
           type: OUTBOX_MESSAGING_OUTBOUND_REQUESTED,
           aggregateId: message.id,
-          payload: { tenantId: input.tenantId, messageId: message.id },
+          payload: { tenantId: input.tenantId, messageId: message.id, ...correlationMetadata() },
         },
       });
       await this.updateConversationFromMessage(
@@ -400,7 +426,7 @@ export class MessagingOutboundService {
           tenantId: input.tenantId,
           type: OUTBOX_MESSAGING_OUTBOUND_REQUESTED,
           aggregateId: created.id,
-          payload: { tenantId: input.tenantId, messageId: created.id },
+          payload: { tenantId: input.tenantId, messageId: created.id, ...correlationMetadata() },
         },
       });
       await this.updateConversationFromMessage(
@@ -499,13 +525,14 @@ export class MessagingOutboundService {
       include: {
         contact: {
           include: {
-            customer: { select: { tenantId: true, name: true, archivedAt: true } },
+            customer: { select: { id:true, tenantId: true, name: true, archivedAt: true } },
             customerDepartment: {
               select: { tenantId: true, name: true, active: true, archivedAt: true },
             },
             contactDepartment: {
               select: { tenantId: true, name: true, archivedAt: true },
             },
+            contactProfile: {select:{tenantId:true,name:true,archivedAt:true}},
           },
         },
         connection: true,
@@ -529,7 +556,7 @@ export class MessagingOutboundService {
           where: {
             tenantId: input.tenantId,
             contactId: conversation.contact.id,
-            field: { tenantId: input.tenantId, archivedAt: null },
+            field: { tenantId: input.tenantId, table:"CONTACTS", archivedAt: null },
           },
           select: {
             tenantId: true,
@@ -546,6 +573,9 @@ export class MessagingOutboundService {
           },
         })
       : [];
+    const customerCustomFieldValues = await loadCustomerTemplateFields(
+      this.prisma, input.tenantId, conversation.contact.customer, canResolveAdditionalFields,
+    );
     const effectiveAt = this.now();
     let templatedContent: string;
     try {
@@ -553,6 +583,7 @@ export class MessagingOutboundService {
         contactName: conversation.contact.name,
         phone: conversation.contact.phone,
         email: conversation.contact.email,
+        profile: conversation.contact.contactProfile?.tenantId === input.tenantId && !conversation.contact.contactProfile.archivedAt ? conversation.contact.contactProfile.name : null,
         instance: conversation.connection.name,
         department:
           conversation.contact.customerDepartment?.tenantId === input.tenantId &&
@@ -578,6 +609,7 @@ export class MessagingOutboundService {
             mask: item.field.mask,
             value: item.value,
           })),
+        customerCustomFieldValues,
         now: effectiveAt,
         timezone: conversation.connection.timezone,
       });
@@ -641,30 +673,17 @@ export class MessagingOutboundService {
           include: messageInclude,
         });
         if (duplicate) {
-          const linked = await tx.schedule.updateMany({
-            where: {
-              tenantId: input.tenantId,
-              id: input.scheduleId,
-              executionStatus: "CLAIMED",
-              version: input.claimedVersion,
-            },
-            data: {
-              executionStatus: "QUEUED",
-              messageId: duplicate.id,
-              claimedAt: null,
-              lastError: null,
-              version: { increment: 1 },
-            },
-          });
+          const linked = await linkClaimedScheduleMessage(tx, input, duplicate.id);
           if (linked.count !== 1)
             throw new Error("Schedule claim was lost before materialization.");
           return { message: duplicate, dispatch: false };
         }
 
+        if(authorMembership)await assertRoutingSendAccess(tx,input.tenantId,conversation.id,authorMembership.id,this.now());
         const connection = await this.resolveConnection(tx, input.tenantId, conversation);
         const content = resolvedContent
           ? authorMembership && authorPermissions.includes("chat.agent_name.show")
-            ? await this.prepareScheduledOutboundText(tx, resolvedContent, {
+            ? await this.prepareScheduledOutboundText(tx, conversation.id, resolvedContent, {
                 tenantId: input.tenantId,
                 membershipId: authorMembership.id,
                 roleKey: authorMembership.role.key,
@@ -709,24 +728,10 @@ export class MessagingOutboundService {
             tenantId: input.tenantId,
             type: OUTBOX_MESSAGING_OUTBOUND_REQUESTED,
             aggregateId: message.id,
-            payload: { tenantId: input.tenantId, messageId: message.id },
+            payload: { tenantId: input.tenantId, messageId: message.id, ...correlationMetadata() },
           },
         });
-        const linked = await tx.schedule.updateMany({
-          where: {
-            tenantId: input.tenantId,
-            id: input.scheduleId,
-            executionStatus: "CLAIMED",
-            version: input.claimedVersion,
-          },
-          data: {
-            executionStatus: "QUEUED",
-            messageId: message.id,
-            claimedAt: null,
-            lastError: null,
-            version: { increment: 1 },
-          },
-        });
+        const linked = await linkClaimedScheduleMessage(tx, input, message.id);
         if (linked.count !== 1) throw new Error("Schedule claim was lost before materialization.");
         await this.updateConversationFromMessage(
           tx,
@@ -802,6 +807,8 @@ export class MessagingOutboundService {
         });
         if (existing) return { message: existing, dispatch: false };
       }
+      await assertRoutingSendAccess(tx,current.tenantId,conversationId,current.membershipId,this.now());
+      await this.botFlows?.stop(tx,current.tenantId,conversationId);
       const connection = await this.resolveConnection(tx, current.tenantId, conversation);
       const effectiveAt = this.now();
       const caption = await this.prepareOutboundMediaCaption(
@@ -857,7 +864,7 @@ export class MessagingOutboundService {
           tenantId: current.tenantId,
           type: OUTBOX_MESSAGING_OUTBOUND_REQUESTED,
           aggregateId: message.id,
-          payload: { tenantId: current.tenantId, messageId: message.id },
+          payload: { tenantId: current.tenantId, messageId: message.id, ...correlationMetadata() },
         },
       });
       await this.updateConversationFromMessage(tx, conversationId, current.tenantId, preview, now);
@@ -956,6 +963,24 @@ export class MessagingOutboundService {
     if (connection.serviceEnabled === false) {
       return { skipped: true, status: message.status, reason: "SERVICE_PAUSED" };
     }
+    // Recheck human/campaign work at delivery; automatic welcome/absence keeps its existing gates.
+    if (message.campaignId || message.authorMembershipId) {
+      try {
+        await assertProductConnectionUse(
+          this.prisma,
+          input.tenantId,
+          connection.id,
+          message.campaignId ? "campaigns" : "chat",
+        );
+      } catch (error) {
+        if (!(error instanceof ForbiddenException)) throw error;
+        return {
+          skipped: true,
+          status: message.status,
+          reason: "PRODUCT_CONNECTION_ACCESS_REQUIRED",
+        };
+      }
+    }
     if (connection.connectionErrorCode === CONNECTION_OWNER_MISMATCH) {
       const failed = await this.failMessage(message.id, input.tenantId, {
         code: MessagingErrorCode.PROVIDER_UNAVAILABLE,
@@ -1023,7 +1048,14 @@ export class MessagingOutboundService {
       );
     }
 
-    const claim = await this.prisma.message.updateMany({
+    let claim: { count: number };
+    try {
+      claim = await this.prisma.$transaction(async tx => {
+        if(message.clientMessageId?.startsWith("bot:")){if(!this.botFlows)throw new ForbiddenException("Fluxo indisponível.");await this.botFlows.dispatch(tx,input.tenantId,message.conversationId,connection.id,message.clientMessageId);}
+        if (message.authorMembershipId && !message.campaignId) {
+          await assertQueuedMessageRoutingAuthor(tx,{tenantId:input.tenantId,conversationId:message.conversationId,connectionId:connection.id,membershipId:message.authorMembershipId},this.now());
+        }
+      return tx.message.updateMany({
       where: {
         id: message.id,
         tenantId: input.tenantId,
@@ -1037,6 +1069,18 @@ export class MessagingOutboundService {
         providerErrorMessage: null,
       },
     });
+      });
+    } catch (error) {
+      if (!(error instanceof ForbiddenException)) throw error;
+      const reason = "O remetente não possui mais autorização para enviar nesta conversa.";
+      const denied = await this.prisma.message.updateMany({where:{id:message.id,tenantId:input.tenantId,status:{in:[...DISPATCHABLE_STATUSES]}},data:{status:MessageStatus.FAILED,providerErrorCode:MessagingErrorCode.DELIVERY_REJECTED,providerErrorMessage:reason,failedAt:this.now()}});
+      if (denied.count !== 1) {
+        const latest = await this.prisma.message.findFirst({where:{id:message.id,tenantId:input.tenantId},select:{status:true}});
+        return {skipped:true,status:latest?.status ?? message.status};
+      }
+      this.publishStatus(message,MessageStatus.FAILED,message.status,this.now(),MessagingErrorCode.DELIVERY_REJECTED);
+      throw new OutboundDispatchError(MessagingErrorCode.DELIVERY_REJECTED,reason,false);
+    }
     if (claim.count !== 1) {
       const current = await this.prisma.message.findFirst({
         where: { id: message.id, tenantId: input.tenantId },
@@ -1060,6 +1104,7 @@ export class MessagingOutboundService {
       : undefined;
 
     let acceptedProviderResult: SendMessageResult | null = null;
+    let providerBoundaryAdmitted = false;
     try {
       this.logger.log({
         event: "messaging.outbound.provider_request",
@@ -1102,7 +1147,10 @@ export class MessagingOutboundService {
       }
       // This persisted boundary is deliberately conservative. Once crossed, a process crash or
       // connection loss may mean the provider accepted the request. Recovery must not resend it.
-      const providerBoundary = await this.prisma.message.updateMany({
+      const providerBoundary = await this.prisma.$transaction(async tx => {
+        if(message.clientMessageId?.startsWith("bot:")){if(!this.botFlows)throw new ForbiddenException("Fluxo indisponível.");await this.botFlows.dispatch(tx,input.tenantId,message.conversationId,connection.id,message.clientMessageId);}
+        if(message.authorMembershipId && !message.campaignId)await assertQueuedMessageRoutingAuthor(tx,{tenantId:input.tenantId,conversationId:message.conversationId,connectionId:connection.id,membershipId:message.authorMembershipId},this.now());
+        return tx.message.updateMany({
         where: {
           id: message.id,
           tenantId: input.tenantId,
@@ -1114,6 +1162,7 @@ export class MessagingOutboundService {
           providerErrorMessage: "Provider request outcome is not confirmed yet.",
         },
       });
+      });
       if (providerBoundary.count !== 1) {
         throw new OutboundDispatchError(
           MessagingErrorCode.TEMPORARY_PROVIDER_FAILURE,
@@ -1121,6 +1170,7 @@ export class MessagingOutboundService {
           false,
         );
       }
+      providerBoundaryAdmitted = true;
       const result = await withMessagingServiceEnabled(
         this.prisma,
         input.tenantId,
@@ -1226,6 +1276,13 @@ export class MessagingOutboundService {
       });
       return { skipped: false, status: updated.status };
     } catch (error) {
+      if(error instanceof ForbiddenException && !providerBoundaryAdmitted){
+        const reason="O remetente não possui mais autorização para enviar nesta conversa.";
+        const denied=await this.prisma.message.updateMany({where:{id:message.id,tenantId:input.tenantId,status:MessageStatus.SENDING,providerErrorCode:OUTBOUND_DISPATCH_CLAIMED},data:{status:MessageStatus.FAILED,providerErrorCode:MessagingErrorCode.DELIVERY_REJECTED,providerErrorMessage:reason,failedAt:this.now()}});
+        if(denied.count!==1){const latest=await this.prisma.message.findFirst({where:{id:message.id,tenantId:input.tenantId},select:{status:true}});return{skipped:true,status:latest?.status??message.status};}
+        this.publishStatus(message,MessageStatus.FAILED,MessageStatus.SENDING,this.now(),MessagingErrorCode.DELIVERY_REJECTED);
+        throw new OutboundDispatchError(MessagingErrorCode.DELIVERY_REJECTED,reason,false);
+      }
       if (error instanceof MessagingServicePausedError) {
         await this.prisma.message.updateMany({
           where: { id: message.id, tenantId: input.tenantId, status: MessageStatus.SENDING },
@@ -1373,6 +1430,7 @@ export class MessagingOutboundService {
     current: AuthenticatedUser,
   ) {
     const cleanEmoji = sanitizeReaction(emoji);
+    const responseCutoff = new Date();
     const message = await this.prisma.message.findFirst({
       where: { tenantId: current.tenantId, conversationId, id: messageId },
       include: { conversation: { include: { connection: true, contact: true } } },
@@ -1395,9 +1453,11 @@ export class MessagingOutboundService {
       throw new BadRequestException("Connection WhatsApp indisponivel.");
     }
 
-    if (!this.evolution) throw new BadRequestException("Provider de reactions indisponivel.");
+    await assertRoutingSendAccess(this.prisma,current.tenantId,conversationId,current.membershipId,this.now());
+    const metaProvider=connection.providerType===MessagingProviderType.META_CLOUD?this.providers.resolve(MessagingProviderType.META_CLOUD)as MetaMessagingProvider:null;
+    if(!metaProvider&&!this.evolution)throw new BadRequestException("Provider de reactions indisponivel.");
     await withMessagingServiceEnabled(this.prisma, current.tenantId, connection.id, () =>
-      this.evolution!.sendReaction({
+      metaProvider?metaProvider.react(current.tenantId,connection.id,message.conversation.contact.normalizedPhone,message.providerMessageId!,cleanEmoji):this.evolution!.sendReaction({
         instanceName: connection.externalReference!,
         payload: this.evolutionPayloads.reaction({
           key: this.evolutionPayloads.quotedKey({
@@ -1416,7 +1476,8 @@ export class MessagingOutboundService {
         }),
       }),
     );
-    const reaction = await this.prisma.messageReaction.upsert({
+    const result = await this.prisma.$transaction(async tx => {
+    const reaction = await tx.messageReaction.upsert({
       where: {
         tenantId_messageId_actorType_actorMembershipId_externalParticipantId: {
           tenantId: current.tenantId,
@@ -1440,6 +1501,11 @@ export class MessagingOutboundService {
         removedAt: cleanEmoji ? null : new Date(),
       },
     });
+    const unreadCount = cleanEmoji ? await acknowledgeReactionResponse(tx,current,conversationId,responseCutoff) : null;
+    return {reaction,unreadCount};
+    });
+    const {reaction,unreadCount}=result;
+    if(unreadCount!==null)this.realtime?.publishUnreadUpdated({tenantId:current.tenantId,conversationId,unreadCount});
     this.realtime?.publishMessageReactionUpdated({
       tenantId: current.tenantId,
       conversationId,
@@ -1497,6 +1563,7 @@ export class MessagingOutboundService {
         throw new BadRequestException("Connection da conversa não pertence a este tenant.");
       }
       assertMessagingServiceEnabled(connection);
+      await assertProductConnectionUse(tx, tenantId, connection.id, "chat");
       return connection;
     }
 
@@ -1540,21 +1607,7 @@ export class MessagingOutboundService {
     input: { tenantId: string; scheduleId: string; claimedVersion: number },
     messageId: string,
   ) {
-    const linked = await this.prisma.schedule.updateMany({
-      where: {
-        tenantId: input.tenantId,
-        id: input.scheduleId,
-        executionStatus: "CLAIMED",
-        version: input.claimedVersion,
-      },
-      data: {
-        executionStatus: "QUEUED",
-        messageId,
-        claimedAt: null,
-        lastError: null,
-        version: { increment: 1 },
-      },
-    });
+    const linked = await linkClaimedScheduleMessage(this.prisma, input, messageId);
     if (linked.count !== 1) throw new Error("Schedule claim was lost before materialization.");
   }
 
@@ -1577,7 +1630,7 @@ export class MessagingOutboundService {
     );
     if (!current.permissions?.includes("chat.agent_name.show")) return resolvedContent;
     const agentName = this.senderDisplayName
-      ? await this.senderDisplayName.resolve(tx, current)
+      ? await this.resolveRoutingSignature(tx,conversation.id,current)
       : null;
     if (!agentName) return resolvedContent;
     return cleanMessageContent(`*${agentName}:*\n\n${resolvedContent}`);
@@ -1605,7 +1658,7 @@ export class MessagingOutboundService {
     if (!resolvedCaption) return null;
     if (!current.permissions?.includes("chat.agent_name.show")) return resolvedCaption;
     const agentName = this.senderDisplayName
-      ? await this.senderDisplayName.resolve(tx, current)
+      ? await this.resolveRoutingSignature(tx,conversation.id,current)
       : null;
     if (!agentName) return resolvedCaption;
     return cleanMessageContent(`*${agentName}:*\n\n${resolvedCaption}`);
@@ -1629,13 +1682,14 @@ export class MessagingOutboundService {
             phone: true,
             email: true,
             departmentName: true,
-            customer: { select: { tenantId: true, name: true, archivedAt: true } },
+            customer: { select: { id:true, tenantId: true, name: true, archivedAt: true } },
             customerDepartment: {
               select: { tenantId: true, name: true, active: true, archivedAt: true },
             },
             contactDepartment: {
               select: { tenantId: true, name: true, archivedAt: true },
             },
+            contactProfile: {select:{tenantId:true,name:true,archivedAt:true}},
           },
         },
         connection: { select: { name: true, timezone: true } },
@@ -1648,7 +1702,7 @@ export class MessagingOutboundService {
           where: {
             tenantId,
             contactId: conversation.contact.id,
-            field: { tenantId, archivedAt: null },
+            field: { tenantId, table:"CONTACTS", archivedAt: null },
           },
           select: {
             value: true,
@@ -1658,11 +1712,15 @@ export class MessagingOutboundService {
           },
         })
       : [];
+    const customerCustomFieldValues = await loadCustomerTemplateFields(
+      tx, tenantId, conversation.contact.customer, includeAdditionalFields,
+    );
     try {
       return resolveMessageTemplate(content, {
         contactName: conversation.contact.name,
         phone: conversation.contact.phone,
         email: conversation.contact.email,
+        profile: conversation.contact.contactProfile?.tenantId === tenantId && !conversation.contact.contactProfile.archivedAt ? conversation.contact.contactProfile.name : null,
         instance: conversation.connection?.name,
         department:
           conversation.contact.customerDepartment?.tenantId === tenantId &&
@@ -1684,6 +1742,7 @@ export class MessagingOutboundService {
           mask: item.field.mask,
           value: item.value,
         })),
+        customerCustomFieldValues,
         now: effectiveAt,
         timezone: conversation.connection?.timezone,
       });
@@ -1699,13 +1758,22 @@ export class MessagingOutboundService {
     return (this.messageClock ?? SYSTEM_MESSAGE_CLOCK).now();
   }
 
+  private async resolveRoutingSignature(tx:Prisma.TransactionClient,conversationId:string,current:AuthenticatedUser|Pick<AuthenticatedUser,"tenantId"|"membershipId"|"roleKey">) {
+    const state=await readConversationRoutingState(tx,current.tenantId,conversationId);
+    const membershipId=state?.reason==='substitution'&&state.preservePreferredSignature&&state.substituteMembershipId===current.membershipId&&state.preferredMembershipId?state.preferredMembershipId:current.membershipId;
+    if(!this.senderDisplayName)return null;
+    if(membershipId===current.membershipId&&"userId" in current)return this.senderDisplayName.resolve(tx,current);
+    return this.senderDisplayName.resolveForMembership(tx,{...current,membershipId});
+  }
+
   private async prepareScheduledOutboundText(
     tx: Prisma.TransactionClient,
+    conversationId: string,
     content: string,
     author: { tenantId: string; membershipId: string; roleKey: string },
   ) {
     const agentName = this.senderDisplayName
-      ? await this.senderDisplayName.resolveForMembership(tx, author)
+      ? await this.resolveRoutingSignature(tx,conversationId,author)
       : null;
     if (!agentName) return content;
     return cleanMessageContent(content ? `*${agentName}:*\n\n${content}` : `*${agentName}:*`);
@@ -1865,7 +1933,7 @@ export class MessagingOutboundService {
       author_id: message.authorMembership?.user.id ?? null,
       author_membership_id: message.authorMembershipId,
       author_name:
-        message.authorMembership?.presentationName ?? message.authorMembership?.user.name ?? null,
+        message.authorMembership?.presentationName ?? null,
       author_avatar_url: message.authorMembership?.user.avatarUrl ?? null,
       outbound_origin: outboundMessageOrigin(message),
       content: message.content ?? "",
@@ -2013,7 +2081,6 @@ function serializeQuotedAuthorName(message: MessageWithRelations["quotedMessage"
   if (message.direction === MessageDirection.INBOUND) return message.participantName ?? null;
   return (
     message.authorMembership?.presentationName ??
-    message.authorMembership?.user.name ??
     message.participantName ??
     null
   );
@@ -2089,15 +2156,6 @@ export function contactCardPreview(mimeType: string, fileName: string, body: Buf
   return `[contato] ${name || "Contato compartilhado"}`;
 }
 
-function sanitizeReaction(value: string | null) {
-  if (value === null) return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  if ([...trimmed].length > 4) {
-    throw new BadRequestException("Reacao invalida.");
-  }
-  return trimmed;
-}
 
 function serializeReaction(reaction: {
   id: string;

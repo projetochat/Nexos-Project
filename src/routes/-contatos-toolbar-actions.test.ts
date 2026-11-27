@@ -1,24 +1,28 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 describe("contacts toolbar and duplicate action styles", () => {
   const contactsSource = readFileSync(new URL("./contatos.tsx", import.meta.url), "utf8");
   const stylesSource = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 
-  it("places the grid configuration immediately after the list view button", () => {
-    const listButtonStart = contactsSource.indexOf('aria-label="Visualizar contatos em lista"');
-    const gridConfiguration = contactsSource.indexOf("<ContactGridConfiguration", listButtonStart);
+  it("places the grid configuration before the cards view button", () => {
+    const listButtonStart = contactsSource.indexOf('aria-label="Visualizar contatos em cards"');
+    const gridConfiguration = contactsSource.indexOf("<ContactGridConfiguration");
     const toolbarEnd = contactsSource.indexOf("</div>", gridConfiguration);
 
     expect(listButtonStart).toBeGreaterThan(-1);
-    expect(gridConfiguration).toBeGreaterThan(listButtonStart);
+    expect(gridConfiguration).toBeLessThan(listButtonStart);
     expect(gridConfiguration).toBeLessThan(toolbarEnd);
     expect(contactsSource.match(/<ContactGridConfiguration/g)).toHaveLength(1);
   });
 
   it("keeps duplicate actions gray by default and blue only on hover", () => {
+    const sharedNormal = stylesSource.slice(stylesSource.indexOf("button.record-action-button:not"));
+    expect(sharedNormal).toContain('[title^="Duplicar" i]');
+    expect(sharedNormal).toContain('background-color: var(--surface-1);');
+    expect(sharedNormal).toContain('background-image: none;');
     expect(stylesSource).toMatch(
-      /\.duplicate-action-button \{[\s\S]*?border-color: var\(--border\);[\s\S]*?background-color: var\(--surface-2\);[\s\S]*?color: var\(--foreground\);[\s\S]*?\}/,
+      /\.duplicate-action-button \{[\s\S]*?border-color: var\(--border\);[\s\S]*?color: var\(--foreground\);[\s\S]*?\}/,
     );
     expect(stylesSource).toMatch(
       /\.duplicate-action-button:hover \{[\s\S]*?border-color: color-mix\(in oklab, var\(--color-primary\) 55%, var\(--border\)\);[\s\S]*?background-color: color-mix\(in oklab, var\(--color-primary\) 12%, transparent\);[\s\S]*?color: var\(--color-primary\);[\s\S]*?\}/,
@@ -30,7 +34,7 @@ describe("contacts toolbar and duplicate action styles", () => {
     const actionsEnd = contactsSource.indexOf("function ContactGridConfiguration", actionsStart);
     const desktopActions = contactsSource.slice(actionsStart, actionsEnd);
 
-    expect(desktopActions).toContain('<Eye className="h-3.5 w-3.5" />');
+    expect(desktopActions).toContain('<RecordAction icon={<Eye />} label="Visualizar"');
     expect(desktopActions).not.toContain('<MoreHorizontal className="h-3.5 w-3.5" />');
     expect(contactsSource.slice(0, actionsStart)).toContain("<ContactActions");
   });
@@ -39,7 +43,7 @@ describe("contacts toolbar and duplicate action styles", () => {
     const mobileStart = contactsSource.indexOf('<div className="space-y-3 md:hidden">');
     const listStart = contactsSource.indexOf('{viewMode === "list"', mobileStart);
     const cardsStart = contactsSource.indexOf(
-      '<div className="hidden gap-3 md:grid md:grid-cols-3">',
+      '<div className="hidden gap-3 md:grid md:grid-cols-3 2xl:grid-cols-4">',
       listStart,
     );
     const cardsEnd = contactsSource.indexOf("data-contacts-list-footer", cardsStart);
@@ -47,14 +51,13 @@ describe("contacts toolbar and duplicate action styles", () => {
     const desktopCards = contactsSource.slice(cardsStart, cardsEnd);
 
     for (const cardView of [mobileCards, desktopCards]) {
-      expect(cardView).toContain(
-        '<div className="mx-3 flex justify-end border-t border-border py-2">',
-      );
+      expect(cardView).toContain("<ContactListingCard");
       expect(cardView).toContain("<ContactActions");
     }
 
+    expect(contactsSource).toContain('className="border-t border-border pt-2"');
     const desktopTable = contactsSource.slice(listStart, cardsStart);
-    expect(desktopTable).toContain('<td className="sticky right-0 bg-card px-3 py-3');
+    expect(desktopTable).toContain('<DataTableCell className="sticky right-0 bg-card px-2 py-3');
     expect(desktopTable).not.toContain(
       '<div className="mx-3 flex justify-end border-t border-border py-2">',
     );

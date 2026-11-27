@@ -3,10 +3,11 @@ import { resolve } from "node:path";
 
 const operationalFiles = [
   "src/routes/inbox.tsx",
-  "src/routes/inbox.index.tsx",
-  "src/routes/inbox.$conversationId.tsx",
+  "src/modules/chat/inbox.tsx",
+  "src/modules/chat/conversation.tsx",
   "src/routes/etiquetas.tsx",
   "src/routes/mensagens-rapidas.tsx",
+  "src/modules/chat/quick-replies.tsx",
 ];
 
 const forbidden = [

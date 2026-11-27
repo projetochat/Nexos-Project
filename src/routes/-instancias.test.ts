@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { TrixusApiError } from "@/lib/trixus-api";
 import { connectionRemoveErrorMessage } from "@/lib/connection-remove-errors";
 import {
@@ -33,14 +33,15 @@ describe("instancias removal UX", () => {
     expect(source).toContain("serão excluídos permanentemente");
     expect(source).toContain("Contatos,");
     expect(source).toContain("departamentos e chamados serão preservados sem vínculo");
-    expect(source).toContain("Esta ação não");
+    expect(source).toMatch(/Esta\s+ação não/);
     expect(source).toContain("pode ser desfeita");
     expect(source).toContain("Excluir permanentemente");
-    expect(source).toContain("trash-action h-8 rounded-lg sm:min-w-20");
+    expect(source).toContain("data-delete-confirm");
+    expect(source).toContain('variant="destructive"');
     expect(source).toContain('className="h-8 rounded-lg sm:min-w-20"');
     expect(source).toContain("<AlertTriangle");
-    expect(source).toContain("text-sm text-foreground");
-    expect(source).toContain('className="mt-1 text-muted-foreground"');
+    expect(readFileSync(new URL("../components/trixus-library/confirmation-warning.tsx", import.meta.url), "utf8")).toContain("text-sm text-foreground");
+    expect(source).toContain("<ConfirmationWarning");
     expect(source).toContain("const closeDestructiveFlow = () =>");
     expect(source.match(/onClose=\{closeDestructiveFlow\}/g)).toHaveLength(2);
   });

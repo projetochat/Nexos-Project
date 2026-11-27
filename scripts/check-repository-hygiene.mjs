@@ -1,10 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const directoryMode = process.argv[2] === "--directory";
+const repositoryRoot = directoryMode
+  ? path.resolve(process.argv[3] ?? ".")
+  : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const maximumTrackedBytes = 5 * 1024 * 1024;
 const allowedEnvironmentExamples = new Set([
   ".env.example",
@@ -14,24 +17,53 @@ const allowedEnvironmentExamples = new Set([
 const allowedSqlRoots = ["backend/prisma/migrations/", "supabase/migrations/"];
 // Reviewed fixtures/examples with intentional dummy credentials. Any content change invalidates the exception.
 const credentialFixtureHashes = new Map([
+  // Exact bytes reviewed 26/11/2026: synthetic fixtures plus one external secret-reference name.
+  // Any content change invalidates the exception. No credential values are approved.
+  ["backend/src/auth/token-codec.spec.ts", "844159ad977d65e270af0115cd43b8cf41aa26f7934edb6c2760f244f90f33e8"],
+  ["backend/src/email/transactional-email.service.spec.ts", "338b4dd3eba0252b772d2acfb42df28476ec14f589020c346e9ac9a5a26484b2"],
+  ["backend/src/health/configured-dependency-probes.spec.ts", "66122f2eba776108150f704d06c81f27552f9b0e7bf811e63967f7f0dd4e9e7b"],
+  ["backend/src/login-metrics/login-metrics.spec.ts", "d95bf4dd753a772488bdf8ea307b8b236f600674d2000e3796d4b444ae7bf772"],
+  ["backend/src/messaging/meta/meta-cloud.oauth.spec.ts", "6eda6271f4b2dff28124df574df6cc6f42a4076eaf5d206e287428e81acd3243"],
+  ["backend/src/messaging/meta/meta-cloud.protocol.spec.ts", "46e9db11ed7fc3cc3afdc1f69a9180e0aa1a0e429470b14a07b8217124e4b22a"],
+  ["backend/src/messaging/meta/meta-connection.service.spec.ts", "6863382e6a8ed01bff38f3fc06e9c65f0c6de4e6c8f0e181e2f328836a8bfb5a"],
+  ["backend/src/messaging/meta/meta-oauth-exchange.spec.ts", "bd5a10f90bd30b05cc8e34ee85f17ce8af6321ae1f52ea322ffd10bc847c5a51"],
+  ["backend/src/messaging/meta/meta-webhook.controller.spec.ts", "5b2da51941188362ca9bcba3ff5b11beedd73f5ed69aa06660fa006a85235d3b"],
+  ["backend/src/processing/start-owned-processor.spec.ts", "6cc4fbf6e240a373f8911924f8879d4054d90a33affd0d41d05fb81eada71a82"],
+  ["backend/src/realtime/realtime-bridge-lifecycle.spec.ts", "835514188f5149926d875360634411e1b9afa73fdb802fd522ae6afce53ab027"],
+  ["backend/src/roles/central-delegation.spec.ts", "9dd6393583cfd38d78ef4fb957dba910304d326b87820eccdfa80521e83d1130"],
+  ["backend/src/tasks/task-smtp-test.spec.ts", "d6535a7163f1515aaf836808296a886e4024dc0aef2a4320103093f8184fe150"],
+  ["backend/src/telemetry/telemetry-catalog.spec.ts", "3ab40b72d2d5247bc36f62141804b8a3ccfed0114cefd305d9fcedadd978b067"],
+  ["backend/src/tickets/ticket-event.outbox.spec.ts", "50a378f9d8da163c7ee60dac1fcf75a70cddb4c757bf1e4bc58c62ac7ecc07ff"],
+  ["backend/src/users/users-reactivation.spec.ts", "99ce2b24335fb6a91105a2134bbe58309fb0f2d893e1e51595e44ff95fb9d7dd"],
+  ["scripts/architecture/prepare-modular-operation.mjs", "952891412fb946def67e7ef39055b24cc7182c5a54da659617cfc5c4e02a2776"],
+  ["scripts/architecture/public-runtime-contract.test.mjs", "d5167113c79ab379c73bb2f4f4e85b8a82a954c57929a9a20615587f169faf24"],
+  ["scripts/architecture/runtime-launcher.test.mjs", "5920ea64d792a4d4d9492a7b1a4630ed7751b2317e7ccfb16d850d562675f661"],
+  ["scripts/architecture/service-runtime-contract.test.mjs", "e71104e3deec79cdba28b2a231432c33310cc4438c7e96d5d26a1d79d5fbf23d"],
+  ["scripts/source-package-hygiene.test.mjs", "0fbb708408d188c1220445bae779f7be5f6827979905c5009a73ee33c4291dba"],
+  ["src/lib/media-session-race.test.ts", "1859011b50e6b5f717e3177e34b04dd906c3e2f1e6e986b86a16c3ce941acd7f"],
+  ["src/lib/session-authentication-race.test.ts", "52e4b5750b09d3e05f0fcca854143642f4996e272aacf4cbe2f94e73b8c711c2"],
+  ["src/lib/session-context-coordinator.test.ts", "5d5e07b5bdb718fb2a294e137703786c748341ad9aecedd8bc82d6eb3d8017f4"],
+  ["src/lib/session-refresh-race.test.ts", "9cf8976e65c3cc2610d8ac29976ab160c4ddbac6a396e43703956bc2ac0144c8"],
+  ["src/lib/unified-session-runtime.test.ts", "b74fc55f3470d2b5214066e3f224838851087f8f579c4222575f76f5fcae86d5"],
+  ["src/modules/chat/history-operational-session.test.tsx", "8c74bd69f30305e912e4f0f377e94cd85fa34cf1d1fd622ecf015ef469db2403"],
   [".env.example", "4828d15dd22d18ec5e5444c7edb0f8c2171a8dbafbd5ffaf56dfeecf07a45f2d"],
   [".env.vps.example", "70ba3fd51d575e324888f9be96b6f943db3d09d09f5fd3c61451432afeae46c0"],
   ["backend/.env.example", "5b227d84ebf13a3c1a7c2de30bf95e9fdb64a15eac36d22a49e49766fc4e31a0"],
   [
     "backend/prisma/test-fixtures.ts",
-    "6bce9d380ab9b9c3ae3c53b0cf6e8927ff7a1abc59f9299ec910051578c8b0bc",
+    "052d93ff866591d9a97175fb21a42d7188a32693d98a6b0e563310e16bb08d2a",
   ],
   [
     "backend/src/auth/auth-session.spec.ts",
-    "36ba6e19b120df6beca7a65d3a2fad7390d070fdcf596d86ad49b0631bfb82f1",
+    "025d9cceedb57a33f95aaa66b6e5cf2ff6dcc8f2bdc6bd6163129705a7d79e81",
   ],
   [
     "backend/src/auth/auth.service.spec.ts",
-    "3044c0332189a472b2fed1ca8727e8a66f78f1b1ab3a2915fa0fd622ca364ef7",
+    "c5bda90b578efdb2fbabb6a16db4006045177525be9680134f02b99de06363ce",
   ],
   [
     "backend/src/config/environment.spec.ts",
-    "bb4802cf682df144dff1762787c2affd2e83a5d46bc230571cd80b9ed0b8917d",
+    "616330766e345211a7d00e0e8cc84a8f8594a6b7a1b94d9ec41cffc0db5d5ad3",
   ],
   [
     "backend/src/homologation/reset-safety.spec.ts",
@@ -39,7 +71,7 @@ const credentialFixtureHashes = new Map([
   ],
   [
     "backend/src/messaging/evolution/evolution-webhook.translator.spec.ts",
-    "209d58d936da73e3a596c617046e7739677990b500cbac7ac4d243dcf60e5eef",
+    "60be699e0edcafc71dd911d40a61b9c92ff1dff183e5f551eea868b87bf15565",
   ],
   [
     "backend/src/messaging/evolution/evolution-webhook.controller.spec.ts",
@@ -55,7 +87,7 @@ const credentialFixtureHashes = new Map([
   ],
   [
     "backend/src/messaging/media/remote-media-downloader.spec.ts",
-    "812c56d2f4e35273eeb68fe13fd95811ed94dc7049d5cb5297ed9fbfecbdc715",
+    "1828bcaf34c24502a549831a09bab7593c8b8d5a3c5784bb0394e7e797ef114a",
   ],
   [
     "backend/src/messaging/messaging-connections.service.spec.ts",
@@ -63,7 +95,7 @@ const credentialFixtureHashes = new Map([
   ],
   [
     "backend/src/prisma/platform-admin-seed.spec.ts",
-    "e668e747f690b58bea5838f118f607c401154c7f5b0131500351946938d594fc",
+    "e15554ebc3373dd7e6aa35935a202228f4bae37805459bac13e25ac12e2c9997",
   ],
   [
     "backend/src/prisma/prisma.service.spec.ts",
@@ -75,7 +107,7 @@ const credentialFixtureHashes = new Map([
   ],
   [
     "src/lib/trixus-api.test.ts",
-    "4b81ac9129b14ad107e5e373ae2f4e9153f3ad3318a2e4165e28067580399da2",
+    "20b23cca5f94d80871462ed6a7e82abe1ad82584287125715efabf66994534a7",
   ],
   [
     "backend/src/platform/platform.service.spec.ts",
@@ -83,7 +115,7 @@ const credentialFixtureHashes = new Map([
   ],
   [
     "backend/src/users/administrator-credentials.spec.ts",
-    "f94973e7fafc577a3f74b4150ed30080716821deafbd5793cf61269bf787fb1c",
+    "659ceadddb1f94e650b7025f86065c94e764454aa59254c90fb0239b7cac38da",
   ],
   ["docker-compose.yml", "b3d1b3543f7d9fa1dafb1532931545618e73a65f0da3e022ddbb358de35eac1d"],
   ["docs/DATABASE.md", "75c2e773b07153b32f44faef2539fc25399b747d720f0e1d49d2f886cee7e5bb"],
@@ -153,6 +185,25 @@ function gitOutput(argumentsList, encoding = "utf8") {
 }
 
 function listFiles(mode) {
+  if (mode === "directory") {
+    for (let current = repositoryRoot; ; current = path.dirname(current)) {
+      if (lstatSync(current).isSymbolicLink()) throw new Error("Package path contains a symlink.");
+      if (current === path.dirname(current)) break;
+    }
+    const files = [];
+    function visit(folder) {
+      for (const entry of readdirSync(folder, { withFileTypes: true })) {
+        const file = path.join(folder, entry.name);
+        const info = lstatSync(file);
+        if (info.isSymbolicLink() || (!info.isDirectory() && !info.isFile()))
+          throw new Error("Package contains a link or non-regular entry.");
+        if (info.isDirectory()) visit(file);
+        else files.push(path.relative(repositoryRoot, file).split(path.sep).join("/"));
+      }
+    }
+    visit(repositoryRoot);
+    return files.sort();
+  }
   const output =
     mode === "staged"
       ? gitOutput(["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"])
@@ -215,8 +266,13 @@ function matchesKnownCredentialFixture(filePath, content) {
 }
 
 const modeArgument = process.argv[2] ?? "--staged";
-if (!new Set(["--staged", "--tracked"]).has(modeArgument) || process.argv.length > 3) {
-  console.error("Uso: node scripts/check-repository-hygiene.mjs [--staged|--tracked]");
+if (
+  !new Set(["--staged", "--tracked", "--directory"]).has(modeArgument) ||
+  (directoryMode ? process.argv.length !== 4 : process.argv.length > 3)
+) {
+  console.error(
+    "Uso: node scripts/check-repository-hygiene.mjs [--staged|--tracked|--directory <pasta>]",
+  );
   process.exit(2);
 }
 const mode = modeArgument.slice(2);
@@ -270,5 +326,5 @@ if (uniqueViolations.length > 0) {
   process.exit(1);
 }
 console.log(
-  `Verificacao de higiene aprovada: ${listFiles(mode).length} arquivo(s) ${mode === "staged" ? "staged" : "rastreados"}.`,
+  `Verificacao de higiene aprovada: ${listFiles(mode).length} arquivo(s) ${mode === "directory" ? "do pacote" : mode === "staged" ? "staged" : "rastreados"}.`,
 );

@@ -1,14 +1,14 @@
+import { FilterGrid } from "@/components/trixus-library";
 import * as React from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { Badge, Card, SearchInput, SectionHeader } from "@/components/ui-kit";
-import { ClearFiltersButton } from "@/components/clear-filters-button";
+import { Badge, Card, SearchInput, SectionHeader } from "@/components/trixus-library";
 import { fmtDateTime } from "@/lib/format";
 import { platformApi, type PlatformAuditLog } from "@/lib/trixus-api";
 
 export const Route = createFileRoute("/admin/logs")({
-  head: () => ({ meta: [{ title: "Trixus" }] }),
+  head: () => ({ meta: [{ title: "Trixus | App" }] }),
   beforeLoad: () => {
-    throw redirect({ to: "/admin/configuracoes", search: { tab: "log" } });
+    throw redirect({ to: "/configuracoes/logs" });
   },
 });
 
@@ -34,16 +34,15 @@ export function LogsSettingsContent() {
         subtitle="Eventos persistidos pelo plano de controle. Health detalhado fica em Monitoramento."
       />
       <Card>
-        <div className="mb-4 flex max-w-[31.5rem] items-end gap-3">
+        <FilterGrid clearFilters={{active: Boolean(q.trim()), onClear: () => setQ("")}} className="mb-3 flex max-w-[31.5rem] items-end gap-3">
           <SearchInput
             value={q}
             onChange={setQ}
             placeholder="Buscar evento..."
             className="min-w-0 flex-1"
           />
-          {q && <ClearFiltersButton onClick={() => setQ("")} />}
-        </div>
-        {error && <div className="mb-4 text-sm text-destructive">{error}</div>}
+        </FilterGrid>
+        {error && <div className="mb-3 text-sm text-destructive">{error}</div>}
         <div className="font-mono text-xs">
           {filtered.map((row) => (
             <div key={row.id} className="flex items-center gap-3 border-b border-border/60 py-2">

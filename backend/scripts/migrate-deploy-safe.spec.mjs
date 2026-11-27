@@ -593,3 +593,35 @@ describe("safe contact custom field migration preflight", () => {
     expect(allowPendingReconciliationDuringInspection("reconcile")).toBe(true);
   });
 });
+
+describe("reviewed customer field target migration", () => {
+  const scopedChecksum="918b6a15a8fc9808140bc57a670f2542669b6a42af80cb592c95aa05eeccddf8";
+  function scopedDb({history=[completed(scopedChecksum)],scope=true,indexes=true,rows=[]}={}) {
+    return {$queryRawUnsafe:vi.fn()
+      .mockResolvedValueOnce([{table_exists:true,history_exists:true}])
+      .mockResolvedValueOnce([completed()]).mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{...validCatalog,index_name_exists:false,index_exists:false,scope_column_exists:scope,customer_scope_history:history}])
+      .mockResolvedValueOnce([{indexes_valid:indexes,target_column_valid:true,legacy_indexes_absent:true}])
+      .mockResolvedValueOnce([validMetrics]).mockResolvedValueOnce(rows)};
+  }
+  it("accepts exact completed migration with identical names/keys in separate targets",async()=>{
+    const prisma=scopedDb({rows:[{id:"a",tenantId:"t",table:"CONTACTS",label:"Código",normalizedName:"código",variableKey:"codigo"},{id:"b",tenantId:"t",table:"CUSTOMERS",label:"Código",normalizedName:"código",variableKey:"codigo"}]});
+    await expect(inspectContactCustomFieldIdentity(prisma,checksum)).resolves.toMatchObject({semanticDrift:[]});
+    expect(prisma.$queryRawUnsafe.mock.calls.some(([query])=>query.includes('GROUP BY "tenantId", "table", "variableKey"'))).toBe(true);
+  });
+  it.each([
+    [[{...completed(scopedChecksum),finished_at:null}],true,"CONTACT_CUSTOM_FIELD_SCOPE_INCOMPLETE"],
+    [[completed("wrong")],true,"CONTACT_CUSTOM_FIELD_SCOPE_COMPLETED_CHECKSUM_MISMATCH"],
+    [[],true,"CONTACT_CUSTOM_FIELD_SCOPE_PARTIAL_STATE"],
+    [[completed(scopedChecksum)],false,"CONTACT_CUSTOM_FIELD_SCOPE_PARTIAL_STATE"],
+  ])("rejects partial or drifting history",async(history,scope,code)=>{
+    await expect(inspectContactCustomFieldIdentity(scopedDb({history,scope}),checksum)).rejects.toThrow(code);
+  });
+  it("rejects an invalid scoped catalogue",async()=>{
+    await expect(inspectContactCustomFieldIdentity(scopedDb({indexes:false}),checksum)).rejects.toThrow("CONTACT_CUSTOM_FIELD_SCOPE_STRUCTURAL_DRIFT");
+  });
+  it("still rejects duplicate keys within a target",async()=>{
+    const row={tenantId:"t",table:"CUSTOMERS",label:"Código",normalizedName:"código",variableKey:"codigo"};
+    await expect(inspectContactCustomFieldIdentity(scopedDb({rows:[{...row,id:"a"},{...row,id:"b"}]}),checksum)).rejects.toThrow("CONTACT_CUSTOM_FIELD_IDENTITY_SEMANTIC_DRIFT");
+  });
+});

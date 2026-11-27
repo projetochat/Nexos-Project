@@ -1,5 +1,28 @@
+import { membershipRoutingReferenceCount } from "../conversations/membership-routing-references.participant";
+import { readProtocolDefaultsRestoreState, protocolDefaultsRestoreMetadata } from "./protocol-defaults-restore";
+import { strictDto } from "../common/dto-validation";
+import { UpdateMembershipVacationDto } from "./dto/update-membership-vacation.dto";
+import { saveMembershipVacationConfiguration } from "../conversations/membership-vacation-configuration.participant";
+import {canAssignAdministratorProfile,assertOriginalAdministratorActor,claimOriginalTenantAdministrator,readOriginalAdministratorMembershipId} from "../auth/original-tenant-administrator";
+import { advanceProtocolSequence, migrateProtocolGlobalFloor, readProtocolSequenceState, readAvailableProtocolSequenceState, protocolAdvanceUnavailableReason } from "../common/protocol-advance";
+import {readTenantMenu,saveTenantMenu} from "./menu-configuration";
+import { moduleAwarePermissions } from "../auth/effective-permissions";
+import {
+  materializeTenantTechnicalEmail,
+  updateTenantTimezone,
+} from "../control/tenant-identity-settings.participant";
+import { appendPlatformAudit } from "../control/audit-append.participant";
+import { preserveChatMembershipAuthorship } from "../conversations/membership-authorship.participant";
+import {
+  preserveTicketHistoryActor,
+  ticketAuthorshipSnapshotOperations,
+} from "../tickets/membership-authorship.participant";
+import { campaignAuthorshipSnapshotOperation } from "../campaigns/membership-authorship.participant";
+import { detachMembershipNotifications } from "../notifications/membership-reference.participant";
+import { readControlPolicy } from "../control/control-policy";
 import {
   BadRequestException,
+  ConflictException,
   Body,
   Controller,
   Delete,
@@ -21,6 +44,7 @@ import {
   IsEnum,
   IsInt,
   IsIn,
+  ValidateBy,
   IsEmail,
   IsOptional,
   IsString,
@@ -34,8 +58,10 @@ import {
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { AuthenticatedUser } from "../auth/auth.types";
-import { RequirePermissions } from "../auth/permissions.decorator";
+import { RequirePermissions, RequireAnyPermission } from "../auth/permissions.decorator";
 import { PermissionsGuard } from "../auth/permissions.guard";
+import { isRegisteredRootTenant } from "../auth/root-tenant-registry";
+import { effectiveCentralPermissions, isCentralPermission } from "../auth/central-permissions";
 import { effectivePermissions } from "../auth/effective-permissions";
 import { roleChatDepartmentIds, roleConnectionIds } from "../auth/connection-access";
 import {
@@ -52,8 +78,11 @@ import {
   type DeletionImpactPreview,
 } from "../common/deletion-impact";
 import {
+  lockProtocolModule,
   defaultProtocolConfig,
   effectiveProtocolReset,
+  storedProtocolReset,
+  type EffectiveProtocolReset,
   previewNextProtocol,
   type ProtocolNumberingConfig,
 } from "../common/protocol-numbering";
@@ -142,39 +171,33 @@ class UpdateMyProfileDto {
   newPassword?: string;
 }
 
-class UpdateAdministratorCredentialsDto {
-  @IsOptional()
-  @IsString()
-  currentPassword?: string;
-
-  @IsOptional()
-  @IsString()
-  @MinLength(6)
-  @MaxLength(72)
-  newPassword?: string;
-
-  @IsOptional()
-  @IsString()
-  confirmPassword?: string;
-
-  @IsOptional()
-  @IsString()
-  @MinLength(1)
-  @MaxLength(120)
-  presentationName?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(3_000_000)
-  avatarUrl?: string | null;
-}
-
 class UpdateCompanySettingsDto {
   @IsTimeZone()
   timezone!: string;
 }
 
-class UpdateProtocolSettingsDto {
+export class RestoreProtocolDefaultsDto {
+  @IsEnum(ProtocolModule)
+  module!: ProtocolModule;
+  @IsString() @MinLength(1) @MaxLength(32)
+  expectedPeriodKey!: string;
+  @IsString() @Matches(/^[a-f0-9]{64}$/)
+  expectedSequenceState!: string;
+}
+
+export class UpdateProtocolSettingsDto {
+  @IsOptional() @IsInt() @Min(1) @Max(2147483647)
+  nextSequence?:number;
+  @IsOptional() @IsBoolean()
+  confirmSequenceAdvance?:boolean;
+  @IsOptional() @IsString() @MaxLength(32)
+  expectedPeriodKey?:string;
+  @IsOptional() @IsString() @Matches(/^[a-f0-9]{64}$/)
+  expectedSequenceState?:string;
+  @IsOptional()
+  @IsInt()
+  @IsIn([2,4])
+  yearDigits?: 2 | 4;
   @IsEnum(ProtocolModule)
   module!: ProtocolModule;
 
@@ -186,8 +209,17 @@ class UpdateProtocolSettingsDto {
   @Max(10)
   digits!: number;
 
-  @IsEnum(ProtocolReset)
-  reset!: ProtocolReset;
+  @ValidateBy({
+    name: "isSupportedProtocolReset",
+    validator: {
+      validate: (value, args) =>
+        value === "DAILY"
+          ? (args?.object as UpdateProtocolSettingsDto).format === ProtocolFormat.DATE_SEQUENCE
+          : Object.values(ProtocolReset).includes(value),
+      defaultMessage: () => "Reinício de protocolo inválido para o formato selecionado.",
+    },
+  })
+  reset!: EffectiveProtocolReset;
 
   @IsOptional()
   @IsString()
@@ -197,6 +229,11 @@ class UpdateProtocolSettingsDto {
   @IsOptional()
   @IsBoolean()
   confirmChange?: boolean;
+}
+
+class UpdateTenantMenuDto {
+ @IsInt() @Min(0) expectedRevision!: number;
+ @IsOptional() configuration!: unknown;
 }
 
 class UpdateRegistrationCaseDto {
@@ -217,12 +254,12 @@ type MembershipWithRelations = {
   userId: string;
   status: string;
   presentationName?: string | null;
+  lastAccessAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
   user: {
     id: string;
     email: string;
-    name: string;
     passwordHash: string;
     avatarUrl?: string | null;
     keepSidebarCollapsed: boolean;
@@ -272,13 +309,23 @@ export class UsersController {
         departments: { include: { department: true } },
       },
     });
-    const permissions = effectivePermissions(membership.role);
+    const contextualPermissions = await moduleAwarePermissions(
+      this.prisma,
+      membership.tenantId,
+      membership.tenant.featureOverrides,
+      membership.role,
+      membership.id,
+    );
+    const permissions =
+      current.portalAccessId || current.impersonationSessionId || current.parentSessionId
+        ? contextualPermissions.filter((p) => !isCentralPermission(p))
+        : contextualPermissions;
 
     return {
       user: {
         id: membership.user.id,
         email: membership.user.email,
-        name: membership.presentationName?.trim() || membership.user.name,
+        name: (membership.presentationName?.trim() || membership.user.email),
         avatarUrl: membership.user.avatarUrl,
         keepSidebarCollapsed: membership.user.keepSidebarCollapsed,
         chatBubbleColor: membership.user.chatBubbleColor,
@@ -300,6 +347,8 @@ export class UsersController {
       departments: membership.departments.map((item) => this.serializeDepartment(item.department)),
       permissions,
       capabilities: {
+        canAssignAdministratorProfile: await canAssignAdministratorProfile(this.prisma,current),
+        canEditAdministratorEmail: await isRegisteredRootTenant(this.prisma, current.tenantId),
         canManageTenant:
           permissions.includes("users.create") || permissions.includes("users.update"),
         canOperateInbox: permissions.some((permission) => permission.startsWith("chat.")),
@@ -323,12 +372,11 @@ export class UsersController {
         departments: { include: { department: true } },
       },
     });
-    if (
-      current.roleKey === "tenant_admin" &&
-      dto.name !== undefined &&
-      dto.name.trim() !== membership.user.name
-    ) {
-      throw new ForbiddenException("O nome do Administrador não pode ser alterado.");
+    if (dto.name !== undefined) {
+      if (current.impersonationSessionId || current.roleKey !== "tenant_admin" || membership.role.key !== "tenant_admin") {
+        throw new ForbiddenException("Somente o Administrador da tenant pode alterar o próprio nome.");
+      }
+      if (!dto.name.trim()) throw new BadRequestException("Informe o nome.");
     }
     if (dto.newPassword) {
       assertBcryptPasswordLength(dto.newPassword);
@@ -352,10 +400,17 @@ export class UsersController {
       );
     }
     await this.prisma.$transaction(async (tx) => {
+      if (dto.name !== undefined) {
+        await tx.tenantMembership.update({
+          where: { id: membership.id },
+          data: { presentationName: dto.name.trim() },
+        });
+      }
+
       await tx.user.update({
         where: { id: membership.userId },
         data: {
-          name: dto.name?.trim() || undefined,
+
           ...(dto.avatarUrl !== undefined ? { avatarUrl } : {}),
           ...(dto.keepSidebarCollapsed !== undefined
             ? { keepSidebarCollapsed: dto.keepSidebarCollapsed }
@@ -395,93 +450,11 @@ export class UsersController {
     return this.serializeMembership(updated);
   }
 
-  @Patch("company/administrator-credentials")
-  @UseGuards(PermissionsGuard)
-  async updateAdministratorCredentials(
-    @Body() dto: UpdateAdministratorCredentialsDto,
-    @CurrentUser() current: AuthenticatedUser,
-  ) {
-    if (current.roleKey !== "tenant_admin" || current.impersonationSessionId) {
-      throw new ForbiddenException("Somente o Administrador pode alterar estas credenciais.");
-    }
-    const isChangingPassword = dto.newPassword !== undefined || dto.confirmPassword !== undefined;
-    const hasCredentialChange =
-      isChangingPassword || dto.presentationName !== undefined || dto.avatarUrl !== undefined;
-    const presentationName = dto.presentationName?.trim();
-    if (!hasCredentialChange) {
-      throw new BadRequestException("Nenhuma alteração foi informada.");
-    }
-    if (!dto.currentPassword) {
-      throw new BadRequestException("Informe a senha atual.");
-    }
-    assertBcryptPasswordLength(dto.currentPassword);
-    if (isChangingPassword && (!dto.currentPassword || !dto.newPassword || !dto.confirmPassword)) {
-      throw new BadRequestException("Preencha todos os campos de senha.");
-    }
-    if (dto.newPassword) assertBcryptPasswordLength(dto.newPassword);
-    if (isChangingPassword && dto.newPassword !== dto.confirmPassword) {
-      throw new BadRequestException("A confirmação da nova senha não confere.");
-    }
-    if (dto.presentationName !== undefined && !presentationName) {
-      throw new BadRequestException("Informe o nome de apresentação.");
-    }
-    const membership = await this.prisma.tenantMembership.findFirstOrThrow({
-      where: {
-        id: current.membershipId,
-        tenantId: current.tenantId,
-        userId: current.userId,
-        status: "ACTIVE",
-      },
-      include: { user: true, role: true },
-    });
-    if (membership.role.key !== "tenant_admin") {
-      throw new ForbiddenException("Somente o Administrador pode alterar estas credenciais.");
-    }
-    if (!(await compare(dto.currentPassword, membership.user.passwordHash))) {
-      throw new BadRequestException("Senha atual inválida.");
-    }
-    if (isChangingPassword) {
-      if (dto.newPassword === dto.currentPassword) {
-        throw new BadRequestException("A nova senha deve ser diferente da senha atual.");
-      }
-    }
-    const passwordHash = isChangingPassword ? await hash(dto.newPassword!, 12) : undefined;
-    const avatarUrl = dto.avatarUrl === undefined ? undefined : normalizeAvatarUrl(dto.avatarUrl);
-    await this.prisma.$transaction(async (tx) => {
-      if (isChangingPassword) {
-        await tx.user.update({
-          where: { id: membership.userId },
-          data: { passwordHash },
-        });
-        await tx.authSession.updateMany({
-          where: { userId: membership.userId, revokedAt: null },
-          data: { revokedAt: new Date() },
-        });
-      }
-      if (dto.presentationName !== undefined) {
-        await tx.tenantMembership.update({
-          where: { id: membership.id },
-          data: { presentationName },
-        });
-      }
-      if (dto.avatarUrl !== undefined) {
-        await tx.user.update({
-          where: { id: membership.userId },
-          data: { avatarUrl },
-        });
-      }
-    });
-    return {
-      ok: true,
-      presentationName: presentationName ?? membership.presentationName,
-      avatarUrl: dto.avatarUrl === undefined ? (membership.user.avatarUrl ?? null) : avatarUrl,
-    };
-  }
-
   @Get("company")
   @UseGuards(PermissionsGuard)
   @RequirePermissions("settings.manage")
   async company(@CurrentUser() current: AuthenticatedUser) {
+    if (current.roleKey !== "tenant_admin") throw new ForbiddenException("Somente o Administrador pode acessar os dados da empresa e financeiro.");
     const tenant = await this.prisma.tenant.findUniqueOrThrow({
       where: { id: current.tenantId },
       include: {
@@ -492,16 +465,13 @@ export class UsersController {
         },
       },
     });
-    const administrator =
-      tenant.users.find((membership) => membership.role.key === "tenant_admin") ?? tenant.users[0];
+    const originalMembershipId=await readOriginalAdministratorMembershipId(this.prisma,current.tenantId);
+    const administrator=tenant.users.find(membership=>membership.id===originalMembershipId);
     const administratorEmail = tenant.technicalEmail ?? administrator?.user.email ?? null;
 
     // Consolida cadastros legados: após a primeira leitura, o e-mail deixa de depender da sessão.
     if (!tenant.technicalEmail && administratorEmail) {
-      await this.prisma.tenant.update({
-        where: { id: tenant.id },
-        data: { technicalEmail: administratorEmail },
-      });
+      await materializeTenantTechnicalEmail(this.prisma, tenant.id, administratorEmail);
     }
 
     return {
@@ -510,16 +480,20 @@ export class UsersController {
       document: tenant.document,
       timezone: tenant.timezone,
       locale: tenant.locale,
-      accessEmail: current.roleKey === "tenant_admin" ? administratorEmail : null,
-      responsibleName: administrator?.user.name ?? null,
-      presentationName:
-        current.roleKey === "tenant_admin"
-          ? (administrator?.presentationName ?? administrator?.user.name ?? null)
-          : null,
-      administratorAvatarUrl:
-        current.roleKey === "tenant_admin" ? (administrator?.user.avatarUrl ?? null) : null,
-      canManageAdministratorCredentials: current.roleKey === "tenant_admin",
+      responsibleName: administrator?.presentationName ?? null,
+      canManageCompanySettings: current.roleKey === "tenant_admin",
     };
+  }
+
+  /** Read-only preflight projection; unlike GET company this never materializes technical e-mail. */
+  @Get("company/timezone")
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions("settings.manage")
+  async companyTimezone(@CurrentUser() current:AuthenticatedUser) {
+    if(current.impersonationSessionId) {
+      throw new ForbiddenException("A empresa não pode ser alterada durante uma impersonação.");
+    }
+    return this.prisma.tenant.findUniqueOrThrow({where:{id:current.tenantId},select:{timezone:true}});
   }
 
   @Patch("company")
@@ -529,14 +503,24 @@ export class UsersController {
     @Body() dto: UpdateCompanySettingsDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
+    if (current.roleKey !== "tenant_admin") throw new ForbiddenException("Somente o Administrador pode alterar a empresa.");
     if (current.impersonationSessionId) {
       throw new ForbiddenException("A empresa não pode ser alterada durante uma impersonação.");
     }
-    return this.prisma.tenant.update({
-      where: { id: current.tenantId },
-      data: { timezone: dto.timezone },
-      select: { timezone: true },
-    });
+    return updateTenantTimezone(this.prisma, current.tenantId, dto.timezone);
+  }
+
+  @Get("company/menu")
+  @UseGuards(PermissionsGuard)
+  tenantMenu(@CurrentUser() current: AuthenticatedUser) {
+    return readTenantMenu(this.prisma,current);
+  }
+
+  @Patch("company/menu")
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions("settings.manage")
+  updateTenantMenu(@Body() dto: UpdateTenantMenuDto,@CurrentUser() current: AuthenticatedUser) {
+    return saveTenantMenu(this.prisma,current,dto.expectedRevision,dto.configuration);
   }
 
   @Get("company/registration-case")
@@ -558,64 +542,123 @@ export class UsersController {
 
   @Get("company/protocols")
   @UseGuards(PermissionsGuard)
-  @RequirePermissions("settings.manage")
+  @RequireAnyPermission("chat.configure", "tickets.configure")
   async protocolSettings(@CurrentUser() current: AuthenticatedUser) {
+    const {features}=await this.entitlements.getEntitlements(current.tenantId);
     const saved = await this.prisma.tenantProtocolConfiguration.findMany({
       where: { tenantId: current.tenantId },
     });
     return Promise.all(
-      [ProtocolModule.CHAT, ProtocolModule.TICKET].map(async (module) => {
+      [ProtocolModule.CHAT, ProtocolModule.TICKET].filter(module => features[module === ProtocolModule.CHAT ? "chat" : "tickets"] && (current.permissions ?? []).includes(module === ProtocolModule.CHAT ? "chat.configure" : "tickets.configure")).map(async (module) => {
         const row = saved.find((item) => item.module === module);
         const config: ProtocolNumberingConfig = row
           ? {
               module,
               format: row.format,
               digits: row.digits,
+              yearDigits: row.yearDigits === 2 ? 2 : 4,
               reset: effectiveProtocolReset(row.format, row.reset),
               customPattern: row.customPattern,
             }
           : defaultProtocolConfig(module);
         return {
           ...config,
-          preview: await previewNextProtocol(this.prisma, current.tenantId, config),
+          restoreDefaults: features[module===ProtocolModule.CHAT?"chat":"tickets"]
+            ? await protocolDefaultsRestoreMetadata(this.prisma,current.tenantId,module)
+            : {unavailableReason:"O módulo não está disponível para restauração."},
+          ...(features[module===ProtocolModule.CHAT?"chat":"tickets"] && !protocolAdvanceUnavailableReason(config)
+            ? await readAvailableProtocolSequenceState(this.prisma,current.tenantId,config)
+            : {preview:await previewNextProtocol(this.prisma,current.tenantId,config),sequenceAdvanceUnavailableReason:protocolAdvanceUnavailableReason(config)}),
         };
       }),
     );
   }
 
+  @Post("company/protocols/restore-defaults")
+  @UseGuards(PermissionsGuard)
+  @RequireAnyPermission("chat.configure", "tickets.configure")
+  async restoreProtocolDefaults(@Body() dto:RestoreProtocolDefaultsDto,@CurrentUser() current:AuthenticatedUser) {
+    if (!(current.permissions ?? []).includes(dto.module === ProtocolModule.CHAT ? "chat.configure" : "tickets.configure")) throw new ForbiddenException("Sem acesso às configurações deste módulo.");
+    if(!current.tenantId || !Object.values(ProtocolModule).includes(dto.module))
+      throw new BadRequestException("Módulo de numeração inválido.");
+    if(typeof dto.expectedSequenceState!=="string"||!/^[a-f0-9]{64}$/.test(dto.expectedSequenceState)||typeof dto.expectedPeriodKey!=="string"||!dto.expectedPeriodKey.length||dto.expectedPeriodKey.length>32)
+      throw new BadRequestException("Atualize a configuração antes de restaurar o formato da numeração.");
+    return this.prisma.$transaction(async(tx)=>{
+      await lockProtocolModule(tx,current.tenantId,dto.module);
+      await this.entitlements.assertFeature(current.tenantId,dto.module===ProtocolModule.CHAT?"chat":"tickets");
+      const at=new Date();
+      const before=await readProtocolDefaultsRestoreState(tx,current.tenantId,dto.module,at);
+      if(dto.expectedPeriodKey!==before.expectedPeriodKey||dto.expectedSequenceState!==before.expectedSequenceState)
+        throw new ConflictException("A configuração ou sequência mudou. Atualize antes de restaurar o formato.");
+      const floor=await migrateProtocolGlobalFloor(tx,current.tenantId,dto.module,before.floor);
+      const config=defaultProtocolConfig(dto.module);
+      const module=config.module;
+      const data={format:config.format,digits:config.digits,yearDigits:config.yearDigits??4,reset:storedProtocolReset(config.format,config.reset),customPattern:config.customPattern};
+      await tx.tenantProtocolConfiguration.upsert({where:{tenantId_module:{tenantId:current.tenantId,module}},create:{tenantId:current.tenantId,module,...data},update:data});
+      await appendPlatformAudit(tx,{data:{actorUserId:current.userId,actorPlatformRole:current.platformRole,tenantId:current.tenantId,action:"protocol.configuration_defaults_restored",targetType:"TenantProtocolConfiguration",targetId:dto.module,metadataJson:{module:dto.module,before:{...before.configuration,yearDigits:before.configuration.yearDigits??4},after:{...config,yearDigits:config.yearDigits??4},previousPeriodKey:before.expectedPeriodKey,previousNextSequence:before.previousNextSequence,nextSequence:floor+1,preservedSequences:true}}});
+      return {...config,...await readProtocolSequenceState(tx,current.tenantId,config,at),restoreDefaults:await protocolDefaultsRestoreMetadata(tx,current.tenantId,dto.module),confirmationRequired:false};
+    });
+  }
+
   @Patch("company/protocols")
   @UseGuards(PermissionsGuard)
-  @RequirePermissions("settings.manage")
+  @RequireAnyPermission("chat.configure", "tickets.configure")
   async updateProtocolSettings(
     @Body() dto: UpdateProtocolSettingsDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
+    if (!(current.permissions ?? []).includes(dto.module === ProtocolModule.CHAT ? "chat.configure" : "tickets.configure")) throw new ForbiddenException("Sem acesso às configurações deste módulo.");
+    return this.prisma.$transaction(async(tx)=>{
+      await lockProtocolModule(tx,current.tenantId,dto.module);
+      return this.updateProtocolSettingsLocked(dto,current,tx);
+    });
+  }
+
+  private async updateProtocolSettingsLocked(dto:UpdateProtocolSettingsDto,current:AuthenticatedUser,tx:Prisma.TransactionClient) {
+    if (dto.reset === "DAILY" && dto.format !== ProtocolFormat.DATE_SEQUENCE) {
+      throw new BadRequestException(
+        "O reinício diário está disponível somente no formato de data completa.",
+      );
+    }
     const customPattern = dto.customPattern?.trim() || null;
     if (dto.format === ProtocolFormat.CUSTOM && !customPattern?.includes("{SEQ}")) {
       throw new BadRequestException("O formato personalizado deve conter {SEQ}.");
     }
-    const existing = await this.prisma.tenantProtocolConfiguration.findUnique({
+    const existing = await tx.tenantProtocolConfiguration.findUnique({
       where: { tenantId_module: { tenantId: current.tenantId, module: dto.module } },
     });
     const reset = effectiveProtocolReset(dto.format, dto.reset);
     const next = {
       format: dto.format,
       digits: dto.digits,
-      reset,
+      yearDigits: dto.yearDigits ?? (existing?.yearDigits === 2 ? 2 as const : 4 as const),
+      reset: storedProtocolReset(dto.format, dto.reset),
       customPattern: dto.format === ProtocolFormat.CUSTOM ? customPattern : null,
     };
     const currentConfig = existing ?? defaultProtocolConfig(dto.module);
     const changed =
       currentConfig.format !== next.format ||
       currentConfig.digits !== next.digits ||
-      currentConfig.reset !== next.reset ||
+      (currentConfig.yearDigits ?? 4) !== next.yearDigits ||
+      effectiveProtocolReset(currentConfig.format, currentConfig.reset) !== reset ||
       currentConfig.customPattern !== next.customPattern;
+    if (dto.nextSequence !== undefined) {
+      if (changed) throw new BadRequestException("Salve a configuração antes de avançar a sequência.");
+      await this.entitlements.assertFeature(current.tenantId,dto.module===ProtocolModule.CHAT?"chat":"tickets");
+      const config:ProtocolNumberingConfig={module:dto.module,...next,reset};
+      {
+        const result=await advanceProtocolSequence(tx,current.tenantId,config,{...dto,nextSequence:dto.nextSequence!});
+        await appendPlatformAudit(tx,{data:{actorUserId:current.userId,actorPlatformRole:current.platformRole,tenantId:current.tenantId,action:"protocol.sequence_advanced",targetType:"ProtocolSequenceCounter",targetId:`${dto.module}:${result.sequencePeriodKey}`,metadataJson:{module:dto.module,periodKey:result.sequencePeriodKey,previousNextSequence:result.previousNextSequence,nextSequence:result.nextSequence,irreversible:true}}});
+        return {...config,...result,confirmationRequired:false};
+      }
+    }
+    if (dto.confirmSequenceAdvance !== undefined || dto.expectedPeriodKey !== undefined || dto.expectedSequenceState !== undefined) throw new BadRequestException("Informe o próximo número para avançar a sequência.");
     const protocolAlreadyUsed = changed
       ? dto.module === ProtocolModule.CHAT
-        ? (await this.prisma.conversation.count({
+        ? (await tx.conversation.count({
             where: { tenantId: current.tenantId, protocol: { not: null } },
           })) > 0
-        : (await this.prisma.ticket.count({
+        : (await tx.ticket.count({
             where: { tenantId: current.tenantId },
           })) > 0
       : false;
@@ -626,16 +669,16 @@ export class UsersController {
           "Protocolos antigos permanecerão inalterados. Somente os novos usarão o novo padrão.",
       };
     }
-    const saved = await this.prisma.tenantProtocolConfiguration.upsert({
+    const saved = await tx.tenantProtocolConfiguration.upsert({
       where: { tenantId_module: { tenantId: current.tenantId, module: dto.module } },
       create: { tenantId: current.tenantId, module: dto.module, ...next },
       update: next,
     });
-    const config: ProtocolNumberingConfig = { module: saved.module, ...next };
+    const config: ProtocolNumberingConfig = { module: saved.module, ...next, reset };
     return {
       ...config,
       confirmationRequired: false,
-      preview: await previewNextProtocol(this.prisma, current.tenantId, config),
+      preview: await previewNextProtocol(tx, current.tenantId, config),
     };
   }
 
@@ -643,6 +686,7 @@ export class UsersController {
   @UseGuards(PermissionsGuard)
   @RequirePermissions("settings.manage")
   async financial(@CurrentUser() current: AuthenticatedUser) {
+    if (current.roleKey !== "tenant_admin") throw new ForbiddenException("Somente o Administrador pode acessar os dados da empresa e financeiro.");
     const invoices = await this.prisma.invoice.findMany({
       where: { tenantId: current.tenantId },
       orderBy: [{ dueAt: "desc" }, { createdAt: "desc" }],
@@ -667,10 +711,11 @@ export class UsersController {
   async list(@CurrentUser() current: AuthenticatedUser) {
     const memberships = await this.prisma.tenantMembership.findMany({
       where: { tenantId: current.tenantId },
-      orderBy: { user: { name: "asc" } },
+      orderBy: { presentationName: "asc" },
       include: {
         user: true,
         role: true,
+        vacationPlan: { select: { enabled: true } },
         departments: { include: { department: true } },
       },
     });
@@ -679,9 +724,9 @@ export class UsersController {
       .sort((left, right) => {
         if (left.role.key === "tenant_admin") return -1;
         if (right.role.key === "tenant_admin") return 1;
-        return left.user.name.localeCompare(right.user.name, "pt-BR", { sensitivity: "base" });
+        return (left.presentationName ?? "").localeCompare(right.presentationName ?? "", "pt-BR", { sensitivity: "base" });
       })
-      .map((membership) => this.serializeMembership(membership));
+      .map((membership) => ({ ...this.serializeMembership(membership), vacationEnabled: membership.vacationPlan?.enabled ?? false }));
   }
 
   @Get("users/:id")
@@ -690,6 +735,39 @@ export class UsersController {
   async findOne(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
     const membership = await this.findMembershipOrThrow(id, current.tenantId);
     return this.serializeMembership(membership);
+  }
+
+  @Get("users/:id/vacation")
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions("users.read")
+  async vacationConfiguration(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
+    await this.entitlements.assertFeature(current.tenantId,"chat");
+    return this.prisma.$transaction(async tx=>{
+      const locked = await tx.$queryRaw<Array<{id:string}>>(Prisma.sql`SELECT id FROM tenant_memberships WHERE "tenantId"=${current.tenantId} AND id=${id} FOR SHARE`);
+      if (!locked.length) throw new NotFoundException("Atendente não encontrado.");
+      const [plan] = await tx.$queryRaw<Array<{enabled:boolean;startsAt:Date;endsAt:Date;substituteMembershipId:string|null;redirectNewConversations:boolean;preservePreferredSignature:boolean;version:number}>>(Prisma.sql`SELECT enabled,"startsAt","endsAt","substituteMembershipId","redirectNewConversations","preservePreferredSignature",version FROM membership_vacation_plans WHERE "tenantId"=${current.tenantId} AND "membershipId"=${id}`);
+      const members = await tx.tenantMembership.findMany({where:{tenantId:current.tenantId,id:{not:id},status:"ACTIVE",user:{status:"ACTIVE"},role:{active:true,OR:[{key:"tenant_admin"},{permissions:{some:{permissionId:"messages.send"}}}]}},select:{id:true,presentationName:true,user:{select:{email:true}}},orderBy:{presentationName:"asc"}});
+      const tenant=await tx.tenant.findUniqueOrThrow({where:{id:current.tenantId},select:{timezone:true}});
+      return {timezone:tenant.timezone,...(plan??{enabled:false,startsAt:null,endsAt:null,substituteMembershipId:null,redirectNewConversations:true,preservePreferredSignature:false,version:0}),members:members.map(member=>({id:member.id,name:member.presentationName||member.user.email}))};
+    });
+  }
+
+  @Patch("users/:id/vacation")
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions("users.update")
+  async updateVacationConfiguration(@Param("id") id: string, @Body(strictDto(UpdateMembershipVacationDto)) dto: UpdateMembershipVacationDto, @CurrentUser() current: AuthenticatedUser) {
+    await this.entitlements.assertFeature(current.tenantId,"chat");
+    return this.prisma.$transaction(async tx=>{
+      // Same tenant-first order as the existing Identity membership writer.
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM tenants WHERE id=${current.tenantId} FOR UPDATE`);
+      const membership = await this.findMembershipOrThrow(id,current.tenantId,tx);
+      await this.assertMembershipEditable(tx,membership,current);
+      return saveMembershipVacationConfiguration(tx,current.tenantId,id,current.membershipId,{
+        ...dto,startsAt:dto.enabled&&dto.startsAt?new Date(dto.startsAt):null,
+        endsAt:dto.enabled&&dto.endsAt?new Date(dto.endsAt):null,
+        substituteMembershipId:dto.substituteMembershipId??null,
+      });
+    });
   }
 
   @Post("users")
@@ -709,6 +787,7 @@ export class UsersController {
       await tx.$queryRaw(
         Prisma.sql`SELECT id FROM "tenants" WHERE id = ${current.tenantId} FOR UPDATE`,
       );
+      await this.assertAssignableRole(roleId,current,tx,true);
       const presentationName = await normalizeRegistrationText(
         tx,
         current.tenantId,
@@ -718,7 +797,18 @@ export class UsersController {
       await this.assertNameAvailable(tx, current.tenantId, presentationName);
       await this.entitlements.assertTenantOperational(current.tenantId);
       const membershipStatus = dto.membershipStatus ?? "ACTIVE";
-      if (membershipStatus === "ACTIVE") {
+      const control = await readControlPolicy(tx, current.tenantId);
+      const commercialContract = control
+        ? { compositionSnapshot: control.composition }
+        : await tx.tenantSubscription.findFirst({
+            where: {
+              tenantId: current.tenantId,
+              status: { in: ["TRIALING", "ACTIVE", "PAST_DUE", "SUSPENDED"] },
+            },
+            orderBy: { createdAt: "desc" },
+            select: { compositionSnapshot: true },
+          });
+      if (membershipStatus === "ACTIVE" && commercialContract?.compositionSnapshot == null) {
         await this.entitlements.assertWithinLimit(
           current.tenantId,
           "maxUsers",
@@ -751,7 +841,7 @@ export class UsersController {
         user = await tx.user.create({
           data: {
             email,
-            name: dto.name.trim(),
+
             passwordHash,
             ...(dto.avatarUrl !== undefined ? { avatarUrl } : {}),
           },
@@ -796,7 +886,11 @@ export class UsersController {
   ) {
     if (dto.password) assertBcryptPasswordLength(dto.password);
     const existing = await this.findMembershipOrThrow(id, current.tenantId);
-    this.assertMasterMembershipProtected(existing);
+    await this.assertMembershipEditable(this.prisma, existing, current);
+    await this.assertAdministratorEmailChange(this.prisma, existing, dto, current);
+    const ownCredentialsValidated = await this.assertOriginalSelfCredentialChange(existing, dto, current);
+    this.assertPlatformIdentityProtected(existing, ownCredentialsValidated ? {} : dto);
+    await this.assertCentralAccountAuthority(this.prisma, existing.roleId, dto, current);
     this.assertSelfAccessPreserved(existing, dto, current);
     if (dto.roleId) await this.assertAssignableRole(dto.roleId, current);
     if (dto.departmentIds)
@@ -814,7 +908,12 @@ export class UsersController {
         Prisma.sql`SELECT id FROM "tenant_memberships" WHERE id = ${existing.id} AND "tenantId" = ${current.tenantId} FOR UPDATE`,
       );
       const latest = await this.findMembershipOrThrow(id, current.tenantId, tx);
-      this.assertMasterMembershipProtected(latest);
+      await this.assertMembershipEditable(tx, latest, current);
+      await this.assertAdministratorEmailChange(tx, latest, dto, current);
+      const ownCredentialsValidated = await this.assertOriginalSelfCredentialChange(latest, dto, current);
+      this.assertPlatformIdentityProtected(latest, ownCredentialsValidated ? {} : dto);
+      await this.assertCentralAccountAuthority(tx, latest.roleId, dto, current);
+      if(dto.roleId)await this.assertAssignableRole(dto.roleId,current,tx,true);
       this.assertSelfAccessPreserved(latest, dto, current);
       const reactivating =
         (latest.status !== "ACTIVE" && dto.membershipStatus === "ACTIVE") ||
@@ -838,7 +937,7 @@ export class UsersController {
         select: { id: true },
       });
       const changesSharedGlobalIdentity =
-        Boolean(otherMembership) &&
+        Boolean(otherMembership) && !ownCredentialsValidated &&
         (dto.password !== undefined ||
           (dto.email !== undefined && dto.email.toLowerCase().trim() !== latest.user.email) ||
           (dto.status !== undefined && dto.status !== latest.user.status) ||
@@ -880,10 +979,19 @@ export class UsersController {
       if (dto.departmentIds) {
         await this.replaceDepartments(tx, current.tenantId, existing.id, dto.departmentIds);
       }
-      if (authorizationChanged) {
+      if(dto.vacation){
+        await this.entitlements.assertFeature(current.tenantId,"chat");
+        await saveMembershipVacationConfiguration(tx,current.tenantId,existing.id,current.membershipId,{
+          ...dto.vacation,startsAt:dto.vacation.enabled&&dto.vacation.startsAt?new Date(dto.vacation.startsAt):null,
+          endsAt:dto.vacation.enabled&&dto.vacation.endsAt?new Date(dto.vacation.endsAt):null,
+          substituteMembershipId:dto.vacation.substituteMembershipId??null,
+        });
+      }
+      const credentialChanged = Boolean(dto.password) || (dto.email !== undefined && dto.email.toLowerCase().trim() !== latest.user.email);
+      if (authorizationChanged || credentialChanged) {
         await tx.authSession.updateMany({
           where:
-            dto.status !== undefined && dto.status !== "ACTIVE"
+            credentialChanged || (dto.status !== undefined && dto.status !== "ACTIVE")
               ? { userId: latest.userId, revokedAt: null }
               : {
                   tenantId: current.tenantId,
@@ -897,7 +1005,7 @@ export class UsersController {
         where: { id: existing.id },
         include: { user: true, role: true, departments: { include: { department: true } } },
       });
-      return { membership, authorizationChanged };
+      return { membership, authorizationChanged: authorizationChanged || credentialChanged };
     });
     if ("authorizationChanged" in result && result.authorizationChanged) {
       this.publishAuthorizationChanged(existing.id, "membership.updated");
@@ -944,6 +1052,10 @@ export class UsersController {
     if (initial.blockedReason) throw new BadRequestException(initial.blockedReason);
 
     const result = await this.prisma.$transaction(async (tx) => {
+      if (await isRegisteredRootTenant(tx, current.tenantId))
+        await tx.$queryRaw(
+          Prisma.sql`SELECT id FROM "tenants" WHERE id = ${current.tenantId} FOR UPDATE`,
+        );
       await tx.$queryRaw(
         Prisma.sql`SELECT id FROM "tenant_memberships" WHERE id = ${id} AND "tenantId" = ${current.tenantId} FOR UPDATE`,
       );
@@ -952,76 +1064,42 @@ export class UsersController {
       if (latest.blockedReason) throw new BadRequestException(latest.blockedReason);
 
       const membership = await this.findMembershipOrThrow(id, current.tenantId, tx);
-      const authorName = membership.presentationName?.trim() || membership.user.name;
-      const authoredMessages = await tx.message.updateMany({
-        where: { tenantId: current.tenantId, authorMembershipId: id, participantName: null },
-        data: { participantName: authorName },
-      });
-      const assignedConversations = await tx.conversation.updateMany({
-        where: {
+      await this.assertCentralAccountAuthority(
+        tx,
+        membership.roleId,
+        { membershipStatus: "DISABLED" },
+        current,
+      );
+      const authorName = (membership.presentationName?.trim() || membership.user.email);
+      const { authoredMessages, assignedConversations } = await preserveChatMembershipAuthorship(
+        tx,
+        {
           tenantId: current.tenantId,
-          assignedMembershipId: id,
+          membershipId: id,
+          authorName,
         },
-        data: { assignedMembershipNameSnapshot: authorName },
-      });
-      await tx.messageReaction.updateMany({
-        where: {
-          tenantId: current.tenantId,
-          actorMembershipId: id,
-          externalParticipantName: null,
+      );
+      const ticketHistorySnapshots = await preserveTicketHistoryActor(tx, {
+        tenantId: current.tenantId,
+        membershipId: id,
+        snapshot: {
+          membershipId: membership.id,
+          userId: membership.userId,
+          name: authorName,
+          email: membership.user.email,
         },
-        data: { externalParticipantName: authorName },
       });
-      const historyRows = await tx.ticketHistory.findMany({
-        where: { tenantId: current.tenantId, actorMembershipId: id },
-        select: { id: true, metadata: true },
-      });
-      for (const history of historyRows) {
-        const metadata =
-          history.metadata &&
-          typeof history.metadata === "object" &&
-          !Array.isArray(history.metadata)
-            ? history.metadata
-            : {};
-        await tx.ticketHistory.update({
-          where: { id: history.id },
-          data: {
-            metadata: {
-              ...metadata,
-              actorSnapshot: {
-                membershipId: membership.id,
-                userId: membership.userId,
-                name: authorName,
-                email: membership.user.email,
-              },
-            } as Prisma.InputJsonValue,
-          },
-        });
-      }
-      await tx.notification.updateMany({
-        where: { tenantId: current.tenantId, membershipId: id },
-        data: { membershipId: null },
-      });
+      await detachMembershipNotifications(tx, { tenantId: current.tenantId, membershipId: id });
       await Promise.all([
-        tx.ticket.updateMany({
-          where: { tenantId: current.tenantId, createdByMembershipId: id },
-          data: { createdByNameSnapshot: authorName },
+        ...ticketAuthorshipSnapshotOperations(tx, {
+          tenantId: current.tenantId,
+          membershipId: id,
+          authorName,
         }),
-        tx.ticketComment.updateMany({
-          where: { tenantId: current.tenantId, authorMembershipId: id },
-          data: { authorNameSnapshot: authorName },
-        }),
-        tx.ticketApproval.updateMany({
-          where: { tenantId: current.tenantId, requestedByMembershipId: id },
-          data: { requestedByNameSnapshot: authorName },
-        }),
-        tx.ticketAttachment.updateMany({
-          where: { tenantId: current.tenantId, uploadedByMembershipId: id },
-          data: { uploadedByNameSnapshot: authorName },
-        }),
-        tx.campaign.updateMany({
-          where: { tenantId: current.tenantId, createdByMembershipId: id },
-          data: { createdByNameSnapshot: authorName },
+        campaignAuthorshipSnapshotOperation(tx, {
+          tenantId: current.tenantId,
+          membershipId: id,
+          authorName,
         }),
       ]);
       await tx.tenantMembership.delete({ where: { id: membership.id } });
@@ -1032,7 +1110,7 @@ export class UsersController {
           memberships: { none: {} },
         },
       });
-      await tx.platformAuditLog.create({
+      await appendPlatformAudit(tx, {
         data: {
           actorUserId: current.userId,
           actorPlatformRole: current.platformRole,
@@ -1055,7 +1133,7 @@ export class UsersController {
             preservedAuthorship: {
               conversationNames: assignedConversations.count,
               messageNames: authoredMessages.count,
-              ticketHistorySnapshots: historyRows.length,
+              ticketHistorySnapshots,
             },
             globalUserDeleted: deletedGlobalUser.count === 1,
             dependencies: latest.dependencies.map(({ id: dependencyId, count }) => ({
@@ -1107,6 +1185,8 @@ export class UsersController {
     const token = randomBytes(32).toString("base64url");
     const email = dto.email.toLowerCase().trim();
     const invitation = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM "tenants" WHERE id=${current.tenantId} FOR UPDATE`);
+      await this.assertAssignableRole(dto.roleId,current,tx,true);
       await tx.userInvitation.updateMany({
         where: { tenantId: current.tenantId, email, status: "PENDING" },
         data: { status: "REVOKED", revokedAt: new Date() },
@@ -1152,10 +1232,28 @@ export class UsersController {
   ) {
     const membership = await this.findMembershipOrThrow(id, current.tenantId);
     this.assertMasterMembershipProtected(membership);
+    await this.assertCentralAccountAuthority(
+      this.prisma,
+      membership.roleId,
+      { membershipStatus: status },
+      current,
+    );
     if (status !== "ACTIVE") {
       this.assertSelfAccessPreserved(membership, { membershipStatus: status }, current);
     }
     const updated = await this.prisma.$transaction(async (tx) => {
+      if (await isRegisteredRootTenant(tx, current.tenantId)) {
+        await tx.$queryRaw(
+          Prisma.sql`SELECT id FROM "tenants" WHERE id = ${current.tenantId} FOR UPDATE`,
+        );
+        const latest = await this.findMembershipOrThrow(id, current.tenantId, tx);
+        await this.assertCentralAccountAuthority(
+          tx,
+          latest.roleId,
+          { membershipStatus: status },
+          current,
+        );
+      }
       const saved = await tx.tenantMembership.update({
         where: { id: membership.id },
         data: { status },
@@ -1196,6 +1294,7 @@ export class UsersController {
       ticketAttachments,
       createdCampaigns,
       otherMemberships,
+      routingReferences,
     ] = await Promise.all([
       db.conversation.count({
         where: {
@@ -1232,10 +1331,11 @@ export class UsersController {
       db.tenantMembership.count({
         where: { userId: membership.userId, id: { not: membership.id } },
       }),
+      membershipRoutingReferenceCount(db,current.tenantId,membership.id),
     ]);
     const historicalAuthorshipCount =
       createdTickets + ticketComments + requestedApprovals + ticketAttachments + createdCampaigns;
-    const name = membership.presentationName?.trim() || membership.user.name;
+    const name = (membership.presentationName?.trim() || membership.user.email);
     const blockedReason =
       membership.role.key === "tenant_admin"
         ? "O usuário administrador da tenant não pode ser excluído."
@@ -1243,8 +1343,11 @@ export class UsersController {
           ? "Você não pode excluir o próprio acesso."
           : openConversations > 0
             ? `Este atendente possui ${openConversations} conversa(s) em andamento. Transfira ou encerre os atendimentos antes de excluir.`
-            : undefined;
+            : routingReferences > 0
+              ? "Este atendente possui regras ou histórico de distribuição. Inative o acesso para preservar essas referências."
+              : undefined;
     const dependencies = [
+      { id:"routing-references",label:"Regras e histórico de distribuição",count:routingReferences,operation:"reassign" as const,operationLabel:"Preservados; inative o acesso em vez de excluir" },
       {
         id: "open-conversations",
         label: "Conversas em andamento",
@@ -1295,6 +1398,7 @@ export class UsersController {
         ticketAttachments,
         createdCampaigns,
         otherMemberships,
+        routingReferences,
         deletesGlobalUser: otherMemberships === 0 && membership.user.platformRole === "USER",
       }),
       title: "Excluir atendente?",
@@ -1334,9 +1438,62 @@ export class UsersController {
     });
   }
 
+  private async assertMembershipEditable(
+    db: PrismaService | Prisma.TransactionClient,
+    membership: { id: string; userId: string; role: { key: string } },
+    current: AuthenticatedUser,
+  ) {
+    if (membership.role.key !== "tenant_admin") return;
+    if (membership.id !== current.membershipId || membership.userId !== current.userId) {
+      this.assertMasterMembershipProtected(membership);
+    }
+    await assertOriginalAdministratorActor(db, current);
+  }
+
   private assertMasterMembershipProtected(membership: { role: { key: string } }) {
     if (membership.role.key === "tenant_admin") {
       throw new BadRequestException("O usuário master não pode ser alterado por esta tela.");
+    }
+  }
+
+  private async assertAdministratorEmailChange(
+    db: Prisma.TransactionClient | PrismaService,
+    membership: { role: { key: string }; user: { email: string } },
+    dto: UpdateUserDto, current: AuthenticatedUser,
+  ) {
+    if (membership.role.key !== "tenant_admin" || dto.email === undefined || dto.email.toLowerCase().trim() === membership.user.email.toLowerCase().trim()) return;
+    if (!(await isRegisteredRootTenant(db, current.tenantId))) throw new ForbiddenException("O e-mail do administrador só pode ser alterado pela tenant raiz.");
+  }
+
+  private async assertOriginalSelfCredentialChange(
+    membership: { id: string; userId: string; role: { key: string }; user: { email: string; avatarUrl?: string | null; passwordHash: string } },
+    dto: UpdateUserDto,
+    current: AuthenticatedUser,
+  ) {
+    if (membership.role.key !== "tenant_admin" || membership.id !== current.membershipId || membership.userId !== current.userId) return false;
+    const changed = Boolean(dto.password) ||
+      (dto.email !== undefined && dto.email.toLowerCase().trim() !== membership.user.email) ||
+      (dto.avatarUrl !== undefined && normalizeAvatarUrl(dto.avatarUrl) !== (membership.user.avatarUrl ?? null));
+    if (!changed) return false;
+    // Attendant editing uses the authenticated, authorized original administrator session.
+    // Keep the new-password reuse protection without requiring the old password in this form.
+    if (dto.password && await compare(dto.password, membership.user.passwordHash)) {
+      throw new BadRequestException("A nova senha deve ser diferente da senha atual.");
+    }
+    return true;
+  }
+
+  private assertPlatformIdentityProtected(
+    membership: { user: { platformRole: string } },
+    dto: Pick<UpdateUserDto, "email" | "password" | "status" | "avatarUrl">,
+  ) {
+    if (
+      membership.user.platformRole !== "USER" &&
+      [dto.email, dto.password, dto.status, dto.avatarUrl].some((value) => value !== undefined)
+    ) {
+      throw new ForbiddenException(
+        "Credenciais e dados globais de uma conta da plataforma não podem ser alterados pela gestão de atendentes.",
+      );
     }
   }
 
@@ -1357,6 +1514,31 @@ export class UsersController {
     }
   }
 
+  private async assertCentralAccountAuthority(
+    db: PrismaService | Prisma.TransactionClient,
+    roleId: string,
+    dto: Pick<UpdateUserDto, "email" | "password" | "status" | "membershipStatus" | "roleId">,
+    current: AuthenticatedUser,
+  ) {
+    if (
+      ![dto.email, dto.password, dto.status, dto.membershipStatus, dto.roleId].some(
+        (v) => v !== undefined,
+      )
+    )
+      return;
+    if (!(await isRegisteredRootTenant(db, current.tenantId))) return;
+    const role = await db.role.findFirst({
+      where: { id: roleId, tenantId: current.tenantId },
+      include: { permissions: { select: { permissionId: true } } },
+    });
+    if (!role) throw new BadRequestException("Perfil inexistente para este tenant.");
+    const central = effectiveCentralPermissions({ ...role, active: true }, true);
+    if (central.some((p) => !(current.permissions as readonly string[] | undefined)?.includes(p)))
+      throw new ForbiddenException(
+        "Seu perfil não permite alterar o acesso ou as credenciais deste usuário da Central.",
+      );
+  }
+
   private async defaultRoleId(tenantId: string) {
     const role = await this.prisma.role.findUnique({
       where: { tenantId_key: { tenantId, key: "agent" } },
@@ -1365,8 +1547,12 @@ export class UsersController {
     return role.id;
   }
 
-  private async assertRoleInTenant(roleId: string, tenantId: string) {
-    const role = await this.prisma.role.findFirst({
+  private async assertRoleInTenant(
+    roleId: string,
+    tenantId: string,
+    db: PrismaService | Prisma.TransactionClient = this.prisma,
+  ) {
+    const role = await db.role.findFirst({
       where: { id: roleId, tenantId },
       include: { permissions: { select: { permissionId: true } } },
     });
@@ -1374,19 +1560,34 @@ export class UsersController {
     return role;
   }
 
-  private async assertAssignableRole(roleId: string, current: AuthenticatedUser) {
-    const role = await this.assertRoleInTenant(roleId, current.tenantId);
+  private async assertAssignableRole(
+    roleId: string,
+    current: AuthenticatedUser,
+    db: PrismaService | Prisma.TransactionClient = this.prisma,
+    persistOriginal=false,
+  ) {
+    const role = await this.assertRoleInTenant(roleId, current.tenantId, db);
     if (role.active === false) {
       throw new BadRequestException("Perfil de Acesso inativo não pode ser atribuído.");
     }
-    if (role.key === "tenant_admin") {
-      throw new BadRequestException("O perfil Administrador é reservado ao usuário administrador.");
+    if(role.key==="tenant_admin"){
+      if(persistOriginal)await claimOriginalTenantAdministrator(db,current);
+      else await assertOriginalAdministratorActor(db,current);
     }
+    const centralGrants = role.permissions.map((p) => p.permissionId).filter(isCentralPermission);
+    if (
+      centralGrants.some(
+        (p) => !(current.permissions as readonly string[] | undefined)?.includes(p),
+      )
+    )
+      throw new ForbiddenException("Você não pode atribuir um perfil da Central que não possui.");
     if (current.roleKey === "tenant_admin") return;
     const granted = new Set<string>(current.permissions ?? []);
-    const forbiddenPermission = effectivePermissions(role).find(
-      (permission) => !granted.has(permission),
-    );
+    const requiredPermissions = [
+      ...effectivePermissions(role),
+      ...role.permissions.map((p) => p.permissionId).filter(isCentralPermission),
+    ];
+    const forbiddenPermission = requiredPermissions.find((permission) => !granted.has(permission));
     if (forbiddenPermission) {
       throw new ForbiddenException("Você não pode atribuir um perfil com permissões superiores.");
     }
@@ -1423,12 +1624,12 @@ export class UsersController {
     const normalizedName = normalizeUserName(name);
     const memberships = await tx.tenantMembership.findMany({
       where: { tenantId, ...(excludeMembershipId ? { id: { not: excludeMembershipId } } : {}) },
-      select: { presentationName: true, user: { select: { name: true } } },
+      select: { presentationName: true, user: { select: { email: true } } },
     });
     if (
       memberships.some(
         (membership) =>
-          normalizeUserName(membership.presentationName?.trim() || membership.user.name) ===
+          normalizeUserName((membership.presentationName?.trim() || membership.user.email)) ===
           normalizedName,
       )
     ) {
@@ -1474,12 +1675,13 @@ export class UsersController {
       createdAt: membership.createdAt,
       updatedAt: membership.updatedAt,
       presentationName: membership.presentationName,
+      lastAccessAt: membership.lastAccessAt ?? null,
       user: {
         id: membership.user.id,
         email: membership.user.email,
         // A listagem de atendentes deve sempre exibir o nome configurado para o administrador.
         // O nome persistido no usuário continua intacto e é usado apenas para regras internas.
-        name: membership.presentationName?.trim() || membership.user.name,
+        name: (membership.presentationName?.trim() || membership.user.email),
         presentationName: membership.presentationName,
         avatarUrl: membership.user.avatarUrl,
         keepSidebarCollapsed: membership.user.keepSidebarCollapsed,

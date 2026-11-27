@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 const source = readFileSync(new URL("./clientes.tsx", import.meta.url), "utf8");
@@ -21,18 +21,16 @@ describe("Clientes do módulo Chamados — PACK 11", () => {
     expect(source).toContain('label="Duplicar"');
     expect(source).toContain('label="Editar"');
     expect(source).toContain('label="Excluir"');
-    expect(source).toContain('<div className="mx-4 border-t border-border py-2">');
+    expect(source).toContain('<RecordCardFooter className="mx-4 border-t border-border py-2">');
     expect(source).toContain("data-customers-list-footer");
-    expect(source).toContain("{visible} de {total}");
-    expect(source).toContain('<thead className="bg-surface-2">');
-    expect(source).toContain(
-      'className="flex items-center justify-between gap-2 border-t border-border bg-surface-2 px-3 py-1.5 text-xs text-muted-foreground sm:px-4"',
-    );
-    expect(source).toContain(
-      'className="!h-6 !min-h-6 !w-16 !rounded-md !px-2 !py-0 !pr-6 text-xs"',
-    );
-    expect(source.match(/className="!h-7 !min-h-7 !w-7 !p-0"/g)).toHaveLength(2);
-    expect(source).toContain('variant="ghost"');
+    expect(source).toContain('<DataTableHead className="bg-surface-2">');
+    expect(source).toContain('<GridPaginationFooter {...props}');
+    const footer = readFileSync(new URL("../components/grid-pagination-footer.tsx", import.meta.url), "utf8");
+    expect(footer).toContain("Mostrando");
+    expect(footer).toContain("{visible}");
+    expect(footer).toContain("{total}");
+    expect(footer).toContain("!h-6 !min-h-6 !w-full");
+    expect(footer.match(/className="!h-7 !min-h-7 !w-7 !p-0"/g)).toHaveLength(2);
     expect(source).toContain("formatPhoneForDisplay(customer.telefone)");
     expect(source).toContain("formatCustomerRegistrationDate(customer.createdAt)");
   });
@@ -47,8 +45,8 @@ describe("Clientes do módulo Chamados — PACK 11", () => {
   it("remove a ordenação e preserva a alternância de visualização", () => {
     expect(source).not.toContain("ArrowDownWideNarrow");
     expect(source).not.toContain('aria-label="Ordenar clientes"');
-    expect(source).toContain('<LayoutGrid className="h-4 w-4" />');
-    expect(source).toContain('<List className="h-4 w-4" />');
+    expect(source).toContain('<PresentationToggleButton mode="cards"');
+    expect(source).toContain('<PresentationToggleButton mode="list"');
     expect(source).toContain('variant={viewMode === "cards" ? "primary" : "secondary"}');
     expect(source).toContain('variant={viewMode === "list" ? "primary" : "secondary"}');
     expect(source).toContain('aria-label="Visualizar clientes em cards"');
@@ -86,8 +84,8 @@ describe("Clientes do módulo Chamados — PACK 11", () => {
     expect(source).toContain("const hasFilters = Boolean(query.trim() || personType || status)");
     expect(source).toContain("{hasFilters && (");
     expect(source).toContain('variant="secondary"');
-    expect(source).toContain('className="min-h-10 w-10 px-0"');
-    expect(source).toContain('<FilterX className="h-4 w-4" />');
+    expect(source).toContain('<ClearFiltersButton onClick={resetFilters} />');
+    expect(readFileSync(new URL('../components/clear-filters-button.tsx', import.meta.url), 'utf8')).toContain('Limpar filtros');
     expect(source).not.toContain("RotateCcw");
   });
 
@@ -107,13 +105,13 @@ describe("Clientes do módulo Chamados — PACK 11", () => {
     expect(source).toContain('type="tel"');
     expect(source).toContain('inputMode="tel"');
     expect(source).toContain(
-      "className={`flex h-9 overflow-hidden rounded-md border bg-transparent transition-colors ${errors.phone",
+      "className={`customer-experiment-phone flex h-9 overflow-hidden rounded-md border bg-transparent transition-colors ${errors.phone",
     );
     expect(source).toContain(
       'placeholder={form.countryCode === "55" ? "(00) 00000-0000" : undefined}',
     );
     expect(source).toContain('placeholder="email@exemplo.com"');
-    expect(source).toContain('className="sm:col-span-2"');
+    expect(source).toContain('"contents lg:block lg:col-span-2"');
     expect(source).toContain("https://viacep.com.br/ws/");
     expect(source).toContain('aria-label="Buscar CEP"');
     expect(source).toContain("Visualizar Cliente");
@@ -185,10 +183,10 @@ describe("Clientes do módulo Chamados — PACK 11", () => {
     expect(source).toContain(
       "sm:grid-cols-[minmax(8.5rem,0.6fr)_minmax(0,2.1fr)_minmax(8rem,0.3fr)]",
     );
-    expect(source).toContain('className="grid gap-4 sm:grid-cols-2"');
-    expect(source).toContain('className="relative"');
-    expect(source).toContain('className={`pl-10 ${validationBorder("zipCode")}`}');
-    expect(source).toContain('className="absolute inset-y-0 left-0 flex w-10');
+    expect(source).toContain('className="grid gap-3 sm:grid-cols-2"');
+    expect(source).toContain('className="relative group/customer-lookup"');
+    expect(source).toContain('className={`pr-10 ${validationBorder("zipCode")}`}');
+    expect(source).toContain('className="absolute inset-y-0 right-0 flex w-10');
     expect(source).toContain(
       'addressNumber: customer.addressWithoutNumber ? "SN" : (customer.addressNumber ?? "")',
     );
@@ -272,8 +270,7 @@ describe("Clientes do módulo Chamados — PACK 11", () => {
   });
 
   it("mantém CPF e CNPJ opcionais e apresenta o CEP com máscara", () => {
-    expect(source).toContain('<Field label="CPF">');
-    expect(source).toContain('<Field label="CNPJ">');
+    expect(source).toContain('<Field label={company ? "CNPJ" : "CPF"} asLabel={false}>');
     expect(source).not.toContain('nextErrors.document = form.personType === "LEGAL"');
     expect(source).toContain("value={maskZipCode(form.zipCode)}");
     expect(source).toContain('zipCode: maskZipCode(customer.postalCode ?? "")');
@@ -288,11 +285,11 @@ describe("Clientes do módulo Chamados — PACK 11", () => {
     expect(source).toContain("crmApi.createContact");
     expect(source).toContain("crmApi.updateContact");
     expect(source).toContain("inviteCustomerContact");
-    expect(source).toContain("Salvar e enviar acesso");
-    expect(source).toContain("Salvar contato");
-    expect(source).toContain("Desativar contato");
-    expect(source).toContain("Reativar contato");
-    expect(source).toContain("Salvar alterações");
+    expect(source).toContain("const saveLabel = registrationSaveLabel(isEditing)");
+    expect(source).toContain("{saving ? savingLabel : saveLabel}");
+    expect(source).toContain("Desativando…");
+    expect(source).toContain("Reativando…");
+    expect(readFileSync(new URL("../lib/registration-button.ts", import.meta.url), "utf8")).toContain("Salvar alterações");
     expect(source).toContain("save(!isEditing && active)");
     expect(source).toContain('className="justify-self-start"');
     expect(source).toContain('value: "COLLABORATOR"');
@@ -307,7 +304,7 @@ describe("Clientes do módulo Chamados — PACK 11", () => {
     expect(source).toContain('user.accessStatus !== "ACTIVE"');
     expect(source).toContain("label={`Reenviar convite para ${contact.nome}`}");
     expect(source).toContain("icon={<SendHorizontal />}");
-    expect(source).toContain('success ? "action-hover-success" : defaultHoverClass');
+    expect(readFileSync(new URL('../components/trixus-library/record-action.tsx', import.meta.url), 'utf8')).toContain('success ? "action-hover-success" : hover');
     expect(source).toContain("success");
     expect(source).not.toContain("RefreshCw");
     expect(source).toContain("disabled={resendingContactId !== null}");
@@ -445,9 +442,7 @@ describe("Clientes do módulo Chamados — PACK 11", () => {
     expect(source).toContain('confirmLabel="Remover"');
     expect(source).toContain(".updateContact(unlinking.id, { customerId: null })");
     expect(source).not.toContain("crmApi.deleteContact(");
-    expect(source).toContain(
-      '"hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"',
-    );
+    expect(readFileSync(new URL("../components/trixus-library/record-action.tsx", import.meta.url), "utf8")).toContain("hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive");
   });
 
   it("destaca entre aspas o registro nas confirmações destrutivas relacionadas", () => {

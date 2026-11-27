@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { validateEnvironment } from "./environment";
 
@@ -28,6 +29,24 @@ const validProductionEnvironment = {
 };
 
 describe("production environment validation", () => {
+  it("validates opt-in refresh rings without requiring the retired legacy secret", () => {
+    const config: Record<string, string> = {
+      ...validProductionEnvironment,
+      TRIXUS_REFRESH_KEY_RING: JSON.stringify({
+        version: 1,
+        keys: [{ kid: "refresh-2026", secret: "synthetic-new-refresh-secret-minimum-32-chars" }],
+      }),
+      TRIXUS_REFRESH_ACTIVE_KID: "refresh-2026",
+    };
+    delete config.JWT_REFRESH_SECRET;
+    expect(validateEnvironment(config)).toEqual(config);
+    expect(() =>
+      validateEnvironment({ ...config, TRIXUS_REFRESH_KEY_RING: "invalid-secret-value" }),
+    ).toThrow(/refresh token configuration/);
+    expect(() => validateEnvironment({ ...config, TRIXUS_REFRESH_ACTIVE_KID: "missing" })).toThrow(
+      /refresh token configuration/,
+    );
+  });
   it("accepts a complete production configuration", () => {
     expect(validateEnvironment(validProductionEnvironment)).toEqual(validProductionEnvironment);
   });
@@ -242,5 +261,32 @@ describe("production environment validation", () => {
         TRIXUS_MEDIA_DOWNLOAD_TIMEOUT_MS: "unbounded",
       }),
     ).toThrow(/TRIXUS_MEDIA_DOWNLOAD_TIMEOUT_MS/);
+  });
+});
+
+describe("production asymmetric Identity configuration", () => {
+  const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const settings = {
+    ...validProductionEnvironment,
+    JWT_SECRET: "",
+    TRIXUS_JWT_ASYMMETRIC_ENABLED: "true",
+    TRIXUS_JWT_PUBLIC_KEY: keys.publicKey.export({ type: "spki", format: "pem" }).toString(),
+    TRIXUS_JWT_PRIVATE_KEY: keys.privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+  };
+  it("accepts an issuer without the legacy access secret", () => {
+    expect(validateEnvironment(settings).JWT_SECRET).toBe("");
+  });
+  it("rejects invalid material and a verifier role in the monolith", () => {
+    expect(() =>
+      validateEnvironment({ ...settings, TRIXUS_JWT_PRIVATE_KEY: "synthetic-invalid" }),
+    ).toThrow("Invalid asymmetric Identity token configuration");
+    expect(() => validateEnvironment({ ...settings, TRIXUS_AUTH_TOKEN_ROLE: "verifier" })).toThrow(
+      "Invalid asymmetric Identity token configuration",
+    );
+  });
+  it("rejects malformed opt-in instead of allowing a silent fallback", () => {
+    expect(() =>
+      validateEnvironment({ ...validProductionEnvironment, TRIXUS_JWT_ASYMMETRIC_ENABLED: "tru" }),
+    ).toThrow("TRIXUS_JWT_ASYMMETRIC_ENABLED must be true or false");
   });
 });

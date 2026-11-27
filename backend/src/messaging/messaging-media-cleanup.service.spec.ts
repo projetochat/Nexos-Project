@@ -16,8 +16,14 @@ describe("MessagingMediaCleanupService", () => {
     await expect(service.process("cleanup-a")).resolves.toBe(true);
 
     expect(storage.deleteObject).toHaveBeenCalledWith("tenants/tenant-a/messages/a.jpg");
-    expect(prisma.outboxEvent.update).toHaveBeenCalledWith({
-      where: { id: "cleanup-a" },
+    expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        id: "cleanup-a",
+        tenantId: "tenant-a",
+        status: OutboxEventStatus.PROCESSING,
+        attempts: 1,
+        processingAt: expect.any(Date),
+      }),
       data: expect.objectContaining({
         status: OutboxEventStatus.PROCESSED,
         processingAt: null,
@@ -33,8 +39,14 @@ describe("MessagingMediaCleanupService", () => {
 
     await expect(service.process("cleanup-a")).resolves.toBe(false);
 
-    expect(prisma.outboxEvent.update).toHaveBeenCalledWith({
-      where: { id: "cleanup-a" },
+    expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        id: "cleanup-a",
+        tenantId: "tenant-a",
+        status: OutboxEventStatus.PROCESSING,
+        attempts: 1,
+        processingAt: expect.any(Date),
+      }),
       data: {
         status: OutboxEventStatus.FAILED,
         processingAt: null,
@@ -50,6 +62,9 @@ function prismaMock() {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       findUnique: vi.fn().mockResolvedValue({
         id: "cleanup-a",
+        tenantId: "tenant-a",
+        attempts: 1,
+        processingAt: new Date(),
         payload: { objectKeys: ["tenants/tenant-a/messages/a.jpg"] },
       }),
       update: vi.fn().mockResolvedValue({}),

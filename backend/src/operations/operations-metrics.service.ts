@@ -334,9 +334,8 @@ export class OperationsMetricsService {
       ...conversationMetricScope(tenantId, filters),
       archivedAt: null,
       createdAt: { gte: range.start, lt: range.end },
-      department: { active: true },
     };
-    const [byDepartment, byAgent, byContact, byConnection, messages] = await Promise.all([
+    const [byDepartment, byAgent, byConnection, byContact, messages] = await Promise.all([
       this.prisma.conversation.groupBy({
         by: ["departmentId"],
         where: conversationRange,
@@ -348,14 +347,13 @@ export class OperationsMetricsService {
         _count: { _all: true },
       }),
       this.prisma.conversation.groupBy({
-        by: ["contactId"],
-        where: conversationRange,
-        _count: { _all: true },
-      }),
-      this.prisma.conversation.groupBy({
         by: ["connectionId"],
         where: conversationRange,
         _count: { _all: true },
+      }),
+      // Customer and tag groupings share the same authorized conversation universe.
+      this.prisma.conversation.groupBy({
+        by: ["contactId"], where: conversationRange, _count: { _all: true },
       }),
       this.prisma.message.findMany({
         where: {
@@ -374,11 +372,20 @@ export class OperationsMetricsService {
       }),
     ]);
     const [departments, memberships, connections, contacts] = await Promise.all([
-      this.prisma.department.findMany({ where: { tenantId, active: true } }),
-      this.prisma.tenantMembership.findMany({ where: { tenantId }, include: { user: true } }),
-      this.prisma.messagingConnection.findMany({ where: { tenantId, archivedAt: null } }),
+      this.prisma.department.findMany({
+        where: { tenantId },
+        select: { id: true, name: true, color: true },
+      }),
+      this.prisma.tenantMembership.findMany({
+        where: { tenantId },
+        select: { id: true, presentationName: true, user: { select: { id: true, } } },
+      }),
+      this.prisma.messagingConnection.findMany({
+        where: { tenantId, archivedAt: null },
+        select: { id: true, name: true, color: true },
+      }),
       loadInBatches(
-        byContact.flatMap((row) => (row.contactId ? [row.contactId] : [])),
+        [...new Set([...byContact].flatMap((row) => (row.contactId ? [row.contactId] : [])))],
         10_000,
         (contactIds) =>
           this.prisma.contact.findMany({
@@ -395,8 +402,8 @@ export class OperationsMetricsService {
     const membershipById = new Map(memberships.map((item) => [item.id, item]));
     const connectionById = new Map(connections.map((item) => [item.id, item]));
     const contactById = new Map(contacts.map((item) => [item.id, item]));
-    const customerCounts = new Map<string, { nome: string; cor: string; total: number }>();
-    const tagCounts = new Map<string, { nome: string; cor: string; total: number }>();
+    const customerCounts = new Map<string, { id: string; nome: string; cor: string; total: number }>();
+    const tagCounts = new Map<string, { id: string; nome: string; cor: string; total: number }>();
     let taggedConversationTotal = 0;
     for (const row of byContact) {
       if (!row.contactId) continue;
@@ -405,6 +412,7 @@ export class OperationsMetricsService {
       const customer = contact.customer;
       if (customer) {
         const item = customerCounts.get(customer.id) ?? {
+          id: customer.id,
           nome: customer.name,
           cor: customer.color,
           total: 0,
@@ -412,9 +420,15 @@ export class OperationsMetricsService {
         item.total += row._count._all;
         customerCounts.set(customer.id, item);
       }
+    }
+    for (const row of byContact) {
+      if (!row.contactId) continue;
+      const contact = contactById.get(row.contactId);
+      if (!contact) continue;
       if (contact.tags.length > 0) taggedConversationTotal += row._count._all;
       for (const tag of contact.tags) {
         const current = tagCounts.get(tag.tag.id) ?? {
+          id: tag.tag.id,
           nome: tag.tag.name,
           cor: tag.tag.color,
           total: 0,
@@ -430,6 +444,7 @@ export class OperationsMetricsService {
       byDepartment: byDepartment.map((row) => {
         const department = row.departmentId ? departmentById.get(row.departmentId) : undefined;
         return {
+          id: row.departmentId ?? "__none__",
           nome: department?.name ?? "Sem departamento",
           cor: department?.color ?? "#64748b",
           total: row._count._all,
@@ -440,7 +455,8 @@ export class OperationsMetricsService {
           ? membershipById.get(row.assignedMembershipId)
           : undefined;
         return {
-          nome: membership?.presentationName?.trim() || membership?.user.name || "Sem atendente",
+          id: row.assignedMembershipId ?? "__none__",
+          nome: membership?.presentationName?.trim() || "Sem atendente",
           total: row._count._all,
         };
       }),
@@ -448,6 +464,7 @@ export class OperationsMetricsService {
       byConnection: byConnection.map((row) => {
         const connection = row.connectionId ? connectionById.get(row.connectionId) : undefined;
         return {
+          id: row.connectionId ?? "__none__",
           nome: connection?.name ?? "Sem instância",
           cor: connection?.color ?? "#64748b",
           total: row._count._all,
@@ -500,7 +517,7 @@ export function closedConversationWhere(tenantId: string, range?: OperationsRang
   } satisfies Prisma.ConversationWhereInput;
 }
 
-function conversationMetricScope(tenantId: string, filters: OperationsMetricFilters) {
+export function conversationMetricScope(tenantId: string, filters: OperationsMetricFilters) {
   const accessFilters: Prisma.ConversationWhereInput[] = [
     ...(filters.conversationAccess ? [filters.conversationAccess] : []),
     ...(filters.allowedConnectionIds

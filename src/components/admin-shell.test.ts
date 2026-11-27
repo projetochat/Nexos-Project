@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isCurrentAdminNavRoute } from "../lib/admin-route";
 
+const shellLayout = readFileSync(new URL("./trixus-library/shell-layout.ts", import.meta.url), "utf8");
 const source = readFileSync(new URL("./admin-shell.tsx", import.meta.url), "utf8");
 
 describe("Platform admin shell stability", () => {
@@ -13,12 +14,12 @@ describe("Platform admin shell stability", () => {
   });
 
   it("usa um ícone de pacote comercial no menu Planos sem alterar sua posição", () => {
-    const clients = source.indexOf('{ to: "/admin/empresas", label: "Clientes"');
-    const plans = source.indexOf('{ to: "/admin/planos", label: "Planos", icon: Package }');
-    const subscriptions = source.indexOf('{ to: "/admin/assinaturas", label: "Assinaturas"');
+    const clients = source.indexOf('{ to: "/cadastros/clientes", label: "Clientes"');
+    const plans = source.indexOf('{ to: "/assinaturas/planos", label: "Planos", icon: Package }');
+    const subscriptions = source.indexOf('{ to: "/assinaturas", label: "Assinaturas"');
 
     expect(source).toContain("Package,");
-    expect(source).not.toContain('{ to: "/admin/planos", label: "Planos", icon: Sparkles }');
+    expect(source).not.toContain('{ to: "/assinaturas/planos", label: "Planos", icon: Sparkles }');
     expect(plans).toBeGreaterThan(clients);
     expect(plans).toBeLessThan(subscriptions);
   });
@@ -35,7 +36,7 @@ describe("Platform admin shell stability", () => {
     expect(source).toContain('document.documentElement.style.overscrollBehavior = "none"');
     expect(source).toContain("document.body.style.overflow = previousBodyOverflow");
     expect(source).toContain(
-      "if (isCurrentAdminNavRoute(pathname, item.to)) event.preventDefault()",
+      'if (isCurrentAdminNavRoute(pathname, item.to) && origin === "sidebar") event.preventDefault()',
     );
     expect(source).toContain("onNavigate={closeFromNavigation}");
   });
@@ -44,7 +45,9 @@ describe("Platform admin shell stability", () => {
     expect(source).toContain(
       'className="flex h-dvh overflow-hidden bg-background text-foreground"',
     );
-    expect(source).toContain("min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain");
+    expect(source).toContain("className={SHELL_SCROLL_CONTENT_CLASS}");
+    expect(shellLayout).toContain("min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain");
+    expect(shellLayout).toContain("flex-col overflow-clip");
   });
 
   it("places the Platform password action between theme and logout and uses the official modal", () => {

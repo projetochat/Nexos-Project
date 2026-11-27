@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
 const source = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
@@ -28,7 +28,8 @@ describe("PACK 10 D27 readonly actions for catalog forms", () => {
     expect(departments).toContain('permissions.includes("departments.read")');
     expect(departments).toContain("setViewing(d)");
     expect(departments).toContain('"Visualizar Departamento"');
-    expect(departments).toContain("<fieldset disabled={readOnly}");
+    expect(departments).toContain("<ReadonlyRecordModal");
+    expect(departments).toContain("<ReadonlySection");
   });
 
   it("provides Eye actions for mobile and desktop schedules with a close-only viewer", () => {

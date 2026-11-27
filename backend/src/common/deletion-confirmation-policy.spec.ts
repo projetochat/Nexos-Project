@@ -7,12 +7,13 @@ const policies = [
   "../tickets/tickets.service.ts",
   "../departments/departments.controller.ts",
   "../crm/crm.controller.ts",
+  "../crm/contact-catalog.service.ts",
   "../conversations/conversation-purge.service.ts",
   "../automations/automations.controller.ts",
   "../crm/tags.controller.ts",
   "../quick-replies/quick-replies.controller.ts",
   "../roles/roles.controller.ts",
-  "../schedules/schedules.module.ts",
+  "../schedules/schedules.controller.ts",
 ];
 
 describe("physical deletion confirmation policy", () => {
@@ -33,7 +34,10 @@ describe("physical deletion confirmation policy", () => {
   });
 
   it("keeps reinforced messaging instance removal in frontend and backend", () => {
-    const frontend = readFileSync(resolve(__dirname, "../../../src/routes/instancias.tsx"), "utf8");
+    const frontend = readFileSync(
+      resolve(__dirname, "../../../src/modules/chat/connections.tsx"),
+      "utf8",
+    );
     const backend = readFileSync(
       resolve(__dirname, "../messaging/messaging-connections.controller.ts"),
       "utf8",

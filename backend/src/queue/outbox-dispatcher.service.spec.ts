@@ -26,8 +26,15 @@ describe("OutboxDispatcherService", () => {
     });
 
     expect(queue.enqueue).toHaveBeenCalledWith({ tenantId: "tenant-a", messageId: "message-a" });
-    expect(prisma.outboxEvent.update).toHaveBeenCalledWith(
+    expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: expect.objectContaining({
+          id: event.id,
+          tenantId: event.tenantId,
+          status: OutboxEventStatus.PROCESSING,
+          attempts: event.attempts,
+          processingAt: event.processingAt,
+        }),
         data: expect.objectContaining({ status: OutboxEventStatus.PROCESSED }),
       }),
     );
@@ -45,7 +52,7 @@ describe("OutboxDispatcherService", () => {
       new OutboxDispatcherService(prisma as never, queue as never).dispatchMessage("message-a"),
     ).resolves.toBe(false);
 
-    expect(prisma.outboxEvent.update).toHaveBeenCalledWith(
+    expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           status: OutboxEventStatus.FAILED,
@@ -82,6 +89,20 @@ describe("OutboxDispatcherService", () => {
     await expect(service.recoverQueuedMessages()).resolves.toBe(1);
 
     expect(queue.enqueue).toHaveBeenCalledWith({ tenantId: "tenant-a", messageId: "message-a" });
+  });
+
+  it("preserves persisted correlation when recovering a processed event", async () => {
+    const prisma = prismaMock();
+    prisma.$queryRaw.mockResolvedValue([
+      { id: "message-a", tenantId: "tenant-a", correlationId: "trace-original" },
+    ]);
+    const queue = { enqueue: vi.fn().mockResolvedValue({ id: "message-message-a" }) };
+    await new OutboxDispatcherService(prisma as never, queue as never).recoverQueuedMessages();
+    expect(queue.enqueue).toHaveBeenCalledWith({
+      tenantId: "tenant-a",
+      messageId: "message-a",
+      correlationId: "trace-original",
+    });
   });
 
   it("does not let an older queued message without a processed event starve later work", async () => {

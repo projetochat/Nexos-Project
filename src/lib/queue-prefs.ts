@@ -30,7 +30,7 @@ function sanitize(input: unknown): QueuePref[] {
         typeof item.label === "string" && item.label.trim()
           ? item.label.trim().slice(0, 24)
           : def.label,
-      enabled: typeof item.enabled === "boolean" ? item.enabled : def.enabled,
+      enabled: def.id !== "standby" ? true : typeof item.enabled === "boolean" ? item.enabled : def.enabled,
     });
   }
   const ordered: QueuePref[] = [];
@@ -57,7 +57,7 @@ export function loadQueuePrefs(): QueuePref[] {
 
 export function saveQueuePrefs(prefs: QueuePref[]) {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitize(prefs)));
   window.dispatchEvent(new CustomEvent("trixus:queue-prefs"));
 }
 
@@ -80,3 +80,6 @@ export function useQueuePrefs(): QueuePref[] {
   }, []);
   return prefs;
 }
+
+/** Established queue colors shared by dashboard and queue settings. */
+export const QUEUE_ICON_COLOR: Record<QueueId,string> = {ativas:"text-green-600",standby:"text-red-600",fila:"text-yellow-500",leads:"text-purple-800 dark:text-purple-400"};

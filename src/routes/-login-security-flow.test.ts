@@ -37,7 +37,7 @@ describe("fluxos obrigatórios após autenticação", () => {
     expect(source).toContain(
       'className="relative flex min-h-dvh items-center justify-center overflow-x-hidden bg-white',
     );
-    expect(source).toContain('src="/trixus-logo.png"');
+    expect(source).toContain('src={publicAssetUrl("/trixus-logo.png")}');
     expect(source).toContain("Ativar meu acesso");
     expect(source).toContain('label: "Departamento"');
     expect(source).toContain('label: "Filial"');

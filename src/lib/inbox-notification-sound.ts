@@ -82,6 +82,7 @@ export function applyInboxNotificationSoundPreference(userId: string, enabled: b
   const queues = enabled ? NOTIFICATION_QUEUES.map(({ id }) => id) : [];
   setInboxNotificationQueues(userId, queues);
   setInboxNotificationSoundEnabled(userId, enabled);
+  setInboxTagNotificationSoundEnabled(userId, enabled);
   return queues;
 }
 
