@@ -130,7 +130,22 @@ const query = (value: Record<string, unknown>) =>
 export const telemetryManagementApi = {
   references: (search = "", signal?: AbortSignal) =>
     scoped<TelemetryReferences>(`/telemetry/references?${query({ search })}`, { signal }),
-  resources: (kind: ResourceKind, search = "", page = 1, signal?: AbortSignal, pageSize = 25, status = "", filters: {category?: string; customerId?: string; integrationId?: string; severity?: string; sortBy?: string; sortDirection?: "asc" | "desc"} = {}) =>
+  resources: (
+    kind: ResourceKind,
+    search = "",
+    page = 1,
+    signal?: AbortSignal,
+    pageSize = 25,
+    status = "",
+    filters: {
+      category?: string;
+      customerId?: string;
+      integrationId?: string;
+      severity?: string;
+      sortBy?: string;
+      sortDirection?: "asc" | "desc";
+    } = {},
+  ) =>
     scoped<{ items: TelemetryResource[]; total: number; page: number; pageSize: number }>(
       `/telemetry/resources/${kind}?${query({ search, page, pageSize, status, ...filters })}`,
       { signal },
@@ -140,7 +155,11 @@ export const telemetryManagementApi = {
       `/telemetry/resources/${kind}${id ? "/" + encodeURIComponent(id) : ""}`,
       { method: id ? "PUT" : "POST", body: JSON.stringify({ revision, data }) },
     ),
-  deleteVehicle: (id:string, revision:number) => scoped<{id:string;revision:number;deleted:true}>(`/telemetry/resources/vehicles/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify({revision,data:{},action:'delete'})}),
+  deleteVehicle: (id: string, revision: number) =>
+    scoped<{ id: string; revision: number; deleted: true }>(
+      `/telemetry/resources/vehicles/${encodeURIComponent(id)}`,
+      { method: "PUT", body: JSON.stringify({ revision, data: {}, action: "delete" }) },
+    ),
   dashboard: (filters: TelemetryFilters = {}, signal?: AbortSignal) =>
     scoped<TelemetryDashboardData>(`/telemetry/dashboard?${query(filters)}`, { signal }),
   configuration: (signal?: AbortSignal) =>

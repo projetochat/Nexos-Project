@@ -1,6 +1,6 @@
 import { SHELL_COLUMN_CLASS, SHELL_SCROLL_CONTENT_CLASS } from "./trixus-library/shell-layout";
-import {navigationOriginState,pageNavigationOrigin} from "@/lib/page-navigation-origin";
-import {PAGE_WIDTH_CLASS,PAGE_VERTICAL_CLASS} from "@/lib/page-layout";
+import { navigationOriginState, pageNavigationOrigin } from "@/lib/page-navigation-origin";
+import { PAGE_WIDTH_CLASS, PAGE_VERTICAL_CLASS } from "@/lib/page-layout";
 import * as React from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
@@ -54,7 +54,6 @@ const negocioNav: NavItem[] = [
   { to: "/assinaturas", label: "Assinaturas", icon: CreditCard },
   { to: "/assinaturas/financeiro", label: "Financeiro", icon: Receipt },
   { to: "/assinaturas/tenants", label: "Tenant", icon: Layers3 },
-
 ];
 
 const seguranca: NavItem[] = [
@@ -123,7 +122,7 @@ function NavLink({
   collapsed: boolean;
   onNavigate?: () => void;
 }) {
-  const origin=useRouterState({select:s=>pageNavigationOrigin(s.location.state)});
+  const origin = useRouterState({ select: (s) => pageNavigationOrigin(s.location.state) });
   const Icon = item.icon;
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   return (
@@ -132,7 +131,8 @@ function NavLink({
       state={navigationOriginState("sidebar")}
       activeOptions={{ exact: true }}
       onClick={(event) => {
-        if (isCurrentAdminNavRoute(pathname, item.to) && origin === "sidebar") event.preventDefault();
+        if (isCurrentAdminNavRoute(pathname, item.to) && origin === "sidebar")
+          event.preventDefault();
         onNavigate?.();
       }}
       title={collapsed ? item.label : undefined}
@@ -637,10 +637,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <div className={SHELL_COLUMN_CLASS}>
         <OfflineBanner />
         <Topbar onToggleSidebar={toggle} onOpenMobileNav={() => setMobileNavOpen(true)} />
-        <main
-          key={pathname}
-          className={SHELL_SCROLL_CONTENT_CLASS}
-        >
+        <main key={pathname} className={SHELL_SCROLL_CONTENT_CLASS}>
           {children}
         </main>
         <MobileNav open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
@@ -657,10 +654,6 @@ export function AdminContainer({
   className?: string;
 }) {
   return (
-    <div
-      className={`${PAGE_WIDTH_CLASS} ${PAGE_VERTICAL_CLASS} ${className}`}
-    >
-      {children}
-    </div>
+    <div className={`${PAGE_WIDTH_CLASS} ${PAGE_VERTICAL_CLASS} ${className}`}>{children}</div>
   );
 }

@@ -2851,7 +2851,7 @@ function portalContactDelivery(overrides: Record<string, unknown> = {}) {
 
 function prismaMock() {
   return {
-    $queryRaw:vi.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn().mockResolvedValue([]),
     $transaction: vi.fn(),
     department: { findFirst: vi.fn() },
     departmentMembership: { findMany: vi.fn() },

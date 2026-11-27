@@ -5,7 +5,11 @@ const changedEvent = "trixus-sidebar-hover-preference";
 export function useSidebarHoverPreference(userId?: string) {
   const key = `trixus:sidebar-hover:${userId ?? "anonymous"}`;
   const read = React.useCallback(() => {
-    try { return localStorage.getItem(key) !== "false"; } catch { return true; }
+    try {
+      return localStorage.getItem(key) !== "false";
+    } catch {
+      return true;
+    }
   }, [key]);
   const [enabled, setEnabled] = React.useState(read);
   React.useEffect(() => {
@@ -19,7 +23,11 @@ export function useSidebarHoverPreference(userId?: string) {
     };
   }, [read]);
   const update = (value: boolean) => {
-    try { localStorage.setItem(key, String(value)); } catch { /* Keep usable in memory. */ }
+    try {
+      localStorage.setItem(key, String(value));
+    } catch {
+      /* Keep usable in memory. */
+    }
     setEnabled(value);
     window.dispatchEvent(new Event(changedEvent));
   };

@@ -62,7 +62,7 @@ export function ActiveConversationOrchestrator({ request, onCancel, onOpened }: 
     allConnections,
     isLoading: connectionsLoading,
     error: connectionsError,
-  } = useConnectedMessagingConnections({ enabled: !!request && canStart,includeMeta:true });
+  } = useConnectedMessagingConnections({ enabled: !!request && canStart, includeMeta: true });
   const departmentsQuery = useQuery({
     queryKey: ["trixus", "chat-departments"],
     queryFn: organizationApi.listChatDepartments,

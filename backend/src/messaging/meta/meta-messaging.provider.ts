@@ -1,3 +1,4 @@
+import type { AcceptedMetaMessage } from "./meta-cloud.protocol";
 import { Inject, Injectable } from "@nestjs/common";
 import { Prisma, MessagingProviderType } from "../../generated/prisma";
 import {
@@ -44,7 +45,7 @@ export class MetaMessagingProvider implements MessagingProvider {
       Prisma.sql`SELECT request FROM trixus_meta_cloud.template_requests WHERE tenant_id=${command.tenantId} AND connection_id=${command.connectionId} AND message_id=${command.messageId}`,
     );
     const template = rows[0]?.request;
-    let response: any;
+    let response: AcceptedMetaMessage;
     if (template) {
       if (
         template.appKey !== binding.app_key ||

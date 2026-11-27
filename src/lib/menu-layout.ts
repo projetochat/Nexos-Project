@@ -1,4 +1,4 @@
-import {screenContextTarget} from "./screen-context-paths";
+import { screenContextTarget } from "./screen-context-paths";
 import { menuItemId } from "./menu-item-id";
 export type MenuLayout = {
   groups: { id: string; title: string; items: string[] }[];
@@ -21,13 +21,17 @@ export function defaultMenuLayout(groups: MenuGroup[]): MenuLayout {
   };
 }
 function canonicalSavedMenuId(id: string) {
-  for(const old of ["/clientes","/admin/empresas","/atendimento/clientes"]){
-    if(id===old||id.startsWith(old+"?"))return "/cadastros/clientes"+id.slice(old.length);
+  for (const old of ["/clientes", "/admin/empresas", "/atendimento/clientes"]) {
+    if (id === old || id.startsWith(old + "?")) return "/cadastros/clientes" + id.slice(old.length);
   }
   if (id === "/chat/inbox" || id.startsWith("/chat/inbox/") || id.startsWith("/chat/inbox?"))
     return "/chat" + id.slice("/chat/inbox".length);
-  const [path,query]=id.split('?');const target=screenContextTarget(path,Object.fromEntries(new URLSearchParams(query??'')));const suffix=new URLSearchParams(Object.entries(target.search).filter(([,value])=>value!==undefined) as [string,string][]).toString();
-  return target.to+(suffix?'?'+suffix:'');
+  const [path, query] = id.split("?");
+  const target = screenContextTarget(path, Object.fromEntries(new URLSearchParams(query ?? "")));
+  const suffix = new URLSearchParams(
+    Object.entries(target.search).filter(([, value]) => value !== undefined) as [string, string][],
+  ).toString();
+  return target.to + (suffix ? "?" + suffix : "");
 }
 export function parseMenuLayout(raw: string): MenuLayout | null {
   try {
@@ -132,30 +136,39 @@ export function menuEditorLayout(layout: MenuLayout | null, defaults: MenuGroup[
       (g) =>
         g.id === "default:" + group.title ||
         g.title.toLocaleLowerCase() === group.title.toLocaleLowerCase() ||
-        (group.title.toLocaleLowerCase() === "chat" && g.title.toLocaleLowerCase("pt-BR") === "rotinas"),
+        (group.title.toLocaleLowerCase() === "chat" &&
+          g.title.toLocaleLowerCase("pt-BR") === "rotinas"),
     );
     if (target) {
       for (const id of extras) {
         const scheduleIndex = target.items.indexOf("/chat/agendamentos");
-        if (id === "/chat/campanhas" && scheduleIndex >= 0) target.items.splice(scheduleIndex, 0, id);
+        if (id === "/chat/campanhas" && scheduleIndex >= 0)
+          target.items.splice(scheduleIndex, 0, id);
         else target.items.push(id);
       }
-    }
-    else result.groups.push({ id: "default:" + group.title, title: group.title, items: extras });
+    } else result.groups.push({ id: "default:" + group.title, title: group.title, items: extras });
     for (const id of extras) seen.add(id);
   }
   return result;
 }
 
 /** Project the effective sidebar without discarding shared choices outside the current view. */
-export function effectiveMenuEditorLayout(layout:MenuLayout|null,effective:MenuGroup[]):MenuLayout {
- const visible=new Set(effective.flatMap(group=>group.items.map(menuItemId)));
- const groups=effective.map(group=>({id:layout?.groups.find(saved=>saved.title===group.title)?.id??"default:"+group.title,title:group.title,items:group.items.map(menuItemId)}));
- for(const saved of layout?.groups??[]){
-  const remaining=saved.items.filter(id=>!visible.has(id));
-  const existing=groups.find(group=>group.id===saved.id);
-  if(existing)existing.items.push(...remaining.filter(id=>!existing.items.includes(id)));
-  else if(remaining.length||saved.items.length===0)groups.push({...saved,items:[...remaining]});
- }
- return {groups,hidden:[...(layout?.hidden??[])]};
+export function effectiveMenuEditorLayout(
+  layout: MenuLayout | null,
+  effective: MenuGroup[],
+): MenuLayout {
+  const visible = new Set(effective.flatMap((group) => group.items.map(menuItemId)));
+  const groups = effective.map((group) => ({
+    id: layout?.groups.find((saved) => saved.title === group.title)?.id ?? "default:" + group.title,
+    title: group.title,
+    items: group.items.map(menuItemId),
+  }));
+  for (const saved of layout?.groups ?? []) {
+    const remaining = saved.items.filter((id) => !visible.has(id));
+    const existing = groups.find((group) => group.id === saved.id);
+    if (existing) existing.items.push(...remaining.filter((id) => !existing.items.includes(id)));
+    else if (remaining.length || saved.items.length === 0)
+      groups.push({ ...saved, items: [...remaining] });
+  }
+  return { groups, hidden: [...(layout?.hidden ?? [])] };
 }

@@ -16,7 +16,9 @@ vi.mock("@/modules/control/api", async (original) => ({
   controlApi: calls,
 }));
 import { TenantPolicyManager } from "@/modules/control/tenant-policy-manager";
-const ControlPage = () => <TenantPolicyManager tenantId="tenant-test" onClose={() => {}} onSaved={async () => {}} />;
+const ControlPage = () => (
+  <TenantPolicyManager tenantId="tenant-test" onClose={() => {}} onSaved={async () => {}} />
+);
 const disposers: (() => Promise<void>)[] = [];
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -88,7 +90,15 @@ describe("stage-one isolated host contract pilot", () => {
       permissions: ["platform.tenants.read"],
       mutationsEnabled: false,
     });
-    calls.detail.mockResolvedValue({ id: "tenant-test", name: "Tenant fixture", slug: "tenant-fixture", status: "ACTIVE", root: false, migrated: false, policy: null });
+    calls.detail.mockResolvedValue({
+      id: "tenant-test",
+      name: "Tenant fixture",
+      slug: "tenant-fixture",
+      status: "ACTIVE",
+      root: false,
+      migrated: false,
+      policy: null,
+    });
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, gcTime: Infinity } },
     });
@@ -136,7 +146,13 @@ describe("stage-one isolated host contract pilot", () => {
     });
     expect(calls.capabilities).toHaveBeenCalled();
     expect(
-      client.getQueryData(["tenant-access-policy", "platform", "synthetic-actor", "tenant-test", "capabilities"]),
+      client.getQueryData([
+        "tenant-access-policy",
+        "platform",
+        "synthetic-actor",
+        "tenant-test",
+        "capabilities",
+      ]),
     ).toBeDefined();
     expect(document.body.textContent).toContain("Tenant fixture");
     expect(useSession.getState().user?.id).toBe("synthetic-actor");

@@ -351,7 +351,13 @@ export class GroupsSyncService implements OnModuleDestroy {
         const imageUrl = await this.safeGroupPicture(target.instanceName, target.groupJid);
         if (!imageUrl) continue;
         await this.prisma.$transaction([
-          fillGroupContactPicture(this.prisma, target.tenantId, target.contactId, imageUrl, target.expectedContactAvatarUrl),
+          fillGroupContactPicture(
+            this.prisma,
+            target.tenantId,
+            target.contactId,
+            imageUrl,
+            target.expectedContactAvatarUrl,
+          ),
           this.prisma.conversation.updateMany({
             where: {
               tenantId: target.tenantId,
@@ -627,7 +633,11 @@ export class GroupsSyncService implements OnModuleDestroy {
     });
 
     if (result.skipped) return result;
-    if (!group.imageUrl && !isManualGroupPicture(result.expectedGroupImageUrl) && !isManualGroupPicture(result.expectedContactAvatarUrl)) {
+    if (
+      !group.imageUrl &&
+      !isManualGroupPicture(result.expectedGroupImageUrl) &&
+      !isManualGroupPicture(result.expectedContactAvatarUrl)
+    ) {
       this.enqueueGroupPicture({
         tenantId,
         contactId: result.contactId,

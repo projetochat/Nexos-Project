@@ -96,9 +96,15 @@ describe("pending onboarding route boundary", () => {
   it("allows only the official wizard CRUD surface for the administrator", () => {
     expect(isOnboardingAdministratorRequest("POST", "/messaging/connections/evolution")).toBe(true);
     expect(isOnboardingAdministratorRequest("GET", "/messaging/connections/id/qr")).toBe(true);
-    expect(isOnboardingAdministratorRequest("GET", "/messaging/connections/id/qr/current")).toBe(true);
-    expect(isOnboardingAdministratorRequest("POST", "/messaging/connections/id/qr/current")).toBe(false);
-    expect(isOnboardingAdministratorRequest("GET", "/messaging/connections/id/qr/current/other")).toBe(false);
+    expect(isOnboardingAdministratorRequest("GET", "/messaging/connections/id/qr/current")).toBe(
+      true,
+    );
+    expect(isOnboardingAdministratorRequest("POST", "/messaging/connections/id/qr/current")).toBe(
+      false,
+    );
+    expect(
+      isOnboardingAdministratorRequest("GET", "/messaging/connections/id/qr/current/other"),
+    ).toBe(false);
     expect(isOnboardingAdministratorRequest("POST", "/departments")).toBe(true);
     expect(isOnboardingAdministratorRequest("PATCH", "/roles/id")).toBe(true);
     expect(isOnboardingAdministratorRequest("PATCH", "/roles/id/favorite-department")).toBe(true);
@@ -180,12 +186,10 @@ function setupGuard(roleKey: string, method: string, originalUrl: string, portal
     },
     $queryRaw: vi.fn().mockResolvedValue([{ status: "PENDING" }]),
     tenantMembership: {
-      findFirst: vi
-        .fn()
-        .mockResolvedValue({
-          role: { key: roleKey, active: true },
-          tenant: { authRevokedAt: null },
-        }),
+      findFirst: vi.fn().mockResolvedValue({
+        role: { key: roleKey, active: true },
+        tenant: { authRevokedAt: null },
+      }),
     },
     customerPortalAccess: { findFirst: vi.fn().mockResolvedValue({ id: portalAccessId }) },
   };

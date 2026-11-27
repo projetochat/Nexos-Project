@@ -560,7 +560,10 @@ it("captures a migrated deferred attachment with its original provider and repla
   const event = inboundEvent();
   event.event.connectionId = destination.id;
   event.event.type = MessageType.IMAGE as never;
-  event.event.media = { rawMessage: { key: { id: "original-media" } }, mimetype: "image/png" } as never;
+  event.event.media = {
+    rawMessage: { key: { id: "original-media" } },
+    mimetype: "image/png",
+  } as never;
   const payload = { ...json(event), migrationMediaSourceId: connection.id };
   prisma.messagingConnection.findMany.mockResolvedValue([destination] as never);
   prisma.outboxEvent.findMany.mockResolvedValue([{ id: "migrated-event", payload }] as never);
@@ -569,15 +572,25 @@ it("captures a migrated deferred attachment with its original provider and repla
     where: { id: connection.id, tenantId: connection.tenantId, archivedAt: null },
     select: { externalReference: true },
   });
-  expect(evolution.getBase64FromMediaMessage).toHaveBeenCalledWith(expect.objectContaining({ instanceName: "fixture-instance" }));
-  const saved = prisma.outboxEvent.updateMany.mock.calls[0][0] as any;
+  expect(evolution.getBase64FromMediaMessage).toHaveBeenCalledWith(
+    expect.objectContaining({ instanceName: "fixture-instance" }),
+  );
+  const saved = prisma.outboxEvent.updateMany.mock.calls[0][0] as {
+    data: { payload: ReturnType<typeof json> & { migrationMediaSourceId: string } };
+    where: { tenantId: string };
+  };
   expect(saved.data.payload.event.connectionId).toBe(destination.id);
   expect(saved.data.payload.migrationMediaSourceId).toBe(connection.id);
   expect(saved.where.tenantId).toBe(connection.tenantId);
   tx.messagingConnection.findFirst.mockResolvedValue(destination as never);
-  tx.outboxEvent.findMany.mockResolvedValue([{ id: "migrated-event", payload: saved.data.payload }] as never);
+  tx.outboxEvent.findMany.mockResolvedValue([
+    { id: "migrated-event", payload: saved.data.payload },
+  ] as never);
   await service.drain();
-  expect(inbound.process).toHaveBeenCalledWith(expect.objectContaining({ connectionId: destination.id }), { suppressAutomaticReply: true, requireMediaReady: true });
+  expect(inbound.process).toHaveBeenCalledWith(
+    expect.objectContaining({ connectionId: destination.id }),
+    { suppressAutomaticReply: true, requireMediaReady: true },
+  );
 });
 
 it("does not overwrite a migration that commits while the original media download is in flight", async () => {
@@ -589,19 +602,33 @@ it("does not overwrite a migration that commits while the original media downloa
   const migratedPayload = { ...json(event), migrationMediaSourceId: connection.id };
   migratedPayload.event.connectionId = "destination-connection";
   let stored = originalPayload;
-  prisma.messagingConnection.findMany.mockResolvedValue([{ ...connection, serviceEnabled: false }] as never);
-  prisma.outboxEvent.findMany.mockResolvedValue([{ id: "in-flight", payload: originalPayload }] as never);
+  prisma.messagingConnection.findMany.mockResolvedValue([
+    { ...connection, serviceEnabled: false },
+  ] as never);
+  prisma.outboxEvent.findMany.mockResolvedValue([
+    { id: "in-flight", payload: originalPayload },
+  ] as never);
   evolution.getBase64FromMediaMessage.mockImplementation(async () => {
     stored = migratedPayload;
     return { body: Buffer.from("captured"), mimeType: "image/png", fileName: "fixture.png" };
   });
-  prisma.outboxEvent.updateMany.mockImplementation(async (input: any) => {
-    if (JSON.stringify(input.where.payload?.equals) !== JSON.stringify(stored)) return { count: 0 };
-    stored = input.data.payload;
-    return { count: 1 };
-  });
+  prisma.outboxEvent.updateMany.mockImplementation(
+    async (input: {
+      where: { payload?: { equals: ReturnType<typeof json> } };
+      data: { payload: ReturnType<typeof json> };
+    }) => {
+      if (JSON.stringify(input.where.payload?.equals) !== JSON.stringify(stored))
+        return { count: 0 };
+      stored = input.data.payload;
+      return { count: 1 };
+    },
+  );
   await service.drain();
   expect(stored.event.connectionId).toBe("destination-connection");
   expect(stored.migrationMediaSourceId).toBe(connection.id);
-  expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ payload: { equals: originalPayload } }) }));
+  expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: expect.objectContaining({ payload: { equals: originalPayload } }),
+    }),
+  );
 });

@@ -1,6 +1,13 @@
 import { nextCustomerRegistrationNumber } from "../common/registration-sequence";
-import {canReadContactAdditionalFields,projectContactAdditionalFields} from "../auth/contact-additional-fields-access";
-import {normalizeContactCustomFieldValue,isCityContactCustomField,validContactListValue} from "./custom-field-values";
+import {
+  canReadContactAdditionalFields,
+  projectContactAdditionalFields,
+} from "../auth/contact-additional-fields-access";
+import {
+  normalizeContactCustomFieldValue,
+  isCityContactCustomField,
+  validContactListValue,
+} from "./custom-field-values";
 import {
   lockRootClientRegistration,
   refreshRootClientRegistration,
@@ -31,7 +38,10 @@ import {
   normalizeEmailUpdate,
 } from "./registration-values";
 export const customerInclude = {
-  customFieldValues:{where:{field:{archivedAt:null,table:"CUSTOMERS" as const}},include:{field:true}},
+  customFieldValues: {
+    where: { field: { archivedAt: null, table: "CUSTOMERS" as const } },
+    include: { field: true },
+  },
   contacts: { where: { archivedAt: null }, select: { id: true } },
   branches: { where: { archivedAt: null }, orderBy: { name: "asc" as const } },
   customerDepartments: {
@@ -101,48 +111,55 @@ export class CustomerRegistryService {
     );
     await this.assertCustomerNameAvailable(name, current.tenantId);
     const location = dto.cityId ? await this.locations.resolveCity(dto.cityId) : null;
-    this.assertCanWriteCustomFields(dto.customFields,current);
-    const customer = await this.prisma.$transaction(async tx => {
-    const registrationNumber = await nextCustomerRegistrationNumber(tx, current.tenantId);
-    const created = await tx.customer.create({
-      data: {
-        tenantId: current.tenantId,
-        ...{ registrationNumber },
-        name,
-        isCustomer: dto.isCustomer ?? true,
-        isSupplier: dto.isSupplier ?? false,
-        personType: dto.personType,
-        status: dto.status,
-        email: normalizeNullableEmail(dto.email),
-        phone: cleanNullable(dto.phone),
-        notes: cleanNullable(dto.notes),
-        responsibleContactName: cleanNullable(dto.responsibleContactName),
-        color: dto.color ?? "#3B82F6",
-        legalName: cleanNullable(dto.legalName),
-        document: cleanNullable(dto.document),
-        addressFullEnabled: dto.addressFullEnabled,
-        postalCode: cleanNullable(dto.postalCode),
-        street: cleanNullable(dto.street),
-        addressNumber: cleanNullable(dto.addressNumber),
-        addressWithoutNumber: dto.addressWithoutNumber,
-        complement: cleanNullable(dto.complement),
-        neighborhood: cleanNullable(dto.neighborhood),
-        cityId: location?.cityId,
-        city: location?.city ?? cleanNullable(dto.city),
-        state: location?.state ?? cleanNullable(dto.state)?.toUpperCase(),
-        country: location?.country ?? cleanNullable(dto.country),
-      },
-      include: customerInclude,
-    });
-    const customFieldValues=await this.saveCustomerCustomFields(tx,current,created.id,dto.customFields,[],true);
-    return {...created,customFieldValues};
+    this.assertCanWriteCustomFields(dto.customFields, current);
+    const customer = await this.prisma.$transaction(async (tx) => {
+      const registrationNumber = await nextCustomerRegistrationNumber(tx, current.tenantId);
+      const created = await tx.customer.create({
+        data: {
+          tenantId: current.tenantId,
+          ...{ registrationNumber },
+          name,
+          isCustomer: dto.isCustomer ?? true,
+          isSupplier: dto.isSupplier ?? false,
+          personType: dto.personType,
+          status: dto.status,
+          email: normalizeNullableEmail(dto.email),
+          phone: cleanNullable(dto.phone),
+          notes: cleanNullable(dto.notes),
+          responsibleContactName: cleanNullable(dto.responsibleContactName),
+          color: dto.color ?? "#3B82F6",
+          legalName: cleanNullable(dto.legalName),
+          document: cleanNullable(dto.document),
+          addressFullEnabled: dto.addressFullEnabled,
+          postalCode: cleanNullable(dto.postalCode),
+          street: cleanNullable(dto.street),
+          addressNumber: cleanNullable(dto.addressNumber),
+          addressWithoutNumber: dto.addressWithoutNumber,
+          complement: cleanNullable(dto.complement),
+          neighborhood: cleanNullable(dto.neighborhood),
+          cityId: location?.cityId,
+          city: location?.city ?? cleanNullable(dto.city),
+          state: location?.state ?? cleanNullable(dto.state)?.toUpperCase(),
+          country: location?.country ?? cleanNullable(dto.country),
+        },
+        include: customerInclude,
+      });
+      const customFieldValues = await this.saveCustomerCustomFields(
+        tx,
+        current,
+        created.id,
+        dto.customFields,
+        [],
+        true,
+      );
+      return { ...created, customFieldValues };
     });
     return this.serializeCustomer(customer, current);
   }
 
   async updateCustomer(id: string, dto: UpdateCustomerDto, current: AuthenticatedUser) {
     await this.findCustomerOrThrow(id, current.tenantId);
-    this.assertCanWriteCustomFields(dto.customFields,current);
+    this.assertCanWriteCustomFields(dto.customFields, current);
     const name = dto.name
       ? await normalizeRegistrationText(this.prisma, current.tenantId, "contactCompanies", dto.name)
       : undefined;
@@ -183,8 +200,15 @@ export class CustomerRegistryService {
         include: customerInclude,
       });
       if (linked) await refreshRootClientRegistration(tx, current.tenantId, id);
-      const customFieldValues=await this.saveCustomerCustomFields(tx,current,id,dto.customFields,customer.customFieldValues??[],false);
-      return {...customer,customFieldValues};
+      const customFieldValues = await this.saveCustomerCustomFields(
+        tx,
+        current,
+        id,
+        dto.customFields,
+        customer.customFieldValues ?? [],
+        false,
+      );
+      return { ...customer, customFieldValues };
     });
     return this.serializeCustomer(customer, current);
   }
@@ -450,37 +474,104 @@ export class CustomerRegistryService {
     }
   }
 
-  private assertCanWriteCustomFields(values: unknown,current: Pick<AuthenticatedUser,"roleKey"|"permissions">) {
-    if (values!==undefined && !canReadContactAdditionalFields(current)) throw new ForbiddenException("Permissão de Campos Adicionais necessária para alterar estes valores.");
-    if(values!==undefined && (values===null||typeof values!=="object"||Array.isArray(values)||Object.keys(values).length>500))throw new BadRequestException("Valores de campos adicionais inválidos.");
+  private assertCanWriteCustomFields(
+    values: unknown,
+    current: Pick<AuthenticatedUser, "roleKey" | "permissions">,
+  ) {
+    if (values !== undefined && !canReadContactAdditionalFields(current))
+      throw new ForbiddenException(
+        "Permissão de Campos Adicionais necessária para alterar estes valores.",
+      );
+    if (
+      values !== undefined &&
+      (values === null ||
+        typeof values !== "object" ||
+        Array.isArray(values) ||
+        Object.keys(values).length > 500)
+    )
+      throw new BadRequestException("Valores de campos adicionais inválidos.");
   }
-  private async saveCustomerCustomFields(tx:Prisma.TransactionClient,current:AuthenticatedUser,customerId:string,values:Record<string,string|number|boolean|null>|undefined,existing:Prisma.CustomerCustomFieldValueGetPayload<{include:{field:true}}>[],creating:boolean) {
-    if(!canReadContactAdditionalFields(current)||(!creating&&values===undefined))return existing;
-    await tx.$queryRaw(Prisma.sql`SELECT id FROM "contact_custom_fields" WHERE "tenantId" = ${current.tenantId} AND "table" = 'CUSTOMERS'::"CustomFieldTable" AND "archivedAt" IS NULL ORDER BY id FOR SHARE`);
-    const fields=await tx.contactCustomField.findMany({where:{tenantId:current.tenantId,table:"CUSTOMERS",archivedAt:null}});
-    if(Object.keys(values??{}).some(id=>!fields.some(field=>field.id===id)))throw new BadRequestException("Alguns campos adicionais não foram encontrados nesta tabela.");
-    const saved:Prisma.CustomerCustomFieldValueGetPayload<{include:{field:true}}>[]=[];
-    for(const field of fields){
-      const raw=Object.hasOwn(values??{},field.id)?values![field.id]:existing.find(item=>item.fieldId===field.id)?.value;
-      if(raw!==null&&raw!==undefined&&!["string","number","boolean"].includes(typeof raw))throw new BadRequestException(`Valor inválido para ${field.label}.`);
-      const value=normalizeContactCustomFieldValue(field,raw);
-      if(value.length>100000)throw new BadRequestException(`Valor muito longo para ${field.label}.`);
-      if(field.required&&!value)throw new BadRequestException(`Campo obrigatório: ${field.label}.`);
-      if(field.type==="LIST"&&value&&!validContactListValue(field,value))throw new BadRequestException(`Opção inválida para ${field.label}.`);
-      if(field.type==="CHECKBOX"&&value&&!["true","false","1","0"].includes(value))throw new BadRequestException(`Valor inválido para ${field.label}.`);
-      if(field.type==="DATE"&&value&&Number.isNaN(new Date(value).getTime()))throw new BadRequestException(`Data inválida para ${field.label}.`);
-      if(field.type==="NUMBER"&&value&&!/^[+-]?(?=.*\d)[\d.,]+$/.test(value.replace(/R\$|US\$|[$€£¥%\s]/g,"")))throw new BadRequestException(`Número inválido para ${field.label}.`);
-      if(value&&isCityContactCustomField(field.mask))await this.locations.resolveCity(value);
-      saved.push(await tx.customerCustomFieldValue.upsert({where:{customerId_fieldId:{customerId,fieldId:field.id}},create:{tenantId:current.tenantId,customerId,fieldId:field.id,fieldTable:"CUSTOMERS",value},update:{value},include:{field:true}}));
+  private async saveCustomerCustomFields(
+    tx: Prisma.TransactionClient,
+    current: AuthenticatedUser,
+    customerId: string,
+    values: Record<string, string | number | boolean | null> | undefined,
+    existing: Prisma.CustomerCustomFieldValueGetPayload<{ include: { field: true } }>[],
+    creating: boolean,
+  ) {
+    if (!canReadContactAdditionalFields(current) || (!creating && values === undefined))
+      return existing;
+    await tx.$queryRaw(
+      Prisma.sql`SELECT id FROM "contact_custom_fields" WHERE "tenantId" = ${current.tenantId} AND "table" = 'CUSTOMERS'::"CustomFieldTable" AND "archivedAt" IS NULL ORDER BY id FOR SHARE`,
+    );
+    const fields = await tx.contactCustomField.findMany({
+      where: { tenantId: current.tenantId, table: "CUSTOMERS", archivedAt: null },
+    });
+    if (Object.keys(values ?? {}).some((id) => !fields.some((field) => field.id === id)))
+      throw new BadRequestException("Alguns campos adicionais não foram encontrados nesta tabela.");
+    const saved: Prisma.CustomerCustomFieldValueGetPayload<{ include: { field: true } }>[] = [];
+    for (const field of fields) {
+      const raw = Object.hasOwn(values ?? {}, field.id)
+        ? values![field.id]
+        : existing.find((item) => item.fieldId === field.id)?.value;
+      if (
+        raw !== null &&
+        raw !== undefined &&
+        !["string", "number", "boolean"].includes(typeof raw)
+      )
+        throw new BadRequestException(`Valor inválido para ${field.label}.`);
+      const value = normalizeContactCustomFieldValue(field, raw);
+      if (value.length > 100000)
+        throw new BadRequestException(`Valor muito longo para ${field.label}.`);
+      if (field.required && !value)
+        throw new BadRequestException(`Campo obrigatório: ${field.label}.`);
+      if (field.type === "LIST" && value && !validContactListValue(field, value))
+        throw new BadRequestException(`Opção inválida para ${field.label}.`);
+      if (field.type === "CHECKBOX" && value && !["true", "false", "1", "0"].includes(value))
+        throw new BadRequestException(`Valor inválido para ${field.label}.`);
+      if (field.type === "DATE" && value && Number.isNaN(new Date(value).getTime()))
+        throw new BadRequestException(`Data inválida para ${field.label}.`);
+      if (
+        field.type === "NUMBER" &&
+        value &&
+        !/^[+-]?(?=.*\d)[\d.,]+$/.test(value.replace(/R\$|US\$|[$€£¥%\s]/g, ""))
+      )
+        throw new BadRequestException(`Número inválido para ${field.label}.`);
+      if (value && isCityContactCustomField(field.mask)) await this.locations.resolveCity(value);
+      saved.push(
+        await tx.customerCustomFieldValue.upsert({
+          where: { customerId_fieldId: { customerId, fieldId: field.id } },
+          create: {
+            tenantId: current.tenantId,
+            customerId,
+            fieldId: field.id,
+            fieldTable: "CUSTOMERS",
+            value,
+          },
+          update: { value },
+          include: { field: true },
+        }),
+      );
     }
     return saved;
   }
 
-  serializeCustomer(customer: Prisma.CustomerGetPayload<{ include: typeof customerInclude }>, current?: Pick<AuthenticatedUser,"roleKey"|"permissions">) {
+  serializeCustomer(
+    customer: Prisma.CustomerGetPayload<{ include: typeof customerInclude }>,
+    current?: Pick<AuthenticatedUser, "roleKey" | "permissions">,
+  ) {
     return {
-      ...(current ? projectContactAdditionalFields(customer.tenantId,(customer.customFieldValues??[]).filter(item=>item.field.table === "CUSTOMERS"),current,{serializeType:type=>type.toLowerCase(),table:"CUSTOMERS"}) : {}),
+      ...(current
+        ? projectContactAdditionalFields(
+            customer.tenantId,
+            (customer.customFieldValues ?? []).filter((item) => item.field.table === "CUSTOMERS"),
+            current,
+            { serializeType: (type) => type.toLowerCase(), table: "CUSTOMERS" },
+          )
+        : {}),
       id: customer.id,
-      registrationNumber: (customer as typeof customer & { registrationNumber?: number }).registrationNumber,
+      registrationNumber: (customer as typeof customer & { registrationNumber?: number })
+        .registrationNumber,
       tenantId: customer.tenantId,
       nome: customer.name,
       email: customer.email,

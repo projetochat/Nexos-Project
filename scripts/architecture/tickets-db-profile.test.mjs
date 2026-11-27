@@ -58,7 +58,9 @@ test("Tickets SQL preparation is explicit, schema-bound, and keeps residual auth
   );
 });
 
-test('Portal CHAT allocation reads only the legacy Chat counter baseline',()=>{
- const entry=ticketsProfile.tables.find(table=>table.model==='ConversationProtocolCounter');
- assert.deepEqual(entry.grants,{SELECT:['tenantId','lastNumber']});
+test("Portal CHAT allocation reads only the legacy Chat counter baseline", () => {
+  const entry = ticketsProfile.tables.find(
+    (table) => table.model === "ConversationProtocolCounter",
+  );
+  assert.deepEqual(entry.grants, { SELECT: ["tenantId", "lastNumber"] });
 });

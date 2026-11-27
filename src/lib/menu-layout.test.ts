@@ -109,28 +109,72 @@ it("mantém o acesso a Cadastros mesmo em configuração antiga que o ocultava",
 });
 
 it("preserva posição e ocultação de Chat de configurações salvas antes da mudança de URL", () => {
-  const parsed = parseMenuLayout(JSON.stringify({groups:[{id:"custom",title:"Meu grupo",items:["/chat/inbox","/chat/inbox?tab=leads","/chat/inbox/id"]}],hidden:["/chat/inbox"]}));
-  expect(parsed).toEqual({groups:[{id:"custom",title:"Meu grupo",items:["/chat","/chat?tab=leads","/chat/id"]}],hidden:["/chat"]});
+  const parsed = parseMenuLayout(
+    JSON.stringify({
+      groups: [
+        {
+          id: "custom",
+          title: "Meu grupo",
+          items: ["/chat/inbox", "/chat/inbox?tab=leads", "/chat/inbox/id"],
+        },
+      ],
+      hidden: ["/chat/inbox"],
+    }),
+  );
+  expect(parsed).toEqual({
+    groups: [{ id: "custom", title: "Meu grupo", items: ["/chat", "/chat?tab=leads", "/chat/id"] }],
+    hidden: ["/chat"],
+  });
 });
 
-it('insere Campanhas antes de Agendamentos ao atualizar um menu anterior sem esse atalho',()=>{
- const items=[{to:'/chat',label:'Chat'},{to:'/chat/campanhas',label:'Campanhas'},{to:'/chat/agendamentos',label:'Agendamentos'}];
- const old={groups:[{id:'default:Chat',title:'Chat',items:['/chat','/chat/agendamentos']}],hidden:[]};
- const result=applyMenuLayout([{title:'Chat',items}],items,old);
- expect(result[0].items.map(item=>item.to)).toEqual(['/chat','/chat/campanhas','/chat/agendamentos']);
- expect(old.groups[0].items).toEqual(['/chat','/chat/agendamentos']);
+it("insere Campanhas antes de Agendamentos ao atualizar um menu anterior sem esse atalho", () => {
+  const items = [
+    { to: "/chat", label: "Chat" },
+    { to: "/chat/campanhas", label: "Campanhas" },
+    { to: "/chat/agendamentos", label: "Agendamentos" },
+  ];
+  const old = {
+    groups: [{ id: "default:Chat", title: "Chat", items: ["/chat", "/chat/agendamentos"] }],
+    hidden: [],
+  };
+  const result = applyMenuLayout([{ title: "Chat", items }], items, old);
+  expect(result[0].items.map((item) => item.to)).toEqual([
+    "/chat",
+    "/chat/campanhas",
+    "/chat/agendamentos",
+  ]);
+  expect(old.groups[0].items).toEqual(["/chat", "/chat/agendamentos"]);
 });
-it('não acrescenta Campanhas quando não está no catálogo autorizado ou foi ocultada explicitamente',()=>{
- const schedule={to:'/chat/agendamentos',label:'Agendamentos'};
- const old={groups:[{id:'default:Chat',title:'Chat',items:[schedule.to]}],hidden:[]};
- expect(applyMenuLayout([{title:'Chat',items:[schedule]}],[schedule],old)[0].items).toEqual([schedule]);
- const campaign={to:'/chat/campanhas',label:'Campanhas'};
- expect(applyMenuLayout([{title:'Chat',items:[campaign,schedule]}],[campaign,schedule],{...old,hidden:[campaign.to]})[0].items).toEqual([schedule]);
+it("não acrescenta Campanhas quando não está no catálogo autorizado ou foi ocultada explicitamente", () => {
+  const schedule = { to: "/chat/agendamentos", label: "Agendamentos" };
+  const old = { groups: [{ id: "default:Chat", title: "Chat", items: [schedule.to] }], hidden: [] };
+  expect(applyMenuLayout([{ title: "Chat", items: [schedule] }], [schedule], old)[0].items).toEqual(
+    [schedule],
+  );
+  const campaign = { to: "/chat/campanhas", label: "Campanhas" };
+  expect(
+    applyMenuLayout([{ title: "Chat", items: [campaign, schedule] }], [campaign, schedule], {
+      ...old,
+      hidden: [campaign.to],
+    })[0].items,
+  ).toEqual([schedule]);
 });
-it('inclui o novo atalho no mesmo agrupador Rotinas da tenant Chat exclusiva',()=>{
- const items=[{to:'/chat',label:'Chat'},{to:'/chat/campanhas',label:'Campanhas'},{to:'/chat/agendamentos',label:'Agendamentos'}];
- const old={groups:[{id:'default:Rotinas',title:'Rotinas',items:['/chat','/chat/agendamentos']}],hidden:[]};
- const result=applyMenuLayout([{title:'Chat',items}],items,old);
- expect(result).toHaveLength(1);expect(result[0].title).toBe('Rotinas');
- expect(result[0].items.map(item=>item.to)).toEqual(['/chat','/chat/campanhas','/chat/agendamentos']);
+it("inclui o novo atalho no mesmo agrupador Rotinas da tenant Chat exclusiva", () => {
+  const items = [
+    { to: "/chat", label: "Chat" },
+    { to: "/chat/campanhas", label: "Campanhas" },
+    { to: "/chat/agendamentos", label: "Agendamentos" },
+  ];
+  const old = {
+    groups: [{ id: "default:Rotinas", title: "Rotinas", items: ["/chat", "/chat/agendamentos"] }],
+    hidden: [],
+  };
+  const result = applyMenuLayout([{ title: "Chat", items }], items, old);
+  expect(result).toHaveLength(1);
+  expect(result[0].title).toBe("Rotinas");
+  expect(result[0].items.map((item) => item.to)).toEqual([
+    "/chat",
+    "/chat/campanhas",
+    "/chat/agendamentos",
+  ]);
 });

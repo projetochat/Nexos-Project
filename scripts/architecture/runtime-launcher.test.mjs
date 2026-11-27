@@ -76,7 +76,19 @@ test("loads only named private files without embedding values or passing the fil
       assert.equal(configured[key], "synthetic-private-value");
       assert.equal(configured.TRIXUS_SECRET_FILES, undefined);
     }
-    assert.throws(()=>runtimeEnvironment({service:'tasks',descriptor:{tokenRole:'verifier'}},{TRIXUS_SECRET_FILES:JSON.stringify({META_CREDENTIALS_ENCRYPTION_KEY:'business-credential'})},secrets),/META_CREDENTIAL_IN_UNREVIEWED_SERVICE/);
+    assert.throws(
+      () =>
+        runtimeEnvironment(
+          { service: "tasks", descriptor: { tokenRole: "verifier" } },
+          {
+            TRIXUS_SECRET_FILES: JSON.stringify({
+              META_CREDENTIALS_ENCRYPTION_KEY: "business-credential",
+            }),
+          },
+          secrets,
+        ),
+      /META_CREDENTIAL_IN_UNREVIEWED_SERVICE/,
+    );
     for (const map of [
       { NODE_OPTIONS: "business-credential" },
       { DATABASE_URL: "../outside" },

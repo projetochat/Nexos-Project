@@ -8,11 +8,21 @@ import {
   centralHome,
   isCentralRoute,
 } from "@/lib/central-module";
-export function CentralModule({ children, authorizationPath }: { children: React.ReactNode; authorizationPath?: string }) {
+export function CentralModule({
+  children,
+  authorizationPath,
+}: {
+  children: React.ReactNode;
+  authorizationPath?: string;
+}) {
   const user = useSession((s) => s.user);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
-  const allowed = canAccessCentralRoute(authorizationPath ?? pathname, user?.permissions, user?.roleKey);
+  const allowed = canAccessCentralRoute(
+    authorizationPath ?? pathname,
+    user?.permissions,
+    user?.roleKey,
+  );
   React.useEffect(() => {
     if (
       isCentralRoute(pathname) &&

@@ -112,20 +112,71 @@ it("requires Chat for Campaigns and its messaging connections (D-021)", async ()
   expect(result).not.toContain("schedules.create");
 });
 
-it('requires the existing Tickets user allocation for AI administration when Tickets is enabled',async()=>{
- const role={key:'custom',permissions:[{permissionId:'ai_agents.read'}]};
- const fixture=(assigned:boolean)=>({tenantSubscription:{findFirst:async()=>({featuresSnapshot:{chat:false,tickets:true},compositionSnapshot:[{productId:'tickets-product',moduleKey:'tickets',items:[{kind:'USERS',quantity:1}]}]})},productMembershipAccess:{findMany:async()=>assigned?[{productId:'tickets-product'}]:[],count:async()=>1}});
- expect(await moduleAwarePermissions(fixture(false),'tenant-a',null,role,'member')).not.toContain('ai_agents.read');
- expect(await moduleAwarePermissions(fixture(true),'tenant-a',null,role,'member')).toContain('ai_agents.read');
- expect(role.permissions).toEqual([{permissionId:'ai_agents.read'}]);
+it("requires the existing Tickets user allocation for AI administration when Tickets is enabled", async () => {
+  const role = { key: "custom", permissions: [{ permissionId: "ai_agents.read" }] };
+  const fixture = (assigned: boolean) => ({
+    tenantSubscription: {
+      findFirst: async () => ({
+        featuresSnapshot: { chat: false, tickets: true },
+        compositionSnapshot: [
+          {
+            productId: "tickets-product",
+            moduleKey: "tickets",
+            items: [{ kind: "USERS", quantity: 1 }],
+          },
+        ],
+      }),
+    },
+    productMembershipAccess: {
+      findMany: async () => (assigned ? [{ productId: "tickets-product" }] : []),
+      count: async () => 1,
+    },
+  });
+  expect(
+    await moduleAwarePermissions(fixture(false), "tenant-a", null, role, "member"),
+  ).not.toContain("ai_agents.read");
+  expect(await moduleAwarePermissions(fixture(true), "tenant-a", null, role, "member")).toContain(
+    "ai_agents.read",
+  );
+  expect(role.permissions).toEqual([{ permissionId: "ai_agents.read" }]);
 });
 
-it('uses the Chat allocation for Campaigns even when a legacy Campaign product exists',async()=>{
- const composition=[{productId:'chat-product',moduleKey:'chat',items:[{kind:'USERS',quantity:1}]},{productId:'legacy-campaign-product',moduleKey:'campaigns',items:[{kind:'USERS',quantity:1}]}];
- const fixture=(assigned:boolean)=>({tenantSubscription:{findFirst:async()=>({featuresSnapshot:{chat:true,campaigns:false},compositionSnapshot:composition})},productMembershipAccess:{findMany:async()=>assigned?[{productId:'chat-product'}]:[],count:async()=>1}});
- const role={key:'custom',permissions:[{permissionId:'campaigns.read'}]};
- expect(await moduleAwarePermissions(fixture(true),'tenant-a',{campaigns:false},role,'member')).toContain('campaigns.read');
- expect(await moduleAwarePermissions(fixture(false),'tenant-a',null,role,'member')).not.toContain('campaigns.read');
- expect(await moduleAwarePermissions(fixture(true),'tenant-a',null,{key:'custom',permissions:[]},'member')).not.toContain('campaigns.read');
- expect(composition[1].moduleKey).toBe('campaigns');
+it("uses the Chat allocation for Campaigns even when a legacy Campaign product exists", async () => {
+  const composition = [
+    { productId: "chat-product", moduleKey: "chat", items: [{ kind: "USERS", quantity: 1 }] },
+    {
+      productId: "legacy-campaign-product",
+      moduleKey: "campaigns",
+      items: [{ kind: "USERS", quantity: 1 }],
+    },
+  ];
+  const fixture = (assigned: boolean) => ({
+    tenantSubscription: {
+      findFirst: async () => ({
+        featuresSnapshot: { chat: true, campaigns: false },
+        compositionSnapshot: composition,
+      }),
+    },
+    productMembershipAccess: {
+      findMany: async () => (assigned ? [{ productId: "chat-product" }] : []),
+      count: async () => 1,
+    },
+  });
+  const role = { key: "custom", permissions: [{ permissionId: "campaigns.read" }] };
+  expect(
+    await moduleAwarePermissions(fixture(true), "tenant-a", { campaigns: false }, role, "member"),
+  ).toContain("campaigns.read");
+  expect(
+    await moduleAwarePermissions(fixture(false), "tenant-a", null, role, "member"),
+  ).not.toContain("campaigns.read");
+  expect(
+    await moduleAwarePermissions(
+      fixture(true),
+      "tenant-a",
+      null,
+      { key: "custom", permissions: [] },
+      "member",
+    ),
+  ).not.toContain("campaigns.read");
+  expect(composition[1].moduleKey).toBe("campaigns");
 });

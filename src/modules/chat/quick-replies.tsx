@@ -1,12 +1,17 @@
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
-import {ReadonlySection,ReadonlyRecordModal,ReadonlyAttachment} from '@/components/trixus-library';
-import {RecordStatusFilter,matchesRecordStatus,type RecordStatusFilterValue} from "@/components/record-status-filter";
+import {
+  ReadonlySection,
+  ReadonlyRecordModal,
+  ReadonlyAttachment,
+} from "@/components/trixus-library";
+import { RecordStatusFilter } from "@/components/record-status-filter";
+import { matchesRecordStatus, type RecordStatusFilterValue } from "@/lib/record-status-filter";
 import { RecordCard } from "@/components/trixus-library";
 import { RecordAction } from "@/components/trixus-library";
 import { RefreshContent, useManualRefresh } from "@/components/trixus-library";
 import { MessageSquareText as EmptyReplyIcon } from "lucide-react";
 import { FilterGrid } from "@/components/trixus-library";
-import {registrationSaveLabel} from "@/lib/registration-button";
+import { registrationSaveLabel } from "@/lib/registration-button";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Eye, Pencil, Plus, Trash2 } from "lucide-react";
@@ -65,8 +70,13 @@ export function QuickRepliesPage() {
   const [duplicating, setDuplicating] = React.useState<ApiQuickReply | null>(null);
   const [confirming, setConfirming] = React.useState<ApiQuickReply | null>(null);
   const [query, setQuery] = React.useState("");
-  const [statusFilter,setStatusFilter]=React.useState<RecordStatusFilterValue>("all");
-  const { data: items = [], isLoading, isFetching, refetch: refetchReplies } = useQuery({
+  const [statusFilter, setStatusFilter] = React.useState<RecordStatusFilterValue>("all");
+  const {
+    data: items = [],
+    isLoading,
+    isFetching,
+    refetch: refetchReplies,
+  } = useQuery({
     queryKey: quickRepliesQueryKey,
     queryFn: () => quickReplyApi.list({ scope: "catalog" }),
   });
@@ -82,8 +92,11 @@ export function QuickRepliesPage() {
             .includes(q),
         )
       : items;
-    return sortByOptionLabel(matchingItems.filter(item=>matchesRecordStatus(item.active,statusFilter)), (item) => item.atalho);
-  }, [items, query,statusFilter]);
+    return sortByOptionLabel(
+      matchingItems.filter((item) => matchesRecordStatus(item.active, statusFilter)),
+      (item) => item.atalho,
+    );
+  }, [items, query, statusFilter]);
 
   const refresh = () => qc.invalidateQueries({ queryKey: quickRepliesQueryKey });
   const openNew = () => {
@@ -126,9 +139,11 @@ export function QuickRepliesPage() {
           subtitleClassName="hidden sm:block"
           actions={
             <div className="flex justify-end gap-2">
-              {canCreateCatalog && <Button variant="primary" size="sm" onClick={openNew}>
-                <Plus className="h-3.5 w-3.5" /> Nova Mensagem Rápida
-              </Button>}
+              {canCreateCatalog && (
+                <Button variant="primary" size="sm" onClick={openNew}>
+                  <Plus className="h-3.5 w-3.5" /> Nova Mensagem Rápida
+                </Button>
+              )}
             </div>
           }
         />
@@ -155,7 +170,16 @@ export function QuickRepliesPage() {
         ) : (
           <>
             <Card className="mb-3 p-4">
-              <FilterGrid clearFilters={{active: Boolean(query.trim() || statusFilter !== "all"), onClear: () => {setQuery("");setStatusFilter("all");}}} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <FilterGrid
+                clearFilters={{
+                  active: Boolean(query.trim() || statusFilter !== "all"),
+                  onClear: () => {
+                    setQuery("");
+                    setStatusFilter("all");
+                  },
+                }}
+                className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+              >
                 <Field label="Busca">
                   <SearchInput
                     value={query}
@@ -163,66 +187,96 @@ export function QuickRepliesPage() {
                     placeholder="Buscar atalho ou texto..."
                   />
                 </Field>
-                <RecordStatusFilter value={statusFilter} onChange={setStatusFilter}/>
-                
+                <RecordStatusFilter value={statusFilter} onChange={setStatusFilter} />
               </FilterGrid>
             </Card>
             <RefreshContent refreshing={manualRefresh.refreshing}>
-            <div className="grid gap-3 md:grid-cols-3 2xl:grid-cols-4">
-              {filtered.map((reply) => (
-                <RecordCard
-                  key={reply.id}
-                  className="flex min-h-[166px] flex-col p-4 transition hover:border-primary/35 hover:bg-surface-1"
-                >
-                  <div className="flex min-w-0 items-start gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">/{reply.atalho.replace(/^\//, "")}</p>
-                      <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap break-words text-xs text-muted-foreground">
-                        {previewQuickReplyText(reply.texto)}
-                      </p>
+              <div className="grid gap-3 md:grid-cols-3 2xl:grid-cols-4">
+                {filtered.map((reply) => (
+                  <RecordCard
+                    key={reply.id}
+                    className="flex min-h-[166px] flex-col p-4 transition hover:border-primary/35 hover:bg-surface-1"
+                  >
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold">/{reply.atalho.replace(/^\//, "")}</p>
+                        <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap break-words text-xs text-muted-foreground">
+                          {previewQuickReplyText(reply.texto)}
+                        </p>
+                      </div>
+                      <div className="ml-auto shrink-0 self-start">
+                        <Badge tone={reply.active !== false ? "success" : "destructive"}>
+                          {reply.active !== false ? "Ativo" : "Inativo"}
+                        </Badge>
+                      </div>
                     </div>
-                    <div className="ml-auto shrink-0 self-start">
-                      <Badge tone={reply.active !== false ? "success" : "destructive"}>
-                        {reply.active !== false ? "Ativo" : "Inativo"}
-                      </Badge>
-                    </div>
-                  </div>
 
-                  {((reply.messages?.length ?? 0) > 1 || reply.close_on_send) && (
-                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                      {(reply.messages?.length ?? 0) > 1 && (
-                        <span className="text-primary">{reply.messages!.length} mensagens</span>
-                      )}
-                      {reply.close_on_send && (
-                        <span className="uppercase tracking-widest">Encerra conversa</span>
-                      )}
-                    </div>
-                  )}
+                    {((reply.messages?.length ?? 0) > 1 || reply.close_on_send) && (
+                      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        {(reply.messages?.length ?? 0) > 1 && (
+                          <span className="text-primary">{reply.messages!.length} mensagens</span>
+                        )}
+                        {reply.close_on_send && (
+                          <span className="uppercase tracking-widest">Encerra conversa</span>
+                        )}
+                      </div>
+                    )}
 
-                  {(canReadCatalog || canCreateCatalog || canUpdateCatalog || canDeleteCatalog) && (
-                    <div data-record-actions className="mt-auto flex min-h-11 items-end justify-end gap-1.5 border-t border-border pt-3"><RecordActionGroup>
-                      {canReadCatalog && (
-                        <RecordAction icon={<Eye />} label="Visualizar" ariaLabel="Visualizar" onClick={() => openView(reply)} success />
-                      )}
-                      {canCreateCatalog && (
-                        <RecordAction icon={<Copy />} label="Duplicar" ariaLabel="Duplicar" onClick={() => openDuplicate(reply)} />
-                      )}
-                      {canUpdateCatalog && (
-                        <RecordAction icon={<Pencil />} label="Editar" ariaLabel="Editar" onClick={() => openEdit(reply)} className="action-hover-warning" />
-                      )}
-                      {canDeleteCatalog && (
-                        <RecordAction icon={<Trash2 />} label="Remover" ariaLabel="Remover" onClick={() => setConfirming(reply)} danger />
-                      )}
-                    </RecordActionGroup></div>
-                  )}
-                </RecordCard>
-              ))}
-              {filtered.length === 0 && (
-                <Card className="p-8 text-center text-sm text-muted-foreground md:col-span-2">
-                  Nenhum resultado.
-                </Card>
-              )}
-            </div>
+                    {(canReadCatalog ||
+                      canCreateCatalog ||
+                      canUpdateCatalog ||
+                      canDeleteCatalog) && (
+                      <div
+                        data-record-actions
+                        className="mt-auto flex min-h-11 items-end justify-end gap-1.5 border-t border-border pt-3"
+                      >
+                        <RecordActionGroup>
+                          {canReadCatalog && (
+                            <RecordAction
+                              icon={<Eye />}
+                              label="Visualizar"
+                              ariaLabel="Visualizar"
+                              onClick={() => openView(reply)}
+                              success
+                            />
+                          )}
+                          {canCreateCatalog && (
+                            <RecordAction
+                              icon={<Copy />}
+                              label="Duplicar"
+                              ariaLabel="Duplicar"
+                              onClick={() => openDuplicate(reply)}
+                            />
+                          )}
+                          {canUpdateCatalog && (
+                            <RecordAction
+                              icon={<Pencil />}
+                              label="Editar"
+                              ariaLabel="Editar"
+                              onClick={() => openEdit(reply)}
+                              className="action-hover-warning"
+                            />
+                          )}
+                          {canDeleteCatalog && (
+                            <RecordAction
+                              icon={<Trash2 />}
+                              label="Remover"
+                              ariaLabel="Remover"
+                              onClick={() => setConfirming(reply)}
+                              danger
+                            />
+                          )}
+                        </RecordActionGroup>
+                      </div>
+                    )}
+                  </RecordCard>
+                ))}
+                {filtered.length === 0 && (
+                  <Card className="p-8 text-center text-sm text-muted-foreground md:col-span-2">
+                    Nenhum resultado.
+                  </Card>
+                )}
+              </div>
             </RefreshContent>
           </>
         )}
@@ -258,7 +312,6 @@ export function QuickRepliesPage() {
             return quickReplyApi.archive(confirming.id, snapshotToken, signal);
           }}
           onDeleted={() => {
-            
             void refresh();
             void qc.invalidateQueries({ queryKey: ["trixus", "quick-replies", "composer"] });
             setConfirming(null);
@@ -445,10 +498,35 @@ export function QuickReplyEditor({
     }
   };
 
-  if(readOnly)return <ReadonlyRecordModal open={open} onClose={onClose} title="Visualizar Mensagem Rápida" createdAt={initial?.createdAt} updatedAt={initial?.updatedAt}>
-    <ReadonlySection title="Dados gerais" rows={[["Situação",active?"Ativo":"Inativo"],["Atalho",atalho||"-"],["Encerrar conversa após envio",closeOnSend?"Sim":"Não"]]}/>
-    {messages.map((message,index)=><ReadonlySection key={index} title={`Mensagem ${index+1}`} rows={[["Texto",<span className="whitespace-pre-wrap">{message.text||"-"}</span>],["Anexo",<ReadonlyAttachment attachment={message.attachment}/>]]}/>)}
-  </ReadonlyRecordModal>;
+  if (readOnly)
+    return (
+      <ReadonlyRecordModal
+        open={open}
+        onClose={onClose}
+        title="Visualizar Mensagem Rápida"
+        createdAt={initial?.createdAt}
+        updatedAt={initial?.updatedAt}
+      >
+        <ReadonlySection
+          title="Dados gerais"
+          rows={[
+            ["Situação", active ? "Ativo" : "Inativo"],
+            ["Atalho", atalho || "-"],
+            ["Encerrar conversa após envio", closeOnSend ? "Sim" : "Não"],
+          ]}
+        />
+        {messages.map((message, index) => (
+          <ReadonlySection
+            key={index}
+            title={`Mensagem ${index + 1}`}
+            rows={[
+              ["Texto", <span className="whitespace-pre-wrap">{message.text || "-"}</span>],
+              ["Anexo", <ReadonlyAttachment attachment={message.attachment} />],
+            ]}
+          />
+        ))}
+      </ReadonlyRecordModal>
+    );
   return (
     <Modal
       open={open}

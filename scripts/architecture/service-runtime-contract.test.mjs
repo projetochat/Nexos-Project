@@ -186,9 +186,25 @@ test("production configuration requires active module control and invitation ema
   );
 });
 
-test('Meta credentials are assigned only to the three direct Chat transport consumers',()=>{
- const config=input();config.metaCloud={enabled:true,publicBaseUrl:'https://dev.example.invalid'};config.secretRefs.metaEncryption='reviewed-meta-key';
- for(const service of Object.keys(manifest.services)){const value=serviceRuntimeContract(service,manifest,config,ports);if(['chat','evolution-ingress','chat-outbound'].includes(service)){assert.equal(value.secretRefs.META_CREDENTIALS_ENCRYPTION_KEY,'reviewed-meta-key');assert.equal(value.environment.META_PUBLIC_BASE_URL,'https://dev.example.invalid');}else assert.equal(value.secretRefs.META_CREDENTIALS_ENCRYPTION_KEY,undefined);}
- const missing=input();missing.metaCloud={enabled:true};assert.throws(()=>serviceRuntimeContract('chat',manifest,missing,ports),/SECRET_REFERENCE_REQUIRED:META_CREDENTIALS_ENCRYPTION_KEY/);
- const invalid=input();invalid.metaCloud={enabled:true,publicBaseUrl:'http://example.invalid'};invalid.secretRefs.metaEncryption='reviewed-meta-key';assert.throws(()=>serviceRuntimeContract('chat',manifest,invalid,ports));
+test("Meta credentials are assigned only to the three direct Chat transport consumers", () => {
+  const config = input();
+  config.metaCloud = { enabled: true, publicBaseUrl: "https://dev.example.invalid" };
+  config.secretRefs.metaEncryption = "reviewed-meta-key";
+  for (const service of Object.keys(manifest.services)) {
+    const value = serviceRuntimeContract(service, manifest, config, ports);
+    if (["chat", "evolution-ingress", "chat-outbound"].includes(service)) {
+      assert.equal(value.secretRefs.META_CREDENTIALS_ENCRYPTION_KEY, "reviewed-meta-key");
+      assert.equal(value.environment.META_PUBLIC_BASE_URL, "https://dev.example.invalid");
+    } else assert.equal(value.secretRefs.META_CREDENTIALS_ENCRYPTION_KEY, undefined);
+  }
+  const missing = input();
+  missing.metaCloud = { enabled: true };
+  assert.throws(
+    () => serviceRuntimeContract("chat", manifest, missing, ports),
+    /SECRET_REFERENCE_REQUIRED:META_CREDENTIALS_ENCRYPTION_KEY/,
+  );
+  const invalid = input();
+  invalid.metaCloud = { enabled: true, publicBaseUrl: "http://example.invalid" };
+  invalid.secretRefs.metaEncryption = "reviewed-meta-key";
+  assert.throws(() => serviceRuntimeContract("chat", manifest, invalid, ports));
 });

@@ -123,13 +123,16 @@ export function eventKey(event: TelemetryEvent): string {
 }
 export function validateEvent(event: TelemetryEvent): TelemetryEvent {
   if (!["getrak", "ssx"].includes(event.provider)) fail("UNSUPPORTED_PROVIDER");
-  if(Boolean(event.vehicleId)===Boolean(event.vehicleExternalId))fail("VEHICLE_REFERENCE_REQUIRED");
+  if (Boolean(event.vehicleId) === Boolean(event.vehicleExternalId))
+    fail("VEHICLE_REFERENCE_REQUIRED");
   const normalized = {
     ...event,
     tenantId: requiredText(event.tenantId),
     integrationId: requiredText(event.integrationId),
     externalId: requiredText(event.externalId),
-    ...(event.vehicleId?{vehicleId:requiredText(event.vehicleId)}:{vehicleExternalId:requiredText(event.vehicleExternalId)}),
+    ...(event.vehicleId
+      ? { vehicleId: requiredText(event.vehicleId) }
+      : { vehicleExternalId: requiredText(event.vehicleExternalId) }),
     code: requiredText(event.code),
     occurredAt: instant(event.occurredAt),
     receivedAt: instant(event.receivedAt),
@@ -170,7 +173,11 @@ export function createOccurrence(
   assertTenant(event.tenantId, rule, vehicle);
   if (
     event.integrationId !== rule.integrationId ||
-    !(event.vehicleId ? event.vehicleId===vehicle.id && (!vehicle.integrationId||vehicle.integrationId===event.integrationId) : event.integrationId===vehicle.integrationId && event.vehicleExternalId===vehicle.externalId)
+    !(event.vehicleId
+      ? event.vehicleId === vehicle.id &&
+        (!vehicle.integrationId || vehicle.integrationId === event.integrationId)
+      : event.integrationId === vehicle.integrationId &&
+        event.vehicleExternalId === vehicle.externalId)
   )
     fail("INTEGRATION_BINDING_MISMATCH");
   if (!rule.active || rule.externalCode !== event.code) fail("RULE_NOT_APPLICABLE");

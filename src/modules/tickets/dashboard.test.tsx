@@ -6,14 +6,17 @@ import { beforeEach, afterEach, it, expect, vi } from "vitest";
 const api = vi.hoisted(() => ({
   dashboard: vi.fn(),
   details: vi.fn(),
-  permissions: ["tickets.read","tickets.dashboard.read","tickets.dashboard.configure"],
+  permissions: ["tickets.read", "tickets.dashboard.read", "tickets.dashboard.configure"],
   configuration: vi.fn(),
   save: vi.fn(),
   guard: vi.fn(),
 }));
 vi.mock("@/lib/trixus-api", () => ({
-  crmApi: {listCustomers: vi.fn(async()=>({items:[]})),listCustomerBranches:vi.fn(async()=>[])},
-  organizationApi: {listDepartments:vi.fn(async()=>[])},
+  crmApi: {
+    listCustomers: vi.fn(async () => ({ items: [] })),
+    listCustomerBranches: vi.fn(async () => []),
+  },
+  organizationApi: { listDepartments: vi.fn(async () => []) },
   ticketApi: {
     dashboard: api.dashboard,
     dashboardDetails: api.details,
@@ -58,7 +61,11 @@ let root: ReturnType<typeof createRoot>;
 let host: HTMLDivElement;
 let client: QueryClient;
 beforeEach(() => {
-  vi.stubGlobal("matchMedia",()=>({matches:false,addEventListener(){},removeEventListener(){}}));
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -69,7 +76,7 @@ beforeEach(() => {
   );
   api.dashboard.mockReset();
   api.details.mockReset();
-  api.permissions=["tickets.read","tickets.dashboard.read","tickets.dashboard.configure"];
+  api.permissions = ["tickets.read", "tickets.dashboard.read", "tickets.dashboard.configure"];
   api.configuration.mockReset();
   api.save.mockReset();
   api.guard.mockClear();
@@ -154,7 +161,9 @@ it("uses complete aggregates, scopes requests and places tabs between title and 
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   expect(
-    host.querySelector("nav")!.compareDocumentPosition(host.querySelector('select[aria-label="Período"]')!) &
+    host
+      .querySelector("nav")!
+      .compareDocumentPosition(host.querySelector('select[aria-label="Período"]')!) &
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
 });
@@ -256,32 +265,66 @@ it("includes create, drag and card actions, and persists a newly created compone
   expect(host.textContent).toContain("Novo componente");
 });
 
-it("protects predefined dates and enables custom intervals",async()=>{
- await render();
- const period=host.querySelector<HTMLSelectElement>('select[aria-label="Período"]')!;
- const dates=Array.from(host.querySelectorAll<HTMLInputElement>('input[type="date"]'));
- expect(period.value).toBe('today');expect(dates).toHaveLength(2);expect(dates.every(date=>date.readOnly)).toBe(true);
- await React.act(()=>{period.value='custom';period.dispatchEvent(new Event('change',{bubbles:true}))});
- expect(dates.every(date=>!date.readOnly)).toBe(true);
-});
-
-it("applies ticket type to the same bounded dashboard query",async()=>{
- await React.act(async()=>root.render(<QueryClientProvider client={client}><TicketsDashboard navigation={null}/></QueryClientProvider>));
- const type=host.querySelector<HTMLSelectElement>('select')!;
- await React.act(async()=>{type.value="DEV";type.dispatchEvent(new Event("change",{bubbles:true}));});
- expect(api.dashboard.mock.calls.at(-1)?.[0]).toMatchObject({category:"DEV",createdFrom:expect.any(String),createdTo:expect.any(String)});
- expect(host.textContent).toContain("Filial");expect(host.textContent).toContain("Departamento");
-});
-
-it("removes warm drill details when record access is revoked while keeping aggregate access",async()=>{
-  const aggregate=await api.dashboard();api.dashboard.mockResolvedValue({...aggregate,drillDownSupported:true});
-  api.details.mockResolvedValue({items:[{id:"detail-ticket",protocol:"CH-DETAIL",title:"Detalhe restrito"}],total:1,page:1,pageSize:25,hasNext:false});
+it("protects predefined dates and enables custom intervals", async () => {
   await render();
-  const open=Array.from(host.querySelectorAll("button")).find(button=>button.textContent==="Abertos");expect(open).toBeTruthy();
-  await React.act(async()=>{open!.click();await new Promise(resolve=>setTimeout(resolve,25));});
-  await React.act(async()=>{await new Promise(resolve=>setTimeout(resolve,25));});
+  const period = host.querySelector<HTMLSelectElement>('select[aria-label="Período"]')!;
+  const dates = Array.from(host.querySelectorAll<HTMLInputElement>('input[type="date"]'));
+  expect(period.value).toBe("today");
+  expect(dates).toHaveLength(2);
+  expect(dates.every((date) => date.readOnly)).toBe(true);
+  await React.act(() => {
+    period.value = "custom";
+    period.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(dates.every((date) => !date.readOnly)).toBe(true);
+});
+
+it("applies ticket type to the same bounded dashboard query", async () => {
+  await React.act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <TicketsDashboard navigation={null} />
+      </QueryClientProvider>,
+    ),
+  );
+  const type = host.querySelector<HTMLSelectElement>("select")!;
+  await React.act(async () => {
+    type.value = "DEV";
+    type.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(api.dashboard.mock.calls.at(-1)?.[0]).toMatchObject({
+    category: "DEV",
+    createdFrom: expect.any(String),
+    createdTo: expect.any(String),
+  });
+  expect(host.textContent).toContain("Filial");
+  expect(host.textContent).toContain("Departamento");
+});
+
+it("removes warm drill details when record access is revoked while keeping aggregate access", async () => {
+  const aggregate = await api.dashboard();
+  api.dashboard.mockResolvedValue({ ...aggregate, drillDownSupported: true });
+  api.details.mockResolvedValue({
+    items: [{ id: "detail-ticket", protocol: "CH-DETAIL", title: "Detalhe restrito" }],
+    total: 1,
+    page: 1,
+    pageSize: 25,
+    hasNext: false,
+  });
+  await render();
+  const open = Array.from(host.querySelectorAll("button")).find(
+    (button) => button.textContent === "Abertos",
+  );
+  expect(open).toBeTruthy();
+  await React.act(async () => {
+    open!.click();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  });
+  await React.act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  });
   expect(document.body.textContent).toContain("Detalhe restrito");
-  api.permissions=["tickets.dashboard.read","tickets.dashboard.configure"];
+  api.permissions = ["tickets.dashboard.read", "tickets.dashboard.configure"];
   await render();
   expect(document.body.textContent).not.toContain("Detalhe restrito");
   expect(document.querySelector('[role="dialog"]')).toBeNull();

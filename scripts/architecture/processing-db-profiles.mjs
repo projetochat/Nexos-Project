@@ -42,17 +42,38 @@ export function processingProfileStatements({
     quotedSchema = identifier(schema),
     quotedDb = identifier(database);
   const reviewedFunctions = ticketsProcessorProfile.connectionMigration?.functions ?? [];
-  if (reviewedFunctions.length && service !== "chat") throw Error("Connection migration is Chat-only");
+  if (reviewedFunctions.length && service !== "chat")
+    throw Error("Connection migration is Chat-only");
   for (const routine of reviewedFunctions) {
-    if (!["public.plan_connection_migration(text,text,text,text)", "public.apply_connection_migration(text,text,text,text)"].includes(routine.signature) || routine.owner !== "trixus_connection_migrator" || !/^[a-f0-9]{32}$/.test(routine.bodyMd5)) throw Error("Unreviewed connection migration routine");
+    if (
+      ![
+        "public.plan_connection_migration(text,text,text,text)",
+        "public.apply_connection_migration(text,text,text,text)",
+      ].includes(routine.signature) ||
+      routine.owner !== "trixus_connection_migrator" ||
+      !/^[a-f0-9]{32}$/.test(routine.bodyMd5)
+    )
+      throw Error("Unreviewed connection migration routine");
   }
   const reviewedHelpers = ticketsProcessorProfile.connectionMigration?.helpers ?? [];
-  if (reviewedFunctions.length && reviewedHelpers.length !== 3) throw Error("Missing reviewed migration helper closure");
+  if (reviewedFunctions.length && reviewedHelpers.length !== 3)
+    throw Error("Missing reviewed migration helper closure");
   for (const helper of reviewedHelpers) {
-    if (!["trixus_connection_migration.assert_actor(text,text,text,text)","trixus_connection_migration.payload(jsonb,text,text)","trixus_connection_migration.state(text,text,text)"].includes(helper.signature) || helper.owner !== "trixus_connection_migrator" || !/^[a-f0-9]{32}$/.test(helper.bodyMd5)) throw Error("Unreviewed migration helper");
+    if (
+      ![
+        "trixus_connection_migration.assert_actor(text,text,text,text)",
+        "trixus_connection_migration.payload(jsonb,text,text)",
+        "trixus_connection_migration.state(text,text,text)",
+      ].includes(helper.signature) ||
+      helper.owner !== "trixus_connection_migrator" ||
+      !/^[a-f0-9]{32}$/.test(helper.bodyMd5)
+    )
+      throw Error("Unreviewed migration helper");
   }
   const allowed = [];
-  const grants = reviewedFunctions.map(routine => `GRANT EXECUTE ON FUNCTION ${routine.signature} TO ${quotedRole}`);
+  const grants = reviewedFunctions.map(
+    (routine) => `GRANT EXECUTE ON FUNCTION ${routine.signature} TO ${quotedRole}`,
+  );
   const allowedRelations = [];
   for (const entry of ticketsProcessorProfile.tables) {
     for (const privilege of entry.tableGrants ?? []) {
@@ -83,19 +104,54 @@ export function processingProfileStatements({
     }
   }
   // Explicit Chat-owned namespace; no authority is inherited by the other processing profiles.
-  for(const entry of ticketsProcessorProfile.sqlTables ?? []) {
-    const waiting=service==="chat"&&entry.schema==="trixus_chat_waiting"&&entry.logicalOwner==="chat"&&["configuration","popup_checkpoints","alert_receipts"].includes(entry.table);
-    const botTables={chat:["flows","releases","bindings","runs","events","audit"],"evolution-ingress":["releases","bindings","runs","events"],"chat-outbound":["releases","bindings","runs"]};
-    const bot=entry.schema==="trixus_chat_bot"&&entry.logicalOwner==="chat"&&entry.purpose==="chat-bot-runtime"&&botTables[service]?.includes(entry.table);
-    const workspace=service==="chat"&&entry.schema==="trixus_chat_workspace"&&entry.logicalOwner==="chat"&&entry.purpose==="personal-chat-workspace"&&["responses","boards","cards"].includes(entry.table);
-    const metaTables={chat:['apps','bindings','oauth_states','template_requests','audit'],'evolution-ingress':['apps','bindings'],'chat-outbound':['apps','bindings','template_requests']};
-    const meta=entry.schema==='trixus_meta_cloud'&&entry.logicalOwner==='chat'&&entry.purpose==='official-meta-messaging'&&metaTables[service]?.includes(entry.table);
-    if((!waiting&&!bot&&!workspace&&!meta)||(entry.tableGrants??[]).length)throw Error("UNREVIEWED_CHAT_SQL_NAMESPACE");
+  for (const entry of ticketsProcessorProfile.sqlTables ?? []) {
+    const waiting =
+      service === "chat" &&
+      entry.schema === "trixus_chat_waiting" &&
+      entry.logicalOwner === "chat" &&
+      ["configuration", "popup_checkpoints", "alert_receipts"].includes(entry.table);
+    const botTables = {
+      chat: ["flows", "releases", "bindings", "runs", "events", "audit"],
+      "evolution-ingress": ["releases", "bindings", "runs", "events"],
+      "chat-outbound": ["releases", "bindings", "runs"],
+    };
+    const bot =
+      entry.schema === "trixus_chat_bot" &&
+      entry.logicalOwner === "chat" &&
+      entry.purpose === "chat-bot-runtime" &&
+      botTables[service]?.includes(entry.table);
+    const workspace =
+      service === "chat" &&
+      entry.schema === "trixus_chat_workspace" &&
+      entry.logicalOwner === "chat" &&
+      entry.purpose === "personal-chat-workspace" &&
+      ["responses", "boards", "cards"].includes(entry.table);
+    const metaTables = {
+      chat: ["apps", "bindings", "oauth_states", "template_requests", "audit"],
+      "evolution-ingress": ["apps", "bindings"],
+      "chat-outbound": ["apps", "bindings", "template_requests"],
+    };
+    const meta =
+      entry.schema === "trixus_meta_cloud" &&
+      entry.logicalOwner === "chat" &&
+      entry.purpose === "official-meta-messaging" &&
+      metaTables[service]?.includes(entry.table);
+    if ((!waiting && !bot && !workspace && !meta) || (entry.tableGrants ?? []).length)
+      throw Error("UNREVIEWED_CHAT_SQL_NAMESPACE");
     grants.push(`GRANT USAGE ON SCHEMA ${identifier(entry.schema)} TO ${quotedRole}`);
-    for(const [privilege,columns]of Object.entries(entry.grants)){
-      if(!["SELECT","INSERT","UPDATE"].includes(privilege)||!columns.length)throw Error("CHAT_WAITING_COLUMN_AUTHORITY_REQUIRED");
-      for(const column of columns)allowed.push({schema_name:entry.schema,table_name:entry.table,column_name:column,privilege});
-      grants.push(`GRANT ${privilege} (${columns.map(identifier).join(", ")}) ON TABLE ${identifier(entry.schema)}.${identifier(entry.table)} TO ${quotedRole}`);
+    for (const [privilege, columns] of Object.entries(entry.grants)) {
+      if (!["SELECT", "INSERT", "UPDATE"].includes(privilege) || !columns.length)
+        throw Error("CHAT_WAITING_COLUMN_AUTHORITY_REQUIRED");
+      for (const column of columns)
+        allowed.push({
+          schema_name: entry.schema,
+          table_name: entry.table,
+          column_name: column,
+          privilege,
+        });
+      grants.push(
+        `GRANT ${privilege} (${columns.map(identifier).join(", ")}) ON TABLE ${identifier(entry.schema)}.${identifier(entry.table)} TO ${quotedRole}`,
+      );
     }
   }
   const guard = `DO $processing_profile$

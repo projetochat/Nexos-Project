@@ -1,4 +1,4 @@
-import {brandedEmail,emailAction,emailDetailPanel,escapeEmailHtml} from './branded-email';
+import { brandedEmail, emailAction, emailDetailPanel, escapeEmailHtml } from "./branded-email";
 import { Inject, Injectable, Logger, ServiceUnavailableException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 
@@ -173,7 +173,13 @@ export class TransactionalEmailService {
           `A instância ${input.instanceName}${input.phone ? ` (${input.phone})` : ""} foi desconectada em ${formatExpiration(input.disconnectedAt)}.`,
           "Verifique a conexão e realize a reconexão pelo TRIXUS.",
         ].join("\n"),
-        html: brandedEmail({category:'ALERTA DE CONEXÃO',title:'Instância desconectada',logoUrl:this.invitationBrandAssets('').logoUrl,bodyHtml:`<p>Olá, ${administratorName}.</p><p>A instância <strong>${instanceName}</strong>${phone ? ` (${phone})` : ''} foi desconectada em <strong>${disconnectedAt}</strong>.</p><p>Verifique a conexão e realize a reconexão pelo TRIXUS.</p>`,note:'Mensagem automática de alerta.'}),
+        html: brandedEmail({
+          category: "ALERTA DE CONEXÃO",
+          title: "Instância desconectada",
+          logoUrl: this.invitationBrandAssets("").logoUrl,
+          bodyHtml: `<p>Olá, ${administratorName}.</p><p>A instância <strong>${instanceName}</strong>${phone ? ` (${phone})` : ""} foi desconectada em <strong>${disconnectedAt}</strong>.</p><p>Verifique a conexão e realize a reconexão pelo TRIXUS.</p>`,
+          note: "Mensagem automática de alerta.",
+        }),
       }),
       signal: AbortSignal.timeout(10_000),
     });
@@ -237,8 +243,25 @@ function customerPortalInvitationText(input: CustomerPortalInvitation) {
   ].join("\n");
 }
 
-function customerPortalInvitationHtml(input:CustomerPortalInvitation,assets:{logoUrl:string|null}) {
- return brandedEmail({category:'ATIVAÇÃO DE ACESSO',title:'Ativar meu acesso',logoUrl:assets.logoUrl,bodyHtml:`<p>Olá, ${escapeHtml(input.contactName)}.</p><p>Você recebeu um convite para acessar o portal da <strong>${escapeHtml(input.customerName)}</strong>.</p>${emailDetailPanel([['Nome',input.contactName],['Login',input.login],['Perfil',input.profileName],['Departamento',input.departmentName],['Filial',input.branchName]])}${emailAction('Ativar acesso',input.acceptUrl)}<p>Este convite expira em ${escapeHtml(formatExpiration(input.expiresAt))}.</p>`,note:'Mensagem automática de ativação de acesso.'});
+function customerPortalInvitationHtml(
+  input: CustomerPortalInvitation,
+  assets: { logoUrl: string | null },
+) {
+  return brandedEmail({
+    category: "ATIVAÇÃO DE ACESSO",
+    title: "Ativar meu acesso",
+    logoUrl: assets.logoUrl,
+    bodyHtml: `<p>Olá, ${escapeHtml(input.contactName)}.</p><p>Você recebeu um convite para acessar o portal da <strong>${escapeHtml(input.customerName)}</strong>.</p>${emailDetailPanel(
+      [
+        ["Nome", input.contactName],
+        ["Login", input.login],
+        ["Perfil", input.profileName],
+        ["Departamento", input.departmentName],
+        ["Filial", input.branchName],
+      ],
+    )}${emailAction("Ativar acesso", input.acceptUrl)}<p>Este convite expira em ${escapeHtml(formatExpiration(input.expiresAt))}.</p>`,
+    note: "Mensagem automática de ativação de acesso.",
+  });
 }
 
 function invitationText(input: TenantAdministratorInvitation) {
@@ -260,8 +283,14 @@ function invitationText(input: TenantAdministratorInvitation) {
   ].join("\n");
 }
 
-function invitationHtml(input:TenantAdministratorInvitation,assets:{logoUrl:string|null}) {
- return brandedEmail({category:'ATIVAÇÃO DE CONTA',title:'Bem-vindo ao TRIXUS!',logoUrl:assets.logoUrl,bodyHtml:`<p>Olá, <strong>${escapeHtml(input.administratorName)}</strong>.</p><p>A empresa <strong>${escapeHtml(input.tenantName)}</strong> foi ativada e seu acesso de Administrador está pronto para ser configurado.</p><p>Defina sua senha para concluir a ativação e começar a usar a plataforma.</p>${emailAction('Definir minha senha',input.acceptUrl)}${emailDetailPanel([['Validade do convite',formatExpiration(input.expiresAt)]])}<p>Se você não esperava este convite, pode ignorar esta mensagem.</p>`,note:'Esta é uma mensagem automática de ativação de acesso.'});
+function invitationHtml(input: TenantAdministratorInvitation, assets: { logoUrl: string | null }) {
+  return brandedEmail({
+    category: "ATIVAÇÃO DE CONTA",
+    title: "Bem-vindo ao TRIXUS!",
+    logoUrl: assets.logoUrl,
+    bodyHtml: `<p>Olá, <strong>${escapeHtml(input.administratorName)}</strong>.</p><p>A empresa <strong>${escapeHtml(input.tenantName)}</strong> foi ativada e seu acesso de Administrador está pronto para ser configurado.</p><p>Defina sua senha para concluir a ativação e começar a usar a plataforma.</p>${emailAction("Definir minha senha", input.acceptUrl)}${emailDetailPanel([["Validade do convite", formatExpiration(input.expiresAt)]])}<p>Se você não esperava este convite, pode ignorar esta mensagem.</p>`,
+    note: "Esta é uma mensagem automática de ativação de acesso.",
+  });
 }
 
 function formatExpiration(value: Date) {

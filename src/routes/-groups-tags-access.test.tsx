@@ -167,13 +167,43 @@ it("blocks the panel and hides retained candidates when group administration is 
   expect(document.body.textContent).toContain("Pessoa sintética");
 });
 
-it('filters sound-enabled and disabled tags without treating a missing legacy flag as enabled',async()=>{
- api.tags.mockResolvedValue([{id:'sound',nome:'Etiqueta sonora',cor:'#112233',ativo:true,notifyOnNewConversation:true},{id:'silent',nome:'Etiqueta silenciosa',cor:'#112233',ativo:true,notifyOnNewConversation:false},{id:'legacy',nome:'Etiqueta legada',cor:'#112233',ativo:true}]);
- await render(<TagsPage/>);
- const select=[...host.querySelectorAll<HTMLSelectElement>('select')].find(s=>[...s.options].some(o=>o.value==='enabled'))!;
- expect(select.value).toBe('all');expect(host.textContent).toContain('Etiqueta sonora');expect(host.textContent).toContain('Etiqueta legada');
- await React.act(()=>{select.value='enabled';select.dispatchEvent(new Event('change',{bubbles:true}));});
- expect(host.textContent).toContain('Etiqueta sonora');expect(host.textContent).not.toContain('Etiqueta silenciosa');expect(host.textContent).not.toContain('Etiqueta legada');
- await React.act(()=>{select.value='disabled';select.dispatchEvent(new Event('change',{bubbles:true}));});
- expect(host.textContent).not.toContain('Etiqueta sonora');expect(host.textContent).toContain('Etiqueta silenciosa');expect(host.textContent).toContain('Etiqueta legada');
+it("filters sound-enabled and disabled tags without treating a missing legacy flag as enabled", async () => {
+  api.tags.mockResolvedValue([
+    {
+      id: "sound",
+      nome: "Etiqueta sonora",
+      cor: "#112233",
+      ativo: true,
+      notifyOnNewConversation: true,
+    },
+    {
+      id: "silent",
+      nome: "Etiqueta silenciosa",
+      cor: "#112233",
+      ativo: true,
+      notifyOnNewConversation: false,
+    },
+    { id: "legacy", nome: "Etiqueta legada", cor: "#112233", ativo: true },
+  ]);
+  await render(<TagsPage />);
+  const select = [...host.querySelectorAll<HTMLSelectElement>("select")].find((s) =>
+    [...s.options].some((o) => o.value === "enabled"),
+  )!;
+  expect(select.value).toBe("all");
+  expect(host.textContent).toContain("Etiqueta sonora");
+  expect(host.textContent).toContain("Etiqueta legada");
+  await React.act(() => {
+    select.value = "enabled";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(host.textContent).toContain("Etiqueta sonora");
+  expect(host.textContent).not.toContain("Etiqueta silenciosa");
+  expect(host.textContent).not.toContain("Etiqueta legada");
+  await React.act(() => {
+    select.value = "disabled";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(host.textContent).not.toContain("Etiqueta sonora");
+  expect(host.textContent).toContain("Etiqueta silenciosa");
+  expect(host.textContent).toContain("Etiqueta legada");
 });

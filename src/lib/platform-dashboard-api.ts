@@ -44,9 +44,24 @@ export type PlatformClientVolumetryRow = PlatformClientVolumetryCounts & {
 export type PlatformDashboardResponse = {
   drillDownSupported?: boolean;
   drillDown?: {
-    messagesByTenant:Array<{tenantId:string;tenantName:string;clientId:string|null;total:number}>;
-    volumetryByTenant:Array<{tenantId:string;tenantName:string;clientId:string|null;counts:PlatformClientVolumetryCounts}>;
-    subscriptionsByTenant:Array<{planId:string;tenantId:string|null;tenantName:string;total:number}>;
+    messagesByTenant: Array<{
+      tenantId: string;
+      tenantName: string;
+      clientId: string | null;
+      total: number;
+    }>;
+    volumetryByTenant: Array<{
+      tenantId: string;
+      tenantName: string;
+      clientId: string | null;
+      counts: PlatformClientVolumetryCounts;
+    }>;
+    subscriptionsByTenant: Array<{
+      planId: string;
+      tenantId: string | null;
+      tenantName: string;
+      total: number;
+    }>;
   };
   range: { start: string; end: string; timezone: string };
   filters: {

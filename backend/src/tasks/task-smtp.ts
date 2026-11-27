@@ -162,18 +162,46 @@ export class TaskSmtpService {
       await session.command(`RCPT TO:<${email(input.to)}>`, [250, 251]);
       await session.command("DATA", [354]);
       const encoded = (text: string) => `=?UTF-8?B?${Buffer.from(text).toString("base64")}?=`;
-      const encodeBody = (value: string) => Buffer.from(value).toString("base64").match(/.{1,76}/g)?.join("\r\n") ?? "";
+      const encodeBody = (value: string) =>
+        Buffer.from(value)
+          .toString("base64")
+          .match(/.{1,76}/g)
+          ?.join("\r\n") ?? "";
       const boundary = `trixus-${randomBytes(16).toString("hex")}`;
       const alternative = `${boundary}-alternative`;
-      const content = input.html ? [
-        `Content-Type: multipart/related; boundary="${boundary}"`, "",
-        `--${boundary}`, `Content-Type: multipart/alternative; boundary="${alternative}"`, "",
-        `--${alternative}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", encodeBody(input.body),
-        `--${alternative}`, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", encodeBody(input.html),
-        `--${alternative}--`,
-        `--${boundary}`, "Content-Type: image/png", "Content-Transfer-Encoding: base64", "Content-ID: <trixus-test-logo>", 'Content-Disposition: inline; filename="trixus.png"', "", TRIXUS_TEST_EMAIL_LOGO.match(/.{1,76}/g)?.join("\r\n") ?? "",
-        `--${boundary}--`,
-      ] : ["Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", encodeBody(input.body)];
+      const content = input.html
+        ? [
+            `Content-Type: multipart/related; boundary="${boundary}"`,
+            "",
+            `--${boundary}`,
+            `Content-Type: multipart/alternative; boundary="${alternative}"`,
+            "",
+            `--${alternative}`,
+            "Content-Type: text/plain; charset=UTF-8",
+            "Content-Transfer-Encoding: base64",
+            "",
+            encodeBody(input.body),
+            `--${alternative}`,
+            "Content-Type: text/html; charset=UTF-8",
+            "Content-Transfer-Encoding: base64",
+            "",
+            encodeBody(input.html),
+            `--${alternative}--`,
+            `--${boundary}`,
+            "Content-Type: image/png",
+            "Content-Transfer-Encoding: base64",
+            "Content-ID: <trixus-test-logo>",
+            'Content-Disposition: inline; filename="trixus.png"',
+            "",
+            TRIXUS_TEST_EMAIL_LOGO.match(/.{1,76}/g)?.join("\r\n") ?? "",
+            `--${boundary}--`,
+          ]
+        : [
+            "Content-Type: text/plain; charset=UTF-8",
+            "Content-Transfer-Encoding: base64",
+            "",
+            encodeBody(input.body),
+          ];
       const body = [
         `From: ${encoded(account.fromName || account.email)} <${email(account.email)}>`,
         `To: <${email(input.to)}>`,

@@ -201,82 +201,135 @@ it("exibe subabas por módulo e mantém as escolhas ao alternar entre elas", asy
 });
 
 it("mantém o Agente de IA no grupo Chat conforme sua posição na navegação", async () => {
-  await React.act(() => root.render(
-    <OnboardingPerfilForm open onClose={() => {}} onSubmit={api.submit}
-      initialTab="acessos" roles={[]} connections={[]}
-      grantablePermissionIds={["ai_agents.read", "conversations.read"]} />
-  ));
-  await React.act(() => document.querySelector<HTMLButtonElement>('#access-module-chat')!.click());
-  const panel = document.querySelector('#access-module-panel-chat')!;
-  const headings = [...panel.querySelectorAll(':scope > div > div:first-child > p')]
-    .map((heading) => heading.textContent);
+  await React.act(() =>
+    root.render(
+      <OnboardingPerfilForm
+        open
+        onClose={() => {}}
+        onSubmit={api.submit}
+        initialTab="acessos"
+        roles={[]}
+        connections={[]}
+        grantablePermissionIds={["ai_agents.read", "conversations.read"]}
+      />,
+    ),
+  );
+  await React.act(() => document.querySelector<HTMLButtonElement>("#access-module-chat")!.click());
+  const panel = document.querySelector("#access-module-panel-chat")!;
+  const headings = [...panel.querySelectorAll(":scope > div > div:first-child > p")].map(
+    (heading) => heading.textContent,
+  );
   expect(headings).toContain("Agente de IA");
-  expect(document.querySelector('#access-module-chamados')).not.toBeNull();
-  await React.act(() => document.querySelector<HTMLButtonElement>('#access-module-chamados')!.click());
-  const ticketsPanel = document.querySelector('#access-module-panel-chamados')!;
-  expect([...ticketsPanel.querySelectorAll(':scope > div > div:first-child > p')]
-    .map((heading) => heading.textContent)).not.toContain("Agente de IA");
+  expect(document.querySelector("#access-module-chamados")).not.toBeNull();
+  await React.act(() =>
+    document.querySelector<HTMLButtonElement>("#access-module-chamados")!.click(),
+  );
+  const ticketsPanel = document.querySelector("#access-module-panel-chamados")!;
+  expect(
+    [...ticketsPanel.querySelectorAll(":scope > div > div:first-child > p")].map(
+      (heading) => heading.textContent,
+    ),
+  ).not.toContain("Agente de IA");
 });
 it("apresenta um único acesso geral sem conceder acesso a módulos", async () => {
-  await React.act(() => root.render(<OnboardingPerfilForm open onClose={() => {}} onSubmit={api.submit} initialTab="acessos" roles={[]} connections={[]} grantablePermissionIds={["settings.manage", "chat.configure", "tickets.configure"]}/>));
-  const panel = document.querySelector('#access-module-panel-geral')!;
+  await React.act(() =>
+    root.render(
+      <OnboardingPerfilForm
+        open
+        onClose={() => {}}
+        onSubmit={api.submit}
+        initialTab="acessos"
+        roles={[]}
+        connections={[]}
+        grantablePermissionIds={["settings.manage", "chat.configure", "tickets.configure"]}
+      />,
+    ),
+  );
+  const panel = document.querySelector("#access-module-panel-geral")!;
   expect(panel.querySelector('[aria-label="Configurar menu"]')).toBeNull();
   const general = panel.querySelector<HTMLButtonElement>('[aria-label="Configurações Gerais"]')!;
-  expect(general.getAttribute('aria-checked')).toBe('false');
+  expect(general.getAttribute("aria-checked")).toBe("false");
   await React.act(() => general.click());
-  expect(general.getAttribute('aria-checked')).toBe('true');
+  expect(general.getAttribute("aria-checked")).toBe("true");
 });
 
 it("unifica Geral e Chat sem abas quando a tenant libera somente Chat", async () => {
   const chatOnlyGroups = [
-    { title: "Instâncias", tab: "chat", items: [{ id: "connections.read", label: "Ver instâncias", description: "" }] },
-    { title: "Contatos", tab: "geral", items: [{ id: "contacts.read", label: "Ver contatos", description: "" }] },
-    { title: "Chat", tab: "chat", items: [
-      { id: "conversations.read", label: "Ver conversas", description: "" },
-      { id: "history.read", label: "Ver histórico", description: "" },
-    ] },
+    {
+      title: "Instâncias",
+      tab: "chat",
+      items: [{ id: "connections.read", label: "Ver instâncias", description: "" }],
+    },
+    {
+      title: "Contatos",
+      tab: "geral",
+      items: [{ id: "contacts.read", label: "Ver contatos", description: "" }],
+    },
+    {
+      title: "Chat",
+      tab: "chat",
+      items: [
+        { id: "conversations.read", label: "Ver conversas", description: "" },
+        { id: "history.read", label: "Ver histórico", description: "" },
+      ],
+    },
   ];
-  await React.act(() => root.render(
-    <PerfilForm
-      open
-      onClose={() => {}}
-      onSubmit={api.submit}
-      initialTab="acessos"
-      roles={[]}
-      connections={[]}
-      permissionGroups={chatOnlyGroups as never}
-      unifyGeneralChat
-      grantablePermissionIds={chatOnlyGroups.flatMap(group => group.items.map(item => item.id))}
-    />
-  ));
+  await React.act(() =>
+    root.render(
+      <PerfilForm
+        open
+        onClose={() => {}}
+        onSubmit={api.submit}
+        initialTab="acessos"
+        roles={[]}
+        connections={[]}
+        permissionGroups={chatOnlyGroups as never}
+        unifyGeneralChat
+        grantablePermissionIds={chatOnlyGroups.flatMap((group) =>
+          group.items.map((item) => item.id),
+        )}
+      />,
+    ),
+  );
   expect(document.querySelector('[role="tablist"][aria-label="Módulos de acesso"]')).toBeNull();
   const panel = document.querySelector('[role="tabpanel"]')!;
-  expect([...panel.querySelectorAll('[role="group"]')].map(group => group.getAttribute("aria-label"))).toEqual([
-    "Chat",
-    "Contatos",
-    "Instâncias",
-  ]);
+  expect(
+    [...panel.querySelectorAll('[role="group"]')].map((group) => group.getAttribute("aria-label")),
+  ).toEqual(["Chat", "Contatos", "Instâncias"]);
   const chat = panel.querySelector<HTMLElement>('[role="group"][aria-label="Chat"]')!;
   expect(chat.textContent).toContain("Ver histórico");
 });
 
 it("bloqueia todos os acessos dependentes quando Ver está desligado", async () => {
   const groups = ["users", "roles", "departments"].map((prefix) => ({
-    title: prefix, tab: "chat" as const,
+    title: prefix,
+    tab: "chat" as const,
     items: ["read", "create", "update", "delete"].map((action) => ({
-      id: `${prefix}.${action}`, label: `${prefix}.${action}`, description: "",
+      id: `${prefix}.${action}`,
+      label: `${prefix}.${action}`,
+      description: "",
     })),
   }));
-  await React.act(() => root.render(
-    <PerfilForm open onClose={() => {}} onSubmit={api.submit} initialTab="acessos"
-      roles={[]} connections={[]} permissionGroups={groups}
-      initial={{ id: "dependency-check", name: "Teste", active: true, permissionIds: [] } as never}
-      grantablePermissionIds={groups.flatMap(group => group.items.map(item => item.id))} />
-  ));
+  await React.act(() =>
+    root.render(
+      <PerfilForm
+        open
+        onClose={() => {}}
+        onSubmit={api.submit}
+        initialTab="acessos"
+        roles={[]}
+        connections={[]}
+        permissionGroups={groups}
+        initial={
+          { id: "dependency-check", name: "Teste", active: true, permissionIds: [] } as never
+        }
+        grantablePermissionIds={groups.flatMap((group) => group.items.map((item) => item.id))}
+      />,
+    ),
+  );
   for (const group of groups) {
-    const control = (action: string) => document.querySelector<HTMLButtonElement>(
-      `[aria-label="${group.title}.${action}"]`,
-    )!;
+    const control = (action: string) =>
+      document.querySelector<HTMLButtonElement>(`[aria-label="${group.title}.${action}"]`)!;
     for (const action of ["create", "update", "delete"]) {
       expect(control(action).disabled).toBe(true);
       await React.act(() => control(action).click());

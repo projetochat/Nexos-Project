@@ -101,7 +101,7 @@ export function MetaConnectionSetup({
     setLoginConfig(app?.loginConfigId ?? "");
     setSecret("");
     setVerificationToken("");
-  }, [selected, app?.revision]);
+  }, [selected, app?.revision, app?.appId, app?.graphVersion, app?.loginConfigId]);
   async function run(action: (owned: () => void) => Promise<void>) {
     if (busy) return;
     const check = captureUnifiedSessionRequestGuard();
@@ -155,7 +155,15 @@ export function MetaConnectionSetup({
       }
     >
       <div className="space-y-4">
-        {onSelectQrCode && <ConnectionTypeSelector value="meta" onChange={type => { if(type === "qr-code") onSelectQrCode(); }} disabled={busy} />}
+        {onSelectQrCode && (
+          <ConnectionTypeSelector
+            value="meta"
+            onChange={(type) => {
+              if (type === "qr-code") onSelectQrCode();
+            }}
+            disabled={busy}
+          />
+        )}
         <p className="rounded-xl bg-blue-50 p-3 text-xs text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
           Use o aplicativo Meta da própria empresa. Esta conexão não altera os números conectados
           por QR Code. O recebimento exige um callback público HTTPS.

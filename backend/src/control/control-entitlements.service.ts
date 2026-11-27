@@ -152,7 +152,10 @@ export class ControlEntitlementsService {
         where: { id: product.productId },
         select: { moduleKey: true },
       });
-      if (!catalog || commercialModuleKey(catalog.moduleKey) !== commercialModuleKey(product.moduleKey))
+      if (
+        !catalog ||
+        commercialModuleKey(catalog.moduleKey) !== commercialModuleKey(product.moduleKey)
+      )
         throw new BadRequestException("Produto técnico não pertence ao módulo informado.");
       const [users, connections] = await Promise.all([
         tx.productMembershipAccess.count({

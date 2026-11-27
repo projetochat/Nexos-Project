@@ -7,5 +7,10 @@ export const Route = createFileRoute("/dashboard-telemetria")({
   component: DashboardRoute,
 });
 function DashboardRoute() {
-  return <DashboardHubView fixedDashboard="telemetry" search={{ ...Route.useSearch(), dashboard: "telemetry" }} />;
+  return (
+    <DashboardHubView
+      fixedDashboard="telemetry"
+      search={{ ...Route.useSearch(), dashboard: "telemetry" }}
+    />
+  );
 }

@@ -1,19 +1,12 @@
-import {settingsRestoredMessage} from "@/lib/settings-restored-message";
-import {cleanSettingsTabUrl} from "@/lib/settings-tab-navigation";
+import { settingsRestoredMessage } from "@/lib/settings-restored-message";
+import { cleanSettingsTabUrl } from "@/lib/settings-tab-navigation";
 import { Switch } from "@/components/ui/switch";
-import {registrationSaveLabel} from "@/lib/registration-button";
-import {CompanySettingsTabs} from "@/components/company-settings-tabs";
+import { registrationSaveLabel } from "@/lib/registration-button";
+import { CompanySettingsTabs } from "@/components/company-settings-tabs";
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
-import {
-  RotateCcw,
-  Save,
-  Play,
-  PauseCircle,
-  Clock,
-  UserPlus,
-} from "lucide-react";
+import { RotateCcw, Save, Play, PauseCircle, Clock, UserPlus } from "lucide-react";
 import { Button, Card, Input } from "@/components/trixus-library";
 import {
   DEFAULT_QUEUE_PREFS,
@@ -26,8 +19,11 @@ import {
 } from "@/lib/queue-prefs";
 
 export const Route = createFileRoute("/configuracoes/geral")({
-  beforeLoad:({location})=>cleanSettingsTabUrl("general",location),validateSearch:(s:Record<string,unknown>):{tab?:string}=>({tab:typeof s.tab==='string'?s.tab:undefined}),
-  component: () => <CompanySettingsTabs/>,
+  beforeLoad: ({ location }) => cleanSettingsTabUrl("general", location),
+  validateSearch: (s: Record<string, unknown>): { tab?: string } => ({
+    tab: typeof s.tab === "string" ? s.tab : undefined,
+  }),
+  component: () => <CompanySettingsTabs />,
 });
 
 const QUEUE_ICON: Record<QueueId, React.ComponentType<{ className?: string }>> = {
@@ -79,7 +75,8 @@ export function GeralPage() {
         <div className="mb-3">
           <h2 className="text-base font-semibold">Filas do chat</h2>
           <p className="text-sm text-muted-foreground">
-            Renomeie as filas exibidas na tela de conversas. Stand By também pode ser desativada. O padrão do sistema pode ser restaurado a qualquer momento.
+            Renomeie as filas exibidas na tela de conversas. Stand By também pode ser desativada. O
+            padrão do sistema pode ser restaurado a qualquer momento.
           </p>
         </div>
 
@@ -88,7 +85,10 @@ export function GeralPage() {
             const Icon = QUEUE_ICON[p.id];
             const defaultLabel = DEFAULT_QUEUE_PREFS.find((d) => d.id === p.id)!.label;
             return (
-              <li key={p.id} className="flex min-w-0 items-center gap-3 rounded-lg border border-border p-3">
+              <li
+                key={p.id}
+                className="flex min-w-0 items-center gap-3 rounded-lg border border-border p-3"
+              >
                 <div className="flex w-5 shrink-0 items-center justify-center font-mono text-xs text-muted-foreground">
                   {index + 1}
                 </div>
@@ -103,12 +103,13 @@ export function GeralPage() {
                     placeholder={defaultLabel}
                   />
                 </div>
-                {p.id === "standby" && <Switch
-                  aria-label="Ativar Stand By"
-                  checked={p.enabled}
-                  onCheckedChange={(enabled) => toggle(p.id, enabled)}
-                />}
-
+                {p.id === "standby" && (
+                  <Switch
+                    aria-label="Ativar Stand By"
+                    checked={p.enabled}
+                    onCheckedChange={(enabled) => toggle(p.id, enabled)}
+                  />
+                )}
               </li>
             );
           })}
@@ -128,7 +129,8 @@ export function GeralPage() {
               disabled={!dirty}
             >
               <Save className="mr-1.5 h-4 w-4" />
-              {registrationSaveLabel(true)}</Button>
+              {registrationSaveLabel(true)}
+            </Button>
           </div>
         </div>
       </Card>

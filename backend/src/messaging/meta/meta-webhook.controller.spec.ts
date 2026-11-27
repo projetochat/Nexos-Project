@@ -74,7 +74,7 @@ function fixture() {
     reactions as never,
     statuses as never,
   );
-  const call = (body: any, signature?: string) => {
+  const call = (body: ReturnType<typeof event>, signature?: string) => {
     const rawBody = Buffer.from(JSON.stringify(body));
     return controller.receive(
       "app",

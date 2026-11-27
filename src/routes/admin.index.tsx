@@ -1,7 +1,12 @@
 import { DashboardGrid } from "@/components/trixus-library/dashboard-grid";
 import { PlatformDashboardDrill } from "@/components/platform-dashboard-drill";
 import { CircleCheck, Timer, Pause, Wifi, DollarSign } from "lucide-react";
-import {RefreshButton,RefreshLoading,RefreshContent,useManualRefresh} from "@/components/trixus-library";
+import {
+  RefreshButton,
+  RefreshLoading,
+  RefreshContent,
+  useManualRefresh,
+} from "@/components/trixus-library";
 import { IndicatorCard } from "@/components/trixus-library";
 import { DashboardSettingsButton } from "@/components/module-dashboard-settings";
 import * as React from "react";
@@ -146,8 +151,10 @@ export function CentralDashboard({
   const queryClient = useQueryClient();
   const filters = React.useMemo(() => platformDashboardFiltersFromSearch(search), [search]);
   const [editingDashboard, setEditingDashboard] = React.useState(false);
-  const manualRefresh=useManualRefresh("Não foi possível atualizar o dashboard. Tente novamente.");
-  const refreshing=manualRefresh.refreshing;
+  const manualRefresh = useManualRefresh(
+    "Não foi possível atualizar o dashboard. Tente novamente.",
+  );
+  const refreshing = manualRefresh.refreshing;
   const [dashboardComponents, setDashboardComponents] = React.useState(() =>
     cloneComponents(DEFAULT_PLATFORM_DASHBOARD_COMPONENTS),
   );
@@ -234,7 +241,11 @@ export function CentralDashboard({
         unwrapTitle
         actions={
           <div className="flex gap-2">
-            <RefreshButton refresh={manualRefresh} fetching={dashboardQuery.isFetching} onRefresh={()=>dashboardQuery.refetch({throwOnError:true})}/>
+            <RefreshButton
+              refresh={manualRefresh}
+              fetching={dashboardQuery.isFetching}
+              onRefresh={() => dashboardQuery.refetch({ throwOnError: true })}
+            />
             {canUpdateDashboard && (
               <DashboardSettingsButton onClick={() => setEditingDashboard(true)} />
             )}
@@ -260,27 +271,36 @@ export function CentralDashboard({
       )}
 
       <RefreshContent refreshing={refreshing}>
-      {dashboardQuery.isLoading || !data ? (
-        <DashboardSkeleton components={visibleComponents} />
-      ) : (
-        <DashboardGrid >
-          {visibleComponents.map((config) => (
-            <div key={config.id} className={dashboardColumnClass(config.columns)} data-dashboard-columns={config.columns} data-dashboard-visualization={config.visualization}>
-              <DashboardMaximizeFrame title={config.title}>
-                <PlatformDashboardComponent config={config} data={data} isMobile={isMobile} filters={filters} />
-              </DashboardMaximizeFrame>
-            </div>
-          ))}
-          {visibleComponents.length === 0 && (
-            <Card className="col-span-full">
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                Nenhum componente visível. Use “Config. Dashboard” para configurar a tela.
-              </p>
-            </Card>
-          )}
-        </DashboardGrid>
-      )}
-
+        {dashboardQuery.isLoading || !data ? (
+          <DashboardSkeleton components={visibleComponents} />
+        ) : (
+          <DashboardGrid>
+            {visibleComponents.map((config) => (
+              <div
+                key={config.id}
+                className={dashboardColumnClass(config.columns)}
+                data-dashboard-columns={config.columns}
+                data-dashboard-visualization={config.visualization}
+              >
+                <DashboardMaximizeFrame title={config.title}>
+                  <PlatformDashboardComponent
+                    config={config}
+                    data={data}
+                    isMobile={isMobile}
+                    filters={filters}
+                  />
+                </DashboardMaximizeFrame>
+              </div>
+            ))}
+            {visibleComponents.length === 0 && (
+              <Card className="col-span-full">
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  Nenhum componente visível. Use “Config. Dashboard” para configurar a tela.
+                </p>
+              </Card>
+            )}
+          </DashboardGrid>
+        )}
       </RefreshContent>
       <DashboardEditorModal
         title="Config. Dashboard - Admin"
@@ -308,8 +328,17 @@ export function CentralDashboard({
   );
 }
 
-function PlatformDashboardComponent(props:{config:DashboardComponentConfig;data:PlatformDashboardResponse;isMobile:boolean;filters?:import("@/lib/platform-dashboard-api").PlatformDashboardFilters}) {
-  return <PlatformDashboardDrill config={props.config} data={props.data} filters={props.filters}>{handlers=><PlatformDashboardBody {...props} {...handlers}/>}</PlatformDashboardDrill>;
+function PlatformDashboardComponent(props: {
+  config: DashboardComponentConfig;
+  data: PlatformDashboardResponse;
+  isMobile: boolean;
+  filters?: import("@/lib/platform-dashboard-api").PlatformDashboardFilters;
+}) {
+  return (
+    <PlatformDashboardDrill config={props.config} data={props.data} filters={props.filters}>
+      {(handlers) => <PlatformDashboardBody {...props} {...handlers} />}
+    </PlatformDashboardDrill>
+  );
 }
 
 function PlatformDashboardBody({
@@ -325,7 +354,7 @@ function PlatformDashboardBody({
   isMobile: boolean;
   onDrillDown?: React.ComponentProps<typeof DashboardComponentRenderer>["onDrillDown"];
   onMetricSelect?: React.ComponentProps<typeof PlatformClientVolumetryTable>["onMetricSelect"];
-  onSubscriptionSelect?: (planId:string,name:string)=>void;
+  onSubscriptionSelect?: (planId: string, name: string) => void;
 }) {
   if (
     config.dataSource === "records" &&
@@ -419,12 +448,7 @@ function PlatformKpis({ title, data }: { title: string; data: PlatformDashboardR
           tone="success"
         />
         <Kpi label="Tenants trial" value={data.kpis.trialTenants} icon={Timer} tone="warning" />
-        <Kpi
-          label="Suspensos"
-          value={data.kpis.suspendedTenants}
-          icon={Pause}
-          tone="destructive"
-        />
+        <Kpi label="Suspensos" value={data.kpis.suspendedTenants} icon={Pause} tone="destructive" />
         <Kpi label="Instâncias" value={data.kpis.activeInstances} icon={Wifi} tone="info" />
         <Kpi
           label="Faturas abertas"
@@ -437,7 +461,15 @@ function PlatformKpis({ title, data }: { title: string; data: PlatformDashboardR
   );
 }
 
-function SubscriptionsCard({ title, data, onSelect }: { title: string; data: PlatformDashboardResponse; onSelect?: (planId:string,name:string)=>void }) {
+function SubscriptionsCard({
+  title,
+  data,
+  onSelect,
+}: {
+  title: string;
+  data: PlatformDashboardResponse;
+  onSelect?: (planId: string, name: string) => void;
+}) {
   return (
     <Card className="h-full">
       <h3 className="text-sm font-semibold">{title}</h3>
@@ -445,7 +477,19 @@ function SubscriptionsCard({ title, data, onSelect }: { title: string; data: Pla
         {data.subscriptionsByPlan.map((plan) => (
           <div key={plan.planId} className="flex items-center justify-between gap-3 py-2 text-sm">
             <div className="min-w-0">
-              <div className="truncate font-medium">{onSelect && plan.subscriptions>0 ? <button type="button" className="text-left hover:text-primary" onClick={()=>onSelect(plan.planId,plan.name)}>{plan.name}</button> : plan.name}</div>
+              <div className="truncate font-medium">
+                {onSelect && plan.subscriptions > 0 ? (
+                  <button
+                    type="button"
+                    className="text-left hover:text-primary"
+                    onClick={() => onSelect(plan.planId, plan.name)}
+                  >
+                    {plan.name}
+                  </button>
+                ) : (
+                  plan.name
+                )}
+              </div>
               <div className="truncate text-xs text-muted-foreground">{plan.code}</div>
             </div>
             <Badge tone="brand">{plan.subscriptions} assinaturas</Badge>
@@ -479,13 +523,15 @@ function OperationCard({ title, data }: { title: string; data: PlatformDashboard
 
 function DashboardSkeleton({ components }: { components: DashboardComponentConfig[] }) {
   return (
-    <DashboardGrid role="status" aria-busy="true" >
+    <DashboardGrid role="status" aria-busy="true">
       <span className="sr-only">Carregando dados da plataforma...</span>
       {components.map((item) => (
         <Card
           key={item.id}
           className={`${dashboardColumnClass(item.columns)} h-64 animate-pulse bg-surface-2`}
-         data-dashboard-columns={item.columns} data-dashboard-visualization={item.visualization}>
+          data-dashboard-columns={item.columns}
+          data-dashboard-visualization={item.visualization}
+        >
           <div className="h-full rounded bg-surface-3" />
         </Card>
       ))}
@@ -512,7 +558,12 @@ function Kpi({
     info: "bg-info/15 text-info",
   };
   return (
-    <IndicatorCard label={label} value={value.toLocaleString("pt-BR")} icon={<Icon />} iconClassName={tones[tone]} />
+    <IndicatorCard
+      label={label}
+      value={value.toLocaleString("pt-BR")}
+      icon={<Icon />}
+      iconClassName={tones[tone]}
+    />
   );
 }
 
@@ -569,7 +620,11 @@ export function resolvePlatformData(
         item.campaigns,
     }));
   if (config.groupBy === "subscriptions")
-    return data.subscriptionsByPlan.map((item) => ({ id:item.planId, nome: item.name, total: item.subscriptions }));
+    return data.subscriptionsByPlan.map((item) => ({
+      id: item.planId,
+      nome: item.name,
+      total: item.subscriptions,
+    }));
   if (config.groupBy === "operation")
     return [
       { nome: "Tickets abertos", total: data.operation.openTickets },

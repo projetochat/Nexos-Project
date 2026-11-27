@@ -1,3 +1,4 @@
+import { expectSourceContains } from "@/lib/testing/source-code-contract";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { sortAtendentes } from "@/lib/attendant-sort";
@@ -23,54 +24,72 @@ it("lists the administrator, active attendants and inactive attendants in that o
 it("uses the official toggle to edit the attendant active status", () => {
   const source = readFileSync(new URL("./atendentes.tsx", import.meta.url), "utf8");
 
-  expect(source).toContain('import { Switch } from "@/components/ui/switch"');
-  expect(source).toContain("onCheckedChange={(checked) => setForm({ ...form, ativo: checked })}");
-  expect(source).toContain('membershipStatus: data.ativo === false ? "DISABLED" : "ACTIVE"');
-  expect(source).not.toContain('type="checkbox"');
+  expectSourceContains(source, 'import { Switch } from "@/components/ui/switch"');
+  expectSourceContains(
+    source,
+    "onCheckedChange={(checked) => setForm({ ...form, ativo: checked })}",
+  );
+  expectSourceContains(source, 'membershipStatus: data.ativo === false ? "DISABLED" : "ACTIVE"');
+  expectSourceContains(source, 'type="checkbox"', false);
 });
 
 it("sends the selected profile when creating an attendant without referencing an edit id", () => {
   const source = readFileSync(new URL("./atendentes.tsx", import.meta.url), "utf8");
 
-  expect(source).toContain("roleId: data.perfilId");
-  expect(source).not.toContain("atendentes.find((atendente) => atendente.id === id)?.perfilId");
+  expectSourceContains(source, "roleId: data.perfilId");
+  expectSourceContains(
+    source,
+    "atendentes.find((atendente) => atendente.id === id)?.perfilId",
+    false,
+  );
 });
 
 it("uses the standard grid header and compact integrated footer", () => {
   const source = readFileSync(new URL("./atendentes.tsx", import.meta.url), "utf8");
 
-  expect(source).toContain(
+  expectSourceContains(
+    source,
     'className={viewMode === "list" ? "hidden overflow-hidden p-0 md:block" : "hidden"}',
   );
-  expect(source).toContain(
+  expectSourceContains(
+    source,
     '<DataTableHead className="border-b border-border bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground">',
   );
-  expect(source).toContain("<GridPaginationFooter visible={num(paginated.length)} total={num(filtered.length)}");
-  expect(source).toContain('pageSizeLabel="Registros por página"');
-  const footer = readFileSync(new URL("../components/grid-pagination-footer.tsx", import.meta.url), "utf8");
-  expect(footer).toContain("data-listing-footer");
-  expect(footer).toContain("!h-6 !min-h-6 !w-full");
+  expectSourceContains(
+    source,
+    "<GridPaginationFooter visible={num(paginated.length)} total={num(filtered.length)}",
+  );
+  expectSourceContains(source, 'pageSizeLabel="Registros por página"');
+  const footer = readFileSync(
+    new URL("../components/grid-pagination-footer.tsx", import.meta.url),
+    "utf8",
+  );
+  expectSourceContains(footer, "data-listing-footer");
+  expectSourceContains(footer, "!h-6 !min-h-6 !w-full");
   expect(footer.match(/className="!h-7 !min-h-7 !w-7 !p-0"/g)).toHaveLength(2);
 });
 
 it("reserva espaço suficiente para todas as ações da grade", () => {
   const source = readFileSync(new URL("./atendentes.tsx", import.meta.url), "utf8");
 
-  expect(source).toContain('<div className="overflow-x-auto">');
-  expect(source).toContain('className="w-full min-w-[1100px] table-fixed text-sm"');
-  expect(source).toContain('className="w-[16%] rounded-tr-lg px-2 py-3 text-center font-medium"');
-  expect(source).toContain('className="mx-auto flex w-full max-w-[156px] justify-end gap-1"');
-  expect(source).toContain('size="icon"');
-  expect(source).toContain('<RecordActionGroup>');
+  expectSourceContains(source, '<div className="overflow-x-auto">');
+  expectSourceContains(source, 'className="w-full min-w-[1100px] table-fixed text-sm"');
+  expectSourceContains(
+    source,
+    'className="w-[16%] rounded-tr-lg px-2 py-3 text-center font-medium"',
+  );
+  expectSourceContains(source, 'className="mx-auto flex w-full max-w-[156px] justify-end gap-1"');
+  expectSourceContains(source, 'size="icon"');
+  expectSourceContains(source, "<RecordActionGroup>");
 });
 
 it("alinha as ações sem oferecer bloqueio ou desbloqueio", () => {
   const source = readFileSync(new URL("./atendentes.tsx", import.meta.url), "utf8");
 
-  expect(source).toContain('className="mx-auto flex w-full max-w-[156px] justify-end gap-1"');
-  expect(source).not.toContain('title={a.ativo ? "Bloquear" : "Desbloquear"}');
-  expect(source).not.toContain("Bloquear Atendente?");
-  expect(source).toContain("ariaLabel={`Excluir ${a.nome}`}");
+  expectSourceContains(source, 'className="mx-auto flex w-full max-w-[156px] justify-end gap-1"');
+  expectSourceContains(source, 'title={a.ativo ? "Bloquear" : "Desbloquear"}', false);
+  expectSourceContains(source, "Bloquear Atendente?", false);
+  expectSourceContains(source, "ariaLabel={`Excluir ${a.nome}`}");
 });
 
 it("separa as ações por uma linha no card mobile", () => {
@@ -79,32 +98,40 @@ it("separa as ações por uma linha no card mobile", () => {
   const paginationStart = source.indexOf("const paginationControls =", cardStart);
   const attendantCard = source.slice(cardStart, paginationStart);
 
-  expect(attendantCard).toContain('<RecordCard key={a.id} padding={false} className="overflow-hidden">');
-  expect(attendantCard).toContain('<RecordCardSection className="flex min-w-0 items-center gap-3 p-4">');
-  expect(attendantCard).toContain('<div className="ml-auto shrink-0 self-start">');
-  expect(attendantCard).toContain('<Badge tone={a.ativo ? "success" : "destructive"}>');
-  expect(attendantCard).toContain('{a.ativo ? "Ativo" : "Inativo"}');
-  expect(attendantCard).toContain(
+  expectSourceContains(
+    attendantCard,
+    '<RecordCard key={a.id} padding={false} className="overflow-hidden">',
+  );
+  expectSourceContains(
+    attendantCard,
+    '<RecordCardSection className="flex min-w-0 items-center gap-3 p-4">',
+  );
+  expectSourceContains(attendantCard, '<div className="ml-auto shrink-0 self-start">');
+  expectSourceContains(attendantCard, '<Badge tone={a.ativo ? "success" : "destructive"}>');
+  expectSourceContains(attendantCard, '{a.ativo ? "Ativo" : "Inativo"}');
+  expectSourceContains(
+    attendantCard,
     '<RecordCardFooter data-record-actions className="mx-4 flex justify-end gap-1 border-t border-border py-2">',
   );
-  expect(source).toContain('<div className="space-y-3 md:hidden">');
-  expect(source).toContain("{!isLoading && paginated.map(renderAttendantCard)}");
+  expectSourceContains(source, '<div className="space-y-3 md:hidden">');
+  expectSourceContains(source, "{!isLoading && paginated.map(renderAttendantCard)}");
 });
 
 it("alterna entre cards e lista de atendentes no desktop", () => {
   const source = readFileSync(new URL("./atendentes.tsx", import.meta.url), "utf8");
 
-  expect(source).toContain('useState<AttendantViewMode>("list")');
-  expect(source).toContain('aria-label="Visualização de atendentes"');
-  expect(source).toContain('aria-label="Visualizar atendentes em cards"');
-  expect(source).toContain('aria-label="Visualizar atendentes em lista"');
-  expect(source).toContain('<PresentationToggleButton mode="cards"');
-  expect(source).toContain('<PresentationToggleButton mode="list"');
-  expect(source).toContain('{viewMode === "cards" && (');
-  expect(source).toContain('className="grid gap-3 md:grid-cols-3 2xl:grid-cols-4"');
-  expect(source).toContain(
+  expectSourceContains(source, 'useState<AttendantViewMode>("list")');
+  expectSourceContains(source, 'aria-label="Visualização de atendentes"');
+  expectSourceContains(source, 'aria-label="Visualizar atendentes em cards"');
+  expectSourceContains(source, 'aria-label="Visualizar atendentes em lista"');
+  expectSourceContains(source, '<PresentationToggleButton mode="cards"');
+  expectSourceContains(source, '<PresentationToggleButton mode="list"');
+  expectSourceContains(source, '{viewMode === "cards" && (');
+  expectSourceContains(source, 'className="grid gap-3 md:grid-cols-3 2xl:grid-cols-4"');
+  expectSourceContains(
+    source,
     'className={viewMode === "list" ? "hidden overflow-hidden p-0 md:block" : "hidden"}',
   );
   expect(source.match(/\{paginationControls\}/g)).toHaveLength(3);
-  expect(source).toContain("<GridPaginationFooter");
+  expectSourceContains(source, "<GridPaginationFooter");
 });

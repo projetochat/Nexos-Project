@@ -1,6 +1,10 @@
 import { describe, it, expect } from "vitest";
 import type { ApiTicketSummary } from "@/lib/trixus-api";
-import { ticketDashboardMetrics, ticketDashboardMonthRange, ticketDashboardDateRange } from "./dashboard-model";
+import {
+  ticketDashboardMetrics,
+  ticketDashboardMonthRange,
+  ticketDashboardDateRange,
+} from "./dashboard-model";
 const summary = (counts: Partial<ApiTicketSummary["counts"]>): ApiTicketSummary => ({
   total: Object.values(counts).reduce((a, b) => a + b, 0),
   counts: counts as ApiTicketSummary["counts"],
@@ -60,9 +64,12 @@ describe("ticket dashboard indicators", () => {
   });
 });
 
-it('uses complete inclusive date boundaries and rejects incomplete intervals',()=>{
- const range=ticketDashboardDateRange('2026-11-15','2026-11-16')!;
- expect(range.createdFrom).toBe(new Date('2026-11-15T00:00:00').toISOString());
- expect(range.createdTo).toBe(new Date(new Date('2026-11-17T00:00:00').getTime()-1).toISOString());
- expect(ticketDashboardDateRange('','2026-11-16')).toBeUndefined();expect(ticketDashboardDateRange('2026-11-17','2026-11-16')).toBeUndefined();
+it("uses complete inclusive date boundaries and rejects incomplete intervals", () => {
+  const range = ticketDashboardDateRange("2026-11-15", "2026-11-16")!;
+  expect(range.createdFrom).toBe(new Date("2026-11-15T00:00:00").toISOString());
+  expect(range.createdTo).toBe(
+    new Date(new Date("2026-11-17T00:00:00").getTime() - 1).toISOString(),
+  );
+  expect(ticketDashboardDateRange("", "2026-11-16")).toBeUndefined();
+  expect(ticketDashboardDateRange("2026-11-17", "2026-11-16")).toBeUndefined();
 });

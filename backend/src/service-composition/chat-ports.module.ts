@@ -1,9 +1,9 @@
-import {MetaAppStore} from '../messaging/meta/meta-app-store.service';
-import {MetaRuntime} from '../messaging/meta/meta-runtime.service';
-import {MetaCredentialsService} from '../messaging/meta/meta-credentials.service';
-import {MetaConnectionService} from '../messaging/meta/meta-connection.service';
-import {MetaMessagingProvider} from '../messaging/meta/meta-messaging.provider';
-import {BotFlowRuntime} from "../bot-flows/bot-flow-runtime.service";
+import { MetaAppStore } from "../messaging/meta/meta-app-store.service";
+import { MetaRuntime } from "../messaging/meta/meta-runtime.service";
+import { MetaCredentialsService } from "../messaging/meta/meta-credentials.service";
+import { MetaConnectionService } from "../messaging/meta/meta-connection.service";
+import { MetaMessagingProvider } from "../messaging/meta/meta-messaging.provider";
+import { BotFlowRuntime } from "../bot-flows/bot-flow-runtime.service";
 import { ConversationRoutingCoordinator } from "../conversations/conversation-routing-coordinator.service";
 import { Module } from "@nestjs/common";
 import { ConversationRoutingPresence } from "../conversations/conversation-routing-presence.service";
@@ -38,7 +38,13 @@ import { MessagingMediaCleanupProcessor } from "../messaging/messaging-media-cle
 
 @Module({
   imports: [PrismaModule, QueueProducerModule, EmailModule, RealtimeProducerModule],
-  providers: [MetaAppStore,MetaRuntime,MetaCredentialsService,MetaConnectionService,MetaMessagingProvider,BotFlowRuntime,
+  providers: [
+    MetaAppStore,
+    MetaRuntime,
+    MetaCredentialsService,
+    MetaConnectionService,
+    MetaMessagingProvider,
+    BotFlowRuntime,
     ConversationRoutingCoordinator,
     ConversationRoutingPresence,
     DevelopmentMessagingProvider,
@@ -66,7 +72,13 @@ import { MessagingMediaCleanupProcessor } from "../messaging/messaging-media-cle
     MessagingRetentionProducer,
     MessagingMediaCleanupProcessor,
   ],
-  exports: [MetaAppStore,MetaRuntime,MetaCredentialsService,MetaConnectionService,MetaMessagingProvider,BotFlowRuntime,
+  exports: [
+    MetaAppStore,
+    MetaRuntime,
+    MetaCredentialsService,
+    MetaConnectionService,
+    MetaMessagingProvider,
+    BotFlowRuntime,
     ConversationRoutingCoordinator,
     ConversationRoutingPresence,
     DevelopmentMessagingProvider,

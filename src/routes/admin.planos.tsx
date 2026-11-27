@@ -1,13 +1,19 @@
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { loadPlatformPages } from "@/lib/load-platform-pages";
-import { Select as StatusSelect, SelectTrigger as StatusTrigger, SelectValue as StatusValue, SelectContent as StatusContent, SelectItem as StatusItem } from "@/components/ui/select";
+import {
+  Select as StatusSelect,
+  SelectTrigger as StatusTrigger,
+  SelectValue as StatusValue,
+  SelectContent as StatusContent,
+  SelectItem as StatusItem,
+} from "@/components/ui/select";
 import { CatalogIcon } from "@/components/catalog-icon-picker";
 import { RecordCard } from "@/components/trixus-library";
 import { RecordAction, RefreshContent, useManualRefresh } from "@/components/trixus-library";
 import { FilterGrid } from "@/components/trixus-library";
-import {recordCountLabel} from "@/lib/record-count-label";
-import {registrationSaveLabel} from "@/lib/registration-button";
-import {redirect as rootScreenRedirect} from "@tanstack/react-router";
+import { recordCountLabel } from "@/lib/record-count-label";
+import { registrationSaveLabel } from "@/lib/registration-button";
+import { redirect as rootScreenRedirect } from "@tanstack/react-router";
 import { CentralAction } from "@/components/central-action";
 import { planCompositionTotal, planCompositionValidationError } from "@/lib/plan-composition";
 import * as React from "react";
@@ -61,7 +67,9 @@ import { sortByOptionLabel } from "@/lib/sort-options";
 import { requiredFieldClassName, showRequiredFieldsToast } from "@/lib/required-fields";
 
 export const Route = createFileRoute("/admin/planos")({
- beforeLoad: ({search})=>{throw rootScreenRedirect({to:"/assinaturas/planos",search:search as never,replace:true});},
+  beforeLoad: ({ search }) => {
+    throw rootScreenRedirect({ to: "/assinaturas/planos", search: search as never, replace: true });
+  },
   head: () => ({ meta: [{ title: "Trixus | App" }] }),
   component: PlanosAdmin,
 });
@@ -113,9 +121,12 @@ export function PlanosAdmin() {
   const load = React.useCallback((propagate = false, background = false) => {
     setError(null);
     if (!background) setPlansLoading(true);
-    return loadPlatformPages(params => platformApi.plans(params), 50)
+    return loadPlatformPages((params) => platformApi.plans(params), 50)
       .then(setPlans)
-      .catch((err) => {setError((err as Error).message);if (propagate) throw err;})
+      .catch((err) => {
+        setError((err as Error).message);
+        if (propagate) throw err;
+      })
       .finally(() => setPlansLoading(false));
   }, []);
 
@@ -146,12 +157,14 @@ export function PlanosAdmin() {
       <SectionHeader
         title="Planos"
         subtitle={recordCountLabel(plans.length)}
-        actions={<>
-          <CentralAction permission="platform.plans.create">
-            <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
-              <Plus className="h-3.5 w-3.5" /> Novo plano
-            </Button>
-          </CentralAction></>
+        actions={
+          <>
+            <CentralAction permission="platform.plans.create">
+              <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
+                <Plus className="h-3.5 w-3.5" /> Novo plano
+              </Button>
+            </CentralAction>
+          </>
         }
       />
 
@@ -197,89 +210,187 @@ export function PlanosAdmin() {
       </Card>
 
       <RefreshContent refreshing={manualRefresh.refreshing}>
-      {error && <Card className="border-destructive/40 text-sm text-destructive">{error}</Card>}
+        {error && <Card className="border-destructive/40 text-sm text-destructive">{error}</Card>}
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {filteredPlans.map((plan, index) => {
-          const enabledFeatures = FEATURE_OPTIONS.filter(({ key }) => plan.features[key]);
-          return (
-            <RecordCard key={plan.id} className="flex min-w-0 flex-col sm:min-h-[320px] overflow-hidden">
-              <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
-                <div className="min-w-0">
-                  <h3 className="break-words text-lg font-semibold">{index + 1}. {plan.name}</h3>
-                  <div className="mt-1"><Badge tone={statusTone(plan.status)}>{STATUS_LABELS[plan.status] ?? plan.status}</Badge></div>
-                </div>
-                <div className="shrink-0 text-right">
-                  {plan.priceCents != null && <p className="rounded-lg bg-control px-3 py-1 text-base font-semibold text-foreground sm:py-2 sm:text-lg">{formatPlatformCurrency(plan.priceCents)}</p>}
-                  <p className="mt-1 text-[11px] text-muted-foreground sm:hidden">{plan._count?.subscriptions ?? 0} {(plan._count?.subscriptions ?? 0) === 1 ? "assinatura vinculada." : "assinaturas vinculadas."}</p>
-                </div>
-              </div>
-              {plan.composition?.length ? (
-                <div className="mb-3">
-                  {plan.composition.map(product => <section key={product.productId} className="grid min-w-0 grid-cols-[minmax(0,0.72fr)_minmax(0,1.78fr)] items-center border-b border-border py-3">
-                    <div className="flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-1 self-center pr-3 text-center font-semibold"><CatalogIcon name={product.icon} className="h-7 w-7 shrink-0"/><span className="break-words text-sm leading-5">{product.productName}</span></div>
-                    <div className="flex min-h-[52px] min-w-0 flex-col justify-center gap-3 border-l border-border pl-3 pr-3">
-                      {product.items.map(item=><div key={item.itemId} className="flex min-w-0 items-center gap-2 text-sm"><CatalogIcon name={item.icon} className="h-5 w-5 shrink-0"/><span className="min-w-0 flex-1 break-words text-muted-foreground">{item.itemName}</span><span className="shrink-0 tabular-nums">{item.quantity.toLocaleString("pt-BR")}</span></div>)}
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {filteredPlans.map((plan, index) => {
+            const enabledFeatures = FEATURE_OPTIONS.filter(({ key }) => plan.features[key]);
+            return (
+              <RecordCard
+                key={plan.id}
+                className="flex min-w-0 flex-col sm:min-h-[320px] overflow-hidden"
+              >
+                <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
+                  <div className="min-w-0">
+                    <h3 className="break-words text-lg font-semibold">
+                      {index + 1}. {plan.name}
+                    </h3>
+                    <div className="mt-1">
+                      <Badge tone={statusTone(plan.status)}>
+                        {STATUS_LABELS[plan.status] ?? plan.status}
+                      </Badge>
                     </div>
-                  </section>)}
+                  </div>
+                  <div className="shrink-0 text-right">
+                    {plan.priceCents != null && (
+                      <p className="rounded-lg bg-control px-3 py-1 text-base font-semibold text-foreground sm:py-2 sm:text-lg">
+                        {formatPlatformCurrency(plan.priceCents)}
+                      </p>
+                    )}
+                    <p className="mt-1 text-[11px] text-muted-foreground sm:hidden">
+                      {plan._count?.subscriptions ?? 0}{" "}
+                      {(plan._count?.subscriptions ?? 0) === 1
+                        ? "assinatura vinculada."
+                        : "assinaturas vinculadas."}
+                    </p>
+                  </div>
                 </div>
-              ) : (
-                <div className="mb-3 grid grid-cols-[minmax(0,0.72fr)_minmax(0,1.78fr)] items-center border-b border-border py-3">
-                  <div className="space-y-3 pr-3">{enabledFeatures.map(({key,label,icon:Icon})=><div key={key} className="flex min-h-[52px] flex-col items-center justify-center gap-1 text-center text-sm font-semibold"><Icon className="h-7 w-7 shrink-0"/><span className="leading-5">{label}</span></div>)}{!enabledFeatures.length&&<span className="text-xs text-muted-foreground">Nenhum módulo habilitado.</span>}</div>
-                  <div className="space-y-3 border-l border-border pl-3 pr-3"><Limit icon={Layers3} label="Instâncias" value={plan.limits.maxConnections}/><Limit icon={Users} label="Usuários" value={plan.limits.maxUsers}/><Limit icon={Megaphone} label="Campanhas" value={plan.limits.maxCampaigns}/></div>
-                </div>
-              )}
-              <p className="mt-auto hidden pb-2 pt-3 text-xs text-muted-foreground sm:block">
-                {plan._count?.subscriptions ?? 0}{" "}
-                {(plan._count?.subscriptions ?? 0) === 1
-                  ? "assinatura vinculada."
-                  : "assinaturas vinculadas."}
-              </p>
+                {plan.composition?.length ? (
+                  <div className="mb-3">
+                    {plan.composition.map((product) => (
+                      <section
+                        key={product.productId}
+                        className="grid min-w-0 grid-cols-[minmax(0,0.72fr)_minmax(0,1.78fr)] items-center border-b border-border py-3"
+                      >
+                        <div className="flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-1 self-center pr-3 text-center font-semibold">
+                          <CatalogIcon name={product.icon} className="h-7 w-7 shrink-0" />
+                          <span className="break-words text-sm leading-5">
+                            {product.productName}
+                          </span>
+                        </div>
+                        <div className="flex min-h-[52px] min-w-0 flex-col justify-center gap-3 border-l border-border pl-3 pr-3">
+                          {product.items.map((item) => (
+                            <div
+                              key={item.itemId}
+                              className="flex min-w-0 items-center gap-2 text-sm"
+                            >
+                              <CatalogIcon name={item.icon} className="h-5 w-5 shrink-0" />
+                              <span className="min-w-0 flex-1 break-words text-muted-foreground">
+                                {item.itemName}
+                              </span>
+                              <span className="shrink-0 tabular-nums">
+                                {item.quantity.toLocaleString("pt-BR")}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="mb-3 grid grid-cols-[minmax(0,0.72fr)_minmax(0,1.78fr)] items-center border-b border-border py-3">
+                    <div className="space-y-3 pr-3">
+                      {enabledFeatures.map(({ key, label, icon: Icon }) => (
+                        <div
+                          key={key}
+                          className="flex min-h-[52px] flex-col items-center justify-center gap-1 text-center text-sm font-semibold"
+                        >
+                          <Icon className="h-7 w-7 shrink-0" />
+                          <span className="leading-5">{label}</span>
+                        </div>
+                      ))}
+                      {!enabledFeatures.length && (
+                        <span className="text-xs text-muted-foreground">
+                          Nenhum módulo habilitado.
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-3 border-l border-border pl-3 pr-3">
+                      <Limit icon={Layers3} label="Instâncias" value={plan.limits.maxConnections} />
+                      <Limit icon={Users} label="Usuários" value={plan.limits.maxUsers} />
+                      <Limit icon={Megaphone} label="Campanhas" value={plan.limits.maxCampaigns} />
+                    </div>
+                  </div>
+                )}
+                <p className="mt-auto hidden pb-2 pt-3 text-xs text-muted-foreground sm:block">
+                  {plan._count?.subscriptions ?? 0}{" "}
+                  {(plan._count?.subscriptions ?? 0) === 1
+                    ? "assinatura vinculada."
+                    : "assinaturas vinculadas."}
+                </p>
 
-              <div data-record-actions
-                className="flex justify-end gap-1.5 border-t border-border pt-2"
-                aria-label={`Ações do plano ${plan.name}`}
-              ><RecordActionGroup>
-                <RecordAction icon={<Eye />} label={`Visualizar plano ${plan.name}`} onClick={() => setViewing(plan)} success />
-                <CentralAction permission="platform.plans.create">
-                  <RecordAction icon={<Copy />} label={`Duplicar plano ${plan.name}`} onClick={() => setDuplicating(plan)} />
-                </CentralAction>
-                <CentralAction permission="platform.plans.update">
-                  <RecordAction icon={<Pencil />} label={`Editar plano ${plan.name}`} onClick={() => setEditing(plan)} className="action-hover-warning" />
-                </CentralAction>
-                {plan.status === "ARCHIVED" && (
-                  <CentralAction permission="platform.plans.archive">
-                    <RecordAction icon={<ArchiveRestore />} label={`Desarquivar plano ${plan.name}`} onClick={() => setPlanAction({ plan, kind: "unarchive" })} />
-                  </CentralAction>
-                )}
-                {plan.status === "INACTIVE" && (
-                  <CentralAction permission="platform.plans.update">
-                    <RecordAction icon={<Power />} label={`Ativar plano ${plan.name}`} onClick={() => setPlanAction({ plan, kind: "activate" })} />
-                  </CentralAction>
-                )}
-                {(plan._count?.subscriptions ?? 0) > 0 &&
-                  plan.status !== "ARCHIVED" &&
-                  plan.status !== "INACTIVE" && (
-                    <CentralAction permission="platform.plans.update">
-                      <RecordAction icon={<PowerOff />} label={`Desabilitar plano ${plan.name}`} onClick={() => setPlanAction({ plan, kind: "deactivate" })} danger />
+                <div
+                  data-record-actions
+                  className="flex justify-end gap-1.5 border-t border-border pt-2"
+                  aria-label={`Ações do plano ${plan.name}`}
+                >
+                  <RecordActionGroup>
+                    <RecordAction
+                      icon={<Eye />}
+                      label={`Visualizar plano ${plan.name}`}
+                      onClick={() => setViewing(plan)}
+                      success
+                    />
+                    <CentralAction permission="platform.plans.create">
+                      <RecordAction
+                        icon={<Copy />}
+                        label={`Duplicar plano ${plan.name}`}
+                        onClick={() => setDuplicating(plan)}
+                      />
                     </CentralAction>
-                  )}
-                {(plan._count?.subscriptions ?? 0) === 0 && (
-                  <CentralAction permission="platform.plans.archive">
-                    <RecordAction icon={<Trash2 />} label={`Excluir plano ${plan.name}`} onClick={() => setPlanAction({ plan, kind: "delete" })} danger />
-                  </CentralAction>
-                )}
-              </RecordActionGroup></div>
-            </RecordCard>
-          );
-        })}
-      </div>
+                    <CentralAction permission="platform.plans.update">
+                      <RecordAction
+                        icon={<Pencil />}
+                        label={`Editar plano ${plan.name}`}
+                        onClick={() => setEditing(plan)}
+                        className="action-hover-warning"
+                      />
+                    </CentralAction>
+                    {plan.status === "ARCHIVED" && (
+                      <CentralAction permission="platform.plans.archive">
+                        <RecordAction
+                          icon={<ArchiveRestore />}
+                          label={`Desarquivar plano ${plan.name}`}
+                          onClick={() => setPlanAction({ plan, kind: "unarchive" })}
+                        />
+                      </CentralAction>
+                    )}
+                    {plan.status === "INACTIVE" && (
+                      <CentralAction permission="platform.plans.update">
+                        <RecordAction
+                          icon={<Power />}
+                          label={`Ativar plano ${plan.name}`}
+                          onClick={() => setPlanAction({ plan, kind: "activate" })}
+                        />
+                      </CentralAction>
+                    )}
+                    {(plan._count?.subscriptions ?? 0) > 0 &&
+                      plan.status !== "ARCHIVED" &&
+                      plan.status !== "INACTIVE" && (
+                        <CentralAction permission="platform.plans.update">
+                          <RecordAction
+                            icon={<PowerOff />}
+                            label={`Desabilitar plano ${plan.name}`}
+                            onClick={() => setPlanAction({ plan, kind: "deactivate" })}
+                            danger
+                          />
+                        </CentralAction>
+                      )}
+                    {(plan._count?.subscriptions ?? 0) === 0 && (
+                      <CentralAction permission="platform.plans.archive">
+                        <RecordAction
+                          icon={<Trash2 />}
+                          label={`Excluir plano ${plan.name}`}
+                          onClick={() => setPlanAction({ plan, kind: "delete" })}
+                          danger
+                        />
+                      </CentralAction>
+                    )}
+                  </RecordActionGroup>
+                </div>
+              </RecordCard>
+            );
+          })}
+        </div>
 
-      {plansLoading && <Card>Carregando planos...</Card>}
-      {!plansLoading && !error && filteredPlans.length === 0 && (
-        <EmptyState icon={<Layers3 className="h-5 w-5" />} title="Nenhum plano encontrado" description="Ajuste os filtros ou cadastre um novo plano." />
-      )}
-
+        {plansLoading && <Card>Carregando planos...</Card>}
+        {!plansLoading && !error && filteredPlans.length === 0 && (
+          <EmptyState
+            icon={<Layers3 className="h-5 w-5" />}
+            title="Nenhum plano encontrado"
+            description="Ajuste os filtros ou cadastre um novo plano."
+          />
+        )}
       </RefreshContent>
       <PlanForm
         open={creating || Boolean(editing) || Boolean(duplicating)}
@@ -343,13 +454,14 @@ export function PlanosAdmin() {
                   : platformApi.deactivatePlan(planAction.plan.id);
           request
             .then(() => {
-              if (planAction.kind !== "delete") toast.success(
-                planAction.kind === "unarchive"
+              if (planAction.kind !== "delete")
+                toast.success(
+                  planAction.kind === "unarchive"
                     ? "Plano desarquivado."
                     : planAction.kind === "activate"
                       ? "Plano ativado."
                       : "Plano desabilitado.",
-              );
+                );
               setPlanAction(null);
               load();
             })
@@ -535,11 +647,19 @@ export function PlanForm({
 
   React.useEffect(() => {
     if (!name.trim()) return;
-    setErrors((current) => { const next = { ...current }; delete next.name; return next; });
+    setErrors((current) => {
+      const next = { ...current };
+      delete next.name;
+      return next;
+    });
   }, [name]);
   React.useEffect(() => {
     if (!price.trim()) return;
-    setErrors((current) => { const next = { ...current }; delete next.price; return next; });
+    setErrors((current) => {
+      const next = { ...current };
+      delete next.price;
+      return next;
+    });
   }, [price]);
 
   function setLimit(key: string, value: string) {
@@ -557,7 +677,10 @@ export function PlanForm({
       const missingName = !name.trim();
       const missingPrice = (!initial || composition.length > 0) && !price.trim();
       if (missingName || missingPrice) {
-        setErrors({ ...(missingName ? { name: true } : {}), ...(missingPrice ? { price: true } : {}) });
+        setErrors({
+          ...(missingName ? { name: true } : {}),
+          ...(missingPrice ? { price: true } : {}),
+        });
         showRequiredFieldsToast([
           ...(missingName ? ["Nome do plano"] : []),
           ...(missingPrice ? ["Preço do plano"] : []),
@@ -632,37 +755,55 @@ export function PlanForm({
       className="!w-full !max-w-none h-[calc(100dvh-1rem)] sm:!w-[93.5%] sm:!max-w-[628.32px] sm:h-auto"
       footer={
         <div className="w-full">
-      <div className="mb-3 grid grid-cols-2 gap-3 rounded-xl border border-border bg-control p-3">
-        <div className="flex min-w-0 items-end gap-2"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><DollarSign className="h-[18px] w-[18px] sm:h-6 sm:w-6"/></span><div className="min-w-0 flex-1"><Field label="Total do Plano (referência)">
-          <Input
-            readOnly
-            value={formatPlatformCurrency(planCompositionTotal(composition))}
-            aria-label="Total do Plano (referência)"
-          />
-        </Field></div></div>
-        <div className="flex min-w-0 items-end gap-2"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600"><DollarSign className="h-[18px] w-[18px] sm:h-6 sm:w-6"/></span><div className="min-w-0 flex-1"><Field label="Preço do Plano *">
-          <Input
-            inputMode="decimal"
-            aria-label="Preço do plano"
-            className="!bg-white text-slate-900"
-            placeholder="0,00"
-            value={price}
-            aria-invalid={Boolean(errors.price)}
-            onChange={(event) => {
-              setPrice(maskPlatformMoney(event.target.value));
-              setErrors((current) => ({ ...current, price: false }));
-            }}
-          />
-        </Field></div></div>
-
-      </div>
+          <div className="mb-3 grid grid-cols-2 gap-3 rounded-xl border border-border bg-control p-3">
+            <div className="flex min-w-0 items-end gap-2">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <DollarSign className="h-[18px] w-[18px] sm:h-6 sm:w-6" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <Field label="Total do Plano (referência)">
+                  <Input
+                    readOnly
+                    value={formatPlatformCurrency(planCompositionTotal(composition))}
+                    aria-label="Total do Plano (referência)"
+                  />
+                </Field>
+              </div>
+            </div>
+            <div className="flex min-w-0 items-end gap-2">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600">
+                <DollarSign className="h-[18px] w-[18px] sm:h-6 sm:w-6" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <Field label="Preço do Plano *">
+                  <Input
+                    inputMode="decimal"
+                    aria-label="Preço do plano"
+                    className="!bg-white text-slate-900"
+                    placeholder="0,00"
+                    value={price}
+                    aria-invalid={Boolean(errors.price)}
+                    onChange={(event) => {
+                      setPrice(maskPlatformMoney(event.target.value));
+                      setErrors((current) => ({ ...current, price: false }));
+                    }}
+                  />
+                </Field>
+              </div>
+            </div>
+          </div>
           <div className="flex justify-end gap-2">
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button variant="primary" className="save-action-button" disabled={saving} onClick={save}>
-            {saving ? "Salvando..." : registrationSaveLabel(Boolean(initial) && !forceCreate)}
-          </Button>
+            <Button variant="secondary" size="sm" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button
+              variant="primary"
+              className="save-action-button"
+              disabled={saving}
+              onClick={save}
+            >
+              {saving ? "Salvando..." : registrationSaveLabel(Boolean(initial) && !forceCreate)}
+            </Button>
           </div>
         </div>
       }
@@ -695,8 +836,6 @@ export function PlanForm({
         <Field label="Data de vigor do plano">
           <DashboardDateInput value={effectiveAt} readOnly={false} onChange={setEffectiveAt} />
         </Field>
-
-
       </div>
 
       <PlanCompositionEditor
@@ -706,7 +845,9 @@ export function PlanForm({
         error={catalogError}
         onChange={(next) => {
           setComposition(next);
-          const chat = next.find((product) => product.moduleKey === "chat" || product.moduleKey === "campaigns");
+          const chat = next.find(
+            (product) => product.moduleKey === "chat" || product.moduleKey === "campaigns",
+          );
           const connections = chat?.items.find((item) => item.kind === "CONNECTIONS");
           if (connections) setLimit("maxConnections", String(connections.quantity));
         }}
@@ -715,7 +856,6 @@ export function PlanForm({
         Alterações neste plano valem para novas contratações. Contratos existentes preservam a
         composição vendida.
       </p>
-
     </Modal>
   );
 }
@@ -761,13 +901,17 @@ function PlanStatusSelect({
 }) {
   return (
     <StatusSelect value={value} onValueChange={(next) => onChange(next as EditablePlanStatus)}>
-      <StatusTrigger aria-label="Status" className="h-10 min-h-10"><StatusValue /></StatusTrigger>
+      <StatusTrigger aria-label="Status" className="h-10 min-h-10">
+        <StatusValue />
+      </StatusTrigger>
       <StatusContent position="popper" className="z-[450]">
-        {([
-          ["ACTIVE", "Ativo", "bg-success"],
-          ["SUSPENDED", "Suspenso", "bg-warning"],
-          ["INACTIVE", "Inativo", "bg-destructive"],
-        ] as const).map(([status, label, color]) => (
+        {(
+          [
+            ["ACTIVE", "Ativo", "bg-success"],
+            ["SUSPENDED", "Suspenso", "bg-warning"],
+            ["INACTIVE", "Inativo", "bg-destructive"],
+          ] as const
+        ).map(([status, label, color]) => (
           <StatusItem key={status} value={status}>
             <span className="inline-flex items-center gap-2">
               <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${color}`} />

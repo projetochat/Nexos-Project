@@ -1,5 +1,12 @@
-import {authorizedContactPredicate,parseContactListFilters} from "./chat-contact-filter-catalog.participant";
-import {normalizeContactCustomFieldValue,isCityContactCustomField,validContactListValue} from "./custom-field-values";
+import {
+  authorizedContactPredicate,
+  parseContactListFilters,
+} from "./chat-contact-filter-catalog.participant";
+import {
+  normalizeContactCustomFieldValue,
+  isCityContactCustomField,
+  validContactListValue,
+} from "./custom-field-values";
 import { deactivateContactPortalAccess } from "../auth/provisioning/contact-deactivation.participant";
 import { ContactReadService, contactInclude } from "./contact-read.service";
 import { unique, isPrismaError } from "./contact-catalog-values";
@@ -76,19 +83,56 @@ export class ContactManagementService {
   async routingConfiguration(id: string, current: AuthenticatedUser) {
     await this.entitlements.assertFeature(current.tenantId, "chat");
     await this.findContactOrThrow(id, current.tenantId);
-    return this.prisma.$transaction(async tx => {
-      const locked = await tx.$queryRaw<Array<{id:string}>>(Prisma.sql`SELECT id FROM contacts WHERE "tenantId"=${current.tenantId} AND id=${id} AND "archivedAt" IS NULL FOR SHARE`);
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<Array<{ id: string }>>(
+        Prisma.sql`SELECT id FROM contacts WHERE "tenantId"=${current.tenantId} AND id=${id} AND "archivedAt" IS NULL FOR SHARE`,
+      );
       if (!locked.length) throw new BadRequestException("Contato não encontrado.");
-      const [rule] = await tx.$queryRaw<Array<{preferredMembershipId:string|null;allowVacationSubstitution:boolean;version:number}>>(Prisma.sql`SELECT "preferredMembershipId","allowVacationSubstitution",version FROM contact_routing_preferences WHERE "tenantId"=${current.tenantId} AND "contactId"=${id}`);
-      const members = await tx.tenantMembership.findMany({where:{tenantId:current.tenantId,status:"ACTIVE",user:{status:"ACTIVE"},role:{active:true,OR:[{key:"tenant_admin"},{permissions:{some:{permissionId:"messages.send"}}}]}},select:{id:true,presentationName:true,user:{select:{email:true}}},orderBy:{presentationName:"asc"}});
-      return {...(rule??{preferredMembershipId:null,allowVacationSubstitution:false,version:0}),members:members.map(member=>({id:member.id,name:member.presentationName||member.user.email}))};
+      const [rule] = await tx.$queryRaw<
+        Array<{
+          preferredMembershipId: string | null;
+          allowVacationSubstitution: boolean;
+          version: number;
+        }>
+      >(
+        Prisma.sql`SELECT "preferredMembershipId","allowVacationSubstitution",version FROM contact_routing_preferences WHERE "tenantId"=${current.tenantId} AND "contactId"=${id}`,
+      );
+      const members = await tx.tenantMembership.findMany({
+        where: {
+          tenantId: current.tenantId,
+          status: "ACTIVE",
+          user: { status: "ACTIVE" },
+          role: {
+            active: true,
+            OR: [
+              { key: "tenant_admin" },
+              { permissions: { some: { permissionId: "messages.send" } } },
+            ],
+          },
+        },
+        select: { id: true, presentationName: true, user: { select: { email: true } } },
+        orderBy: { presentationName: "asc" },
+      });
+      return {
+        ...(rule ?? { preferredMembershipId: null, allowVacationSubstitution: false, version: 0 }),
+        members: members.map((member) => ({
+          id: member.id,
+          name: member.presentationName || member.user.email,
+        })),
+      };
     });
   }
 
-  async updateRoutingConfiguration(id: string, dto: UpdateContactRoutingDto, current: AuthenticatedUser) {
-    await this.entitlements.assertFeature(current.tenantId,"chat");
-    const result = await this.prisma.$transaction(tx=>saveContactRoutingConfiguration(tx,current.tenantId,id,current.membershipId,dto));
-    await this.realtime.publishContactUpdated({tenantId:current.tenantId,contactId:id});
+  async updateRoutingConfiguration(
+    id: string,
+    dto: UpdateContactRoutingDto,
+    current: AuthenticatedUser,
+  ) {
+    await this.entitlements.assertFeature(current.tenantId, "chat");
+    const result = await this.prisma.$transaction((tx) =>
+      saveContactRoutingConfiguration(tx, current.tenantId, id, current.membershipId, dto),
+    );
+    await this.realtime.publishContactUpdated({ tenantId: current.tenantId, contactId: id });
     return result;
   }
 
@@ -117,7 +161,7 @@ export class ContactManagementService {
 
   async listContacts(query: ListContactsQueryDto, current: AuthenticatedUser) {
     const { page, pageSize, skip } = pagination(query);
-    const where = await this.configuredContactListWhere(query,current);
+    const where = await this.configuredContactListWhere(query, current);
     const orderBy = contactListOrderBy(query.sortBy, query.sortDirection);
 
     if (query.sortBy === "instance") {
@@ -134,10 +178,7 @@ export class ContactManagementService {
       ]);
       const orderedIds = orderContactIdsByInstance(orderRows, connections);
       if (query.sortDirection === "desc") orderedIds.reverse();
-      const pageIds = orderedIds.slice(
-        skip,
-        skip + pageSize,
-      );
+      const pageIds = orderedIds.slice(skip, skip + pageSize);
       const unorderedItems = pageIds.length
         ? await this.prisma.contact.findMany({
             where: { AND: [where, { id: { in: pageIds } }] },
@@ -394,7 +435,7 @@ export class ContactManagementService {
       throw new BadRequestException("Selecione ao menos um contato.");
 
     const contactWhere = allFiltered
-      ? await this.configuredContactListWhere(dto.filters ?? {},current)
+      ? await this.configuredContactListWhere(dto.filters ?? {}, current)
       : {
           tenantId: current.tenantId,
           id: { in: contactIds },
@@ -923,7 +964,10 @@ export class ContactManagementService {
       dto.customerId !== undefined && dto.customerId !== currentContact.customerId;
     try {
       const contact = await this.prisma.$transaction(async (tx) => {
-        if(dto.routing)await tx.$queryRaw(Prisma.sql`SELECT id FROM tenants WHERE id=${current.tenantId} FOR SHARE`);
+        if (dto.routing)
+          await tx.$queryRaw(
+            Prisma.sql`SELECT id FROM tenants WHERE id=${current.tenantId} FOR SHARE`,
+          );
         if (dto.active === false && currentContact.active) {
           await deactivateContactPortalAccess(
             tx,
@@ -999,9 +1043,15 @@ export class ContactManagementService {
           },
           include: contactInclude,
         });
-        if(dto.routing){
-          await this.entitlements.assertFeature(current.tenantId,"chat");
-          await saveContactRoutingConfiguration(tx,current.tenantId,id,current.membershipId,dto.routing);
+        if (dto.routing) {
+          await this.entitlements.assertFeature(current.tenantId, "chat");
+          await saveContactRoutingConfiguration(
+            tx,
+            current.tenantId,
+            id,
+            current.membershipId,
+            dto.routing,
+          );
         }
         return updated;
       });
@@ -1106,14 +1156,22 @@ export class ContactManagementService {
     return this.contactReads.serializeContact(contact, meta);
   }
 
-  private async configuredContactListWhere(query:Partial<ListContactsQueryDto>,current:AuthenticatedUser):Promise<Prisma.ContactWhereInput>{
-    if(query.status!==undefined && !["all","active","inactive"].includes(query.status))throw new BadRequestException("Situação do contato inválida.");
-    const base=await this.buildContactListWhere(query,current.tenantId);
-    if(query.contactFilters && (typeof query.contactFilters!=="string" || query.contactFilters.length>16384))throw new BadRequestException("Filtros de contato inválidos.");
-    const entries=parseContactListFilters(query.contactFilters);
-    if(!entries.length)return base;
-    const extra=await authorizedContactPredicate(this.prisma,current,entries);
-    return {AND:[base,extra]};
+  private async configuredContactListWhere(
+    query: Partial<ListContactsQueryDto>,
+    current: AuthenticatedUser,
+  ): Promise<Prisma.ContactWhereInput> {
+    if (query.status !== undefined && !["all", "active", "inactive"].includes(query.status))
+      throw new BadRequestException("Situação do contato inválida.");
+    const base = await this.buildContactListWhere(query, current.tenantId);
+    if (
+      query.contactFilters &&
+      (typeof query.contactFilters !== "string" || query.contactFilters.length > 16384)
+    )
+      throw new BadRequestException("Filtros de contato inválidos.");
+    const entries = parseContactListFilters(query.contactFilters);
+    if (!entries.length) return base;
+    const extra = await authorizedContactPredicate(this.prisma, current, entries);
+    return { AND: [base, extra] };
   }
 
   private async buildContactListWhere(
@@ -1139,7 +1197,7 @@ export class ContactManagementService {
       tenantId,
       archivedAt: null,
       NOT: { normalizedPhone: { startsWith: "group:" } },
-      ...(query.status && query.status !== "all" ? {active:query.status === "active"} : {}),
+      ...(query.status && query.status !== "all" ? { active: query.status === "active" } : {}),
       ...(query.linked === "linked" ? { customerId: { not: null } } : {}),
       ...(query.linked === "unlinked" ? { customerId: null } : {}),
       ...(filterWithoutCustomer
@@ -1617,8 +1675,11 @@ export class ContactManagementService {
     values?: Record<string, string | number | boolean | null>,
   ) {
     if (values === undefined) return;
-    const fields = await tx.contactCustomField.findMany({ where: { tenantId, table: "CONTACTS", archivedAt: null } });
-    if (Object.keys(values).some(id=>!fields.some(field=>field.id===id))) throw new BadRequestException("Alguns campos adicionais não foram encontrados nesta tabela.");
+    const fields = await tx.contactCustomField.findMany({
+      where: { tenantId, table: "CONTACTS", archivedAt: null },
+    });
+    if (Object.keys(values).some((id) => !fields.some((field) => field.id === id)))
+      throw new BadRequestException("Alguns campos adicionais não foram encontrados nesta tabela.");
     for (const field of fields) {
       const raw = values[field.id];
       const value = normalizeContactCustomFieldValue(field, raw);
@@ -1793,15 +1854,18 @@ const agendaImportedContactSelect = {
   instanceIds: true,
 } satisfies Prisma.ContactSelect;
 const EMPTY_CONTACT_FILTER_VALUE = "__empty__";
-export {normalizeContactCustomFieldValue} from "./custom-field-values";
+export { normalizeContactCustomFieldValue } from "./custom-field-values";
 
 export function contactListOrderBy(
   sortBy: ListContactsQueryDto["sortBy"],
   direction: "asc" | "desc" = "asc",
 ): Prisma.ContactOrderByWithRelationInput[] {
-  if (sortBy === "customer") return [{ customer: { name: direction } }, { name: "asc" }, { createdAt: "desc" }];
-  if (sortBy === "profile") return [{ contactProfile: { name: direction } }, { name: "asc" }, { createdAt: "desc" }];
-  if (sortBy && ["phone", "email", "active", "createdAt", "updatedAt"].includes(sortBy)) return [{[sortBy]: direction}, {name:"asc"}, {id:"asc"}];
+  if (sortBy === "customer")
+    return [{ customer: { name: direction } }, { name: "asc" }, { createdAt: "desc" }];
+  if (sortBy === "profile")
+    return [{ contactProfile: { name: direction } }, { name: "asc" }, { createdAt: "desc" }];
+  if (sortBy && ["phone", "email", "active", "createdAt", "updatedAt"].includes(sortBy))
+    return [{ [sortBy]: direction }, { name: "asc" }, { id: "asc" }];
   return [{ name: direction }, { createdAt: "desc" }];
 }
 export function orderContactIdsByInstance(

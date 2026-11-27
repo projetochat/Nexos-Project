@@ -1,15 +1,27 @@
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
-import { ColumnSortButton, columnSortAria, nextColumnSort, sortTableRecords, type ColumnSortState } from "@/components/trixus-library/column-sort";
+import { ColumnSortButton } from "@/components/trixus-library/column-sort";
+import {
+  columnSortAria,
+  nextColumnSort,
+  sortTableRecords,
+  type ColumnSortState,
+} from "@/components/trixus-library/column-sort-state";
 import { RecordCard } from "@/components/trixus-library";
 import { PresentationToggleButton } from "@/components/trixus-library";
-import { DataTable, DataTableHead, DataTableRow, DataTableBody, DataTableCell } from "@/components/trixus-library";
+import {
+  DataTable,
+  DataTableHead,
+  DataTableRow,
+  DataTableBody,
+  DataTableCell,
+} from "@/components/trixus-library";
 import { GridPaginationFooter } from "@/components/trixus-library";
 import { RefreshContent, useManualRefresh } from "@/components/trixus-library";
-import {RecordActionsHeader} from "@/components/trixus-library";
+import { RecordActionsHeader } from "@/components/trixus-library";
 import { FilterGrid } from "@/components/trixus-library";
-import {recordCountLabel} from "@/lib/record-count-label";
+import { recordCountLabel } from "@/lib/record-count-label";
 import { ExportExcelButton } from "@/components/trixus-library";
-import {registrationSaveLabel} from "@/lib/registration-button";
+import { registrationSaveLabel } from "@/lib/registration-button";
 import { TaskManagementPage } from "@/components/task-management/task-management-page";
 import { taskManagementApi } from "@/lib/task-management";
 import { selectableConnections } from "@/lib/connection-options";
@@ -89,7 +101,8 @@ function SchedulingPage() {
   return (
     <AppShell>
       <PageContainer compensateScrollbar>
-        <TaskManagementPage notificationsOnly
+        <TaskManagementPage
+          notificationsOnly
           key={`${user?.empresaId}:${user?.id}`}
           initialTaskId={search.taskId}
           onTaskLocated={() =>
@@ -188,14 +201,22 @@ function LegacySchedulingPage({ onReturn }: { onReturn?: () => void }) {
   const pageSafe = Math.min(page, totalPages);
   const ordered = sortTableRecords(filtered, columnSort, (item, field) => {
     switch (field) {
-      case "Tipo": return item.type === "message" ? "Mensagem" : "Tarefa";
-      case "Título": return item.title;
-      case "Destino": return item.destination || "Sistema";
-      case "Agendamento": return Date.parse(item.scheduledAt);
-      case "Recorrência": return ({once:"Única",weekly:"Semanal",monthly:"Mensal"})[item.recurrence];
-      case "Entrega": return item.delivery ? "Sim" : "Não";
-      case "Status": return item.status === "completed" ? "Concluída" : "Pendente";
-      default: return "";
+      case "Tipo":
+        return item.type === "message" ? "Mensagem" : "Tarefa";
+      case "Título":
+        return item.title;
+      case "Destino":
+        return item.destination || "Sistema";
+      case "Agendamento":
+        return Date.parse(item.scheduledAt);
+      case "Recorrência":
+        return { once: "Única", weekly: "Semanal", monthly: "Mensal" }[item.recurrence];
+      case "Entrega":
+        return item.delivery ? "Sim" : "Não";
+      case "Status":
+        return item.status === "completed" ? "Concluída" : "Pendente";
+      default:
+        return "";
     }
   });
   const paginated = ordered.slice((pageSafe - 1) * pageSize, pageSafe * pageSize);
@@ -244,7 +265,10 @@ function LegacySchedulingPage({ onReturn }: { onReturn?: () => void }) {
           title="Agendamentos"
           subtitle={recordCountLabel(screenItems.length)}
           actions={
-            <div data-schedule-header-actions className="flex flex-nowrap items-center justify-end gap-2">
+            <div
+              data-schedule-header-actions
+              className="flex flex-nowrap items-center justify-end gap-2"
+            >
               {onReturn && (
                 <Button size="sm" variant="outline" onClick={onReturn}>
                   Gestão de Tarefas
@@ -277,7 +301,10 @@ function LegacySchedulingPage({ onReturn }: { onReturn?: () => void }) {
           </Card>
         )}
         <Card className="mb-3 p-4">
-          <FilterGrid clearFilters={{active: hasFilters, onClear: clearFilters}} className="grid grid-cols-2 gap-3 xl:grid-cols-[minmax(16rem,1fr)_10rem_10rem_12rem_12rem_auto]">
+          <FilterGrid
+            clearFilters={{ active: hasFilters, onClear: clearFilters }}
+            className="grid grid-cols-2 gap-3 xl:grid-cols-[minmax(16rem,1fr)_10rem_10rem_12rem_12rem_auto]"
+          >
             <div className="col-span-2 xl:col-span-1">
               <Field label="Busca">
                 <SearchInput
@@ -322,114 +349,77 @@ function LegacySchedulingPage({ onReturn }: { onReturn?: () => void }) {
               onChange={setDepartmentId}
               options={departments.map((item) => [item.id, item.name])}
             />
-            
           </FilterGrid>
         </Card>
         <RefreshContent refreshing={manualRefresh.refreshing}>
-        <div data-listing-toolbar
-          className="mb-3 hidden justify-end gap-1 md:flex"
-          aria-label="Visualização dos agendamentos"
-        >
-          <ExportExcelButton fileName="agendamentos" headers={["Tipo","Título","Conteúdo","Destino","Agendado para","Recorrência","Situação"]} rows={paginated.map(row=>[row.type === "message" ? "Mensagem" : "Tarefa",row.title,row.content,row.destination,displayDateTime(row.scheduledAt),row.recurrence,row.status === "completed" ? "Concluída" : "Pendente"])} disabled={isLoading || Boolean(loadError)} />
-          <PresentationToggleButton mode="cards" data-presentation-toggle
-            type="button"
-            variant={viewMode === "cards" ? "primary" : "secondary"}
-            size="icon"
-            aria-label="Visualizar agendamentos em cards"
-            aria-pressed={viewMode === "cards"}
-            title="Cards"
-            onClick={() => {
-              viewModeTouched.current = true;
-              setViewMode("cards");
-            }} />
-          <PresentationToggleButton mode="list" data-presentation-toggle
-            type="button"
-            variant={viewMode === "list" ? "primary" : "secondary"}
-            size="icon"
-            aria-label="Visualizar agendamentos em lista"
-            aria-pressed={viewMode === "list"}
-            title="Lista"
-            onClick={() => {
-              viewModeTouched.current = true;
-              setViewMode("list");
-            }} />
-        </div>
-        {!isLoading && !loadError && !filtered.length && (
-          <EmptyState
-            icon={<CalendarClock className="h-5 w-5" />}
-            title="Nenhum agendamento encontrado"
-            description="Ajuste os filtros ou crie um agendamento para começar."
-          />
-        )}
-        {viewMode === "cards" && filtered.length > 0 && (
-          <div className="space-y-3">
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-              {paginated.map((item) => (
-                <ScheduleMobileCard
-                  key={item.id}
-                  item={item}
-                  connections={connections}
-                  departments={departments}
-                  onEdit={() => setEditing(item)}
-                  onView={() => setViewing(item)}
-                  onDuplicate={() =>
-                    setEditing({
-                      ...item,
-                      id: crypto.randomUUID(),
-                      identifier: `${item.identifier}-Cópia`,
-                      title: `${item.title} - Cópia`,
-                      status: "pending",
-                    })
-                  }
-                  onRemove={() => setRemoving(item)}
-                  canCreate={canCreate}
-                  canUpdate={canUpdate}
-                  canDelete={canDelete}
-                  canRead={canRead}
-                />
-              ))}
-            </div>
-            <div className="overflow-hidden rounded-xl border border-border">
-              <SchedulePagination
-                shown={paginated.length}
-                total={filtered.length}
-                page={pageSafe}
-                totalPages={totalPages}
-                pageSize={pageSize}
-                onPageSizeChange={setPageSize}
-                onPrevious={() => setPage((current) => Math.max(1, current - 1))}
-                onNext={() => setPage((current) => Math.min(totalPages, current + 1))}
-              />
-            </div>
+          <div
+            data-listing-toolbar
+            className="mb-3 hidden justify-end gap-1 md:flex"
+            aria-label="Visualização dos agendamentos"
+          >
+            <ExportExcelButton
+              fileName="agendamentos"
+              headers={[
+                "Tipo",
+                "Título",
+                "Conteúdo",
+                "Destino",
+                "Agendado para",
+                "Recorrência",
+                "Situação",
+              ]}
+              rows={paginated.map((row) => [
+                row.type === "message" ? "Mensagem" : "Tarefa",
+                row.title,
+                row.content,
+                row.destination,
+                displayDateTime(row.scheduledAt),
+                row.recurrence,
+                row.status === "completed" ? "Concluída" : "Pendente",
+              ])}
+              disabled={isLoading || Boolean(loadError)}
+            />
+            <PresentationToggleButton
+              mode="cards"
+              data-presentation-toggle
+              type="button"
+              variant={viewMode === "cards" ? "primary" : "secondary"}
+              size="icon"
+              aria-label="Visualizar agendamentos em cards"
+              aria-pressed={viewMode === "cards"}
+              title="Cards"
+              onClick={() => {
+                viewModeTouched.current = true;
+                setViewMode("cards");
+              }}
+            />
+            <PresentationToggleButton
+              mode="list"
+              data-presentation-toggle
+              type="button"
+              variant={viewMode === "list" ? "primary" : "secondary"}
+              size="icon"
+              aria-label="Visualizar agendamentos em lista"
+              aria-pressed={viewMode === "list"}
+              title="Lista"
+              onClick={() => {
+                viewModeTouched.current = true;
+                setViewMode("list");
+              }}
+            />
           </div>
-        )}
-        {filtered.length > 0 && <Card
-          padding={false}
-          className={viewMode === "list" ? "hidden overflow-hidden md:block" : "hidden"}
-        >
-          <div className="overflow-x-auto">
-            <DataTable className="min-w-[1050px] w-full text-sm">
-              <DataTableHead className="border-b border-border bg-surface-2 text-left text-[11px] uppercase tracking-widest text-muted-foreground">
-                <DataTableRow>
-                  {[
-                    "Tipo",
-                    "Título",
-                    "Destino",
-                    "Agendamento",
-                    "Recorrência",
-                    "Entrega",
-                    "Status",
-                    "Ações",
-                  ].map((label) => (
-                    <RecordActionsHeader key={label} className="px-4 py-3 font-medium" aria-sort={label === "Ações" ? undefined : columnSortAria(columnSort,label)}>
-                      {label === "Ações" ? label : <ColumnSortButton label={label} direction={columnSort?.field === label ? columnSort.direction : undefined} onClick={() => { setColumnSort(previous => nextColumnSort(previous,label)); setPage(1); }} />}
-                    </RecordActionsHeader>
-                  ))}
-                </DataTableRow>
-              </DataTableHead>
-              <DataTableBody className="divide-y divide-border">
+          {!isLoading && !loadError && !filtered.length && (
+            <EmptyState
+              icon={<CalendarClock className="h-5 w-5" />}
+              title="Nenhum agendamento encontrado"
+              description="Ajuste os filtros ou crie um agendamento para começar."
+            />
+          )}
+          {viewMode === "cards" && filtered.length > 0 && (
+            <div className="space-y-3">
+              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
                 {paginated.map((item) => (
-                  <ScheduleRow
+                  <ScheduleMobileCard
                     key={item.id}
                     item={item}
                     connections={connections}
@@ -441,7 +431,7 @@ function LegacySchedulingPage({ onReturn }: { onReturn?: () => void }) {
                         ...item,
                         id: crypto.randomUUID(),
                         identifier: `${item.identifier}-Cópia`,
-                      title: `${item.title} - Cópia`,
+                        title: `${item.title} - Cópia`,
                         status: "pending",
                       })
                     }
@@ -452,27 +442,112 @@ function LegacySchedulingPage({ onReturn }: { onReturn?: () => void }) {
                     canRead={canRead}
                   />
                 ))}
-              </DataTableBody>
-            </DataTable>
-          </div>
-          <SchedulePagination
-            shown={paginated.length}
-            total={filtered.length}
-            page={pageSafe}
-            totalPages={totalPages}
-            pageSize={pageSize}
-            onPageSizeChange={setPageSize}
-            onPrevious={() => setPage((current) => Math.max(1, current - 1))}
-            onNext={() => setPage((current) => Math.min(totalPages, current + 1))}
-          />
-        </Card>}
+              </div>
+              <div className="overflow-hidden rounded-xl border border-border">
+                <SchedulePagination
+                  shown={paginated.length}
+                  total={filtered.length}
+                  page={pageSafe}
+                  totalPages={totalPages}
+                  pageSize={pageSize}
+                  onPageSizeChange={setPageSize}
+                  onPrevious={() => setPage((current) => Math.max(1, current - 1))}
+                  onNext={() => setPage((current) => Math.min(totalPages, current + 1))}
+                />
+              </div>
+            </div>
+          )}
+          {filtered.length > 0 && (
+            <Card
+              padding={false}
+              className={viewMode === "list" ? "hidden overflow-hidden md:block" : "hidden"}
+            >
+              <div className="overflow-x-auto">
+                <DataTable className="min-w-[1050px] w-full text-sm">
+                  <DataTableHead className="border-b border-border bg-surface-2 text-left text-[11px] uppercase tracking-widest text-muted-foreground">
+                    <DataTableRow>
+                      {[
+                        "Tipo",
+                        "Título",
+                        "Destino",
+                        "Agendamento",
+                        "Recorrência",
+                        "Entrega",
+                        "Status",
+                        "Ações",
+                      ].map((label) => (
+                        <RecordActionsHeader
+                          key={label}
+                          className="px-4 py-3 font-medium"
+                          aria-sort={
+                            label === "Ações" ? undefined : columnSortAria(columnSort, label)
+                          }
+                        >
+                          {label === "Ações" ? (
+                            label
+                          ) : (
+                            <ColumnSortButton
+                              label={label}
+                              direction={
+                                columnSort?.field === label ? columnSort.direction : undefined
+                              }
+                              onClick={() => {
+                                setColumnSort((previous) => nextColumnSort(previous, label));
+                                setPage(1);
+                              }}
+                            />
+                          )}
+                        </RecordActionsHeader>
+                      ))}
+                    </DataTableRow>
+                  </DataTableHead>
+                  <DataTableBody className="divide-y divide-border">
+                    {paginated.map((item) => (
+                      <ScheduleRow
+                        key={item.id}
+                        item={item}
+                        connections={connections}
+                        departments={departments}
+                        onEdit={() => setEditing(item)}
+                        onView={() => setViewing(item)}
+                        onDuplicate={() =>
+                          setEditing({
+                            ...item,
+                            id: crypto.randomUUID(),
+                            identifier: `${item.identifier}-Cópia`,
+                            title: `${item.title} - Cópia`,
+                            status: "pending",
+                          })
+                        }
+                        onRemove={() => setRemoving(item)}
+                        canCreate={canCreate}
+                        canUpdate={canUpdate}
+                        canDelete={canDelete}
+                        canRead={canRead}
+                      />
+                    ))}
+                  </DataTableBody>
+                </DataTable>
+              </div>
+              <SchedulePagination
+                shown={paginated.length}
+                total={filtered.length}
+                page={pageSafe}
+                totalPages={totalPages}
+                pageSize={pageSize}
+                onPageSizeChange={setPageSize}
+                onPrevious={() => setPage((current) => Math.max(1, current - 1))}
+                onNext={() => setPage((current) => Math.min(totalPages, current + 1))}
+              />
+            </Card>
+          )}
         </RefreshContent>
         {(editing && screenItems.some((item) => item.id === editing.id)
           ? canUpdate
           : canCreate) && (
           <ScheduleForm
             item={editing}
-            isEditing={Boolean(editing && screenItems.some(item=>item.id===editing.id))}
+            isEditing={Boolean(editing && screenItems.some((item) => item.id === editing.id))}
             connections={connections}
             departments={departments}
             onClose={() => setEditing(null)}
@@ -505,7 +580,6 @@ function LegacySchedulingPage({ onReturn }: { onReturn?: () => void }) {
           onDeleted={() => {
             void qc.invalidateQueries({ queryKey: schedulesKey });
             setRemoving(null);
-            
           }}
           formatError={(error) =>
             error instanceof Error ? error.message : "Não foi possível excluir o agendamento."
@@ -560,10 +634,20 @@ function SchedulePagination({
   onPrevious: () => void;
   onNext: () => void;
 }) {
-  return <GridPaginationFooter as="footer" visible={num(shown)} total={num(total)} page={page}
-    totalPages={totalPages} pageSize={pageSize} pageSizeOptions={PAGE_SIZE_OPTIONS}
-    onPageSize={onPageSizeChange} onPage={next => next < page ? onPrevious() : onNext()}
-    footerAttributes={{"data-schedules-grid-footer": true}} />;
+  return (
+    <GridPaginationFooter
+      as="footer"
+      visible={num(shown)}
+      total={num(total)}
+      page={page}
+      totalPages={totalPages}
+      pageSize={pageSize}
+      pageSizeOptions={PAGE_SIZE_OPTIONS}
+      onPageSize={onPageSizeChange}
+      onPage={(next) => (next < page ? onPrevious() : onNext())}
+      footerAttributes={{ "data-schedules-grid-footer": true }}
+    />
+  );
 }
 
 function ScheduleMobileCard({
@@ -635,47 +719,52 @@ function ScheduleMobileCard({
         </div>
       </div>
       {(canRead || canCreate || canUpdate || canDelete) && (
-        <div data-record-actions className="mt-3 flex justify-end gap-1 border-t border-border pt-3"><RecordActionGroup>
-          {canRead && (
-            <Button
-              variant="ghost"
-              size="sm"
-              title="Visualizar"
-              aria-label="Visualizar"
-              onClick={onView}
-            >
-              <Eye className="h-4 w-4" />
-            </Button>
-          )}
-          {canCreate && (
-            <Button
-              variant="ghost"
-              size="sm"
-              title="Duplicar"
-              aria-label="Duplicar"
-              onClick={onDuplicate}
-            >
-              <Copy className="h-4 w-4" />
-            </Button>
-          )}
-          {canUpdate && (
-            <Button variant="ghost" size="sm" title="Editar" aria-label="Editar" onClick={onEdit}>
-              <Pencil className="h-4 w-4" />
-            </Button>
-          )}
-          {canDelete && (
-            <Button
-              variant="ghost"
-              size="sm"
-              title="Excluir"
-              aria-label="Excluir"
-              className="trash-action"
-              onClick={onRemove}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          )}
-        </RecordActionGroup></div>
+        <div
+          data-record-actions
+          className="mt-3 flex justify-end gap-1 border-t border-border pt-3"
+        >
+          <RecordActionGroup>
+            {canRead && (
+              <Button
+                variant="ghost"
+                size="sm"
+                title="Visualizar"
+                aria-label="Visualizar"
+                onClick={onView}
+              >
+                <Eye className="h-4 w-4" />
+              </Button>
+            )}
+            {canCreate && (
+              <Button
+                variant="ghost"
+                size="sm"
+                title="Duplicar"
+                aria-label="Duplicar"
+                onClick={onDuplicate}
+              >
+                <Copy className="h-4 w-4" />
+              </Button>
+            )}
+            {canUpdate && (
+              <Button variant="ghost" size="sm" title="Editar" aria-label="Editar" onClick={onEdit}>
+                <Pencil className="h-4 w-4" />
+              </Button>
+            )}
+            {canDelete && (
+              <Button
+                variant="ghost"
+                size="sm"
+                title="Excluir"
+                aria-label="Excluir"
+                className="trash-action"
+                onClick={onRemove}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            )}
+          </RecordActionGroup>
+        </div>
       )}
     </RecordCard>
   );
@@ -757,40 +846,42 @@ function ScheduleRow({
         </Badge>
       </DataTableCell>
       <DataTableCell className="px-4 py-3">
-        <div className="flex gap-1"><RecordActionGroup>
-          {canRead && (
-            <Button
-              variant="ghost"
-              size="sm"
-              title="Visualizar"
-              aria-label="Visualizar"
-              onClick={onView}
-            >
-              <Eye className="h-4 w-4" />
-            </Button>
-          )}
-          {canCreate && (
-            <Button variant="ghost" size="sm" title="Duplicar" onClick={onDuplicate}>
-              <Copy className="h-4 w-4" />
-            </Button>
-          )}
-          {canUpdate && (
-            <Button variant="ghost" size="sm" title="Editar" onClick={onEdit}>
-              <Pencil className="h-4 w-4" />
-            </Button>
-          )}
-          {canDelete && (
-            <Button
-              variant="ghost"
-              size="sm"
-              title="Excluir"
-              className="trash-action"
-              onClick={onRemove}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          )}
-        </RecordActionGroup></div>
+        <div className="flex gap-1">
+          <RecordActionGroup>
+            {canRead && (
+              <Button
+                variant="ghost"
+                size="sm"
+                title="Visualizar"
+                aria-label="Visualizar"
+                onClick={onView}
+              >
+                <Eye className="h-4 w-4" />
+              </Button>
+            )}
+            {canCreate && (
+              <Button variant="ghost" size="sm" title="Duplicar" onClick={onDuplicate}>
+                <Copy className="h-4 w-4" />
+              </Button>
+            )}
+            {canUpdate && (
+              <Button variant="ghost" size="sm" title="Editar" onClick={onEdit}>
+                <Pencil className="h-4 w-4" />
+              </Button>
+            )}
+            {canDelete && (
+              <Button
+                variant="ghost"
+                size="sm"
+                title="Excluir"
+                className="trash-action"
+                onClick={onRemove}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            )}
+          </RecordActionGroup>
+        </div>
       </DataTableCell>
     </DataTableRow>
   );
@@ -940,7 +1031,8 @@ function ScheduleForm({
                 onSave(form);
               }}
             >
-              {registrationSaveLabel(isEditing)}</Button>
+              {registrationSaveLabel(isEditing)}
+            </Button>
           )}
         </>
       }

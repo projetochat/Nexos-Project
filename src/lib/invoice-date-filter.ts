@@ -9,7 +9,9 @@ export function invoiceMatchesDatePeriod(
 ): boolean {
   if (!start && !end) return true;
   const timestamp = new Date(basis === "due" ? invoice.dueAt : invoice.createdAt).getTime();
-  return Number.isFinite(timestamp)
-    && (!start || timestamp >= new Date(`${start}T00:00:00`).getTime())
-    && (!end || timestamp <= new Date(`${end}T23:59:59.999`).getTime());
+  return (
+    Number.isFinite(timestamp) &&
+    (!start || timestamp >= new Date(`${start}T00:00:00`).getTime()) &&
+    (!end || timestamp <= new Date(`${end}T23:59:59.999`).getTime())
+  );
 }

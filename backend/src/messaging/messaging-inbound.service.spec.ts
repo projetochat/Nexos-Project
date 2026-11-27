@@ -446,7 +446,24 @@ describe("MessagingInboundService", () => {
 
   it("queues the configured welcome message when a direct conversation starts", async () => {
     const prisma = prismaMock();
-    prisma.customerCustomFieldValue.findMany.mockResolvedValue([{ tenantId: "tenant-a", customerId: "customer-a", fieldId: "field-a", fieldTable: "CUSTOMERS", value: "Corporativo", field: { tenantId: "tenant-a", table: "CUSTOMERS", archivedAt: null, label: "Plano", variableKey: "plano", type: "TEXT", mask: null } }]);
+    prisma.customerCustomFieldValue.findMany.mockResolvedValue([
+      {
+        tenantId: "tenant-a",
+        customerId: "customer-a",
+        fieldId: "field-a",
+        fieldTable: "CUSTOMERS",
+        value: "Corporativo",
+        field: {
+          tenantId: "tenant-a",
+          table: "CUSTOMERS",
+          archivedAt: null,
+          label: "Plano",
+          variableKey: "plano",
+          type: "TEXT",
+          mask: null,
+        },
+      },
+    ]);
     prisma.messagingConnection.findFirst.mockResolvedValue({
       ...connection(),
       welcomeEnabled: true,
@@ -507,7 +524,16 @@ describe("MessagingInboundService", () => {
           customer: "Cliente XPTO",
           department: "Financeiro",
           timezone: "America/Manaus",
-          customerCustomFieldValues: [{ table: "CUSTOMERS", label: "Plano", variableKey: "plano", type: "TEXT", mask: null, value: "Corporativo" }],
+          customerCustomFieldValues: [
+            {
+              table: "CUSTOMERS",
+              label: "Plano",
+              variableKey: "plano",
+              type: "TEXT",
+              mask: null,
+              value: "Corporativo",
+            },
+          ],
           customFieldValues: [
             { label: "Plano", variableKey: "plano", type: "TEXT", mask: null, value: "Premium" },
           ],
@@ -2023,7 +2049,14 @@ function prismaMock() {
     department: { findFirst: vi.fn().mockResolvedValue({ id: "department-a" }) },
     contactDepartment: { findFirst: vi.fn().mockResolvedValue({ name: "Financeiro" }) },
     customerDepartment: { findFirst: vi.fn().mockResolvedValue({ name: "Financeiro" }) },
-    customer: { findFirst: vi.fn().mockResolvedValue({ id: "customer-a", tenantId: "tenant-a", name: "Cliente XPTO", archivedAt: null }) },
+    customer: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: "customer-a",
+        tenantId: "tenant-a",
+        name: "Cliente XPTO",
+        archivedAt: null,
+      }),
+    },
     contactTag: { count: vi.fn().mockResolvedValue(0) },
     tenantMembership: {
       findMany: vi.fn().mockResolvedValue([
@@ -2088,9 +2121,53 @@ function retainedContact() {
   };
 }
 
-it('keeps the last Bot response as inbox preview and suppresses welcome/absence',async()=>{
- const prisma=prismaMock();prisma.messagingConnection.findFirst.mockResolvedValue({...connection(),welcomeEnabled:true,welcomeExistingMessage:'Saudação antiga'});prisma.message.findFirst.mockResolvedValue(null);prisma.contact.findFirst.mockResolvedValue(contact());prisma.contact.update.mockResolvedValue(contact());prisma.conversation.findFirst.mockResolvedValue(conversation());prisma.message.create.mockResolvedValue({id:'inbound-bot',conversationId:'conversation-a',status:MessageStatus.CREATED,createdAt:new Date('2026-11-18T12:00:00Z')});prisma.conversation.update.mockResolvedValue(conversation({unreadCount:1}));
- const at=new Date('2026-11-18T12:00:01Z');const bot={prepare:vi.fn(async()=>({suppressAutomaticReply:true,advance:true})),advance:vi.fn(async()=>({transferred:false,messages:[{id:'bot-message',content:'Como ajudar?',createdAt:at}]})),stop:vi.fn()};const outbound={publishQueuedBotMessages:vi.fn(async()=>{}),queueAutomatedText:vi.fn(),queueAutomatedMedia:vi.fn()};
- await new MessagingInboundService(prisma as never,undefined,undefined,undefined,outbound as never,undefined,undefined,bot as never).process({...retainedContact(),type:MessageType.TEXT,media:undefined,content:'Oi'});
- expect(prisma.conversation.update).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({lastMessagePreview:'Como ajudar?',lastMessageAt:at})}));expect(outbound.publishQueuedBotMessages).toHaveBeenCalledWith('tenant-a',['bot-message']);expect(outbound.queueAutomatedText).not.toHaveBeenCalled();
+it("keeps the last Bot response as inbox preview and suppresses welcome/absence", async () => {
+  const prisma = prismaMock();
+  prisma.messagingConnection.findFirst.mockResolvedValue({
+    ...connection(),
+    welcomeEnabled: true,
+    welcomeExistingMessage: "Saudação antiga",
+  });
+  prisma.message.findFirst.mockResolvedValue(null);
+  prisma.contact.findFirst.mockResolvedValue(contact());
+  prisma.contact.update.mockResolvedValue(contact());
+  prisma.conversation.findFirst.mockResolvedValue(conversation());
+  prisma.message.create.mockResolvedValue({
+    id: "inbound-bot",
+    conversationId: "conversation-a",
+    status: MessageStatus.CREATED,
+    createdAt: new Date("2026-11-18T12:00:00Z"),
+  });
+  prisma.conversation.update.mockResolvedValue(conversation({ unreadCount: 1 }));
+  const at = new Date("2026-11-18T12:00:01Z");
+  const bot = {
+    prepare: vi.fn(async () => ({ suppressAutomaticReply: true, advance: true })),
+    advance: vi.fn(async () => ({
+      transferred: false,
+      messages: [{ id: "bot-message", content: "Como ajudar?", createdAt: at }],
+    })),
+    stop: vi.fn(),
+  };
+  const outbound = {
+    publishQueuedBotMessages: vi.fn(async () => {}),
+    queueAutomatedText: vi.fn(),
+    queueAutomatedMedia: vi.fn(),
+  };
+  await new MessagingInboundService(
+    prisma as never,
+    undefined,
+    undefined,
+    undefined,
+    outbound as never,
+    undefined,
+    undefined,
+    bot as never,
+  ).process({ ...retainedContact(), type: MessageType.TEXT, media: undefined, content: "Oi" });
+  expect(prisma.conversation.update).toHaveBeenCalledWith(
+    expect.objectContaining({
+      data: expect.objectContaining({ lastMessagePreview: "Como ajudar?", lastMessageAt: at }),
+    }),
+  );
+  expect(outbound.publishQueuedBotMessages).toHaveBeenCalledWith("tenant-a", ["bot-message"]);
+  expect(outbound.queueAutomatedText).not.toHaveBeenCalled();
 });

@@ -210,10 +210,18 @@ it("resumes onboarding-blocked realtime only after server-confirmed completion",
 it("reports the actual polling rejection and clears it after recovery", async () => {
   api.qrStatus.mockRejectedValue(new TrixusApiError("Permissão insuficiente.", 403, "FORBIDDEN"));
   await renderAndOpenQr();
-  await React.act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+  await React.act(async () => {
+    await vi.advanceTimersByTimeAsync(2_000);
+  });
   expect(host.textContent).toContain("Permissão insuficiente.");
   expect(host.textContent).not.toContain("Confira sua internet");
-  api.qrStatus.mockResolvedValue({ connectionId: connection.id, status: "connecting", qrCodeBase64: image });
-  await React.act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+  api.qrStatus.mockResolvedValue({
+    connectionId: connection.id,
+    status: "connecting",
+    qrCodeBase64: image,
+  });
+  await React.act(async () => {
+    await vi.advanceTimersByTimeAsync(2_000);
+  });
   expect(host.textContent).not.toContain("Permissão insuficiente.");
 });

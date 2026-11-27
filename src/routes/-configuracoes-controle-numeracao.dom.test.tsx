@@ -17,8 +17,18 @@ vi.mock("@tanstack/react-router", async (original) => ({
 vi.mock("@/lib/trixus-api", () => ({
   organizationApi: { protocolSettings: api.load, updateProtocolSettings: api.save },
 }));
-vi.mock("@/hooks/use-tenant-entitlements",()=>({useTenantEntitlements:()=>({data:{features:{chat:true,tickets:true}},isError:false}),tenantModules:()=>({chat:true,tickets:true})}));
-vi.mock("@/lib/unified-session-runtime",()=>({usePresentedSession:(select:any)=>select({user:{id:"u",empresaId:"t"}}),captureUnifiedSessionRequestGuard:()=>()=>{}}));
+vi.mock("@/hooks/use-tenant-entitlements", () => ({
+  useTenantEntitlements: () => ({
+    data: { features: { chat: true, tickets: true } },
+    isError: false,
+  }),
+  tenantModules: () => ({ chat: true, tickets: true }),
+}));
+vi.mock("@/lib/unified-session-runtime", () => ({
+  usePresentedSession: (select: TestSessionSelector) =>
+    select({ user: { id: "u", empresaId: "t" } }),
+  captureUnifiedSessionRequestGuard: () => () => {},
+}));
 vi.mock("@/components/modal", () => ({ ConfirmDialog: () => null }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 import { Route } from "./configuracoes.controle-numeracao";
@@ -35,7 +45,9 @@ const initial = (
   reset: "YEARLY",
   customPattern: null,
   preview,
-  nextSequence:30,sequencePeriodKey:"2026",sequenceState:"opaque-state",
+  nextSequence: 30,
+  sequencePeriodKey: "2026",
+  sequenceState: "opaque-state",
 });
 const field = (section: Element, text: string) => {
   const label = [...section.querySelectorAll("label")].find(
@@ -58,7 +70,7 @@ async function mount(items = [initial("CHAT"), initial("TICKET", "2026.001000")]
   api.load.mockResolvedValue(items);
   api.save.mockImplementation(async (payload) => ({ ...payload, preview: "2026.030" }));
   const Component = (Route as unknown as { component: React.ComponentType }).component;
-  await (Component as React.ComponentType & {preload?:()=>Promise<unknown>}).preload?.();
+  await (Component as React.ComponentType & { preload?: () => Promise<unknown> }).preload?.();
   await act(async () => root.render(<Component />));
   return [...host.querySelectorAll("section")];
 }
@@ -158,7 +170,7 @@ describe("Controle de numeração · interação isolada", () => {
       module: "CHAT",
       format: "CUSTOM",
       digits: 3,
-      yearDigits:4,
+      yearDigits: 4,
       reset: "MONTHLY",
       customPattern: null,
       confirmChange: false,
@@ -167,42 +179,206 @@ describe("Controle de numeração · interação isolada", () => {
   });
 });
 
-it('previews and persists the two-digit year without changing already-issued protocols',async()=>{const sections=await mount([{...initial('CHAT','2026.000030'),format:'YEAR_SEQUENCE',digits:4},{...initial('TICKET','2026.001000'),format:'YEAR_SEQUENCE',digits:4}]);const selector=sections[0].querySelector<HTMLSelectElement>('select[aria-label="Dígitos do ano CHAT"]')!;expect(selector.value).toBe('4');await change(selector,'2');expect(sections[0].textContent).toContain('26.0030');const save=[...host.querySelectorAll<HTMLButtonElement>('button')].find(x=>x.textContent?.includes('Salvar alterações'))!;await act(async()=>save.click());expect(api.save.mock.calls.at(-1)?.[0]).toMatchObject({module:'CHAT',yearDigits:2});});
-
-it('requires a strictly greater integer and explicit confirmation before advancing',async()=>{
- await mount([initial('TICKET')]);await act(()=>[...host.querySelectorAll('button')].find(b=>b.textContent==='Avançar sequência')!.click());
- const input=host.querySelector<HTMLInputElement>('[aria-label="Próximo número sequencial TICKET"]')!;
- async function inputValue(value:string){await act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));});}
- await inputValue('30');expect([...host.querySelectorAll('button')].find(b=>b.textContent==='Confirmar avanço')!.disabled).toBe(true);
- await inputValue('50');const confirm=host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;expect(confirm.disabled).toBe(false);expect(api.save).not.toHaveBeenCalled();
- await act(()=>confirm.click());await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent==='Confirmar avanço')!.click());
- expect(api.save).toHaveBeenCalledWith(expect.objectContaining({module:'TICKET',nextSequence:50,confirmSequenceAdvance:true,expectedPeriodKey:'2026',expectedSequenceState:'opaque-state'}));
-});
-it('blocks advancing while the format has unsaved changes',async()=>{const sections=await mount([initial('TICKET')]);await act(()=>sections[0].querySelector<HTMLInputElement>('input[value="CUSTOM"]')!.click());expect([...host.querySelectorAll('button')].find(b=>b.textContent==='Avançar sequência')!.disabled).toBe(true);expect(host.textContent).toContain('Salve as configurações antes');});
-it('keeps the error visible after a stale-state rejection and does not report success',async()=>{await mount([initial('TICKET')]);api.save.mockRejectedValueOnce(new Error('Estado desatualizado. Atualize os dados.'));await act(()=>[...host.querySelectorAll('button')].find(b=>b.textContent==='Avançar sequência')!.click());const input=host.querySelector<HTMLInputElement>('[aria-label="Próximo número sequencial TICKET"]')!;await act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,'60');input.dispatchEvent(new Event('input',{bubbles:true}));});await act(()=>host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent==='Confirmar avanço')!.click());expect(host.querySelector('[role="alert"]')?.textContent).toContain('Estado desatualizado');expect(host.textContent).toContain('Atualizar dados');});
-
-it('explains why advancement is unavailable for an ambiguous custom format',async()=>{await mount([{...initial('TICKET'),format:'CUSTOM',customPattern:'{YEAR}{SEQ}',nextSequence:undefined,sequenceState:undefined,sequenceAdvanceUnavailableReason:'Formato ambíguo: separe o ano e o sequencial.'}]);expect([...host.querySelectorAll('button')].find(b=>b.textContent==='Avançar sequência')!.disabled).toBe(true);expect(host.textContent).toContain('Formato ambíguo: separe o ano e o sequencial.');expect(host.textContent).not.toContain('Atualize os dados para consultar o estado');expect(host.textContent).toContain('Visualização do próximo protocolo');});
-
-it('only shows year digits when the chosen numbering format uses a year, preserving the choice',async()=>{
- const [section]=await mount([initial('CHAT')]);
- const selector=()=>section.querySelector<HTMLSelectElement>('[aria-label="Dígitos do ano CHAT"]');
- expect(selector()).not.toBeNull();await change(selector()!,'2');
- await act(async()=>section.querySelector<HTMLInputElement>('input[value="SEQUENCE"]')!.click());
- expect(selector()).toBeNull();
- await act(async()=>section.querySelector<HTMLInputElement>('input[value="YEAR_SEQUENCE"]')!.click());
- expect(selector()?.value).toBe('2');
+it("previews and persists the two-digit year without changing already-issued protocols", async () => {
+  const sections = await mount([
+    { ...initial("CHAT", "2026.000030"), format: "YEAR_SEQUENCE", digits: 4 },
+    { ...initial("TICKET", "2026.001000"), format: "YEAR_SEQUENCE", digits: 4 },
+  ]);
+  const selector = sections[0].querySelector<HTMLSelectElement>(
+    'select[aria-label="Dígitos do ano CHAT"]',
+  )!;
+  expect(selector.value).toBe("4");
+  await change(selector, "2");
+  expect(sections[0].textContent).toContain("26.0030");
+  const save = [...host.querySelectorAll<HTMLButtonElement>("button")].find((x) =>
+    x.textContent?.includes("Salvar alterações"),
+  )!;
+  await act(async () => save.click());
+  expect(api.save.mock.calls.at(-1)?.[0]).toMatchObject({ module: "CHAT", yearDigits: 2 });
 });
 
-it.each(['CHAT','TICKET'] as const)('restores %s immediately without resetting its sequence or requiring Save',async(module)=>{
- api.search={module};const stored={...initial(module),format:'CUSTOM' as const,customPattern:'X.{SEQ}',digits:6,yearDigits:2 as const,reset:'NEVER' as const,nextSequence:456};await mount([stored]);
- api.save.mockImplementation(async(payload)=>{const saved={...stored,...payload};api.load.mockResolvedValue([saved]);return saved});
- const restore=[...host.querySelectorAll<HTMLButtonElement>('button')].find(button=>button.textContent?.trim()==='Restaurar padrão')!;
- await act(async()=>restore.click());
- expect(host.querySelector<HTMLInputElement>(`input[value="${module==='CHAT'?'YEAR_SEQUENCE':'SEQUENCE'}"]`)?.checked).toBe(true);
- expect(api.save).toHaveBeenCalledTimes(1);expect(api.save.mock.calls[0][0]).toMatchObject({module,format:module==='CHAT'?'YEAR_SEQUENCE':'SEQUENCE',digits:3,yearDigits:4,reset:module==='CHAT'?'YEARLY':'NEVER',customPattern:null});expect(api.save.mock.calls[0][0]).not.toHaveProperty('nextSequence');
- const save=[...host.querySelectorAll<HTMLButtonElement>('button')].find(button=>button.textContent?.includes('Salvar alterações'))!;expect(save.disabled).toBe(true);
+it("requires a strictly greater integer and explicit confirmation before advancing", async () => {
+  await mount([initial("TICKET")]);
+  await act(() =>
+    [...host.querySelectorAll("button")]
+      .find((b) => b.textContent === "Avançar sequência")!
+      .click(),
+  );
+  const input = host.querySelector<HTMLInputElement>(
+    '[aria-label="Próximo número sequencial TICKET"]',
+  )!;
+  async function inputValue(value: string) {
+    await act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  await inputValue("30");
+  expect(
+    [...host.querySelectorAll("button")].find((b) => b.textContent === "Confirmar avanço")!
+      .disabled,
+  ).toBe(true);
+  await inputValue("50");
+  const confirm = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  expect(confirm.disabled).toBe(false);
+  expect(api.save).not.toHaveBeenCalled();
+  await act(() => confirm.click());
+  await act(async () =>
+    [...host.querySelectorAll("button")].find((b) => b.textContent === "Confirmar avanço")!.click(),
+  );
+  expect(api.save).toHaveBeenCalledWith(
+    expect.objectContaining({
+      module: "TICKET",
+      nextSequence: 50,
+      confirmSequenceAdvance: true,
+      expectedPeriodKey: "2026",
+      expectedSequenceState: "opaque-state",
+    }),
+  );
+});
+it("blocks advancing while the format has unsaved changes", async () => {
+  const sections = await mount([initial("TICKET")]);
+  await act(() => sections[0].querySelector<HTMLInputElement>('input[value="CUSTOM"]')!.click());
+  expect(
+    [...host.querySelectorAll("button")].find((b) => b.textContent === "Avançar sequência")!
+      .disabled,
+  ).toBe(true);
+  expect(host.textContent).toContain("Salve as configurações antes");
+});
+it("keeps the error visible after a stale-state rejection and does not report success", async () => {
+  await mount([initial("TICKET")]);
+  api.save.mockRejectedValueOnce(new Error("Estado desatualizado. Atualize os dados."));
+  await act(() =>
+    [...host.querySelectorAll("button")]
+      .find((b) => b.textContent === "Avançar sequência")!
+      .click(),
+  );
+  const input = host.querySelector<HTMLInputElement>(
+    '[aria-label="Próximo número sequencial TICKET"]',
+  )!;
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "60");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(() => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+  await act(async () =>
+    [...host.querySelectorAll("button")].find((b) => b.textContent === "Confirmar avanço")!.click(),
+  );
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("Estado desatualizado");
+  expect(host.textContent).toContain("Atualizar dados");
 });
 
-it('omits the entire sequence advancement section for Chat without changing its saved counter',async()=>{api.search={module:'CHAT'};await mount([initial('CHAT')]);expect(host.textContent).not.toContain('Próximo sequencial:');expect(host.textContent).not.toContain('Avançar sequência');expect(host.querySelector('[aria-label="Próximo número sequencial CHAT"]')).toBeNull();expect(host.textContent).toContain('Visualização do próximo protocolo');expect(api.save).not.toHaveBeenCalled();});
+it("explains why advancement is unavailable for an ambiguous custom format", async () => {
+  await mount([
+    {
+      ...initial("TICKET"),
+      format: "CUSTOM",
+      customPattern: "{YEAR}{SEQ}",
+      nextSequence: undefined,
+      sequenceState: undefined,
+      sequenceAdvanceUnavailableReason: "Formato ambíguo: separe o ano e o sequencial.",
+    },
+  ]);
+  expect(
+    [...host.querySelectorAll("button")].find((b) => b.textContent === "Avançar sequência")!
+      .disabled,
+  ).toBe(true);
+  expect(host.textContent).toContain("Formato ambíguo: separe o ano e o sequencial.");
+  expect(host.textContent).not.toContain("Atualize os dados para consultar o estado");
+  expect(host.textContent).toContain("Visualização do próximo protocolo");
+});
 
-it.each([['CHAT','Protocolo do Chat','Chat'],['TICKET','Protocolo de Chamados','Chamados']] as const)('shows a single module heading for %s',async(module,title,name)=>{api.search={module};await mount([initial(module)]);expect(host.querySelector('h2')?.textContent).toBe(title);expect(host.querySelector('h3')).toBeNull();expect(host.textContent).toContain('Defina o padrão dos protocolos do módulo '+name);expect(host.textContent).not.toContain('Defina os padrões dos protocolos de Chat e Chamados.');});
+it("only shows year digits when the chosen numbering format uses a year, preserving the choice", async () => {
+  const [section] = await mount([initial("CHAT")]);
+  const selector = () =>
+    section.querySelector<HTMLSelectElement>('[aria-label="Dígitos do ano CHAT"]');
+  expect(selector()).not.toBeNull();
+  await change(selector()!, "2");
+  await act(async () =>
+    section.querySelector<HTMLInputElement>('input[value="SEQUENCE"]')!.click(),
+  );
+  expect(selector()).toBeNull();
+  await act(async () =>
+    section.querySelector<HTMLInputElement>('input[value="YEAR_SEQUENCE"]')!.click(),
+  );
+  expect(selector()?.value).toBe("2");
+});
+
+it.each(["CHAT", "TICKET"] as const)(
+  "restores %s immediately without resetting its sequence or requiring Save",
+  async (module) => {
+    api.search = { module };
+    const stored = {
+      ...initial(module),
+      format: "CUSTOM" as const,
+      customPattern: "X.{SEQ}",
+      digits: 6,
+      yearDigits: 2 as const,
+      reset: "NEVER" as const,
+      nextSequence: 456,
+    };
+    await mount([stored]);
+    api.save.mockImplementation(async (payload) => {
+      const saved = { ...stored, ...payload };
+      api.load.mockResolvedValue([saved]);
+      return saved;
+    });
+    const restore = [...host.querySelectorAll<HTMLButtonElement>("button")].find(
+      (button) => button.textContent?.trim() === "Restaurar padrão",
+    )!;
+    await act(async () => restore.click());
+    expect(
+      host.querySelector<HTMLInputElement>(
+        `input[value="${module === "CHAT" ? "YEAR_SEQUENCE" : "SEQUENCE"}"]`,
+      )?.checked,
+    ).toBe(true);
+    expect(api.save).toHaveBeenCalledTimes(1);
+    expect(api.save.mock.calls[0][0]).toMatchObject({
+      module,
+      format: module === "CHAT" ? "YEAR_SEQUENCE" : "SEQUENCE",
+      digits: 3,
+      yearDigits: 4,
+      reset: module === "CHAT" ? "YEARLY" : "NEVER",
+      customPattern: null,
+    });
+    expect(api.save.mock.calls[0][0]).not.toHaveProperty("nextSequence");
+    const save = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) =>
+      button.textContent?.includes("Salvar alterações"),
+    )!;
+    expect(save.disabled).toBe(true);
+  },
+);
+
+it("omits the entire sequence advancement section for Chat without changing its saved counter", async () => {
+  api.search = { module: "CHAT" };
+  await mount([initial("CHAT")]);
+  expect(host.textContent).not.toContain("Próximo sequencial:");
+  expect(host.textContent).not.toContain("Avançar sequência");
+  expect(host.querySelector('[aria-label="Próximo número sequencial CHAT"]')).toBeNull();
+  expect(host.textContent).toContain("Visualização do próximo protocolo");
+  expect(api.save).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["CHAT", "Protocolo do Chat", "Chat"],
+  ["TICKET", "Protocolo de Chamados", "Chamados"],
+] as const)("shows a single module heading for %s", async (module, title, name) => {
+  api.search = { module };
+  await mount([initial(module)]);
+  expect(host.querySelector("h2")?.textContent).toBe(title);
+  expect(host.querySelector("h3")).toBeNull();
+  expect(host.textContent).toContain("Defina o padrão dos protocolos do módulo " + name);
+  expect(host.textContent).not.toContain("Defina os padrões dos protocolos de Chat e Chamados.");
+});
+
+// Session-hook mock accepts only the public identity fields exercised by this fixture.
+type TestSessionSelector = (snapshot: {
+  user: {
+    id?: string;
+    empresaId?: string;
+    roleKey?: string;
+    permissions?: string[];
+    [key: string]: unknown;
+  } | null;
+  hydrated?: boolean;
+}) => unknown;

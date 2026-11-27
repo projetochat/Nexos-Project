@@ -14,8 +14,22 @@ vi.mock("@/components/app-shell", () => ({ AppShell: () => null }));
 // Editor tests exercise cursor insertion and callback wiring, independently of the
 // vendor picker's lazy custom-element/layout lifecycle (not provided by jsdom).
 vi.mock("@/components/emoji-library", () => ({
-  EmojiLibrary: ({onSelect, disabled}: {onSelect: (emoji: string) => void; disabled?: boolean}) =>
-    <button type="button" aria-label="Inserir emoji 😊" disabled={disabled} onClick={() => onSelect("😊")}>😊</button>,
+  EmojiLibrary: ({
+    onSelect,
+    disabled,
+  }: {
+    onSelect: (emoji: string) => void;
+    disabled?: boolean;
+  }) => (
+    <button
+      type="button"
+      aria-label="Inserir emoji 😊"
+      disabled={disabled}
+      onClick={() => onSelect("😊")}
+    >
+      😊
+    </button>
+  ),
 }));
 vi.mock("@/lib/perms", () => ({ useChatPerms: () => ({}) }));
 import { QuickReplyEditor } from "../routes/chat.mensagens-rapidas";

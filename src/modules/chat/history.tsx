@@ -1,8 +1,11 @@
-import {useChatFilterConfiguration} from "@/hooks/use-chat-filter-configuration";
-import {useConfiguredContactFilters} from "@/hooks/use-configured-contact-filters";
-import {ContactListFilter} from "@/components/chat-contact-list-filter";
-import {CHAT_FILTER_DEFAULT_CONTACT_FIELDS,CHAT_FILTER_DEFAULTS} from "@/lib/chat-filter-configuration";
-import {PAGE_WIDTH_CLASS,PAGE_VERTICAL_CLASS} from "@/lib/page-layout";
+import { useChatFilterConfiguration } from "@/hooks/use-chat-filter-configuration";
+import { useConfiguredContactFilters } from "@/hooks/use-configured-contact-filters";
+import { ContactListFilter } from "@/components/chat-contact-list-filter";
+import {
+  CHAT_FILTER_DEFAULT_CONTACT_FIELDS,
+  CHAT_FILTER_DEFAULTS,
+} from "@/lib/chat-filter-configuration";
+import { PAGE_WIDTH_CLASS, PAGE_VERTICAL_CLASS } from "@/lib/page-layout";
 import * as React from "react";
 import { parsePhoneNumberFromString } from "libphonenumber-js/min";
 import { historyTotalLabel } from "@/lib/history-total-label";
@@ -102,10 +105,31 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
   const navigate = useNavigate();
   const user = useSession((state) => state.user);
   const conversationScope = conversationAuthorizationScope(user);
-  const filterConfiguration=useChatFilterConfiguration();
-  const chatFilters=filterConfiguration.data?.configuration??{...CHAT_FILTER_DEFAULTS,contactFields:[...CHAT_FILTER_DEFAULT_CONTACT_FIELDS],instances:false};
-  const historyContactFilterConfiguration=React.useMemo(()=>({...chatFilters,contactFields:(chatFilters.contactFields??[]).filter(id=>id!=="tags")}),[chatFilters]);
-  const {catalog:contactCatalog,fields:contactFields,values:contactValues,setValue:setContactValue,clear:clearContactValues,serialized:contactFilters}=useConfiguredContactFilters(conversationScope,historyContactFilterConfiguration);
+  const filterConfiguration = useChatFilterConfiguration();
+  const chatFilters = React.useMemo(
+    () =>
+      filterConfiguration.data?.configuration ?? {
+        ...CHAT_FILTER_DEFAULTS,
+        contactFields: [...CHAT_FILTER_DEFAULT_CONTACT_FIELDS],
+        instances: false,
+      },
+    [filterConfiguration.data?.configuration],
+  );
+  const historyContactFilterConfiguration = React.useMemo(
+    () => ({
+      ...chatFilters,
+      contactFields: (chatFilters.contactFields ?? []).filter((id) => id !== "tags"),
+    }),
+    [chatFilters],
+  );
+  const {
+    catalog: contactCatalog,
+    fields: contactFields,
+    values: contactValues,
+    setValue: setContactValue,
+    clear: clearContactValues,
+    serialized: contactFilters,
+  } = useConfiguredContactFilters(conversationScope, historyContactFilterConfiguration);
   const canStartConversation = canStartActiveConversation(user?.permissions);
   const canOpenGroup =
     (user?.permissions?.includes("groups.read") ?? false) &&
@@ -157,8 +181,8 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
   const filters = React.useMemo(
     () => ({
       ...reportFilters,
-      connectionId:chatFilters.instances?reportFilters.connectionId:undefined,
-      customerId:chatFilters.customers?reportFilters.customerId:undefined,
+      connectionId: chatFilters.instances ? reportFilters.connectionId : undefined,
+      customerId: chatFilters.customers ? reportFilters.customerId : undefined,
       contactFilters,
       status: "fechada" as const,
       includeClosedByOptions: true,
@@ -167,20 +191,43 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
       pageSize: PAGE_SIZE,
       ...(initialConversationId ? { conversationId: initialConversationId } : {}),
     }),
-    [initialConversationId, page, reportFilters, search,contactFilters,chatFilters.instances,chatFilters.customers],
+    [
+      initialConversationId,
+      page,
+      reportFilters,
+      search,
+      contactFilters,
+      chatFilters.instances,
+      chatFilters.customers,
+    ],
   );
 
   React.useEffect(() => {
     if (initialConversationId) setActiveId(initialConversationId);
   }, [initialConversationId]);
 
-  React.useEffect(()=>setPage(1),[contactFilters]);
-  React.useEffect(()=>{if(!filterConfiguration.data)return;setReportFilters(current=>{const next={...current,...(!chatFilters.instances?{connectionId:undefined}:{}),...(!chatFilters.customers?{customerId:undefined}:{})};return current.connectionId===next.connectionId&&current.customerId===next.customerId?current:next})},[filterConfiguration.data,chatFilters.instances,chatFilters.customers]);
+  React.useEffect(() => setPage(1), [contactFilters]);
+  React.useEffect(() => {
+    if (!filterConfiguration.data) return;
+    setReportFilters((current) => {
+      const next = {
+        ...current,
+        ...(!chatFilters.instances ? { connectionId: undefined } : {}),
+        ...(!chatFilters.customers ? { customerId: undefined } : {}),
+      };
+      return current.connectionId === next.connectionId && current.customerId === next.customerId
+        ? current
+        : next;
+    });
+  }, [filterConfiguration.data, chatFilters.instances, chatFilters.customers]);
   const history = useQuery({
     queryKey: ["operations", "history", conversationScope, filters],
     queryFn: () => operationsApi.history(filters),
   });
-  const conversations = React.useMemo(() => history.isError?[]:history.data?.items ?? [], [history.data?.items,history.isError]);
+  const conversations = React.useMemo(
+    () => (history.isError ? [] : (history.data?.items ?? [])),
+    [history.data?.items, history.isError],
+  );
 
   // Derive the fallback without an effect that can overwrite a user's click
   // when the list is refreshed or temporarily has no cached data.
@@ -235,19 +282,26 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
 
   return (
     <AppShellFull>
-      <div className={`${PAGE_WIDTH_CLASS} flex h-full min-h-0 flex-col gap-3 ${PAGE_VERTICAL_CLASS}`}>
+      <div
+        className={`${PAGE_WIDTH_CLASS} flex h-full min-h-0 flex-col gap-3 ${PAGE_VERTICAL_CLASS}`}
+      >
         <header
           className={`${selectedId ? "hidden lg:flex" : "flex"} flex-wrap items-center justify-between gap-3 sm:mb-2`}
         >
           <div>
-            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Histórico de Conversas</h1>
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+              Histórico de Conversas
+            </h1>
             <p data-screen-subtitle="count" className="mt-1 text-sm text-muted-foreground">
-              {history.isError?"Não foi possível carregar os registros.":historyTotalLabel(history.data?.total ?? 0)}
+              {history.isError
+                ? "Não foi possível carregar os registros."
+                : historyTotalLabel(history.data?.total ?? 0)}
             </p>
           </div>
         </header>
 
-        <DashboardFiltersBar historicalInstances
+        <DashboardFiltersBar
+          historicalInstances
           singleLine
           className={`${selectedId ? "hidden lg:flex" : ""} shrink-0`}
           value={reportFilters}
@@ -261,7 +315,18 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
           customerLabel="Cliente do Contato"
           showInstance={chatFilters.instances}
           extraFiltersApplied={!!contactFilters}
-          extraFilters={contactFields.map(field=><ContactListFilter key={field.id} field={field} value={contactValues[field.id]??""} onChange={value=>{clearConversationDeepLink({clearSelection:true});setContactValue(field.id,value);setPage(1)}}/>)}
+          extraFilters={contactFields.map((field) => (
+            <ContactListFilter
+              key={field.id}
+              field={field}
+              value={contactValues[field.id] ?? ""}
+              onChange={(value) => {
+                clearConversationDeepLink({ clearSelection: true });
+                setContactValue(field.id, value);
+                setPage(1);
+              }}
+            />
+          ))}
           showConversationType
           closedByOptions={history.data?.closedByOptions ?? []}
           onClear={() => {
@@ -294,7 +359,29 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
                     Carregando...
                   </li>
                 )}
-                {history.isError&&<li role="alert" className="space-y-2 px-4 py-8 text-center text-xs text-destructive"><p>Não foi possível carregar o histórico com os filtros selecionados.</p><Button size="sm" variant="secondary" onClick={async()=>{await Promise.all([contactCatalog.refetch(),filterConfiguration.refetch()]);await queryClient.invalidateQueries({queryKey:["operations","history"]})}}>Recarregar filtros</Button></li>}
+                {history.isError && (
+                  <li
+                    role="alert"
+                    className="space-y-2 px-4 py-8 text-center text-xs text-destructive"
+                  >
+                    <p>Não foi possível carregar o histórico com os filtros selecionados.</p>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={async () => {
+                        await Promise.all([
+                          contactCatalog.refetch(),
+                          filterConfiguration.refetch(),
+                        ]);
+                        await queryClient.invalidateQueries({
+                          queryKey: ["operations", "history"],
+                        });
+                      }}
+                    >
+                      Recarregar filtros
+                    </Button>
+                  </li>
+                )}
                 {!history.isLoading && !history.isError && conversations.length === 0 && (
                   <li className="px-4 py-10 text-center text-xs text-muted-foreground">
                     Nenhuma conversa encontrada.
@@ -309,7 +396,11 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
                         type="button"
                         onClick={() => {
                           setActiveId(conversation.id);
-                          void navigate({to:"/chat/historico-conversas/$conversationId",params:{conversationId:conversation.id},search:{conversationId:undefined}});
+                          void navigate({
+                            to: "/chat/historico-conversas/$conversationId",
+                            params: { conversationId: conversation.id },
+                            search: { conversationId: undefined },
+                          });
                           setPanelOpen(false);
                         }}
                         aria-pressed={selected}
@@ -377,7 +468,10 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
               </ul>
             </ScrollArea>
 
-            <footer data-listing-footer className="flex items-center justify-between border-t border-border bg-surface-2 px-3 py-2 text-xs text-muted-foreground">
+            <footer
+              data-listing-footer
+              className="flex items-center justify-between border-t border-border bg-surface-2 px-3 py-2 text-xs text-muted-foreground"
+            >
               <span>
                 Pagina {num(history.data?.page ?? page)} de {num(history.data?.totalPages ?? 1)}
               </span>

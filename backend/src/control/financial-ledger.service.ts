@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { randomUUID, createHash } from "node:crypto";
+import type { InvoiceStatus, Prisma } from "../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
 import { resolveRootTenantRegistry } from "../auth/root-tenant-registry";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -100,11 +101,16 @@ export class FinancialLedgerService {
     });
     if (!row) throw new NotFoundException("Lançamento não encontrado.");
     const actors = await this.db.tenantMembership.findMany({
-      where: { tenantId: row.ownerTenantId, userId: { in: [...new Set(row.history.map((event) => event.actorUserId))] } },
+      where: {
+        tenantId: row.ownerTenantId,
+        userId: { in: [...new Set(row.history.map((event) => event.actorUserId))] },
+      },
       select: { userId: true, presentationName: true },
     });
     const names = new Map(actors.map((actor) => [actor.userId, actor.presentationName]));
-    const chronological = [...row.history].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
+    const chronological = [...row.history].sort(
+      (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),
+    );
     const created = chronological.find((event) => event.action === "CREATED");
     const updated = chronological.filter((event) => event.action === "UPDATED").at(-1);
     return {
@@ -112,10 +118,13 @@ export class FinancialLedgerService {
       audit: {
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
-        createdBy: created ? names.get(created.actorUserId) ?? null : null,
-        updatedBy: updated ? names.get(updated.actorUserId) ?? null : null,
+        createdBy: created ? (names.get(created.actorUserId) ?? null) : null,
+        updatedBy: updated ? (names.get(updated.actorUserId) ?? null) : null,
       },
-      history: row.history.map((event) => ({ ...event, actorName: names.get(event.actorUserId) ?? null })),
+      history: row.history.map((event) => ({
+        ...event,
+        actorName: names.get(event.actorUserId) ?? null,
+      })),
     };
   }
   async save(id: string | null, dto: FinancialEntryDto, current: AuthenticatedUser) {
@@ -175,19 +184,14 @@ export class FinancialLedgerService {
       }
       const old = id ? await tx.financialEntry.findFirst({ where: { id, ownerTenantId } }) : null;
       if (id && !old) throw new NotFoundException("Lançamento não encontrado.");
-      if (
-        old &&
-        (dto.revision !== old.revision || old.status === "VOID")
-      )
+      if (old && (dto.revision !== old.revision || old.status === "VOID"))
         throw new ConflictException("Lançamento alterado ou encerrado. Reabra a consulta.");
       const customer = await tx.customer.findFirst({
         where: { id: dto.customerId, tenantId: ownerTenantId, archivedAt: null },
         select: { id: true, name: true, isCustomer: true, isSupplier: true },
       });
       if (!customer)
-        throw new BadRequestException(
-          "Selecione um cliente/fornecedor válido desta empresa.",
-        );
+        throw new BadRequestException("Selecione um cliente/fornecedor válido desta empresa.");
       const refs = await tx.financialCatalog.findMany({
         where: {
           ownerTenantId,
@@ -268,55 +272,141 @@ export class FinancialLedgerService {
     const ownerTenantId = await this.owner(current);
     const totalCents = financialTotal(dto);
     const documentNumber = dto.documentNumber.trim();
-    if (!documentNumber || documentNumber.length > 100) throw new BadRequestException("Informe o Nº Doc.");
+    if (!documentNumber || documentNumber.length > 100)
+      throw new BadRequestException("Informe o Nº Doc.");
     for (const value of [dto.issuedAt, dto.dueAt]) {
       const date = new Date(value);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(+date) || date.toISOString().slice(0,10) !== value)
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+        !Number.isFinite(+date) ||
+        date.toISOString().slice(0, 10) !== value
+      )
         throw new BadRequestException("Datas inválidas.");
     }
     return this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM tenants WHERE id = ${ownerTenantId} FOR UPDATE`;
       const old = await tx.invoice.findUnique({ where: { id } });
       if (!old) throw new NotFoundException("Fatura não encontrada.");
-      const before = (old.financialDetails ?? {}) as Record<string, any>;
-      if ((dto.revision ?? 1) !== (before.revision ?? 1)) throw new ConflictException("Fatura alterada. Reabra a consulta.");
-      if (dto.subscriptionId && dto.subscriptionId !== old.subscriptionId) throw new BadRequestException("O vínculo técnico da assinatura deve ser preservado.");
-      const customer = await tx.customer.findFirst({where:{id:dto.customerId,tenantId:ownerTenantId,archivedAt:null},select:{id:true,name:true}});
-      const refs = await tx.financialCatalog.findMany({where:{ownerTenantId,active:true,id:{in:[dto.categoryId,dto.costCenterId,dto.paymentMethodId]}}});
-      const category=refs.find(x=>x.id===dto.categoryId && x.kind==='CATEGORY' && (!x.nature || x.nature===dto.nature));
-      const center=refs.find(x=>x.id===dto.costCenterId && x.kind==='COST_CENTER');
-      const method=refs.find(x=>x.id===dto.paymentMethodId && x.kind==='PAYMENT_METHOD');
-      if (!customer || !category || !center || !method) throw new BadRequestException("Confira cliente, natureza, centro de custo e forma de pagamento.");
-      if (old.paidCents > totalCents && dto.status !== 'PAID') throw new BadRequestException("O valor líquido não pode ser menor que o valor já pago.");
-      const details = {
-        documentNumber,nature:dto.nature,customerId:customer.id,customerNameSnapshot:customer.name,
-        categoryId:category.id,categorySnapshot:category.name,costCenterId:center.id,costCenterSnapshot:center.name,
-        paymentMethodId:method.id,paymentMethodSnapshot:method.name,issuedAt:dto.issuedAt,
-        competence:dto.competence,recurring:dto.recurring,interestCents:dto.interestCents,fineCents:dto.fineCents,
-        revision:(before.revision ?? 1)+1,
+      const before = (old.financialDetails ?? {}) as Record<string, Prisma.JsonValue> & {
+        revision?: number;
       };
-      const updated=await tx.invoice.update({where:{id},data:{
-        financialDetails:details,subtotalCents:dto.subtotalCents,discountCents:dto.discountCents,totalCents,
-        status:dto.status as any,dueAt:new Date(dto.dueAt),notes:dto.notes?.trim() || null,
-        released:dto.status==='RELEASED',releasedAt:dto.status==='RELEASED'?(old.releasedAt ?? new Date()):null,
-        paidCents:dto.status==='PAID'?totalCents:old.paidCents,paidAt:dto.status==='PAID'?(old.paidAt ?? new Date()):old.paidAt,
-      }});
-      await tx.invoiceFinancialHistory.create({data:{ownerTenantId,invoiceId:id,actorUserId:current.userId,action:'UPDATED',snapshot:JSON.parse(JSON.stringify({before:old,after:updated}))}});
+      if ((dto.revision ?? 1) !== (before.revision ?? 1))
+        throw new ConflictException("Fatura alterada. Reabra a consulta.");
+      if (dto.subscriptionId && dto.subscriptionId !== old.subscriptionId)
+        throw new BadRequestException("O vínculo técnico da assinatura deve ser preservado.");
+      const customer = await tx.customer.findFirst({
+        where: { id: dto.customerId, tenantId: ownerTenantId, archivedAt: null },
+        select: { id: true, name: true },
+      });
+      const refs = await tx.financialCatalog.findMany({
+        where: {
+          ownerTenantId,
+          active: true,
+          id: { in: [dto.categoryId, dto.costCenterId, dto.paymentMethodId] },
+        },
+      });
+      const category = refs.find(
+        (x) =>
+          x.id === dto.categoryId &&
+          x.kind === "CATEGORY" &&
+          (!x.nature || x.nature === dto.nature),
+      );
+      const center = refs.find((x) => x.id === dto.costCenterId && x.kind === "COST_CENTER");
+      const method = refs.find((x) => x.id === dto.paymentMethodId && x.kind === "PAYMENT_METHOD");
+      if (!customer || !category || !center || !method)
+        throw new BadRequestException(
+          "Confira cliente, natureza, centro de custo e forma de pagamento.",
+        );
+      if (old.paidCents > totalCents && dto.status !== "PAID")
+        throw new BadRequestException("O valor líquido não pode ser menor que o valor já pago.");
+      const details = {
+        documentNumber,
+        nature: dto.nature,
+        customerId: customer.id,
+        customerNameSnapshot: customer.name,
+        categoryId: category.id,
+        categorySnapshot: category.name,
+        costCenterId: center.id,
+        costCenterSnapshot: center.name,
+        paymentMethodId: method.id,
+        paymentMethodSnapshot: method.name,
+        issuedAt: dto.issuedAt,
+        competence: dto.competence,
+        recurring: dto.recurring,
+        interestCents: dto.interestCents,
+        fineCents: dto.fineCents,
+        revision: (before.revision ?? 1) + 1,
+      };
+      const updated = await tx.invoice.update({
+        where: { id },
+        data: {
+          financialDetails: details,
+          subtotalCents: dto.subtotalCents,
+          discountCents: dto.discountCents,
+          totalCents,
+          status: dto.status as InvoiceStatus,
+          dueAt: new Date(dto.dueAt),
+          notes: dto.notes?.trim() || null,
+          released: dto.status === "RELEASED",
+          releasedAt: dto.status === "RELEASED" ? (old.releasedAt ?? new Date()) : null,
+          paidCents: dto.status === "PAID" ? totalCents : old.paidCents,
+          paidAt: dto.status === "PAID" ? (old.paidAt ?? new Date()) : old.paidAt,
+        },
+      });
+      await tx.invoiceFinancialHistory.create({
+        data: {
+          ownerTenantId,
+          invoiceId: id,
+          actorUserId: current.userId,
+          action: "UPDATED",
+          snapshot: JSON.parse(JSON.stringify({ before: old, after: updated })),
+        },
+      });
       // Financial edits never rewrite the subscription's operational state or contracted plan.
       return updated;
     });
   }
-  async attachInvoice(id:string,dto:FinancialAttachmentDto,current:AuthenticatedUser) {
-    const ownerTenantId=await this.owner(current), file=financialFile(dto);
-    return this.db.$transaction(async tx=>{
+  async attachInvoice(id: string, dto: FinancialAttachmentDto, current: AuthenticatedUser) {
+    const ownerTenantId = await this.owner(current),
+      file = financialFile(dto);
+    return this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${id} FOR UPDATE`;
-      if (!await tx.invoice.findUnique({where:{id},select:{id:true}})) throw new NotFoundException();
-      const where={ownerTenantId,invoiceId:id,checksum:file.checksum,originalName:file.name};
-      const existing=await tx.invoiceFinancialAttachment.findFirst({where,select:{id:true,originalName:true,mimeType:true,sizeBytes:true}});
-      if(existing)return existing;
-      if(await tx.invoiceFinancialAttachment.count({where:{ownerTenantId,invoiceId:id}})>=10)throw new BadRequestException('Máximo de 10 anexos.');
-      const attachment=await tx.invoiceFinancialAttachment.create({data:{...where,mimeType:dto.mimeType,sizeBytes:file.bytes.length,content:file.bytes},select:{id:true,originalName:true,mimeType:true,sizeBytes:true}});
-      await tx.invoiceFinancialHistory.create({data:{ownerTenantId,invoiceId:id,actorUserId:current.userId,action:'ATTACHMENT_ADDED',snapshot:{attachmentId:attachment.id,name:attachment.originalName}}});
+      if (!(await tx.invoice.findUnique({ where: { id }, select: { id: true } })))
+        throw new NotFoundException();
+      const where = {
+        ownerTenantId,
+        invoiceId: id,
+        checksum: file.checksum,
+        originalName: file.name,
+      };
+      const existing = await tx.invoiceFinancialAttachment.findFirst({
+        where,
+        select: { id: true, originalName: true, mimeType: true, sizeBytes: true },
+      });
+      if (existing) return existing;
+      if (
+        (await tx.invoiceFinancialAttachment.count({ where: { ownerTenantId, invoiceId: id } })) >=
+        10
+      )
+        throw new BadRequestException("Máximo de 10 anexos.");
+      const attachment = await tx.invoiceFinancialAttachment.create({
+        data: {
+          ...where,
+          mimeType: dto.mimeType,
+          sizeBytes: file.bytes.length,
+          content: file.bytes,
+        },
+        select: { id: true, originalName: true, mimeType: true, sizeBytes: true },
+      });
+      await tx.invoiceFinancialHistory.create({
+        data: {
+          ownerTenantId,
+          invoiceId: id,
+          actorUserId: current.userId,
+          action: "ATTACHMENT_ADDED",
+          snapshot: { attachmentId: attachment.id, name: attachment.originalName },
+        },
+      });
       return attachment;
     });
   }

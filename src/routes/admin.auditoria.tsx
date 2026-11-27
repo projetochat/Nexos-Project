@@ -46,7 +46,10 @@ export function AuditoriaSettingsContent() {
         }
       />
       <Card>
-        <FilterGrid clearFilters={{active: Boolean(q.trim()), onClear: () => setQ("")}} className="mb-3 flex max-w-[31.5rem] items-end gap-3">
+        <FilterGrid
+          clearFilters={{ active: Boolean(q.trim()), onClear: () => setQ("") }}
+          className="mb-3 flex max-w-[31.5rem] items-end gap-3"
+        >
           <SearchInput
             value={q}
             onChange={setQ}
@@ -56,31 +59,39 @@ export function AuditoriaSettingsContent() {
         </FilterGrid>
         {error && <div className="mb-3 text-sm text-destructive">{error}</div>}
       </Card>
-      {loading ? <Card><p role="status">Carregando eventos...</p></Card> : !error && !filtered.length ? (
-        <EmptyState icon={<ShieldAlert className="h-5 w-5" />} title="Nenhum evento encontrado" description="Ajuste a busca para consultar as ações administrativas." />
+      {loading ? (
+        <Card>
+          <p role="status">Carregando eventos...</p>
+        </Card>
+      ) : !error && !filtered.length ? (
+        <EmptyState
+          icon={<ShieldAlert className="h-5 w-5" />}
+          title="Nenhum evento encontrado"
+          description="Ajuste a busca para consultar as ações administrativas."
+        />
       ) : filtered.length > 0 ? (
-      <Card>
-        <div className="divide-y divide-border">
-          {filtered.map((row) => (
-            <div key={row.id} className="flex items-center gap-3 py-3">
-              <Avatar name={row.actor?.name ?? "Sistema"} size={30} />
-              <div className="min-w-0 flex-1">
-                <div className="text-sm">
-                  <span className="font-medium">{row.actor?.name ?? "Sistema"}</span>{" "}
-                  <span className="text-muted-foreground">{row.action}</span>
-                  {row.tenant && <span className="font-medium"> {row.tenant.slug}</span>}
+        <Card>
+          <div className="divide-y divide-border">
+            {filtered.map((row) => (
+              <div key={row.id} className="flex items-center gap-3 py-3">
+                <Avatar name={row.actor?.name ?? "Sistema"} size={30} />
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm">
+                    <span className="font-medium">{row.actor?.name ?? "Sistema"}</span>{" "}
+                    <span className="text-muted-foreground">{row.action}</span>
+                    {row.tenant && <span className="font-medium"> {row.tenant.slug}</span>}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {row.targetType} {row.targetId ? `· ${row.targetId}` : ""}
+                  </div>
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  {row.targetType} {row.targetId ? `· ${row.targetId}` : ""}
+                  {fmtDateTime(new Date(row.createdAt).getTime())}
                 </div>
               </div>
-              <div className="text-xs text-muted-foreground">
-                {fmtDateTime(new Date(row.createdAt).getTime())}
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
+            ))}
+          </div>
+        </Card>
       ) : null}
     </>
   );

@@ -1,12 +1,16 @@
 import { RequiredIndicator } from "./required-indicator";
-import { WIZARD_CARD_SURFACE, WIZARD_CLOSE_BUTTON, wizardButtonClassName } from "./wizard-library/styles";
+import {
+  WIZARD_CARD_SURFACE,
+  WIZARD_CLOSE_BUTTON,
+  wizardButtonClassName,
+} from "./wizard-library/styles";
 import { WizardAppearanceContext } from "./wizard-library/context";
 import { guardNativeRequiredSave } from "@/lib/native-required-save-guard";
 import { guardMaskedDateSave } from "@/lib/masked-date-save-guard";
 import { MaskedDateControl } from "./masked-date-control";
-import {isZeroIndicatorValue} from "@/lib/indicator-value";
+import { isZeroIndicatorValue } from "@/lib/indicator-value";
 import { FilterGrid } from "@/components/filter-grid";
-import {isRegistrationButton, registrationButtonText} from "@/lib/registration-button";
+import { isRegistrationButton, registrationButtonText } from "@/lib/registration-button";
 import { publicAssetUrl } from "@/lib/public-runtime-config";
 import { avatarInitials } from "@/lib/avatar-initials";
 import * as React from "react";
@@ -15,7 +19,15 @@ import {
   shouldFillTodayFromShortcut,
   todayValueForInput,
 } from "@/lib/date-shortcuts";
-import { CalendarDays, ChevronDown, Search, X, ChartNoAxesCombined, AlertTriangle, Info } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronDown,
+  Search,
+  X,
+  ChartNoAxesCombined,
+  AlertTriangle,
+  Info,
+} from "lucide-react";
 
 /* ============================================================
    Trixus · UI Kit
@@ -23,7 +35,8 @@ import { CalendarDays, ChevronDown, Search, X, ChartNoAxesCombined, AlertTriangl
    src/styles.css. Nenhum estilo hardcoded.
    ============================================================ */
 
-export const cardSurfaceClassName = "rounded-lg border border-border bg-card shadow-card sm:rounded-xl";
+export const cardSurfaceClassName =
+  "rounded-lg border border-border bg-card shadow-card sm:rounded-xl";
 
 export function Card({
   children,
@@ -177,14 +190,50 @@ export function Button({
   children: React.ReactNode;
 } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   const wizardAppearance = React.useContext(WizardAppearanceContext);
-  const registrationAction = !wizardAppearance && size !== "icon" && !["combobox","tab","menuitem"].includes(rest.role??"") && (isRegistrationButton(children) || className.includes("save-action-button") || "data-registration-action" in rest);
-  const saveAction = /^salv(?:ar|ando)\b/i.test(registrationButtonText(children).trim()) || className.includes("save-action-button") || "data-save-action" in rest;
-  const cancelAction = !wizardAppearance && (size !== "icon" && variant !== "destructive" && typeof children === "string" && children.trim() === "Cancelar");
-  const standardRecordAction = !wizardAppearance && (!("data-confirm-action" in rest) && typeof children === "string" && ["Visualizar", "Duplicar", "Editar", "Excluir", "Sair", "Desligar"].includes(children.trim()));
-  const actionLabel = String(rest.title ?? rest["aria-label"] ?? registrationButtonText(children)).trim();
-  const normalSurfaceControl = !wizardAppearance && (/^(?:Atualizar|Atualizando\.{3}|Config\. Dashboard|Conf\. Dashboard|Config\. Menu|Conf\. Menu|Configuração de Menu|Ações das conversas|Exportar|Exportar Excel|Importar\s*[/]\s*Exportar)$/i.test(actionLabel));
-  const mobileRefreshIcon = !wizardAppearance && /^(?:Atualizar|Atualizando\.{3})$/i.test(actionLabel) && typeof window !== "undefined" && !/^\/(?:dashboard[^/]*|dashboards)(?:\/|$)/.test(window.location.pathname) && window.location.pathname !== "/";
-  const recordControl = !wizardAppearance && ((size === "icon" || !registrationButtonText(children).trim()) && !("data-confirm-action" in rest) && !/foto|senha|resposta/i.test(actionLabel) && /^(?:visualizar|ver|duplicar|editar|excluir|arquivar|sair|desligar|desconectar|abrir conversa|nova conversa)(?:\b|$)/i.test(actionLabel));
+  const registrationAction =
+    !wizardAppearance &&
+    size !== "icon" &&
+    !["combobox", "tab", "menuitem"].includes(rest.role ?? "") &&
+    (isRegistrationButton(children) ||
+      className.includes("save-action-button") ||
+      "data-registration-action" in rest);
+  const saveAction =
+    /^salv(?:ar|ando)\b/i.test(registrationButtonText(children).trim()) ||
+    className.includes("save-action-button") ||
+    "data-save-action" in rest;
+  const cancelAction =
+    !wizardAppearance &&
+    size !== "icon" &&
+    variant !== "destructive" &&
+    typeof children === "string" &&
+    children.trim() === "Cancelar";
+  const standardRecordAction =
+    !wizardAppearance &&
+    !("data-confirm-action" in rest) &&
+    typeof children === "string" &&
+    ["Visualizar", "Duplicar", "Editar", "Excluir", "Sair", "Desligar"].includes(children.trim());
+  const actionLabel = String(
+    rest.title ?? rest["aria-label"] ?? registrationButtonText(children),
+  ).trim();
+  const normalSurfaceControl =
+    !wizardAppearance &&
+    /^(?:Atualizar|Atualizando\.{3}|Config\. Dashboard|Conf\. Dashboard|Config\. Menu|Conf\. Menu|Configuração de Menu|Ações das conversas|Exportar|Exportar Excel|Importar\s*[/]\s*Exportar)$/i.test(
+      actionLabel,
+    );
+  const mobileRefreshIcon =
+    !wizardAppearance &&
+    /^(?:Atualizar|Atualizando\.{3})$/i.test(actionLabel) &&
+    typeof window !== "undefined" &&
+    !/^\/(?:dashboard[^/]*|dashboards)(?:\/|$)/.test(window.location.pathname) &&
+    window.location.pathname !== "/";
+  const recordControl =
+    !wizardAppearance &&
+    (size === "icon" || !registrationButtonText(children).trim()) &&
+    !("data-confirm-action" in rest) &&
+    !/foto|senha|resposta/i.test(actionLabel) &&
+    /^(?:visualizar|ver|duplicar|editar|excluir|arquivar|sair|desligar|desconectar|abrir conversa|nova conversa)(?:\b|$)/i.test(
+      actionLabel,
+    );
   const base =
     "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium transition-all disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:border-primary";
   const sizes: Record<string, string> = {
@@ -201,11 +250,34 @@ export function Button({
     destructive: "bg-destructive text-destructive-foreground hover:brightness-110",
   };
   return (
-    <button data-mobile-refresh-icon={mobileRefreshIcon || undefined} aria-label={mobileRefreshIcon ? "Atualizar" : undefined} title={mobileRefreshIcon ? "Atualizar" : undefined} data-normal-surface-control={normalSurfaceControl || undefined} data-save-action={!wizardAppearance && saveAction || undefined} data-record-control={recordControl || undefined} data-icon-only={size === "icon" || !registrationButtonText(children).trim() || undefined} data-cancel-action={cancelAction || undefined} data-ui-variant={variant} className={`${wizardAppearance ? wizardButtonClassName(variant,size) : `${base} ${sizes[registrationAction ? "sm" : size]} ${variants[variant]}`} ${registrationAction ? "registration-action-button" : ""} ${standardRecordAction ? "record-action-button" : ""} ${className}`} {...rest} onClick={event => {
-      if ((saveAction || rest.type === "submit") && !guardMaskedDateSave(event.currentTarget)) { event.preventDefault(); return; }
-      if (event.currentTarget.type === "submit" && !rest.onClick && !guardNativeRequiredSave(event.currentTarget)) { event.preventDefault(); return; }
-      rest.onClick?.(event);
-    }}>
+    <button
+      data-mobile-refresh-icon={mobileRefreshIcon || undefined}
+      aria-label={mobileRefreshIcon ? "Atualizar" : undefined}
+      title={mobileRefreshIcon ? "Atualizar" : undefined}
+      data-normal-surface-control={normalSurfaceControl || undefined}
+      data-save-action={(!wizardAppearance && saveAction) || undefined}
+      data-record-control={recordControl || undefined}
+      data-icon-only={size === "icon" || !registrationButtonText(children).trim() || undefined}
+      data-cancel-action={cancelAction || undefined}
+      data-ui-variant={variant}
+      className={`${wizardAppearance ? wizardButtonClassName(variant, size) : `${base} ${sizes[registrationAction ? "sm" : size]} ${variants[variant]}`} ${registrationAction ? "registration-action-button" : ""} ${standardRecordAction ? "record-action-button" : ""} ${className}`}
+      {...rest}
+      onClick={(event) => {
+        if ((saveAction || rest.type === "submit") && !guardMaskedDateSave(event.currentTarget)) {
+          event.preventDefault();
+          return;
+        }
+        if (
+          event.currentTarget.type === "submit" &&
+          !rest.onClick &&
+          !guardNativeRequiredSave(event.currentTarget)
+        ) {
+          event.preventDefault();
+          return;
+        }
+        rest.onClick?.(event);
+      }}
+    >
       {children}
     </button>
   );
@@ -267,7 +339,17 @@ export const Input = React.forwardRef<
   React.InputHTMLAttributes<HTMLInputElement> & { "data-date-input"?: string }
 >(({ className = "", type, onKeyDown, placeholder, ...rest }, ref) => {
   const isNativeDate = type === "date" || type === "datetime-local";
-  if (isNativeDate) return <MaskedDateControl {...rest} ref={ref} type={type} placeholder={placeholder} onKeyDown={onKeyDown} className={`min-h-10 min-w-0 max-w-full w-full rounded-lg border border-border bg-control px-3 py-2 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary aria-invalid:!border-destructive ${className}`} />;
+  if (isNativeDate)
+    return (
+      <MaskedDateControl
+        {...rest}
+        ref={ref}
+        type={type}
+        placeholder={placeholder}
+        onKeyDown={onKeyDown}
+        className={`min-h-10 min-w-0 max-w-full w-full rounded-lg border border-border bg-control px-3 py-2 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary aria-invalid:!border-destructive ${className}`}
+      />
+    );
   const showsCalendar = isNativeDate || Boolean(rest["data-date-input"]);
   const resolvedPlaceholder =
     placeholder ??
@@ -339,7 +421,8 @@ export function SearchInput({
   type?: "text" | "search";
 }) {
   return (
-    <div data-filter-search
+    <div
+      data-filter-search
       className={`flex min-h-10 items-center gap-2 rounded-lg border bg-control px-3 transition ${
         invalid
           ? "border-destructive focus-within:border-destructive"
@@ -424,17 +507,27 @@ export function Field({
   const content = (
     <>
       <span className="mb-1.5 block text-xs font-medium text-muted-foreground">
-        {mobileLabel && <span className="sm:hidden">{mobileLabel}{hasRequiredMark && <> <RequiredIndicator /></>}</span>}
-        <span className={mobileLabel ? "hidden sm:inline" : undefined}>
-        {hasRequiredMark ? (
-          <>
-            {label.slice(0, requiredMarkIndex)}
-            <RequiredIndicator />
-            {label.slice(requiredMarkIndex + 1)}
-          </>
-        ) : (
-          label
+        {mobileLabel && (
+          <span className="sm:hidden">
+            {mobileLabel}
+            {hasRequiredMark && (
+              <>
+                {" "}
+                <RequiredIndicator />
+              </>
+            )}
+          </span>
         )}
+        <span className={mobileLabel ? "hidden sm:inline" : undefined}>
+          {hasRequiredMark ? (
+            <>
+              {label.slice(0, requiredMarkIndex)}
+              <RequiredIndicator />
+              {label.slice(requiredMarkIndex + 1)}
+            </>
+          ) : (
+            label
+          )}
         </span>
         {labelSuffix}
       </span>
@@ -448,9 +541,13 @@ export function Field({
   );
 
   return asLabel ? (
-    <label data-filter-field className="block min-w-0 max-w-full">{content}</label>
+    <label data-filter-field className="block min-w-0 max-w-full">
+      {content}
+    </label>
   ) : (
-    <div data-filter-field className="block min-w-0 max-w-full">{content}</div>
+    <div data-filter-field className="block min-w-0 max-w-full">
+      {content}
+    </div>
   );
 }
 
@@ -508,10 +605,17 @@ export function Alert({
   const Icon = tone === "info" ? Info : AlertTriangle;
   const standard = tone !== "success";
   return (
-    <div data-standard-alert={standard ? tone : undefined} className={`rounded-lg border p-4 ${standard ? "flex items-center gap-3 text-left" : ""} ${map[tone]}`}>
-      {standard && <Icon data-alert-icon aria-hidden="true" className="h-[30px] w-[30px] shrink-0" />}
-      <div className="min-w-0"><p className="text-sm font-semibold">{title}</p>
-      {children && <p className="mt-0.5 text-sm text-foreground/80">{children}</p>}</div>
+    <div
+      data-standard-alert={standard ? tone : undefined}
+      className={`rounded-lg border p-4 ${standard ? "flex items-center gap-3 text-left" : ""} ${map[tone]}`}
+    >
+      {standard && (
+        <Icon data-alert-icon aria-hidden="true" className="h-[30px] w-[30px] shrink-0" />
+      )}
+      <div className="min-w-0">
+        <p className="text-sm font-semibold">{title}</p>
+        {children && <p className="mt-0.5 text-sm text-foreground/80">{children}</p>}
+      </div>
     </div>
   );
 }
@@ -537,11 +641,28 @@ export function KPI({
   }[tone];
   return (
     <Card className={`kpi-card mobile-indicator-card ${icon ? "relative overflow-hidden" : ""}`}>
-      <p data-indicator-title className="text-xs uppercase tracking-widest text-muted-foreground">{label}</p>
-      <p data-indicator-value data-indicator-zero={isZeroIndicatorValue(value) || undefined} className="mt-3 font-mono text-3xl font-semibold tabular-nums">{value}</p>
-      {delta && <p data-indicator-caption className={`mt-1 text-xs font-medium ${toneClass}`}>{delta} vs semana</p>}
+      <p data-indicator-title className="text-xs uppercase tracking-widest text-muted-foreground">
+        {label}
+      </p>
+      <p
+        data-indicator-value
+        data-indicator-zero={isZeroIndicatorValue(value) || undefined}
+        className="mt-3 font-mono text-3xl font-semibold tabular-nums"
+      >
+        {value}
+      </p>
+      {delta && (
+        <p data-indicator-caption className={`mt-1 text-xs font-medium ${toneClass}`}>
+          {delta}
+          {" vs semana"}
+        </p>
+      )}
       {icon && (
-        <span data-indicator-icon className={`absolute bottom-4 right-4 ${toneClass}`} aria-hidden="true">
+        <span
+          data-indicator-icon
+          className={`absolute bottom-4 right-4 ${toneClass}`}
+          aria-hidden="true"
+        >
           {icon}
         </span>
       )}
@@ -565,7 +686,9 @@ export function SectionHeader({
   stackActionsOnMobile?: boolean;
 }) {
   return (
-    <div className={`mb-3 grid ${stackActionsOnMobile ? "grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_auto]"} items-start gap-3 sm:mb-6 sm:gap-3`}>
+    <div
+      className={`mb-3 grid ${stackActionsOnMobile ? "grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_auto]"} items-start gap-3 sm:mb-6 sm:gap-3`}
+    >
       {unwrapTitle && !subtitle ? (
         <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight sm:text-2xl">
           {title}
@@ -574,12 +697,22 @@ export function SectionHeader({
         <div className="min-w-0">
           <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1>
           {subtitle && (
-            <p data-screen-subtitle={/^\s*\d+\b/.test(subtitle) ? "count" : "description"} className={`mt-1 text-sm text-muted-foreground ${subtitleClassName}`}>{subtitle}</p>
+            <p
+              data-screen-subtitle={/^\s*\d+\b/.test(subtitle) ? "count" : "description"}
+              className={`mt-1 text-sm text-muted-foreground ${subtitleClassName}`}
+            >
+              {subtitle}
+            </p>
           )}
         </div>
       )}
       {actions && (
-        <div data-section-header-actions className="flex shrink-0 flex-wrap items-center justify-end gap-2">{actions}</div>
+        <div
+          data-section-header-actions
+          className="flex shrink-0 flex-wrap items-center justify-end gap-2"
+        >
+          {actions}
+        </div>
       )}
     </div>
   );

@@ -13,7 +13,7 @@ describe("padrão dos botões textuais de exclusão", () => {
     );
     const connections = source("./instancias.tsx");
     expect(connections).toContain('variant="destructive"');
-    expect(connections).toContain('data-delete-confirm');
+    expect(connections).toContain("data-delete-confirm");
     expect(connections).toContain('className="h-8 rounded-lg sm:min-w-20 focus:');
   });
 });

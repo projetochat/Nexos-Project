@@ -63,18 +63,43 @@ export class RootCustomerLinkService {
       );
     return tenantId;
   }
-  async read(clientId:string,actor:AuthenticatedUser){
-    const tenantId=await this.scope(this.prisma,actor);
-    const profile=await this.prisma.customerCommercialProfile.findFirst({where:{id:clientId,customerTenantId:tenantId},include:{customer:{select:{id:true,name:true,document:true,city:true,state:true,country:true,cityId:true,notes:true}}}});
-    if(!profile)throw new NotFoundException("Perfil comercial não encontrado.");
-    return {platformClientId:profile.id,tenantId,customerId:profile.customerId,customer:profile.customer};
+  async read(clientId: string, actor: AuthenticatedUser) {
+    const tenantId = await this.scope(this.prisma, actor);
+    const profile = await this.prisma.customerCommercialProfile.findFirst({
+      where: { id: clientId, customerTenantId: tenantId },
+      include: {
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            document: true,
+            city: true,
+            state: true,
+            country: true,
+            cityId: true,
+            notes: true,
+          },
+        },
+      },
+    });
+    if (!profile) throw new NotFoundException("Perfil comercial não encontrado.");
+    return {
+      platformClientId: profile.id,
+      tenantId,
+      customerId: profile.customerId,
+      customer: profile.customer,
+    };
   }
-  async link(clientId:string,dto:LinkRootCustomerDto,actor:AuthenticatedUser){
-    await this.scope(this.prisma,actor,true);
-    throw new GoneException("O cadastro é único em Cadastros → Clientes. Não existe uma segunda ficha para vincular.");
+  async link(clientId: string, dto: LinkRootCustomerDto, actor: AuthenticatedUser) {
+    await this.scope(this.prisma, actor, true);
+    throw new GoneException(
+      "O cadastro é único em Cadastros → Clientes. Não existe uma segunda ficha para vincular.",
+    );
   }
-  async unlink(clientId:string,dto:UnlinkRootCustomerDto,actor:AuthenticatedUser){
-    await this.scope(this.prisma,actor,true);
-    throw new GoneException("O perfil comercial pertence ao cliente Geral. Cancele a relação comercial sem desvincular sua identidade.");
+  async unlink(clientId: string, dto: UnlinkRootCustomerDto, actor: AuthenticatedUser) {
+    await this.scope(this.prisma, actor, true);
+    throw new GoneException(
+      "O perfil comercial pertence ao cliente Geral. Cancele a relação comercial sem desvincular sua identidade.",
+    );
   }
 }

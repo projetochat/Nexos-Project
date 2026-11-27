@@ -37,5 +37,5 @@ export const RequirePlatformPermissions = (...permissions: PlatformPermission[])
   SetMetadata(PLATFORM_PERMISSIONS_KEY, permissions);
 
 /** Alternative read admission restricted to explicitly marked settings projections. */
-export const PLATFORM_SETTINGS_READ_KEY="platform_settings_section_read";
-export const AllowPlatformSettingsSectionRead=()=>SetMetadata(PLATFORM_SETTINGS_READ_KEY,true);
+export const PLATFORM_SETTINGS_READ_KEY = "platform_settings_section_read";
+export const AllowPlatformSettingsSectionRead = () => SetMetadata(PLATFORM_SETTINGS_READ_KEY, true);

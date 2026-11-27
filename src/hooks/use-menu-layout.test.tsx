@@ -76,7 +76,14 @@ it("compartilha menu da tenant, controla edição e impede conflito ou mistura e
     ]);
     const previousScope = current!.scope;
     await React.act(() => current!.save(menu, current!.raw, current!.scope));
-    expect(current!.layout).toEqual(menu);
+    await vi.waitFor(async () => {
+      // Query notifications may be scheduled after the save promise settles.
+      // Flush React updates on every observation instead of assuming a fixed delay.
+      await React.act(async () => {
+        await Promise.resolve();
+      });
+      expect(current!.layout).toEqual(menu);
+    });
     state.user = { ...state.user, id: "user-b" };
     state.canConfigure = false;
     await render();
@@ -92,13 +99,21 @@ it("compartilha menu da tenant, controla edição e impede conflito ou mistura e
     await render();
     expect(current!.layout).toBeNull();
     await expect(current!.save(menu, "0", previousScope)).rejects.toThrow("empresa mudou");
-    const legacyMenu = {groups:[{id:"custom",title:"Atendimento",items:["/chat/inbox"]}],hidden:["/chat/inbox"]};
-    state.records.set("tenant-b", {revision:7,configuration:legacyMenu});
-    await React.act(async () => { await current!.refetch(); });
+    const legacyMenu = {
+      groups: [{ id: "custom", title: "Atendimento", items: ["/chat/inbox"] }],
+      hidden: ["/chat/inbox"],
+    };
+    state.records.set("tenant-b", { revision: 7, configuration: legacyMenu });
+    await React.act(async () => {
+      await current!.refetch();
+    });
     await render();
     expect(current!.raw).toBe("7");
-    expect(current!.layout).toEqual({groups:[{id:"custom",title:"Atendimento",items:["/chat"]}],hidden:["/chat"]});
-    expect(state.records.get("tenant-b")).toEqual({revision:7,configuration:legacyMenu});
+    expect(current!.layout).toEqual({
+      groups: [{ id: "custom", title: "Atendimento", items: ["/chat"] }],
+      hidden: ["/chat"],
+    });
+    expect(state.records.get("tenant-b")).toEqual({ revision: 7, configuration: legacyMenu });
     state.user = { ...state.user, roleKey: "customer_portal" };
     await render();
     expect(current!.available).toBe(false);

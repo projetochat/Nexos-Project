@@ -1,17 +1,28 @@
 import { ConnectionTypeSelector } from "@/components/connection-type-selector";
 import { SiWhatsapp } from "@icons-pack/react-simple-icons";
-import {MetaConnectionSetup} from '@/components/meta-connection-setup';
-import {metaApi} from '@/lib/meta-api';
+import { MetaConnectionSetup } from "@/components/meta-connection-setup";
+import { metaApi } from "@/lib/meta-api";
 import { captureUnifiedSessionRequestGuard } from "@/lib/unified-session-runtime";
 import type { ConnectionMigrationPreview } from "@/lib/trixus-api";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
-import {ReadonlySection,ReadonlyRecordModal,ReadonlyAttachment} from '@/components/trixus-library';
+import {
+  ReadonlySection,
+  ReadonlyRecordModal,
+  ReadonlyAttachment,
+} from "@/components/trixus-library";
 import { ConfirmationWarning } from "@/components/trixus-library/confirmation-warning";
 import { RecordCard } from "@/components/trixus-library";
-import { DataTable, DataTableHead, DataTableRow, DataTableHeaderCell, DataTableBody, DataTableCell } from "@/components/trixus-library";
-import {recordCountLabel} from "@/lib/record-count-label";
-import {RefreshButton} from "@/components/trixus-library";
-import {registrationSaveLabel} from "@/lib/registration-button";
+import {
+  DataTable,
+  DataTableHead,
+  DataTableRow,
+  DataTableHeaderCell,
+  DataTableBody,
+  DataTableCell,
+} from "@/components/trixus-library";
+import { recordCountLabel } from "@/lib/record-count-label";
+import { RefreshButton } from "@/components/trixus-library";
+import { registrationSaveLabel } from "@/lib/registration-button";
 import { sanitizeServiceHourDraft, formatServiceHourDraft } from "@/lib/time-input";
 import {
   canEditInstance,
@@ -44,7 +55,16 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, PageContainer } from "@/components/app-shell";
-import { Avatar, Badge, Button, Card, Field, Input, SectionHeader, Select } from "@/components/trixus-library";
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  Field,
+  Input,
+  SectionHeader,
+  Select,
+} from "@/components/trixus-library";
 import { ConfirmDialog, Modal } from "@/components/trixus-library";
 import { TimezoneSelect } from "@/components/timezone-select";
 import { useDisclosure } from "@/hooks/use-disclosure";
@@ -109,9 +129,9 @@ export function Page() {
   } | null>(null);
   const [removing, setRemoving] = React.useState<ApiMessagingConnection | null>(null);
   const [disconnecting, setDisconnecting] = React.useState<ApiMessagingConnection | null>(null);
-  const [migrating,setMigrating]=React.useState<ApiMessagingConnection|null>(null);
+  const [migrating, setMigrating] = React.useState<ApiMessagingConnection | null>(null);
   const [editing, setEditing] = React.useState<ApiMessagingConnection | null>(null);
-  const [metaEditing,setMetaEditing]=React.useState<string|null>(null);
+  const [metaEditing, setMetaEditing] = React.useState<string | null>(null);
   const [viewing, setViewing] = React.useState<ApiMessagingConnection | null>(null);
   const closeDestructiveFlow = () => {
     setRemoving(null);
@@ -212,7 +232,9 @@ export function Page() {
       return connectionsApi.status(id);
     },
     onSuccess: (connection) => {
-      qc.setQueryData<ApiMessagingConnection[]>(["trixus", "messaging-connections"], current=>current?.map(item=>item.id===connection.id?connection:item));
+      qc.setQueryData<ApiMessagingConnection[]>(["trixus", "messaging-connections"], (current) =>
+        current?.map((item) => (item.id === connection.id ? connection : item)),
+      );
       toast.success("Integração verificada");
     },
     onError: (e) => toast.error((e as Error).message),
@@ -367,7 +389,6 @@ export function Page() {
       qc.invalidateQueries({ queryKey: ["operations", "history"] });
       qc.invalidateQueries({ queryKey: ["trixus", "groups"] });
       setRemoving(null);
-      
     },
     onError: (e) => toast.error(connectionRemoveErrorMessage(e)),
   });
@@ -396,7 +417,8 @@ export function Page() {
         ) : (
           <div className="grid gap-3 md:grid-cols-3 2xl:grid-cols-4">
             {visibleItems.map((connection) => {
-              const canEdit = connection.providerType === "meta_cloud" || canEditInstance(connection);
+              const canEdit =
+                connection.providerType === "meta_cloud" || canEditInstance(connection);
               const canDisconnect =
                 connection.providerType === "evolution" &&
                 (connection.status === "connected" ||
@@ -412,9 +434,10 @@ export function Page() {
                           {providerLabel(connection.providerType)}
                         </p>
                         <p className="mt-1 whitespace-nowrap font-mono text-xs text-muted-foreground">
-                          {connection.ownerPhone ? maskBrazilPhone(connection.ownerPhone) : "Sem número"}
+                          {connection.ownerPhone
+                            ? maskBrazilPhone(connection.ownerPhone)
+                            : "Sem número"}
                         </p>
-
                       </div>
                     </div>
                     <Badge tone={STATUS_TONE[connection.status]}>
@@ -454,7 +477,10 @@ export function Page() {
                       </div>
                     )}
                   </div>
-                  <div data-record-actions className="mt-3 flex flex-wrap justify-end gap-2 border-t border-border pt-3">
+                  <div
+                    data-record-actions
+                    className="mt-3 flex flex-wrap justify-end gap-2 border-t border-border pt-3"
+                  >
                     {canView && (
                       <Button
                         variant="ghost"
@@ -466,15 +492,43 @@ export function Page() {
                         <Eye className="h-3.5 w-3.5" />
                       </Button>
                     )}
-                    {canUpdate && connection.providerType === "evolution" && <Button variant="ghost" size="sm" title="Migrar histórico e vínculos" aria-label="Migrar histórico e vínculos" onClick={()=>setMigrating(connection)}><ArrowRightLeft className="h-3.5 w-3.5"/></Button>}
+                    {canUpdate && connection.providerType === "evolution" && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        title="Migrar histórico e vínculos"
+                        aria-label="Migrar histórico e vínculos"
+                        onClick={() => setMigrating(connection)}
+                      >
+                        <ArrowRightLeft className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
                     {canUpdate && (
-                      <RefreshButton context="card" errorMessage={null} label="Verificar integração do WhatsApp" title="Verificar integração do WhatsApp" onRefresh={()=>connection.providerType === "meta_cloud" ? metaApi.verify(connection.id).then(()=>qc.invalidateQueries({queryKey:["trixus","messaging-connections"]})) : refresh.mutateAsync(connection.id)}/>
+                      <RefreshButton
+                        context="card"
+                        errorMessage={null}
+                        label="Verificar integração do WhatsApp"
+                        title="Verificar integração do WhatsApp"
+                        onRefresh={() =>
+                          connection.providerType === "meta_cloud"
+                            ? metaApi.verify(connection.id).then(() =>
+                                qc.invalidateQueries({
+                                  queryKey: ["trixus", "messaging-connections"],
+                                }),
+                              )
+                            : refresh.mutateAsync(connection.id)
+                        }
+                      />
                     )}
                     {canUpdate && (
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => connection.providerType === "meta_cloud" ? setMetaEditing(connection.id) : setEditing(connection)}
+                        onClick={() =>
+                          connection.providerType === "meta_cloud"
+                            ? setMetaEditing(connection.id)
+                            : setEditing(connection)
+                        }
                         disabled={!canEdit}
                         title={canEdit ? "Editar" : instanceEditUnavailableReason(connection)}
                         aria-label="Editar"
@@ -482,26 +536,54 @@ export function Page() {
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
                     )}
-                    {connection.providerType === "evolution" && ((canUpdate && connection.status !== "connected") || (canDelete && connection.status === "connected")) && (
-                      <Button
-                        variant={connection.status === "connected" ? "ghost" : "secondary"}
-                        size="sm"
-                        onClick={() => connection.status === "connected" ? (setRemoving(null), setDisconnecting(connection)) : qrCode.mutate(connection)}
-                        disabled={connection.status === "connected" ? !canDisconnect : qrCode.isPending}
-                        title={connection.status === "connected" ? "Desligar instância" : "Gerar QR Code"}
-                        aria-label={connection.status === "connected" ? "Desligar instância" : "Gerar QR Code"}
-                        className={connection.status === "connected" ? "record-action-button hover:!bg-destructive hover:!text-destructive-foreground" : "record-action-button hover:!bg-foreground hover:!text-background"}
-                      >
-                        {connection.status === "connected" ? <Power className="h-3.5 w-3.5" /> : <QrCode className="h-3.5 w-3.5" />}
-                      </Button>
-                    )}
+                    {connection.providerType === "evolution" &&
+                      ((canUpdate && connection.status !== "connected") ||
+                        (canDelete && connection.status === "connected")) && (
+                        <Button
+                          variant={connection.status === "connected" ? "ghost" : "secondary"}
+                          size="sm"
+                          onClick={() =>
+                            connection.status === "connected"
+                              ? (setRemoving(null), setDisconnecting(connection))
+                              : qrCode.mutate(connection)
+                          }
+                          disabled={
+                            connection.status === "connected" ? !canDisconnect : qrCode.isPending
+                          }
+                          title={
+                            connection.status === "connected"
+                              ? "Desligar instância"
+                              : "Gerar QR Code"
+                          }
+                          aria-label={
+                            connection.status === "connected"
+                              ? "Desligar instância"
+                              : "Gerar QR Code"
+                          }
+                          className={
+                            connection.status === "connected"
+                              ? "record-action-button hover:!bg-destructive hover:!text-destructive-foreground"
+                              : "record-action-button hover:!bg-foreground hover:!text-background"
+                          }
+                        >
+                          {connection.status === "connected" ? (
+                            <Power className="h-3.5 w-3.5" />
+                          ) : (
+                            <QrCode className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
+                      )}
                     {canDelete && (
                       <Button
                         variant="ghost"
                         size="sm"
                         className="trash-action"
                         onClick={() => prepareRemoval.mutate(connection)}
-                        disabled={connection.providerType !== "evolution" || remove.isPending || prepareRemoval.isPending}
+                        disabled={
+                          connection.providerType !== "evolution" ||
+                          remove.isPending ||
+                          prepareRemoval.isPending
+                        }
                         title="Remover"
                         aria-label="Remover"
                       >
@@ -515,8 +597,26 @@ export function Page() {
           </div>
         )}
 
-        {canUpdate && <ConnectionMigrationModal source={migrating} items={visibleItems} canDeleteSource={canDelete} onClose={()=>setMigrating(null)} onMigrated={()=>{setMigrating(null);void qc.invalidateQueries();}}/>}
-        {canUpdate && metaEditing && <MetaConnectionSetup key={metaEditing} open onClose={()=>setMetaEditing(null)} connectionId={metaEditing}/>}
+        {canUpdate && (
+          <ConnectionMigrationModal
+            source={migrating}
+            items={visibleItems}
+            canDeleteSource={canDelete}
+            onClose={() => setMigrating(null)}
+            onMigrated={() => {
+              setMigrating(null);
+              void qc.invalidateQueries();
+            }}
+          />
+        )}
+        {canUpdate && metaEditing && (
+          <MetaConnectionSetup
+            key={metaEditing}
+            open
+            onClose={() => setMetaEditing(null)}
+            connectionId={metaEditing}
+          />
+        )}
         {canCreate && (
           <ConnectionForm
             open={novo.open}
@@ -612,7 +712,7 @@ function ConnectionForm({
 }) {
   const [name, setName] = React.useState("");
   const [color, setColor] = React.useState("#22c55e");
-  const [connectionType, setConnectionType] = React.useState<"qr-code"|"meta">("qr-code");
+  const [connectionType, setConnectionType] = React.useState<"qr-code" | "meta">("qr-code");
   const [serviceEnabled, setServiceEnabled] = React.useState(true);
   const [importHistory, setImportHistory] = React.useState(false);
   const [historyStartDate, setHistoryStartDate] = React.useState("");
@@ -671,7 +771,15 @@ function ConnectionForm({
     });
   };
 
-  if(connectionType==='meta')return <MetaConnectionSetup open={open} onClose={onClose} onSelectQrCode={()=>setConnectionType('qr-code')} onCreated={()=>{}}/>;
+  if (connectionType === "meta")
+    return (
+      <MetaConnectionSetup
+        open={open}
+        onClose={onClose}
+        onSelectQrCode={() => setConnectionType("qr-code")}
+        onCreated={() => {}}
+      />
+    );
   return (
     <>
       <Modal
@@ -700,7 +808,11 @@ function ConnectionForm({
         }
       >
         <form id="new-whatsapp-instance-form" className="space-y-5" onSubmit={submit}>
-          <ConnectionTypeSelector value={connectionType} onChange={setConnectionType} disabled={busy} />
+          <ConnectionTypeSelector
+            value={connectionType}
+            onChange={setConnectionType}
+            disabled={busy}
+          />
 
           <div className="grid grid-cols-[minmax(7rem,1fr)_8.5rem] gap-3 sm:grid-cols-[minmax(0,1fr)_8.5rem]">
             <Field label="Nome da instância *">
@@ -893,12 +1005,24 @@ function ImportDate({
   disabled: boolean;
   invalid?: boolean;
 }) {
-  return <label className="block text-sm font-medium text-muted-foreground">
-    {label}{required ? <span className="text-destructive"> *</span> : null}
-    <span className="mt-1.5 block"><Input type="date" value={value.slice(0,10)} disabled={disabled} aria-label={label}
-      aria-invalid={invalid} required={required} onChange={event=>onChange(event.target.value)}
-      className="h-11 rounded-xl text-center" /></span>
-  </label>;
+  return (
+    <label className="block text-sm font-medium text-muted-foreground">
+      {label}
+      {required ? <span className="text-destructive"> *</span> : null}
+      <span className="mt-1.5 block">
+        <Input
+          type="date"
+          value={value.slice(0, 10)}
+          disabled={disabled}
+          aria-label={label}
+          aria-invalid={invalid}
+          required={required}
+          onChange={(event) => onChange(event.target.value)}
+          className="h-11 rounded-xl text-center"
+        />
+      </span>
+    </label>
+  );
 }
 
 function formatImportDate(value: string) {
@@ -1221,17 +1345,110 @@ function ConnectionSettingsModal({
     });
   };
 
-  if(readOnly)return <ReadonlyRecordModal open={!!connection} onClose={onClose} title="Visualizar Instância" createdAt={connection?.createdAt} updatedAt={connection?.updatedAt}>
-    <ReadonlySection title="Dados gerais" rows={[
-      ...(logoPreview?[["Foto",<img src={logoPreview} alt={form.name} className="h-20 w-20 rounded-full object-cover"/>]]:[]),
-      ["Nome",form.name||"-"],["Situação",connection?statusLabel(connection.status):"-"],["Provedor",connection?providerLabel(connection.providerType):"-"],["Telefone",connection?.ownerPhone?maskBrazilPhone(connection.ownerPhone):"Sem número conectado"],["Cor",form.color],["Fuso horário",timezone],["Nota",form.notes||"-"],
-      ...(SHOW_INSTANCE_SERVICE_CONTROLS?[["Atendimento",serviceEnabled?"Ativado":"Desativado"],["Importação do histórico",connection?.importHistoryEnabled?"Ativada":"Desativada"]]:[]),
-    ]}/>
-    {SHOW_INSTANCE_SERVICE_CONTROLS&&<ReadonlySection title="Importação de mensagens" rows={[["Data inicial",connection?.importHistoryStartDate||"-"],...importJobs.filter(job=>job.kind==="DIRECT").flatMap(job=>[["Situação",<ImportStatusBadge job={job}/>],["Conversas processadas",job.chatsProcessed],["Mensagens importadas",job.messagesImported],...(job.error?[["Erro",job.error]]:[])])]}/>}
-    <ReadonlySection title="Mensagem de Saudação" rows={[["Situação",form.welcomeEnabled?"Ativada":"Desativada"],["Novo contato",<span className="whitespace-pre-wrap">{form.welcomeNewMessage||"-"}</span>],["Anexo para novo contato",<ReadonlyAttachment attachment={form.welcomeNewAttachment}/>],["Contato existente",<span className="whitespace-pre-wrap">{form.welcomeExistingMessage||"-"}</span>],["Anexo para contato existente",<ReadonlyAttachment attachment={form.welcomeExistingAttachment}/>]]}/>
-    <ReadonlySection title="Mensagem de Ausência" rows={[["Situação",absenceEnabled?"Ativada":"Desativada"],["Mensagem",<span className="whitespace-pre-wrap">{absenceMessage||"-"}</span>],["Anexo",<ReadonlyAttachment attachment={absenceAttachment}/>]]}/>
-    <ReadonlySection title="Horário de Atendimento" rows={serviceHours.map(day=>[day.day,day.active?day.periods.map(period=>`${period.start} às ${period.end}`).join("; "):"Não atende"])}/>
-  </ReadonlyRecordModal>;
+  if (readOnly)
+    return (
+      <ReadonlyRecordModal
+        open={!!connection}
+        onClose={onClose}
+        title="Visualizar Instância"
+        createdAt={connection?.createdAt}
+        updatedAt={connection?.updatedAt}
+      >
+        <ReadonlySection
+          title="Dados gerais"
+          rows={[
+            ...(logoPreview
+              ? [
+                  [
+                    "Foto",
+                    <img
+                      src={logoPreview}
+                      alt={form.name}
+                      className="h-20 w-20 rounded-full object-cover"
+                    />,
+                  ],
+                ]
+              : []),
+            ["Nome", form.name || "-"],
+            ["Situação", connection ? statusLabel(connection.status) : "-"],
+            ["Provedor", connection ? providerLabel(connection.providerType) : "-"],
+            [
+              "Telefone",
+              connection?.ownerPhone
+                ? maskBrazilPhone(connection.ownerPhone)
+                : "Sem número conectado",
+            ],
+            ["Cor", form.color],
+            ["Fuso horário", timezone],
+            ["Nota", form.notes || "-"],
+            ...(SHOW_INSTANCE_SERVICE_CONTROLS
+              ? [
+                  ["Atendimento", serviceEnabled ? "Ativado" : "Desativado"],
+                  [
+                    "Importação do histórico",
+                    connection?.importHistoryEnabled ? "Ativada" : "Desativada",
+                  ],
+                ]
+              : []),
+          ]}
+        />
+        {SHOW_INSTANCE_SERVICE_CONTROLS && (
+          <ReadonlySection
+            title="Importação de mensagens"
+            rows={[
+              ["Data inicial", connection?.importHistoryStartDate || "-"],
+              ...importJobs
+                .filter((job) => job.kind === "DIRECT")
+                .flatMap((job) => [
+                  ["Situação", <ImportStatusBadge job={job} />],
+                  ["Conversas processadas", job.chatsProcessed],
+                  ["Mensagens importadas", job.messagesImported],
+                  ...(job.error ? [["Erro", job.error]] : []),
+                ]),
+            ]}
+          />
+        )}
+        <ReadonlySection
+          title="Mensagem de Saudação"
+          rows={[
+            ["Situação", form.welcomeEnabled ? "Ativada" : "Desativada"],
+            [
+              "Novo contato",
+              <span className="whitespace-pre-wrap">{form.welcomeNewMessage || "-"}</span>,
+            ],
+            [
+              "Anexo para novo contato",
+              <ReadonlyAttachment attachment={form.welcomeNewAttachment} />,
+            ],
+            [
+              "Contato existente",
+              <span className="whitespace-pre-wrap">{form.welcomeExistingMessage || "-"}</span>,
+            ],
+            [
+              "Anexo para contato existente",
+              <ReadonlyAttachment attachment={form.welcomeExistingAttachment} />,
+            ],
+          ]}
+        />
+        <ReadonlySection
+          title="Mensagem de Ausência"
+          rows={[
+            ["Situação", absenceEnabled ? "Ativada" : "Desativada"],
+            ["Mensagem", <span className="whitespace-pre-wrap">{absenceMessage || "-"}</span>],
+            ["Anexo", <ReadonlyAttachment attachment={absenceAttachment} />],
+          ]}
+        />
+        <ReadonlySection
+          title="Horário de Atendimento"
+          rows={serviceHours.map((day) => [
+            day.day,
+            day.active
+              ? day.periods.map((period) => `${period.start} às ${period.end}`).join("; ")
+              : "Não atende",
+          ])}
+        />
+      </ReadonlyRecordModal>
+    );
   return (
     <>
       <Modal
@@ -1242,7 +1459,11 @@ function ConnectionSettingsModal({
         className="sm:max-w-[35.84rem] lg:max-h-[calc(90dvh-2rem)]"
         footer={
           <div className="flex w-full items-center justify-between gap-2">
-            <EntityFormLog show={!!connection} createdAt={connection?.createdAt} updatedAt={connection?.updatedAt} />
+            <EntityFormLog
+              show={!!connection}
+              createdAt={connection?.createdAt}
+              updatedAt={connection?.updatedAt}
+            />
             <div className="flex shrink-0 justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>
                 {readOnly ? "Fechar" : "Cancelar"}
@@ -1255,7 +1476,8 @@ function ConnectionSettingsModal({
                   onClick={save}
                   disabled={busy || form.name.trim().length < 2 || duplicateName}
                 >
-                  {registrationSaveLabel(true)}</Button>
+                  {registrationSaveLabel(true)}
+                </Button>
               )}
             </div>
           </div>
@@ -2145,9 +2367,16 @@ export function ServiceHoursTable({
                 <span className="sm:hidden">Dia</span>
                 <span className="hidden sm:inline">Dia da semana</span>
               </DataTableHeaderCell>
-              <DataTableHeaderCell className="!px-0 py-2 text-center font-semibold sm:!px-2 sm:py-3">Início</DataTableHeaderCell>
-              <DataTableHeaderCell className="!px-0 py-2 text-center font-semibold sm:!px-2 sm:py-3">Fim</DataTableHeaderCell>
-              <DataTableHeaderCell className="!pl-0 !pr-2 py-2 text-center sm:!px-2 sm:py-3" aria-label="Ações" />
+              <DataTableHeaderCell className="!px-0 py-2 text-center font-semibold sm:!px-2 sm:py-3">
+                Início
+              </DataTableHeaderCell>
+              <DataTableHeaderCell className="!px-0 py-2 text-center font-semibold sm:!px-2 sm:py-3">
+                Fim
+              </DataTableHeaderCell>
+              <DataTableHeaderCell
+                className="!pl-0 !pr-2 py-2 text-center sm:!px-2 sm:py-3"
+                aria-label="Ações"
+              />
             </DataTableRow>
           </DataTableHead>
           <DataTableBody>
@@ -2173,7 +2402,9 @@ export function ServiceHoursTable({
               const dayBorder = index < rows.length - 1 ? "border-b border-border" : "";
               return (
                 <React.Fragment key={row.day}>
-                  <DataTableRow className={`transition hover:bg-surface-1/60 ${dayError ? "" : dayBorder}`}>
+                  <DataTableRow
+                    className={`transition hover:bg-surface-1/60 ${dayError ? "" : dayBorder}`}
+                  >
                     <DataTableCell className="py-3 pl-1 pr-0.5 align-top text-xs sm:px-3 sm:text-sm">
                       <div className="flex items-center gap-1 sm:gap-2">
                         <input
@@ -2285,49 +2516,51 @@ export function ServiceHoursTable({
                             key={period.id}
                             data-record-actions
                             className="flex h-9 items-center justify-center gap-1"
-                          ><RecordActionGroup>
-                            {enabled && selectedRow === index && row.active && (
-                              <>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => removePeriod(index, period.id)}
-                                  title="Excluir horário"
-                                  aria-label={`Excluir período ${periodIndex + 1} de ${row.day}`}
-                                  className="record-action-button trash-action"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                                {periodIndex === 0 && (
-                                  <>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() => copyToAll(index)}
-                                      className="record-action-button duplicate-action-button"
-                                      title="Copiar para todos"
-                                      aria-label={`Copiar horários de ${row.day} para todos os dias ativos`}
-                                    >
-                                      <Copy className="h-3.5 w-3.5" />
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() => addPeriod(index)}
-                                      title="Incluir novo horário"
-                                      aria-label={`Incluir horário em ${row.day}`}
-                                      className="record-action-button new-hour-action group"
-                                    >
-                                      <Plus className="h-3.5 w-3.5 transition-colors" />
-                                    </Button>
-                                  </>
-                                )}
-                              </>
-                            )}
-                          </RecordActionGroup></div>
+                          >
+                            <RecordActionGroup>
+                              {enabled && selectedRow === index && row.active && (
+                                <>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => removePeriod(index, period.id)}
+                                    title="Excluir horário"
+                                    aria-label={`Excluir período ${periodIndex + 1} de ${row.day}`}
+                                    className="record-action-button trash-action"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                  {periodIndex === 0 && (
+                                    <>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => copyToAll(index)}
+                                        className="record-action-button duplicate-action-button"
+                                        title="Copiar para todos"
+                                        aria-label={`Copiar horários de ${row.day} para todos os dias ativos`}
+                                      >
+                                        <Copy className="h-3.5 w-3.5" />
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => addPeriod(index)}
+                                        title="Incluir novo horário"
+                                        aria-label={`Incluir horário em ${row.day}`}
+                                        className="record-action-button new-hour-action group"
+                                      >
+                                        <Plus className="h-3.5 w-3.5 transition-colors" />
+                                      </Button>
+                                    </>
+                                  )}
+                                </>
+                              )}
+                            </RecordActionGroup>
+                          </div>
                         ))}
                       </div>
                     </DataTableCell>
@@ -2517,18 +2750,25 @@ function InstanceLogo({ connection }: { connection: ApiMessagingConnection }) {
   React.useEffect(() => setImageFailed(false), [connection.logoUrl]);
 
   if (!connection.logoUrl || imageFailed) {
-    return <span className="relative block h-10 w-10 shrink-0">
-      <Avatar name={connection.name || "Instância"} size={40} className="rounded-lg border border-border" />
-      <span aria-hidden="true" className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-emerald-50 text-emerald-600 shadow-sm">
-        <SiWhatsapp className="h-3 w-3" />
+    return (
+      <span className="relative block h-10 w-10 shrink-0">
+        <Avatar
+          name={connection.name || "Instância"}
+          size={40}
+          className="rounded-lg border border-border"
+        />
+        <span
+          aria-hidden="true"
+          className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-emerald-50 text-emerald-600 shadow-sm"
+        >
+          <SiWhatsapp className="h-3 w-3" />
+        </span>
       </span>
-    </span>;
+    );
   }
 
   return (
-    <span
-      className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-surface-1 text-xs font-semibold text-muted-foreground"
-    >
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-surface-1 text-xs font-semibold text-muted-foreground">
       <img
         src={connection.logoUrl}
         alt={`Foto de perfil do WhatsApp de ${connection.name}`}
@@ -2594,58 +2834,231 @@ function completeHexColor(value?: string | null, fallback = "#22c55e") {
   return normalized.length === 7 ? normalized : normalizeHexColor(fallback);
 }
 
-function ConnectionMigrationModal({source,items,canDeleteSource,onClose,onMigrated}:{source:ApiMessagingConnection|null;items:ApiMessagingConnection[];canDeleteSource:boolean;onClose:()=>void;onMigrated:()=>void}) {
- const [destination,setDestination]=React.useState("");
- const [preview,setPreview]=React.useState<ConnectionMigrationPreview|null>(null);
- const [deleteSource,setDeleteSource]=React.useState(false);
- const [deleteConfirmation,setDeleteConfirmation]=React.useState("");
- const [busy,setBusy]=React.useState(false);
- const [error,setError]=React.useState("");
- const request=React.useRef(0);
- React.useEffect(()=>{request.current++;setDestination("");setPreview(null);setDeleteSource(false);setDeleteConfirmation("");setError("");setBusy(false);},[source?.id]);
- const labels:Record<string,string>={conversations:"Conversas",messages:"Mensagens",departments:"Departamentos",contacts:"Contatos",accessProfiles:"Perfis de acesso",campaigns:"Campanhas",schedules:"Agendamentos legados",tasks:"Agendamentos"};
- async function run(apply:boolean){
-  if(!source||!destination)return;
-  const current=++request.current;
-  const guard=captureUnifiedSessionRequestGuard();
-  setBusy(true);setError("");
-  try{
-   if(apply&&preview){
-    const result=await connectionsApi.migrate(source.id,preview.token,{deleteSource});
-    guard();
-    if(current===request.current){
-     if(result.sourceDeleted===true)toast.success("Histórico migrado e instância de origem excluída. Nenhuma mensagem foi reenviada.");
-     else if(deleteSource)toast.error(`Histórico migrado. A origem permaneceu: ${result.sourceDeletionError??"a exclusão não foi confirmada."}`);
-     else toast.success("Histórico e vínculos migrados. Nenhuma mensagem foi reenviada.");
-     onMigrated();
+function ConnectionMigrationModal({
+  source,
+  items,
+  canDeleteSource,
+  onClose,
+  onMigrated,
+}: {
+  source: ApiMessagingConnection | null;
+  items: ApiMessagingConnection[];
+  canDeleteSource: boolean;
+  onClose: () => void;
+  onMigrated: () => void;
+}) {
+  const [destination, setDestination] = React.useState("");
+  const [preview, setPreview] = React.useState<ConnectionMigrationPreview | null>(null);
+  const [deleteSource, setDeleteSource] = React.useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const request = React.useRef(0);
+  React.useEffect(() => {
+    request.current++;
+    setDestination("");
+    setPreview(null);
+    setDeleteSource(false);
+    setDeleteConfirmation("");
+    setError("");
+    setBusy(false);
+  }, [source?.id]);
+  const labels: Record<string, string> = {
+    conversations: "Conversas",
+    messages: "Mensagens",
+    departments: "Departamentos",
+    contacts: "Contatos",
+    accessProfiles: "Perfis de acesso",
+    campaigns: "Campanhas",
+    schedules: "Agendamentos legados",
+    tasks: "Agendamentos",
+  };
+  async function run(apply: boolean) {
+    if (!source || !destination) return;
+    const current = ++request.current;
+    const guard = captureUnifiedSessionRequestGuard();
+    setBusy(true);
+    setError("");
+    try {
+      if (apply && preview) {
+        const result = await connectionsApi.migrate(source.id, preview.token, { deleteSource });
+        guard();
+        if (current === request.current) {
+          if (result.sourceDeleted === true)
+            toast.success(
+              "Histórico migrado e instância de origem excluída. Nenhuma mensagem foi reenviada.",
+            );
+          else if (deleteSource)
+            toast.error(
+              `Histórico migrado. A origem permaneceu: ${result.sourceDeletionError ?? "a exclusão não foi confirmada."}`,
+            );
+          else toast.success("Histórico e vínculos migrados. Nenhuma mensagem foi reenviada.");
+          onMigrated();
+        }
+      } else {
+        const result = await connectionsApi.previewMigration(source.id, destination);
+        guard();
+        if (current === request.current) setPreview(result);
+      }
+    } catch (error) {
+      if (current === request.current) {
+        setError((error as Error).message);
+        setPreview(null);
+      }
+    } finally {
+      if (current === request.current) setBusy(false);
     }
-   }else{
-    const result=await connectionsApi.previewMigration(source.id,destination);
-    guard();
-    if(current===request.current)setPreview(result);
-   }
-  }catch(error){if(current===request.current){setError((error as Error).message);setPreview(null);}}
-  finally{if(current===request.current)setBusy(false);}
- }
- return <Modal open={!!source} onClose={()=>{if(!busy){request.current++;onClose();}}} title="Migrar histórico e vínculos" size="lg" footer={<><Button variant="secondary" disabled={busy} onClick={onClose}>Cancelar</Button>{preview?<Button variant="primary" disabled={busy||preview.blockedReasons.length>0||(deleteSource&&deleteConfirmation!=="REMOVER")} onClick={()=>void run(true)}>{busy?(deleteSource?"Migrando e excluindo...":"Migrando..."):deleteSource?"Migrar e excluir origem":"Confirmar migração"}</Button>:<Button variant="primary" disabled={busy||!destination} onClick={()=>void run(false)}>{busy?"Conferindo...":"Conferir migração"}</Button>}</>}>
-  <div className="space-y-4">
-   <p className="text-sm">Origem: <strong>{source?.name}</strong></p>
-   <Field label="Instância de destino *">
-    <Select value={destination} disabled={busy} onChange={event=>{request.current++;setDestination(event.target.value);setPreview(null);setError("");}}>
-     <option value="">Selecione</option>
-     {items.filter(item=>item.id!==source?.id&&item.providerType===source?.providerType&&item.status!=="removed").map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
-    </Select>
-   </Field>
-   <div className="rounded-xl bg-blue-50 p-3 text-xs text-blue-600">As conversas e mensagens serão preservadas separadamente. Vínculos de departamentos, acessos e agendamentos serão transferidos. A origem ficará com o atendimento desativado. Não haverá reenvio de mensagens ao WhatsApp.</div>
-   {canDeleteSource&&<div className="rounded-xl border border-border p-3">
-    <label className="flex items-center justify-between gap-4 text-sm font-medium">
-     <span>Excluir instância de origem após migração</span>
-     <Switch checked={deleteSource} disabled={busy} aria-label="Excluir instância de origem após migração" onCheckedChange={checked=>{setDeleteSource(checked);setDeleteConfirmation("");setError("");}} />
-    </label>
-    {deleteSource&&<div className="mt-3 space-y-3"><p className="text-xs text-destructive">A exclusão só será tentada depois da migração. Se ainda houver registros vinculados ou a remoção no provedor falhar, a origem será mantida para proteger os dados.</p>{preview&&<Field label={'Digite "REMOVER" para confirmar a exclusão da origem'}><Input value={deleteConfirmation} disabled={busy} autoComplete="off" onChange={event=>setDeleteConfirmation(event.target.value)} /></Field>}</div>}
-   </div>}
-   {preview&&<><dl className="grid grid-cols-2 gap-2 text-sm">{Object.entries(preview.counts).map(([key,count])=><div key={key} className="rounded-lg border border-border p-2"><dt className="text-xs text-muted-foreground">{labels[key]??key}</dt><dd>{count}</dd></div>)}</dl>{preview.blockedReasons.length>0&&<div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"><ul className="list-disc pl-4">{preview.blockedReasons.map(reason=><li key={reason}>{reason}</li>)}</ul></div>}</>}
-   {error&&<div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
-  </div>
- </Modal>;
+  }
+  return (
+    <Modal
+      open={!!source}
+      onClose={() => {
+        if (!busy) {
+          request.current++;
+          onClose();
+        }
+      }}
+      title="Migrar histórico e vínculos"
+      size="lg"
+      footer={
+        <>
+          <Button variant="secondary" disabled={busy} onClick={onClose}>
+            Cancelar
+          </Button>
+          {preview ? (
+            <Button
+              variant="primary"
+              disabled={
+                busy ||
+                preview.blockedReasons.length > 0 ||
+                (deleteSource && deleteConfirmation !== "REMOVER")
+              }
+              onClick={() => void run(true)}
+            >
+              {busy
+                ? deleteSource
+                  ? "Migrando e excluindo..."
+                  : "Migrando..."
+                : deleteSource
+                  ? "Migrar e excluir origem"
+                  : "Confirmar migração"}
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              disabled={busy || !destination}
+              onClick={() => void run(false)}
+            >
+              {busy ? "Conferindo..." : "Conferir migração"}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <p className="text-sm">
+          Origem: <strong>{source?.name}</strong>
+        </p>
+        <Field label="Instância de destino *">
+          <Select
+            value={destination}
+            disabled={busy}
+            onChange={(event) => {
+              request.current++;
+              setDestination(event.target.value);
+              setPreview(null);
+              setError("");
+            }}
+          >
+            <option value="">Selecione</option>
+            {items
+              .filter(
+                (item) =>
+                  item.id !== source?.id &&
+                  item.providerType === source?.providerType &&
+                  item.status !== "removed",
+              )
+              .map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+          </Select>
+        </Field>
+        <div className="rounded-xl bg-blue-50 p-3 text-xs text-blue-600">
+          As conversas e mensagens serão preservadas separadamente. Vínculos de departamentos,
+          acessos e agendamentos serão transferidos. A origem ficará com o atendimento desativado.
+          Não haverá reenvio de mensagens ao WhatsApp.
+        </div>
+        {canDeleteSource && (
+          <div className="rounded-xl border border-border p-3">
+            <label className="flex items-center justify-between gap-4 text-sm font-medium">
+              <span>Excluir instância de origem após migração</span>
+              <Switch
+                checked={deleteSource}
+                disabled={busy}
+                aria-label="Excluir instância de origem após migração"
+                onCheckedChange={(checked) => {
+                  setDeleteSource(checked);
+                  setDeleteConfirmation("");
+                  setError("");
+                }}
+              />
+            </label>
+            {deleteSource && (
+              <div className="mt-3 space-y-3">
+                <p className="text-xs text-destructive">
+                  A exclusão só será tentada depois da migração. Se ainda houver registros
+                  vinculados ou a remoção no provedor falhar, a origem será mantida para proteger os
+                  dados.
+                </p>
+                {preview && (
+                  <Field label={'Digite "REMOVER" para confirmar a exclusão da origem'}>
+                    <Input
+                      value={deleteConfirmation}
+                      disabled={busy}
+                      autoComplete="off"
+                      onChange={(event) => setDeleteConfirmation(event.target.value)}
+                    />
+                  </Field>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        {preview && (
+          <>
+            <dl className="grid grid-cols-2 gap-2 text-sm">
+              {Object.entries(preview.counts).map(([key, count]) => (
+                <div key={key} className="rounded-lg border border-border p-2">
+                  <dt className="text-xs text-muted-foreground">{labels[key] ?? key}</dt>
+                  <dd>{count}</dd>
+                </div>
+              ))}
+            </dl>
+            {preview.blockedReasons.length > 0 && (
+              <div
+                role="alert"
+                className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+              >
+                <ul className="list-disc pl-4">
+                  {preview.blockedReasons.map((reason) => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
+        )}
+        {error && (
+          <div
+            role="alert"
+            className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+          >
+            {error}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
 }

@@ -182,31 +182,90 @@ describe("chat message variable preview", () => {
   });
 });
 
-describe('source-qualified message field variables',()=>{
- it('keeps same technical keys distinct between Contacts and Customers and preserves Contacts legacy',()=>{
-  expect(resolveMessageVariables('{{contato.codigo}}|{{cliente.codigo}}|{{codigo}}',{customFieldValues:[{label:'Código',variableKey:'codigo',value:'CONTATO'}],customerCustomFieldValues:[{label:'Código',variableKey:'codigo',value:'CLIENTE'}]})).toBe('CONTATO|CLIENTE|CONTATO');
- });
- it('does not flatten dots into underscores',()=>{
-  expect(resolveMessageVariables('{{contato.codigo}}|{{contato_codigo}}',{customFields:{codigo:'SCOPED',contato_codigo:'UNDERSCORE'}})).toBe('SCOPED|UNDERSCORE');
- });
- it('does not fall back from a Customer variable to a Contact or an unscoped Customer key',()=>{
-  expect(resolveMessageVariables('{{cliente.codigo}}|{{codigo}}',{customFields:{codigo:'CONTACT'}})).toBe('{{cliente.codigo}}|CONTACT');
-  expect(resolveMessageVariables('{{cliente.codigo}}|{{codigo}}',{customerCustomFields:{codigo:'CUSTOMER'}})).toBe('CUSTOMER|{{codigo}}');
- });
- it('keeps missing linked-customer fields and foreign/invalid namespaces unresolved',()=>{
-  expect(resolveMessageVariables('{{cliente.codigo}}|{{outro.codigo}}|{{cliente..codigo}}',{})).toBe('{{cliente.codigo}}|{{outro.codigo}}|{{cliente..codigo}}');
-  expect(resolveMessageVariables('{{contato.codigo}}|{{cliente.codigo}}',{customFieldValues:[{table:'CUSTOMERS',label:'Código',variableKey:'codigo',value:'wrong'}],customerCustomFieldValues:[{table:'CONTACTS',label:'Código',variableKey:'codigo',value:'wrong'}]})).toBe('{{contato.codigo}}|{{cliente.codigo}}');
-  expect(resolveMessageVariables('{{contato.codigo}}|{{cliente.codigo}}',{customFieldValues:[{label:'Código',variableKey:'cliente.codigo',value:'wrong'}],customerCustomFieldValues:[{label:'Código',variableKey:'contato.codigo',value:'wrong'}]})).toBe('{{contato.codigo}}|{{cliente.codigo}}');
- });
- it('applies typed rendering in each namespace and supports explicit native aliases',()=>{
-  expect(resolveMessageVariables('{{contato.ativo}}|{{cliente.data_inicio}}',{customFieldValues:[{label:'Ativo',variableKey:'ativo',type:'checkbox',value:'true'}],customerCustomFieldValues:[{label:'Data início',variableKey:'data_inicio',type:'date',value:'2026-11-13'}]})).toBe('Sim|13/11/2026');
-  expect(resolveMessageVariables('{{contato.nome}}|{{cliente.nome}}|{{nome}}',{contactName:'Pessoa',customer:'Empresa'})).toBe('Pessoa|Empresa|Pessoa');
- });
+describe("source-qualified message field variables", () => {
+  it("keeps same technical keys distinct between Contacts and Customers and preserves Contacts legacy", () => {
+    expect(
+      resolveMessageVariables("{{contato.codigo}}|{{cliente.codigo}}|{{codigo}}", {
+        customFieldValues: [{ label: "Código", variableKey: "codigo", value: "CONTATO" }],
+        customerCustomFieldValues: [{ label: "Código", variableKey: "codigo", value: "CLIENTE" }],
+      }),
+    ).toBe("CONTATO|CLIENTE|CONTATO");
+  });
+  it("does not flatten dots into underscores", () => {
+    expect(
+      resolveMessageVariables("{{contato.codigo}}|{{contato_codigo}}", {
+        customFields: { codigo: "SCOPED", contato_codigo: "UNDERSCORE" },
+      }),
+    ).toBe("SCOPED|UNDERSCORE");
+  });
+  it("does not fall back from a Customer variable to a Contact or an unscoped Customer key", () => {
+    expect(
+      resolveMessageVariables("{{cliente.codigo}}|{{codigo}}", {
+        customFields: { codigo: "CONTACT" },
+      }),
+    ).toBe("{{cliente.codigo}}|CONTACT");
+    expect(
+      resolveMessageVariables("{{cliente.codigo}}|{{codigo}}", {
+        customerCustomFields: { codigo: "CUSTOMER" },
+      }),
+    ).toBe("CUSTOMER|{{codigo}}");
+  });
+  it("keeps missing linked-customer fields and foreign/invalid namespaces unresolved", () => {
+    expect(
+      resolveMessageVariables("{{cliente.codigo}}|{{outro.codigo}}|{{cliente..codigo}}", {}),
+    ).toBe("{{cliente.codigo}}|{{outro.codigo}}|{{cliente..codigo}}");
+    expect(
+      resolveMessageVariables("{{contato.codigo}}|{{cliente.codigo}}", {
+        customFieldValues: [
+          { table: "CUSTOMERS", label: "Código", variableKey: "codigo", value: "wrong" },
+        ],
+        customerCustomFieldValues: [
+          { table: "CONTACTS", label: "Código", variableKey: "codigo", value: "wrong" },
+        ],
+      }),
+    ).toBe("{{contato.codigo}}|{{cliente.codigo}}");
+    expect(
+      resolveMessageVariables("{{contato.codigo}}|{{cliente.codigo}}", {
+        customFieldValues: [{ label: "Código", variableKey: "cliente.codigo", value: "wrong" }],
+        customerCustomFieldValues: [
+          { label: "Código", variableKey: "contato.codigo", value: "wrong" },
+        ],
+      }),
+    ).toBe("{{contato.codigo}}|{{cliente.codigo}}");
+  });
+  it("applies typed rendering in each namespace and supports explicit native aliases", () => {
+    expect(
+      resolveMessageVariables("{{contato.ativo}}|{{cliente.data_inicio}}", {
+        customFieldValues: [
+          { label: "Ativo", variableKey: "ativo", type: "checkbox", value: "true" },
+        ],
+        customerCustomFieldValues: [
+          { label: "Data início", variableKey: "data_inicio", type: "date", value: "2026-11-13" },
+        ],
+      }),
+    ).toBe("Sim|13/11/2026");
+    expect(
+      resolveMessageVariables("{{contato.nome}}|{{cliente.nome}}|{{nome}}", {
+        contactName: "Pessoa",
+        customer: "Empresa",
+      }),
+    ).toBe("Pessoa|Empresa|Pessoa");
+  });
 });
 
-it('resolves qualified contact relationships and preserves saved legacy tokens',()=>{
- const context={customer:'Empresa',department:'Comercial',profile:'Gestor'};
- expect(resolveMessageVariables('{{contato.cliente}} / {{contato.departamento}} / {{contato.perfil}} / {{cliente.nome}} / {{departamento}}',context)).toBe('Empresa / Comercial / Gestor / Empresa / Comercial');
- expect(resolveMessageVariables('{{contato.perfil}}',{profile:null})).toBe('');
- expect(resolveMessageVariables('{{contato.perfil}}',{profile:'Gestor',customFields:{perfil:'Incorreto'}})).toBe('Gestor');
+it("resolves qualified contact relationships and preserves saved legacy tokens", () => {
+  const context = { customer: "Empresa", department: "Comercial", profile: "Gestor" };
+  expect(
+    resolveMessageVariables(
+      "{{contato.cliente}} / {{contato.departamento}} / {{contato.perfil}} / {{cliente.nome}} / {{departamento}}",
+      context,
+    ),
+  ).toBe("Empresa / Comercial / Gestor / Empresa / Comercial");
+  expect(resolveMessageVariables("{{contato.perfil}}", { profile: null })).toBe("");
+  expect(
+    resolveMessageVariables("{{contato.perfil}}", {
+      profile: "Gestor",
+      customFields: { perfil: "Incorreto" },
+    }),
+  ).toBe("Gestor");
 });

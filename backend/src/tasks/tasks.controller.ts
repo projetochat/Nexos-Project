@@ -153,7 +153,9 @@ export class TasksController {
   ) {
     return this.tasks.saveSettings(v, c);
   }
-  @Get("smtp") @RequireAnyPermission("chat.configure", "schedules.read") smtp(@CurrentUser() c: AuthenticatedUser) {
+  @Get("smtp") @RequireAnyPermission("chat.configure", "schedules.read") smtp(
+    @CurrentUser() c: AuthenticatedUser,
+  ) {
     return this.tasks.smtpList(c);
   }
   @Post("smtp") @RequirePermissions("chat.configure") smtpCreate(

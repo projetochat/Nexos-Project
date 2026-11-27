@@ -50,7 +50,9 @@ describe("refreshInboxData", () => {
       client.refetchQueries.mockRejectedValueOnce(new Error("offline"));
       await expect(refreshInboxData(client as never, ["list"], "open")).rejects.toThrow("offline");
       expect(listener).toHaveBeenCalledTimes(1);
-    } finally { window.removeEventListener(CONVERSATION_REFRESHED_EVENT, listener); }
+    } finally {
+      window.removeEventListener(CONVERSATION_REFRESHED_EVENT, listener);
+    }
   });
 
   it("refetches only the current list when no conversation is open", async () => {

@@ -1,6 +1,6 @@
 import { IndicatorCard } from "@/components/trixus-library";
-import {useParams as useRootParams} from "@tanstack/react-router";
-import {redirect as rootScreenRedirect} from "@tanstack/react-router";
+import { useParams as useRootParams } from "@tanstack/react-router";
+import { redirect as rootScreenRedirect } from "@tanstack/react-router";
 import * as React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AdminContainer } from "@/components/admin-shell";
@@ -14,13 +14,20 @@ import {
 } from "@/lib/trixus-api";
 
 export const Route = createFileRoute("/admin/tenants/$tenantId")({
- beforeLoad: ({search,params})=>{throw rootScreenRedirect({to:"/assinaturas/tenants/$tenantId",search:search as never,params,replace:true});},
+  beforeLoad: ({ search, params }) => {
+    throw rootScreenRedirect({
+      to: "/assinaturas/tenants/$tenantId",
+      search: search as never,
+      params,
+      replace: true,
+    });
+  },
   head: () => ({ meta: [{ title: "Trixus | App" }] }),
   component: TenantDetailPage,
 });
 
 export function TenantDetailPage() {
-  const {tenantId}=useRootParams({strict:false}) as {tenantId:string};
+  const { tenantId } = useRootParams({ strict: false }) as { tenantId: string };
   const [tenant, setTenant] = React.useState<PlatformTenantDetail | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [accessOpen, setAccessOpen] = React.useState(false);
@@ -226,7 +233,8 @@ export function TenantDetailPage() {
         />
         {accessMembership ? (
           <p className="mt-2 text-xs text-muted-foreground">
-            Perfil utilizado: {accessMembership.presentationName ?? "—"} ({accessMembership.role.name}).
+            Perfil utilizado: {accessMembership.presentationName ?? "—"} (
+            {accessMembership.role.name}).
           </p>
         ) : (
           <div className="mt-3">
@@ -256,9 +264,7 @@ function Metric({
   value?: React.ReactNode;
   children?: React.ReactNode;
 }) {
-  return (
-    <IndicatorCard label={label} value={children ?? value} />
-  );
+  return <IndicatorCard label={label} value={children ?? value} />;
 }
 function Info({ label, value }: { label: string; value: string }) {
   return (

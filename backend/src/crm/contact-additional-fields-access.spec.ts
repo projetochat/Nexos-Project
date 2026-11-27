@@ -86,7 +86,12 @@ describe("contact additional fields access", () => {
     ).toMatchObject({
       customFields: { "field-a": "segredo" },
       customFieldValues: [
-        expect.objectContaining({ fieldId: "field-a", variableKey: "codigo", qualifiedVariableKey: "contato.codigo", value: "segredo" }),
+        expect.objectContaining({
+          fieldId: "field-a",
+          variableKey: "codigo",
+          qualifiedVariableKey: "contato.codigo",
+          value: "segredo",
+        }),
       ],
     });
   });

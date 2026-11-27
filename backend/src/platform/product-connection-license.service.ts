@@ -46,8 +46,11 @@ export async function assertProductConnectionUse(
 ) {
   const licenses = await contract(db, tenantId);
   if (licenses.legacy) return;
-  const requiredModule = moduleKey === "campaigns" ? campaignLicenseModule(licenses.products) : moduleKey;
-  const products = licenses.products.filter((p) => p.moduleKey === requiredModule && p.connections > 0);
+  const requiredModule =
+    moduleKey === "campaigns" ? campaignLicenseModule(licenses.products) : moduleKey;
+  const products = licenses.products.filter(
+    (p) => p.moduleKey === requiredModule && p.connections > 0,
+  );
   if (!products.length) throw new ForbiddenException({ code: "PRODUCT_CONNECTION_NOT_LICENSED" });
   const access = await db.productConnectionAccess.findFirst({
     where: {

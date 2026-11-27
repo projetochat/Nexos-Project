@@ -70,17 +70,32 @@ describe("GridPaginationFooter", () => {
   });
   it("preserves semantic footers and blocks navigation without blocking the quantity control during refresh", async () => {
     const onPage = vi.fn();
-    await act(async () => root.render(<GridPaginationFooter as="footer" visible={1} total={60}
-      page={2} totalPages={3} pageSize={25} onPage={onPage} onPageSize={()=>{}}
-      navigationDisabled footerAttributes={{"data-schedules-grid-footer":true}} />));
+    await act(async () =>
+      root.render(
+        <GridPaginationFooter
+          as="footer"
+          visible={1}
+          total={60}
+          page={2}
+          totalPages={3}
+          pageSize={25}
+          onPage={onPage}
+          onPageSize={() => {}}
+          navigationDisabled
+          footerAttributes={{ "data-schedules-grid-footer": true }}
+        />,
+      ),
+    );
     expect(host.querySelector("footer[data-schedules-grid-footer]")).not.toBeNull();
     const previous = host.querySelector<HTMLButtonElement>('[aria-label="Página anterior"]')!;
     const next = host.querySelector<HTMLButtonElement>('[aria-label="Próxima página"]')!;
     expect(previous.disabled).toBe(true);
     expect(next.disabled).toBe(true);
-    expect(host.querySelector<HTMLSelectElement>('select')!.disabled).toBe(false);
-    await act(async()=>{previous.click();next.click()});
+    expect(host.querySelector<HTMLSelectElement>("select")!.disabled).toBe(false);
+    await act(async () => {
+      previous.click();
+      next.click();
+    });
     expect(onPage).not.toHaveBeenCalled();
   });
-
 });

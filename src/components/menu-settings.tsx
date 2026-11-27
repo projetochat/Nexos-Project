@@ -1,7 +1,7 @@
-import {toast} from "sonner";
-import {settingsRestoredMessage} from "@/lib/settings-restored-message";
+import { toast } from "sonner";
+import { settingsRestoredMessage } from "@/lib/settings-restored-message";
 import { SearchInput } from "@/components/ui-kit";
-import {registrationSaveLabel} from "@/lib/registration-button";
+import { registrationSaveLabel } from "@/lib/registration-button";
 import * as React from "react";
 import {
   Settings,
@@ -30,9 +30,9 @@ import {
 import { menuItemId } from "@/lib/menu-item-id";
 
 type Props = {
-  previewGroups?:(draft:MenuLayout)=>MenuGroup[];
-  tile?:boolean;
-  inline?:boolean;
+  previewGroups?: (draft: MenuLayout) => MenuGroup[];
+  tile?: boolean;
+  inline?: boolean;
   defaults: MenuGroup[];
   items: (MenuItem & { icon?: React.ComponentType<{ className?: string }> })[];
   layout: MenuLayout | null;
@@ -40,7 +40,17 @@ type Props = {
   scope: string | null;
   save: (layout: MenuLayout | null, raw: string, scope: string | null) => void | Promise<void>;
 };
-export function MenuSettings({ defaults, items, layout, raw, scope, save,tile=false,inline=false,previewGroups }: Props) {
+export function MenuSettings({
+  defaults,
+  items,
+  layout,
+  raw,
+  scope,
+  save,
+  tile = false,
+  inline = false,
+  previewGroups,
+}: Props) {
   const [open, setOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [collapsed, setCollapsed] = React.useState<Set<string>>(() => new Set());
@@ -60,7 +70,10 @@ export function MenuSettings({ defaults, items, layout, raw, scope, save,tile=fa
   React.useEffect(() => {
     setOpen(false);
   }, [scope]);
-  function begin() {
+  const editorSource = React.useRef({ layout, defaults, raw, scope });
+  editorSource.current = { layout, defaults, raw, scope };
+  const begin = React.useCallback(() => {
+    const { layout, defaults, raw, scope } = editorSource.current;
     setDraft(menuEditorLayout(layout, defaults));
     setExpected({ raw, scope });
     setQuery("");
@@ -68,9 +81,11 @@ export function MenuSettings({ defaults, items, layout, raw, scope, save,tile=fa
     setError("");
     setRestoring(false);
     setOpen(true);
-  }
-  const initialLayoutFingerprint=JSON.stringify(layout);
-  React.useEffect(() => {if(inline && scope) begin();}, [inline, scope, raw,initialLayoutFingerprint]);
+  }, []);
+  const initialLayoutFingerprint = JSON.stringify(layout);
+  React.useEffect(() => {
+    if (inline && scope) begin();
+  }, [inline, scope, raw, initialLayoutFingerprint, begin]);
   function update(next: MenuLayout) {
     if (saving) return;
     setDraft(next);
@@ -113,20 +128,41 @@ export function MenuSettings({ defaults, items, layout, raw, scope, save,tile=fa
   }
   return (
     <>
-      {!inline && (tile?<button type="button" onClick={begin} disabled={!scope||saving} aria-label="Configuração de Menu" className="group flex min-h-14 w-full min-w-0 items-center gap-3 rounded-lg border border-border bg-surface-1 px-4 py-2.5 text-left transition hover:border-primary/30 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"><Settings className="h-4 w-4 shrink-0"/><span className="min-w-0 flex-1"><span className="block text-sm font-medium">Configuração de Menu</span><span className="mt-0.5 block text-xs text-muted-foreground">Organize o menu compartilhado da empresa.</span></span><ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground"/></button>:<Button
-        variant="secondary"
-        size="sm"
-        data-compact-on-mobile
-      className="max-sm:!w-9 max-sm:!px-0"
-        onClick={begin}
-        disabled={!scope || saving}
-        aria-label="Configuração de Menu"
-        title="Configuração de Menu"
-      >
-        <Settings className="h-4 w-4" />
-        <span className="hidden sm:inline">Configuração de Menu</span>
-      </Button>)}
-      <MenuEditorSurface inline={inline}
+      {!inline &&
+        (tile ? (
+          <button
+            type="button"
+            onClick={begin}
+            disabled={!scope || saving}
+            aria-label="Configuração de Menu"
+            className="group flex min-h-14 w-full min-w-0 items-center gap-3 rounded-lg border border-border bg-surface-1 px-4 py-2.5 text-left transition hover:border-primary/30 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+          >
+            <Settings className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium">Configuração de Menu</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                Organize o menu compartilhado da empresa.
+              </span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </button>
+        ) : (
+          <Button
+            variant="secondary"
+            size="sm"
+            data-compact-on-mobile
+            className="max-sm:!w-9 max-sm:!px-0"
+            onClick={begin}
+            disabled={!scope || saving}
+            aria-label="Configuração de Menu"
+            title="Configuração de Menu"
+          >
+            <Settings className="h-4 w-4" />
+            <span className="hidden sm:inline">Configuração de Menu</span>
+          </Button>
+        ))}
+      <MenuEditorSurface
+        inline={inline}
         open={open}
         onClose={() => setOpen(false)}
         dismissible={!saving}
@@ -147,7 +183,11 @@ export function MenuSettings({ defaults, items, layout, raw, scope, save,tile=fa
               Restaurar padrão
             </Button>
             <div className="ml-auto flex gap-2">
-              <Button variant="secondary" disabled={saving} onClick={() => inline ? begin() : setOpen(false)}>
+              <Button
+                variant="secondary"
+                disabled={saving}
+                onClick={() => (inline ? begin() : setOpen(false))}
+              >
                 Cancelar
               </Button>
               <Button
@@ -156,7 +196,7 @@ export function MenuSettings({ defaults, items, layout, raw, scope, save,tile=fa
                   setSaving(true);
                   try {
                     await save(restoring ? null : draft, expected.raw, expected.scope);
-                    if(restoring)toast.success(settingsRestoredMessage("Configuração de Menu"));
+                    if (restoring) toast.success(settingsRestoredMessage("Configuração de Menu"));
                     setOpen(false);
                   } catch (e) {
                     setError(e instanceof Error ? e.message : "Não foi possível salvar o menu.");
@@ -502,7 +542,10 @@ export function MenuSettings({ defaults, items, layout, raw, scope, save,tile=fa
                   <div className="rounded-md px-2 py-1.5 text-sm text-muted-foreground">
                     Dashboards
                   </div>
-                  {(previewGroups?previewGroups(draft):applyMenuLayout(defaults, items, draft)).map((group, index) => (
+                  {(previewGroups
+                    ? previewGroups(draft)
+                    : applyMenuLayout(defaults, items, draft)
+                  ).map((group, index) => (
                     <div key={index}>
                       <p className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
                         {group.title}
@@ -540,7 +583,24 @@ export function MenuSettings({ defaults, items, layout, raw, scope, save,tile=fa
   );
 }
 
-function MenuEditorSurface({inline,children,footer,title,...props}: React.ComponentProps<typeof Modal>&{inline?:boolean}) {
- if(!inline)return <Modal {...props} title={title} footer={footer}>{children}</Modal>;
- return <Card><h2 className="mb-3 text-lg font-semibold">{title}</h2>{children}<div className="mt-5 border-t border-border pt-4">{footer}</div></Card>;
+function MenuEditorSurface({
+  inline,
+  children,
+  footer,
+  title,
+  ...props
+}: React.ComponentProps<typeof Modal> & { inline?: boolean }) {
+  if (!inline)
+    return (
+      <Modal {...props} title={title} footer={footer}>
+        {children}
+      </Modal>
+    );
+  return (
+    <Card>
+      <h2 className="mb-3 text-lg font-semibold">{title}</h2>
+      {children}
+      <div className="mt-5 border-t border-border pt-4">{footer}</div>
+    </Card>
+  );
 }

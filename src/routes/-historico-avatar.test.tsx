@@ -171,4 +171,19 @@ it("uses the chat neutral fallback instead of a status-green dot when color is a
   ).toBe("var(--muted-foreground)");
 });
 
-vi.mock("@/hooks/use-chat-filter-configuration",()=>({useChatFilterConfiguration:()=>({data:{configuration:{search:true,instances:true,customers:true,private:true,groups:true,unread:true}},refetch:vi.fn()}),useChatContactFilterCatalog:()=>({data:[],refetch:vi.fn()})}));
+vi.mock("@/hooks/use-chat-filter-configuration", () => ({
+  useChatFilterConfiguration: () => ({
+    data: {
+      configuration: {
+        search: true,
+        instances: true,
+        customers: true,
+        private: true,
+        groups: true,
+        unread: true,
+      },
+    },
+    refetch: vi.fn(),
+  }),
+  useChatContactFilterCatalog: () => ({ data: [], refetch: vi.fn() }),
+}));

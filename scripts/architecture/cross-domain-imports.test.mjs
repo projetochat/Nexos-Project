@@ -56,8 +56,35 @@ test("customer preview grants only the two reviewed additional-field access symb
   const content = readFileSync(name, "utf8");
   const current = ts.createSourceFile(name, content, ts.ScriptTarget.Latest, true);
   assert.doesNotThrow(() => assertCrossDomainImports([current], ts, undefined, sourceRoot));
-  const broader = ts.createSourceFile(name,
-    content.replace("canReadContactAdditionalFields, projectContactAdditionalFields", "canReadContactAdditionalFields, projectContactAdditionalFields, unreviewedGrant"),
-    ts.ScriptTarget.Latest, true);
-  assert.throws(() => assertCrossDomainImports([broader], ts, undefined, sourceRoot), /CROSS_DOMAIN_IMPORT_REVIEW_REQUIRED/);
+  const reviewedImport = current.statements.find(
+    (statement) =>
+      ts.isImportDeclaration(statement) &&
+      ts.isStringLiteral(statement.moduleSpecifier) &&
+      statement.moduleSpecifier.text === "../auth/contact-additional-fields-access",
+  );
+  assert(reviewedImport && ts.isImportDeclaration(reviewedImport));
+  const bindings = reviewedImport.importClause?.namedBindings;
+  assert(bindings && ts.isNamedImports(bindings));
+  assert.deepEqual(
+    bindings.elements.map((element) => element.name.text),
+    ["canReadContactAdditionalFields", "projectContactAdditionalFields"],
+  );
+  const expandedBindings = ts.factory.updateNamedImports(bindings, [
+    ...bindings.elements,
+    ts.factory.createImportSpecifier(
+      false,
+      undefined,
+      ts.factory.createIdentifier("unreviewedGrant"),
+    ),
+  ]);
+  const changedContent =
+    content.slice(0, bindings.getStart(current)) +
+    ts.createPrinter().printNode(ts.EmitHint.Unspecified, expandedBindings, current) +
+    content.slice(bindings.end);
+  assert.notEqual(changedContent, content, "the negative fixture must introduce a new import");
+  const broader = ts.createSourceFile(name, changedContent, ts.ScriptTarget.Latest, true);
+  assert.throws(
+    () => assertCrossDomainImports([broader], ts, undefined, sourceRoot),
+    /CROSS_DOMAIN_IMPORT_REVIEW_REQUIRED/,
+  );
 });

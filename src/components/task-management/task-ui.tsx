@@ -1,4 +1,4 @@
-import {Switch} from "@/components/ui/switch";
+import { Switch } from "@/components/ui/switch";
 import { GridPaginationFooter } from "@/components/trixus-library";
 import * as React from "react";
 import { Badge, Button } from "@/components/ui-kit";
@@ -45,17 +45,19 @@ export function TaskPager({
   onPageSize: (value: number) => void;
 }) {
   const visible = Math.min(pageSize, Math.max(0, total - (page - 1) * pageSize));
-  return <GridPaginationFooter
-    visible={visible}
-    total={total}
-    page={page}
-    totalPages={Math.max(1, totalPages)}
-    pageSize={pageSize}
-    pageSizeOptions={[25, 50, 100]}
-    pageSizeLabel="Registros por página"
-    onPage={onPage}
-    onPageSize={onPageSize}
-  />;
+  return (
+    <GridPaginationFooter
+      visible={visible}
+      total={total}
+      page={page}
+      totalPages={Math.max(1, totalPages)}
+      pageSize={pageSize}
+      pageSizeOptions={[25, 50, 100]}
+      pageSizeLabel="Registros por página"
+      onPage={onPage}
+      onPageSize={onPageSize}
+    />
+  );
 }
 export function TaskCheck({
   label,
@@ -80,7 +82,25 @@ export function TaskCheck({
     </label>
   );
 }
-export function TaskToggle({label,checked,onChange,disabled=false}:React.ComponentProps<typeof TaskCheck>){return <div className="flex min-h-10 items-center justify-between gap-3 text-sm"><span className="min-w-0 break-words">{label}</span><Switch className="shrink-0" aria-label={label} checked={checked} onCheckedChange={onChange} disabled={disabled}/></div>;}
+export function TaskToggle({
+  label,
+  checked,
+  onChange,
+  disabled = false,
+}: React.ComponentProps<typeof TaskCheck>) {
+  return (
+    <div className="flex min-h-10 items-center justify-between gap-3 text-sm">
+      <span className="min-w-0 break-words">{label}</span>
+      <Switch
+        className="shrink-0"
+        aria-label={label}
+        checked={checked}
+        onCheckedChange={onChange}
+        disabled={disabled}
+      />
+    </div>
+  );
+}
 export function TaskError({ error }: { error: unknown }) {
   return error ? (
     <p

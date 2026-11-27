@@ -30,8 +30,9 @@ export class InitialControlEntitlementsDto extends SaveControlEntitlementsDto {
 }
 export class CreateControlTenantDto {
   @IsString() @MinLength(1) @MaxLength(150) name!: string;
-  @Transform(({ value }) => typeof value === "string" ? value.toLowerCase() : value)
-  @Matches(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/) slug!: string;
+  @Transform(({ value }) => (typeof value === "string" ? value.toLowerCase() : value))
+  @Matches(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/)
+  slug!: string;
   @IsIn(["TRIAL", "ACTIVE"]) initialStatus: "TRIAL" | "ACTIVE" = "TRIAL";
   @IsString() @MaxLength(100) timezone = "America/Sao_Paulo";
   @IsString() @MaxLength(40) locale = "pt-BR";

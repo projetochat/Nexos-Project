@@ -46,7 +46,7 @@ export function validateTenantMenu(value: unknown): TenantMenuLayout | null {
       typeof g.title !== "string" ||
       !g.title.trim() ||
       g.title.length > 60 ||
-      /[\u0000-\u001f]/.test(g.title) ||
+      Array.from(g.title).some((character) => character.charCodeAt(0) <= 31) ||
       !Array.isArray(g.items) ||
       g.items.length > 300 ||
       !g.items.every(validId)
@@ -77,7 +77,8 @@ export async function readTenantMenu(db: PrismaService, current: AuthenticatedUs
   return {
     revision: rows[0]?.revision ?? 0,
     configuration: rows[0] ? validateTenantMenu(rows[0].configuration) : null,
-    canConfigure: current.permissions?.some(permission => permission === "settings.manage") === true,
+    canConfigure:
+      current.permissions?.some((permission) => permission === "settings.manage") === true,
   };
 }
 export async function saveTenantMenu(
@@ -87,7 +88,7 @@ export async function saveTenantMenu(
   value: unknown,
 ) {
   internal(current);
-  if (!current.permissions?.some(permission => permission === "settings.manage"))
+  if (!current.permissions?.some((permission) => permission === "settings.manage"))
     throw new ForbiddenException("Seu perfil não pode configurar o menu.");
   if (current.impersonationSessionId)
     throw new ForbiddenException("O menu não pode ser alterado durante uma impersonação.");

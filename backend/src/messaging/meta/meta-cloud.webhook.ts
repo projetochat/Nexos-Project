@@ -1,12 +1,17 @@
 import { BadRequestException } from "@nestjs/common";
 import type { InboundMessageEvent, MessageStatusEvent } from "../messaging.contracts";
 import { sanitizeReaction } from "../reaction-emoji";
-function object(value: unknown): Record<string, any> {
+function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new BadRequestException("Webhook Meta inválido.");
-  return value;
+  return value as Record<string, unknown>;
 }
-function array(value: unknown, max: number) {
+function field(value: unknown, key: string): unknown {
+  return value !== null && typeof value === "object"
+    ? (value as Record<string, unknown>)[key]
+    : undefined;
+}
+function array(value: unknown, max: number): unknown[] {
   if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > max)
     throw new BadRequestException("Webhook Meta inválido.");
@@ -66,7 +71,7 @@ export function translateMetaWebhook(
         const profile = contacts.find((c) => c.wa_id === from)?.profile;
         const displayName =
           profile && typeof object(profile).name === "string"
-            ? String(profile.name).slice(0, 200)
+            ? String(object(profile).name).slice(0, 200)
             : null;
         if (m.type === "reaction") {
           const reaction = object(m.reaction);
@@ -76,7 +81,9 @@ export function translateMetaWebhook(
             providerMessageId: text(reaction.message_id),
             providerReactionId: id,
             emoji: sanitizeReaction(
-              reaction.emoji === undefined || reaction.emoji === "" ? null : reaction.emoji,
+              reaction.emoji === undefined || reaction.emoji === ""
+                ? null
+                : (reaction.emoji as string),
             ),
             actorExternalId: from,
             actorName: displayName,
@@ -95,13 +102,16 @@ export function translateMetaWebhook(
         } else if (m.type === "interactive") {
           const interactive = object(m.interactive);
           content = text(
-            interactive.button_reply?.title ??
-              interactive.list_reply?.title ??
-              interactive.nfm_reply?.body ??
+            field(interactive.button_reply, "title") ??
+              field(interactive.list_reply, "title") ??
+              field(interactive.nfm_reply, "body") ??
               "[Resposta interativa]",
             65536,
           );
-        } else if (["image", "audio", "video", "document", "sticker"].includes(m.type)) {
+        } else if (
+          typeof m.type === "string" &&
+          ["image", "audio", "video", "document", "sticker"].includes(m.type)
+        ) {
           const attachment = object(m[m.type]);
           const mediaId = text(attachment.id, 30);
           if (!/^\d{5,30}$/.test(mediaId)) throw new BadRequestException("Mídia Meta inválida.");
@@ -137,7 +147,10 @@ export function translateMetaWebhook(
             media,
             sticker,
             occurredAt,
-            quotedProviderMessageId: typeof m.context?.id === "string" ? m.context.id : null,
+            quotedProviderMessageId:
+              typeof field(m.context, "id") === "string"
+                ? (field(m.context, "id") as string)
+                : null,
             metadata: { remoteJid: from, identitySource: "meta-cloud", mediaRef: mediaId },
           });
           continue;
@@ -177,7 +190,8 @@ export function translateMetaWebhook(
           type,
           content,
           occurredAt,
-          quotedProviderMessageId: typeof m.context?.id === "string" ? m.context.id : null,
+          quotedProviderMessageId:
+            typeof field(m.context, "id") === "string" ? (field(m.context, "id") as string) : null,
           metadata: { remoteJid: from, identitySource: "meta-cloud" },
         });
       }

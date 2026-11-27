@@ -25,9 +25,14 @@ describe("cor dos rodapés integrados de grade", () => {
       expect(source).toMatch(/GridPaginationFooter|ListFooter/);
       expect(sharedFooterSource).toContain("data-listing-footer");
       const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
-      const chromeRule = styles.slice(styles.indexOf("table thead, table thead > tr"), styles.indexOf("}", styles.indexOf("table thead, table thead > tr")));
+      const chromeRule = styles.slice(
+        styles.indexOf("table thead, table thead > tr"),
+        styles.indexOf("}", styles.indexOf("table thead, table thead > tr")),
+      );
       expect(chromeRule).toContain("[data-listing-footer]");
-      expect(chromeRule).toContain("background-color:var(--listing-chrome-background,var(--surface-1)) !important");
+      expect(chromeRule).toContain(
+        "background-color:var(--listing-chrome-background,var(--surface-1)) !important",
+      );
     });
   }
 });

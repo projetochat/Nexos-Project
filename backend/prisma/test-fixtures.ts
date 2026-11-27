@@ -352,7 +352,11 @@ async function seedProductionStaging() {
     });
     const membership = await tx.tenantMembership.upsert({
       where: { tenantId_userId: { tenantId: savedTenant.id, userId: user.id } },
-      update: { roleId: roles.tenant_admin.id, status: "ACTIVE", presentationName: "Administrador Staging" },
+      update: {
+        roleId: roles.tenant_admin.id,
+        status: "ACTIVE",
+        presentationName: "Administrador Staging",
+      },
       create: {
         tenantId: savedTenant.id,
         userId: user.id,
@@ -512,8 +516,20 @@ async function seedDemoData() {
       acmeDepartments.map((d) => d.id),
       "Ana Ribeiro",
     ),
-    seedMembership(acme.id, supervisorA.id, acmeRoles.supervisor.id, [acmeDepartments[0].id], "Pedro Camargo"),
-    seedMembership(acme.id, agentA.id, acmeRoles.agent.id, [acmeDepartments[0].id], "Camila Duarte"),
+    seedMembership(
+      acme.id,
+      supervisorA.id,
+      acmeRoles.supervisor.id,
+      [acmeDepartments[0].id],
+      "Pedro Camargo",
+    ),
+    seedMembership(
+      acme.id,
+      agentA.id,
+      acmeRoles.agent.id,
+      [acmeDepartments[0].id],
+      "Camila Duarte",
+    ),
     seedMembership(
       orbit.id,
       adminB.id,
@@ -521,7 +537,13 @@ async function seedDemoData() {
       orbitDepartments.map((d) => d.id),
       "Bruna Martins",
     ),
-    seedMembership(orbit.id, agentB.id, orbitRoles.agent.id, [orbitDepartments[0].id], "Otavio Silva"),
+    seedMembership(
+      orbit.id,
+      agentB.id,
+      orbitRoles.agent.id,
+      [orbitDepartments[0].id],
+      "Otavio Silva",
+    ),
   ]);
 
   await Promise.all([seedCrm(acme.id, acmeDepartments), seedCrm(orbit.id, orbitDepartments)]);
@@ -857,7 +879,14 @@ async function seedHomologationOperationalData(
         platformRole: PlatformRole.USER,
       },
     });
-    await seedMembershipWithClient(client, tenantId, user.id, roles[staff.role].id, departmentIds, staff.name);
+    await seedMembershipWithClient(
+      client,
+      tenantId,
+      user.id,
+      roles[staff.role].id,
+      departmentIds,
+      staff.name,
+    );
   }
 }
 
@@ -906,8 +935,7 @@ async function seedPlatformUser(input: {
     return { email: user.email, result: "created" as const };
   }
   const needsProfileUpdate =
-    existing.status !== "ACTIVE" ||
-    existing.platformRole !== input.platformRole;
+    existing.status !== "ACTIVE" || existing.platformRole !== input.platformRole;
   if (!needsProfileUpdate && !passwordHash) {
     return { email: existing.email, result: "unchanged" as const };
   }
@@ -929,7 +957,14 @@ async function seedMembership(
   departmentIds: string[],
   presentationName: string,
 ) {
-  return seedMembershipWithClient(prisma, tenantId, userId, roleId, departmentIds, presentationName);
+  return seedMembershipWithClient(
+    prisma,
+    tenantId,
+    userId,
+    roleId,
+    departmentIds,
+    presentationName,
+  );
 }
 
 async function seedMembershipWithClient(
@@ -976,18 +1011,50 @@ async function seedPlatformClient(input: {
       notes: "Tenant vinculado ao cliente da seed local.",
     },
   });
-  const rootSetting=await prisma.platformSetting.findUnique({where:{key:"root_tenant_registry"}});
-  const rootId=(rootSetting?.value as {tenantId?:string}|undefined)?.tenantId;
-  if(!rootId)throw new Error("Configure explicitamente a raiz do recurso descartável antes de criar fixtures comerciais.");
-  const previous=await prisma.customerCommercialProfile.findUnique({where:{tenantId:input.tenantId}});
-  const common={name:input.name,document:input.document,responsibleContactName:input.responsibleName,email:input.responsibleEmail,city:input.city,state:input.state};
-  const customer=previous
-    ? await prisma.customer.update({where:{id:previous.customerId},data:common})
-    : await prisma.customer.create({data:{tenantId:rootId,registrationNumber:await nextCustomerRegistrationNumber(prisma,rootId),...common}});
+  const rootSetting = await prisma.platformSetting.findUnique({
+    where: { key: "root_tenant_registry" },
+  });
+  const rootId = (rootSetting?.value as { tenantId?: string } | undefined)?.tenantId;
+  if (!rootId)
+    throw new Error(
+      "Configure explicitamente a raiz do recurso descartável antes de criar fixtures comerciais.",
+    );
+  const previous = await prisma.customerCommercialProfile.findUnique({
+    where: { tenantId: input.tenantId },
+  });
+  const common = {
+    name: input.name,
+    document: input.document,
+    responsibleContactName: input.responsibleName,
+    email: input.responsibleEmail,
+    city: input.city,
+    state: input.state,
+  };
+  const customer = previous
+    ? await prisma.customer.update({ where: { id: previous.customerId }, data: common })
+    : await prisma.customer.create({
+        data: {
+          tenantId: rootId,
+          registrationNumber: await nextCustomerRegistrationNumber(prisma, rootId),
+          ...common,
+        },
+      });
   return prisma.customerCommercialProfile.upsert({
-    where:{tenantId:input.tenantId},
-    update:{responsibleName:input.responsibleName,responsibleEmail:input.responsibleEmail,status:"ACTIVE"},
-    create:{tenantId:input.tenantId,customerTenantId:rootId,customerId:customer.id,responsibleName:input.responsibleName,responsibleEmail:input.responsibleEmail,status:"ACTIVE",linkedByUserId:"disposable-fixture"},
+    where: { tenantId: input.tenantId },
+    update: {
+      responsibleName: input.responsibleName,
+      responsibleEmail: input.responsibleEmail,
+      status: "ACTIVE",
+    },
+    create: {
+      tenantId: input.tenantId,
+      customerTenantId: rootId,
+      customerId: customer.id,
+      responsibleName: input.responsibleName,
+      responsibleEmail: input.responsibleEmail,
+      status: "ACTIVE",
+      linkedByUserId: "disposable-fixture",
+    },
   });
 }
 

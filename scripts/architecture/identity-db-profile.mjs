@@ -35,12 +35,25 @@ export function identityProfileStatements({
     quotedSchema = identifier(schema),
     quotedDb = identifier(database);
   const claim = identityProfile.originalAdministratorClaim;
-  const migrationPath=resolve(dirname(fileURLToPath(import.meta.url)),"../../",claim?.migrationFile??"");
-  if(claim?.signature!=="public.claim_original_tenant_administrator(text,text,text)" || createHash("sha256").update(readFileSync(migrationPath)).digest("hex")!==claim.migrationSha256)throw new Error("Original administrator claim requires exact migration review.");
-  const claimBody=/AS \$original_admin\$([\s\S]*?)\$original_admin\$;/.exec(readFileSync(migrationPath,"utf8"))?.[1];
-  if(!claimBody || createHash("md5").update(claimBody).digest("hex")!==claim.sourceMd5)throw new Error("Original administrator claim body drift.");
+  const migrationPath = resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    "../../",
+    claim?.migrationFile ?? "",
+  );
+  if (
+    claim?.signature !== "public.claim_original_tenant_administrator(text,text,text)" ||
+    createHash("sha256").update(readFileSync(migrationPath)).digest("hex") !== claim.migrationSha256
+  )
+    throw new Error("Original administrator claim requires exact migration review.");
+  const claimBody = /AS \$original_admin\$([\s\S]*?)\$original_admin\$;/.exec(
+    readFileSync(migrationPath, "utf8"),
+  )?.[1];
+  if (!claimBody || createHash("md5").update(claimBody).digest("hex") !== claim.sourceMd5)
+    throw new Error("Original administrator claim body drift.");
   const allowed = [];
-  const grants = [`GRANT EXECUTE ON FUNCTION public.claim_original_tenant_administrator(text,text,text) TO ${quotedRole}`];
+  const grants = [
+    `GRANT EXECUTE ON FUNCTION public.claim_original_tenant_administrator(text,text,text) TO ${quotedRole}`,
+  ];
   const allowedRelations = [];
   for (const entry of identityProfile.tables) {
     for (const privilege of entry.tableGrants ?? []) {

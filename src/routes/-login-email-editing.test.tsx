@@ -11,45 +11,84 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/lib/session", () => ({
   signIn: mocks.signIn,
-  useSession: Object.assign((selector: (state: object) => unknown) => selector({ user: null }), { getState: () => ({ user: null }) }),
-  currentRoleHome: () => "/", selectTenant: vi.fn(), acceptTenantInvitation: vi.fn(), completeRequiredPasswordChange: vi.fn(),
+  useSession: Object.assign((selector: (state: object) => unknown) => selector({ user: null }), {
+    getState: () => ({ user: null }),
+  }),
+  currentRoleHome: () => "/",
+  selectTenant: vi.fn(),
+  acceptTenantInvitation: vi.fn(),
+  completeRequiredPasswordChange: vi.fn(),
 }));
 vi.mock("@/lib/trixus-api", () => ({ invitationPreviewWithTrixusApi: vi.fn() }));
 vi.mock("@/lib/app-surface", () => ({ currentAppSurface: () => "tenant" }));
 vi.mock("@/lib/public-runtime-config", () => ({ publicAssetUrl: (path: string) => path }));
-vi.mock("@/components/trixus-library", () => ({ Modal: () => null, Button: "button", Field: "div", Input: "input" }));
+vi.mock("@/components/trixus-library", () => ({
+  Modal: () => null,
+  Button: "button",
+  Field: "div",
+  Input: "input",
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 import { Route } from "./login";
 
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const roots: ReturnType<typeof createRoot>[] = [];
-afterEach(async () => { for (const root of roots.splice(0)) await act(async () => root.unmount()); document.body.innerHTML = ""; vi.clearAllMocks(); });
+afterEach(async () => {
+  for (const root of roots.splice(0)) await act(async () => root.unmount());
+  document.body.innerHTML = "";
+  vi.clearAllMocks();
+});
 
 it("preserves the typed draft through middle edits after rejected login and normalizes on blur/submission", async () => {
-  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => { fn(0); return 0; });
-  const host = document.createElement("div"); document.body.append(host);
-  const root = createRoot(host); roots.push(root);
+  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => {
+    fn(0);
+    return 0;
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  roots.push(root);
   const Page = (Route as unknown as { component: React.ComponentType }).component;
   await act(async () => root.render(<Page />));
   const email = host.querySelector<HTMLInputElement>("#email")!;
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-  async function type(value: string) { await act(async () => { setValue.call(email, value); email.dispatchEvent(new Event("input", { bubbles: true })); }); }
+  async function type(value: string) {
+    await act(async () => {
+      setValue.call(email, value);
+      email.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
   await type("wrong@example.com");
   mocks.signIn.mockRejectedValue(new Error("E-mail ou senha incorretos."));
-  await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  await act(async () => {
+    host
+      .querySelector("form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
   expect(host.querySelector('[role="alert"]')).not.toBeNull();
   email.focus();
-  for (const value of ["wrOong@example.com", "wrONong@example.com", "wR@example.com", "right@example.com"]) {
+  for (const value of [
+    "wrOong@example.com",
+    "wrONong@example.com",
+    "wR@example.com",
+    "right@example.com",
+  ]) {
     await type(value);
     expect(email.value).toBe(value);
     expect(document.activeElement).toBe(email);
     expect(host.querySelector("#email")).toBe(email);
   }
   await type("RiGht@Example.COM");
-  await act(async () => { email.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+  await act(async () => {
+    email.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  });
   expect(email.value).toBe("right@example.com");
   await type("Direct@Example.COM");
-  await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  await act(async () => {
+    host
+      .querySelector("form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
   expect(mocks.signIn).toHaveBeenLastCalledWith("direct@example.com", "");
   expect(email.type).toBe("email");
   vi.unstubAllGlobals();

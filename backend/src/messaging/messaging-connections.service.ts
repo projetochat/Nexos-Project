@@ -117,7 +117,7 @@ export class MessagingConnectionsService {
     const connections = await this.prisma.messagingConnection.findMany({
       where: {
         tenantId: current.tenantId,
-        providerType: {in:[MessagingProviderType.EVOLUTION,MessagingProviderType.META_CLOUD]},
+        providerType: { in: [MessagingProviderType.EVOLUTION, MessagingProviderType.META_CLOUD] },
         archivedAt: null,
       },
       orderBy: [{ providerType: "asc" }, { createdAt: "asc" }],
@@ -130,8 +130,8 @@ export class MessagingConnectionsService {
       where: {
         tenantId: current.tenantId,
         ...connectionIdAccess(current),
-        providerType: {in:[MessagingProviderType.EVOLUTION,MessagingProviderType.META_CLOUD]},
-        ...(historical ? {} : {archivedAt: null}),
+        providerType: { in: [MessagingProviderType.EVOLUTION, MessagingProviderType.META_CLOUD] },
+        ...(historical ? {} : { archivedAt: null }),
       },
       orderBy: [{ providerType: "asc" }, { createdAt: "asc" }],
     });
@@ -1836,56 +1836,151 @@ export class MessagingConnectionsService {
     }
   }
 
-  async previewMigration(sourceId:string,destinationId:string,current:AuthenticatedUser) {
-    try { return await this.prisma.$transaction(async tx => {
-      const sources=await tx.messagingConnection.count({where:{tenantId:current.tenantId,id:{in:[sourceId,destinationId]},...connectionIdAccess(current)}});
-      if(sourceId===destinationId || sources!==2) throw new BadRequestException("Selecione duas instâncias disponíveis no seu acesso.");
-      const rows=await tx.$queryRaw<Array<{result:unknown}>>(Prisma.sql`SELECT public.plan_connection_migration(${current.tenantId},${current.membershipId},${sourceId},${destinationId}) AS result`);
-      return rows[0].result;
-    },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable}); } catch(error) { this.rethrowMigrationError(error); }
-  }
-
-  async applyMigration(sourceId:string,token:string,current:AuthenticatedUser,deleteSource=false) {
-    if(deleteSource&&!current.permissions?.includes("connections.delete")) throw new ForbiddenException("Seu perfil não permite excluir instâncias.");
-    let result: {migrated:true;counts:Record<string,number>;sourceName?:string;destinationName?:string};
-    try { result=await this.prisma.$transaction(async tx => {
-      const rows=await tx.$queryRaw<Array<{result:unknown}>>(Prisma.sql`SELECT public.apply_connection_migration(${current.tenantId},${current.membershipId},${sourceId},${token}) AS result`);
-      return rows[0].result as typeof result;
-    },{maxWait:5000,timeout:60000,isolationLevel:Prisma.TransactionIsolationLevel.Serializable}); } catch(error) { this.rethrowMigrationError(error); }
-    if(!deleteSource)return result;
-
-    // A completed receipt can be replayed after the original request lost its response.
-    const source=await this.prisma.messagingConnection.findFirst({where:{tenantId:current.tenantId,id:sourceId},select:{id:true}});
-    if(!source)return {...result,sourceDeleted:true};
-
-    // Never let the follow-up purge remove data that the migration did not move.
-    const [conversations,messages,campaigns,campaignRecipients,schedules,notifications,imports]=await Promise.all([
-      this.prisma.conversation.count({where:{tenantId:current.tenantId,connectionId:sourceId}}),
-      this.prisma.message.count({where:{tenantId:current.tenantId,connectionId:sourceId}}),
-      this.prisma.campaign.count({where:{tenantId:current.tenantId,connectionId:sourceId}}),
-      this.prisma.campaignRecipient.count({where:{tenantId:current.tenantId,campaign:{connectionId:sourceId}}}),
-      this.prisma.schedule.count({where:{tenantId:current.tenantId,connectionId:sourceId}}),
-      this.prisma.notification.count({where:{tenantId:current.tenantId,connectionId:sourceId}}),
-      this.prisma.messagingHistoryImport.count({where:{tenantId:current.tenantId,connectionId:sourceId}}),
-    ]);
-    const remaining={conversations,messages,campaigns,campaignRecipients,schedules,notifications,imports};
-    if(Object.values(remaining).some(count=>count>0))return {...result,sourceDeleted:false,sourceDeletionError:"A migração terminou, mas ainda há registros vinculados à origem. Eles foram preservados; confira a migração antes de excluir."};
-
+  async previewMigration(sourceId: string, destinationId: string, current: AuthenticatedUser) {
     try {
-      await this.remove(sourceId,current);
-      return {...result,sourceDeleted:true};
-    } catch(error) {
-      const reason=error instanceof Error?error.message:"falha não identificada";
-      this.logger.warn({event:"messaging.connection.migration_source_delete_failed",tenantId:current.tenantId,sourceId,reason:sanitizeEnsureError(error)});
-      return {...result,sourceDeleted:false,sourceDeletionError:`A migração terminou, mas a exclusão da origem falhou: ${reason}`};
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const sources = await tx.messagingConnection.count({
+            where: {
+              tenantId: current.tenantId,
+              id: { in: [sourceId, destinationId] },
+              ...connectionIdAccess(current),
+            },
+          });
+          if (sourceId === destinationId || sources !== 2)
+            throw new BadRequestException("Selecione duas instâncias disponíveis no seu acesso.");
+          const rows = await tx.$queryRaw<Array<{ result: unknown }>>(
+            Prisma.sql`SELECT public.plan_connection_migration(${current.tenantId},${current.membershipId},${sourceId},${destinationId}) AS result`,
+          );
+          return rows[0].result;
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (error) {
+      this.rethrowMigrationError(error);
     }
   }
 
-  private rethrowMigrationError(error:unknown):never {
-    const metadata=(error as {meta?:{code?:string;message?:string}})?.meta;
-    if(metadata?.code==="P0001") throw new ConflictException(metadata.message?.replace(/^ERROR:\s*/,"").split("\n")[0] || "Os vínculos mudaram. Confira novamente antes de migrar.");
-    if(metadata?.code==="42501") throw new BadRequestException("Seu acesso não permite migrar essas instâncias.");
-    if((error as {code?:string})?.code==="P2034" || metadata?.code==="23505" || metadata?.code==="40001" || metadata?.code==="40P01") throw new ConflictException("Foi encontrado um conflito de registros. Nenhuma alteração foi aplicada; confira novamente.");
+  async applyMigration(
+    sourceId: string,
+    token: string,
+    current: AuthenticatedUser,
+    deleteSource = false,
+  ) {
+    if (deleteSource && !current.permissions?.includes("connections.delete"))
+      throw new ForbiddenException("Seu perfil não permite excluir instâncias.");
+    let result: {
+      migrated: true;
+      counts: Record<string, number>;
+      sourceName?: string;
+      destinationName?: string;
+    };
+    try {
+      result = await this.prisma.$transaction(
+        async (tx) => {
+          const rows = await tx.$queryRaw<Array<{ result: unknown }>>(
+            Prisma.sql`SELECT public.apply_connection_migration(${current.tenantId},${current.membershipId},${sourceId},${token}) AS result`,
+          );
+          return rows[0].result as typeof result;
+        },
+        {
+          maxWait: 5000,
+          timeout: 60000,
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        },
+      );
+    } catch (error) {
+      this.rethrowMigrationError(error);
+    }
+    if (!deleteSource) return result;
+
+    // A completed receipt can be replayed after the original request lost its response.
+    const source = await this.prisma.messagingConnection.findFirst({
+      where: { tenantId: current.tenantId, id: sourceId },
+      select: { id: true },
+    });
+    if (!source) return { ...result, sourceDeleted: true };
+
+    // Never let the follow-up purge remove data that the migration did not move.
+    const [
+      conversations,
+      messages,
+      campaigns,
+      campaignRecipients,
+      schedules,
+      notifications,
+      imports,
+    ] = await Promise.all([
+      this.prisma.conversation.count({
+        where: { tenantId: current.tenantId, connectionId: sourceId },
+      }),
+      this.prisma.message.count({ where: { tenantId: current.tenantId, connectionId: sourceId } }),
+      this.prisma.campaign.count({ where: { tenantId: current.tenantId, connectionId: sourceId } }),
+      this.prisma.campaignRecipient.count({
+        where: { tenantId: current.tenantId, campaign: { connectionId: sourceId } },
+      }),
+      this.prisma.schedule.count({ where: { tenantId: current.tenantId, connectionId: sourceId } }),
+      this.prisma.notification.count({
+        where: { tenantId: current.tenantId, connectionId: sourceId },
+      }),
+      this.prisma.messagingHistoryImport.count({
+        where: { tenantId: current.tenantId, connectionId: sourceId },
+      }),
+    ]);
+    const remaining = {
+      conversations,
+      messages,
+      campaigns,
+      campaignRecipients,
+      schedules,
+      notifications,
+      imports,
+    };
+    if (Object.values(remaining).some((count) => count > 0))
+      return {
+        ...result,
+        sourceDeleted: false,
+        sourceDeletionError:
+          "A migração terminou, mas ainda há registros vinculados à origem. Eles foram preservados; confira a migração antes de excluir.",
+      };
+
+    try {
+      await this.remove(sourceId, current);
+      return { ...result, sourceDeleted: true };
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "falha não identificada";
+      this.logger.warn({
+        event: "messaging.connection.migration_source_delete_failed",
+        tenantId: current.tenantId,
+        sourceId,
+        reason: sanitizeEnsureError(error),
+      });
+      return {
+        ...result,
+        sourceDeleted: false,
+        sourceDeletionError: `A migração terminou, mas a exclusão da origem falhou: ${reason}`,
+      };
+    }
+  }
+
+  private rethrowMigrationError(error: unknown): never {
+    const metadata = (error as { meta?: { code?: string; message?: string } })?.meta;
+    if (metadata?.code === "P0001")
+      throw new ConflictException(
+        metadata.message?.replace(/^ERROR:\s*/, "").split("\n")[0] ||
+          "Os vínculos mudaram. Confira novamente antes de migrar.",
+      );
+    if (metadata?.code === "42501")
+      throw new BadRequestException("Seu acesso não permite migrar essas instâncias.");
+    if (
+      (error as { code?: string })?.code === "P2034" ||
+      metadata?.code === "23505" ||
+      metadata?.code === "40001" ||
+      metadata?.code === "40P01"
+    )
+      throw new ConflictException(
+        "Foi encontrado um conflito de registros. Nenhuma alteração foi aplicada; confira novamente.",
+      );
     throw error;
   }
 

@@ -16,11 +16,14 @@ async function ids(query: string): Promise<string[]> {
 }
 
 describe("bilingual emoji search with the installed emoji-mart index", () => {
-  it.each(["coração", "coracao", "CORAÇÃO", "coraça\u0303o", "heart", "@coração!", ":heart:"])("finds heart for %s", async query => {
-    expect(await ids(query)).toContain("heart");
-  });
+  it.each(["coração", "coracao", "CORAÇÃO", "coraça\u0303o", "heart", "@coração!", ":heart:"])(
+    "finds heart for %s",
+    async (query) => {
+      expect(await ids(query)).toContain("heart");
+    },
+  );
 
-  it.each(["avião", "aviao", "airplane", "AVIÃO!!!"])("finds airplane for %s", async query => {
+  it.each(["avião", "aviao", "airplane", "AVIÃO!!!"])("finds airplane for %s", async (query) => {
     expect(await ids(query)).toContain("airplane");
   });
 
@@ -50,7 +53,7 @@ describe("bilingual emoji search with the installed emoji-mart index", () => {
   });
 
   it("covers every bundled emoji in Portuguese without mutating the original data", () => {
-    expect(Object.keys(data.emojis).every(id => id in portugueseTerms)).toBe(true);
+    expect(Object.keys(data.emojis).every((id) => id in portugueseTerms)).toBe(true);
     const original = JSON.stringify(data);
     const enriched = bilingualEmojiData(data);
     expect(enriched).not.toBe(data);
@@ -64,12 +67,22 @@ describe("bilingual emoji search with the installed emoji-mart index", () => {
   });
 
   it("uses bilingual search in the real picker without changing the typed query", async () => {
-    vi.stubGlobal("IntersectionObserver", class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    });
-    const picker = new Picker({ data: bilingualEmojiData(data), i18n, locale: "pt", set: "native", theme: "light", autoFocus: false }) as unknown as HTMLElement;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const picker = new Picker({
+      data: bilingualEmojiData(data),
+      i18n,
+      locale: "pt",
+      set: "native",
+      theme: "light",
+      autoFocus: false,
+    }) as unknown as HTMLElement;
     document.body.append(picker);
     try {
       await vi.waitFor(() => expect(picker.shadowRoot?.querySelector("input")).toBeTruthy());
@@ -77,7 +90,9 @@ describe("bilingual emoji search with the installed emoji-mart index", () => {
       input.value = "@CORAÇÃO!";
       input.dispatchEvent(new Event("input", { bubbles: true }));
       await vi.waitFor(() => {
-        const results = [...picker.shadowRoot!.querySelectorAll(".category")].find(category => category.textContent?.includes(i18n.categories.search));
+        const results = [...picker.shadowRoot!.querySelectorAll(".category")].find((category) =>
+          category.textContent?.includes(i18n.categories.search),
+        );
         expect(results?.querySelector('button[aria-label="❤️"]')).toBeTruthy();
       });
       expect(input.value).toBe("@CORAÇÃO!");

@@ -157,28 +157,44 @@ describe("Central Root authority", () => {
 
 describe("Root table dictionary grant", () => {
   function guarded(db: ReturnType<typeof fixture>["db"], user = actor) {
-    const request = {user:{...user}};
-    const guard=new PlatformAuthGuard({getAllAndOverride:()=>["platform.table_dictionary.read"]} as never,db as never);
-    return guard.canActivate({getHandler(){},getClass(){},switchToHttp:()=>({getRequest:()=>request})} as never);
+    const request = { user: { ...user } };
+    const guard = new PlatformAuthGuard(
+      { getAllAndOverride: () => ["platform.table_dictionary.read"] } as never,
+      db as never,
+    );
+    return guard.canActivate({
+      getHandler() {},
+      getClass() {},
+      switchToHttp: () => ({ getRequest: () => request }),
+    } as never);
   }
-  it("requires the specific grant in addition to Central access",async()=>{
-    const {db}=fixture(["central.access","platform.tenants.read"]);
-    await expect(guarded(db)).rejects.toMatchObject({response:{code:"PLATFORM_PERMISSION_DENIED"}});
+  it("requires the specific grant in addition to Central access", async () => {
+    const { db } = fixture(["central.access", "platform.tenants.read"]);
+    await expect(guarded(db)).rejects.toMatchObject({
+      response: { code: "PLATFORM_PERMISSION_DENIED" },
+    });
   });
-  it("accepts only an active Root profile with the explicit grant",async()=>{
-    const {db}=fixture(["central.access","platform.table_dictionary.read"]);
+  it("accepts only an active Root profile with the explicit grant", async () => {
+    const { db } = fixture(["central.access", "platform.table_dictionary.read"]);
     await expect(guarded(db)).resolves.toBe(true);
   });
-  it("keeps the full catalogue for the registered Root administrator",async()=>{
-    const {db,membership}=fixture([]);membership.role.key="tenant_admin";
+  it("keeps the full catalogue for the registered Root administrator", async () => {
+    const { db, membership } = fixture([]);
+    membership.role.key = "tenant_admin";
     await expect(guarded(db)).resolves.toBe(true);
   });
-  it("does not authorize a forged customer tenant with that grant",async()=>{
-    const {db}=fixture(["central.access","platform.table_dictionary.read"]);
-    await expect(guarded(db,{...actor,tenantId:"33333333-3333-4333-8333-333333333333"})).rejects.toMatchObject({response:{code:"CENTRAL_ROOT_REQUIRED"}});
+  it("does not authorize a forged customer tenant with that grant", async () => {
+    const { db } = fixture(["central.access", "platform.table_dictionary.read"]);
+    await expect(
+      guarded(db, { ...actor, tenantId: "33333333-3333-4333-8333-333333333333" }),
+    ).rejects.toMatchObject({ response: { code: "CENTRAL_ROOT_REQUIRED" } });
   });
-  it.each([{portalAccessId:"portal"},{impersonationSessionId:"imp"},{parentSessionId:"parent"}])("rejects alternate session %j",async(patch)=>{
-    const {db}=fixture(["central.access","platform.table_dictionary.read"]);
-    await expect(guarded(db,{...actor,...patch})).rejects.toMatchObject({status:403});
+  it.each([
+    { portalAccessId: "portal" },
+    { impersonationSessionId: "imp" },
+    { parentSessionId: "parent" },
+  ])("rejects alternate session %j", async (patch) => {
+    const { db } = fixture(["central.access", "platform.table_dictionary.read"]);
+    await expect(guarded(db, { ...actor, ...patch })).rejects.toMatchObject({ status: 403 });
   });
 });

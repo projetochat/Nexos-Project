@@ -1,5 +1,5 @@
-import {BotFlowsPage} from "@/components/bot-flows/bot-flows-page";
-import {recordCountLabel} from "@/lib/record-count-label";
+import { BotFlowsPage } from "@/components/bot-flows/bot-flows-page";
+import { recordCountLabel } from "@/lib/record-count-label";
 import { IndicatorCard } from "@/components/trixus-library";
 import { redirect, createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -11,7 +11,9 @@ import { automationApi } from "@/lib/trixus-api";
 import { ComingSoonPage } from "@/components/coming-soon-page";
 
 export const Route = createFileRoute("/chat/fluxo-bot")({
-  beforeLoad:({location})=>{throw redirect({href:"/cadastros/fluxo-bot"+location.searchStr,replace:true})},
+  beforeLoad: ({ location }) => {
+    throw redirect({ href: "/cadastros/fluxo-bot" + location.searchStr, replace: true });
+  },
   head: () => ({ meta: [{ title: "Trixus | App" }] }),
   component: Page,
 });

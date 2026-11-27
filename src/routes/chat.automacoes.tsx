@@ -1,4 +1,4 @@
-import {recordCountLabel} from "@/lib/record-count-label";
+import { recordCountLabel } from "@/lib/record-count-label";
 import * as React from "react";
 import { redirect, createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -31,7 +31,9 @@ import { DeletionConfirmDialog } from "@/components/trixus-library";
 const EMPTY_PERMISSIONS: string[] = [];
 
 export const Route = createFileRoute("/chat/automacoes")({
-  beforeLoad:({location})=>{throw redirect({href:"/cadastros/automacoes"+location.searchStr,replace:true})},
+  beforeLoad: ({ location }) => {
+    throw redirect({ href: "/cadastros/automacoes" + location.searchStr, replace: true });
+  },
   head: () => ({ meta: [{ title: "Trixus | App" }] }),
   component: Page,
 });
@@ -156,7 +158,6 @@ function AutomationsPage() {
             return automationApi.remove(deleting.id, snapshotToken, signal);
           }}
           onDeleted={() => {
-            
             setDeleting(null);
             refresh();
           }}

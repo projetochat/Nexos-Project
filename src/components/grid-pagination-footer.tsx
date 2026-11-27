@@ -19,7 +19,8 @@ type GridPaginationFooterProps = {
   as?: "div" | "footer";
   navigationDisabled?: boolean;
   selectAttributes?: Record<`data-${string}`, string | boolean>;
-  footerAttributes?: React.HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, string | boolean>;
+  footerAttributes?: React.HTMLAttributes<HTMLDivElement> &
+    Record<`data-${string}`, string | boolean>;
 };
 
 export function GridPaginationFooter({
@@ -43,7 +44,12 @@ export function GridPaginationFooter({
 }: GridPaginationFooterProps) {
   const { className = "", ...rootAttributes } = footerAttributes ?? {};
   return (
-    <Container {...rootAttributes} data-listing-footer data-pagination-placement={placement} className={`flex items-center justify-between gap-2 border-t border-border bg-secondary px-3 py-1.5 text-xs text-muted-foreground sm:px-4 ${placement === "cards" ? "mt-3 overflow-hidden rounded-xl border shadow-card" : ""} ${className}`}>
+    <Container
+      {...rootAttributes}
+      data-listing-footer
+      data-pagination-placement={placement}
+      className={`flex items-center justify-between gap-2 border-t border-border bg-secondary px-3 py-1.5 text-xs text-muted-foreground sm:px-4 ${placement === "cards" ? "mt-3 overflow-hidden rounded-xl border shadow-card" : ""} ${className}`}
+    >
       <div className="flex min-w-0 items-center gap-2">
         <span className="shrink-0 leading-tight sm:leading-normal">
           <span className="inline">Mostrando</span>
@@ -60,7 +66,9 @@ export function GridPaginationFooter({
             value={String(pageSize)}
             onChange={(event) => onPageSize(Number(event.target.value))}
             className="!h-6 !min-h-6 !w-full !rounded-md !px-2 !py-0 !pr-6 !text-xs"
-            aria-label={pageSizeLabel ?? `Itens por página${ariaLabelPrefix ? ` de ${ariaLabelPrefix}` : ""}`}
+            aria-label={
+              pageSizeLabel ?? `Itens por página${ariaLabelPrefix ? ` de ${ariaLabelPrefix}` : ""}`
+            }
           >
             {pageSizeOptions.map((option) => (
               <option key={option} value={option}>

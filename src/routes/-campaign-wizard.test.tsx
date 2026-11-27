@@ -4,10 +4,21 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
-  recipients: vi.fn<(...args: any[]) => Promise<{items: any[];page?:number;pageSize?:number;total?:number;totalPages?:number}>>(async () => ({items:[]})),
+  recipients: vi.fn<typeof import("@/lib/trixus-api").campaignApi.recipients>(async () => ({
+    items: [],
+    total: 0,
+    page: 1,
+    pageSize: 25,
+    totalPages: 1,
+  })),
   create: vi.fn(),
   duplicate: vi.fn(),
-  campaign: null as any,
+  campaign: null as
+    | (Omit<Partial<import("@/lib/trixus-api").ApiCampaign>, "audience" | "counters"> & {
+        audience: Partial<import("@/lib/trixus-api").ApiCampaignAudience>;
+        counters: Partial<import("@/lib/trixus-api").ApiCampaignCounters>;
+      })
+    | null,
   preview: vi.fn(),
   start: vi.fn(),
   schedule: vi.fn(),
@@ -219,37 +230,171 @@ it.each([
 );
 
 it("opens campaign duplication for review and cancel without persistence or sending", async () => {
- const tick=()=>React.act(async()=>{await new Promise(resolve=>setTimeout(resolve,0));});
- const button=(text:string)=>[...document.querySelectorAll("button")].find(button=>button.textContent?.trim()===text)!;
- vi.clearAllMocks();Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
- mocks.campaign={id:"source",tenantId:"tenant",name:"Campanha origem",description:"Descrição",status:"DRAFT",messageText:"Mensagem origem",connectionId:"instance",audience:{type:"ALL",tagIds:[],customerIds:[],contactIds:[]},counters:{eligible:0,sent:0,failed:0,skipped:0,cancelled:0},createdAt:"2026-11-14T12:00:00Z",updatedAt:"2026-11-14T12:00:00Z"};
- const host=document.createElement("div");document.body.append(host);const root=createRoot(host);const qc=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});
- const Page=(Route as unknown as {component:React.ComponentType}).component;
- try {
-  await React.act(async()=>root.render(<QueryClientProvider client={qc}><Page/></QueryClientProvider>));for(let i=0;i<4;i++)await tick();
-  await React.act(async()=>button("Duplicar").click());await tick();
-  expect(document.querySelector('[role="dialog"] input')?.getAttribute("value")).toBe("Campanha origem - Cópia");
-  expect(mocks.create).not.toHaveBeenCalled();expect(mocks.duplicate).not.toHaveBeenCalled();expect(mocks.start).not.toHaveBeenCalled();expect(mocks.schedule).not.toHaveBeenCalled();
-  await React.act(async()=>button("Cancelar").click());
-  expect(mocks.create).not.toHaveBeenCalled();expect(mocks.duplicate).not.toHaveBeenCalled();
- }finally {await React.act(async()=>root.unmount());qc.clear();host.remove();mocks.campaign=null;}
+  const tick = () =>
+    React.act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  const button = (text: string) =>
+    [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === text)!;
+  vi.clearAllMocks();
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  mocks.campaign = {
+    id: "source",
+    tenantId: "tenant",
+    name: "Campanha origem",
+    description: "Descrição",
+    status: "DRAFT",
+    messageText: "Mensagem origem",
+    connectionId: "instance",
+    audience: { type: "ALL", tagIds: [], customerIds: [], contactIds: [] },
+    counters: { eligible: 0, sent: 0, failed: 0, skipped: 0, cancelled: 0 },
+    createdAt: "2026-11-14T12:00:00Z",
+    updatedAt: "2026-11-14T12:00:00Z",
+  };
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const Page = (Route as unknown as { component: React.ComponentType }).component;
+  try {
+    await React.act(async () =>
+      root.render(
+        <QueryClientProvider client={qc}>
+          <Page />
+        </QueryClientProvider>,
+      ),
+    );
+    for (let i = 0; i < 4; i++) await tick();
+    await React.act(async () => button("Duplicar").click());
+    await tick();
+    expect(document.querySelector('[role="dialog"] input')?.getAttribute("value")).toBe(
+      "Campanha origem - Cópia",
+    );
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.duplicate).not.toHaveBeenCalled();
+    expect(mocks.start).not.toHaveBeenCalled();
+    expect(mocks.schedule).not.toHaveBeenCalled();
+    await React.act(async () => button("Cancelar").click());
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.duplicate).not.toHaveBeenCalled();
+  } finally {
+    await React.act(async () => root.unmount());
+    qc.clear();
+    host.remove();
+    mocks.campaign = null;
+  }
 });
 
-it('sorts recipients across every page by their visible values and never starts a campaign',async()=>{
- Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});vi.clearAllMocks();
- mocks.campaign={id:'sorting',tenantId:'tenant',name:'Ordenação',status:'DRAFT',messageText:'Mensagem',audience:{type:'ALL'},counters:{eligible:2,sent:0,failed:0,skipped:0,cancelled:0},createdAt:'2026-11-17T12:00:00Z',updatedAt:'2026-11-17T12:00:00Z'};
- const rows=[{id:'z',contactName:'Zélia',phoneMasked:'***21',status:'PENDING',skipReason:null,lastErrorCode:null},{id:'a',contactName:'Ana',phoneMasked:'***11',status:'PENDING',skipReason:null,lastErrorCode:null}];
- mocks.recipients.mockImplementation(async(_id,params)=>params.pageSize===100?{items:[rows[params.page-1]],page:params.page,pageSize:100,total:2,totalPages:2}:{items:rows,page:1,pageSize:25,total:2,totalPages:1});
- const host=document.createElement('div');document.body.append(host);const root=createRoot(host),qc=new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0}}});
- const Page=(Route as unknown as {component:React.ComponentType & {preload?:()=>Promise<unknown>}}).component;await Page.preload?.();
- const tick=()=>React.act(async()=>{await new Promise(r=>setTimeout(r,20))});
- try{
-  await React.act(async()=>root.render(<QueryClientProvider client={qc}><Page/></QueryClientProvider>));await tick();await tick();
-  const first=()=>host.querySelector('tbody tr td')?.textContent;
-  const click=async()=>{await React.act(async()=>{(host.querySelector('button[aria-label="Ordenar por Contato"]')as HTMLButtonElement).click()});await tick();await tick()};
-  expect(first()).toContain('Zélia');await click();expect(first()).toContain('Ana');
-  expect(mocks.recipients).toHaveBeenCalledWith('sorting',{page:2,pageSize:100});
-  await click();expect(first()).toContain('Zélia');await click();expect(first()).toContain('Zélia');
-  expect(mocks.start).not.toHaveBeenCalled();expect(mocks.schedule).not.toHaveBeenCalled();
- }finally{await React.act(async()=>root.unmount());qc.clear();host.remove();mocks.campaign=null;mocks.recipients.mockImplementation(async()=>({items:[]}));}
+it("sorts recipients across every page by their visible values and never starts a campaign", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  vi.clearAllMocks();
+  mocks.campaign = {
+    id: "sorting",
+    tenantId: "tenant",
+    name: "Ordenação",
+    status: "DRAFT",
+    messageText: "Mensagem",
+    audience: { type: "ALL" },
+    counters: { eligible: 2, sent: 0, failed: 0, skipped: 0, cancelled: 0 },
+    createdAt: "2026-11-17T12:00:00Z",
+    updatedAt: "2026-11-17T12:00:00Z",
+  };
+  const rows = [
+    {
+      id: "z",
+      contactName: "Zélia",
+      phoneMasked: "***21",
+      status: "PENDING",
+      skipReason: null,
+      lastErrorCode: null,
+      contactId: "contact",
+      customerName: null,
+      messageId: null,
+      attempts: 0,
+      createdAt: "2026-11-17T12:00:00Z",
+      updatedAt: "2026-11-17T12:00:00Z",
+    },
+    {
+      id: "a",
+      contactName: "Ana",
+      phoneMasked: "***11",
+      status: "PENDING",
+      skipReason: null,
+      lastErrorCode: null,
+      contactId: "contact",
+      customerName: null,
+      messageId: null,
+      attempts: 0,
+      createdAt: "2026-11-17T12:00:00Z",
+      updatedAt: "2026-11-17T12:00:00Z",
+    },
+  ];
+  mocks.recipients.mockImplementation(async (_id, params = {}) =>
+    params.pageSize === 100
+      ? {
+          items: [rows[(params.page ?? 1) - 1]],
+          page: params.page ?? 1,
+          pageSize: 100,
+          total: 2,
+          totalPages: 2,
+        }
+      : { items: rows, page: 1, pageSize: 25, total: 2, totalPages: 1 },
+  );
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host),
+    qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const Page = (
+    Route as unknown as { component: React.ComponentType & { preload?: () => Promise<unknown> } }
+  ).component;
+  await Page.preload?.();
+  const tick = () =>
+    React.act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+  try {
+    await React.act(async () =>
+      root.render(
+        <QueryClientProvider client={qc}>
+          <Page />
+        </QueryClientProvider>,
+      ),
+    );
+    await tick();
+    await tick();
+    const first = () => host.querySelector("tbody tr td")?.textContent;
+    const click = async () => {
+      await React.act(async () => {
+        (
+          host.querySelector('button[aria-label="Ordenar por Contato"]') as HTMLButtonElement
+        ).click();
+      });
+      await tick();
+      await tick();
+    };
+    expect(first()).toContain("Zélia");
+    await click();
+    expect(first()).toContain("Ana");
+    expect(mocks.recipients).toHaveBeenCalledWith("sorting", { page: 2, pageSize: 100 });
+    await click();
+    expect(first()).toContain("Zélia");
+    await click();
+    expect(first()).toContain("Zélia");
+    expect(mocks.start).not.toHaveBeenCalled();
+    expect(mocks.schedule).not.toHaveBeenCalled();
+  } finally {
+    await React.act(async () => root.unmount());
+    qc.clear();
+    host.remove();
+    mocks.campaign = null;
+    mocks.recipients.mockImplementation(async () => ({
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 25,
+      totalPages: 1,
+    }));
+  }
 });

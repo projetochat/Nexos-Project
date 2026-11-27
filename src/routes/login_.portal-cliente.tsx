@@ -633,7 +633,10 @@ function PortalAlert({ children }: { children: React.ReactNode }) {
 }
 
 function portalErrorMessage(error: unknown) {
-  return authenticationErrorMessage(error, "Não foi possível acessar o Portal do Cliente agora. Tente novamente em instantes.");
+  return authenticationErrorMessage(
+    error,
+    "Não foi possível acessar o Portal do Cliente agora. Tente novamente em instantes.",
+  );
 }
 
 function emptyTicketSearch() {

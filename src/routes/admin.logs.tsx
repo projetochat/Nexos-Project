@@ -34,7 +34,10 @@ export function LogsSettingsContent() {
         subtitle="Eventos persistidos pelo plano de controle. Health detalhado fica em Monitoramento."
       />
       <Card>
-        <FilterGrid clearFilters={{active: Boolean(q.trim()), onClear: () => setQ("")}} className="mb-3 flex max-w-[31.5rem] items-end gap-3">
+        <FilterGrid
+          clearFilters={{ active: Boolean(q.trim()), onClear: () => setQ("") }}
+          className="mb-3 flex max-w-[31.5rem] items-end gap-3"
+        >
           <SearchInput
             value={q}
             onChange={setQ}

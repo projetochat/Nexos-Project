@@ -487,10 +487,7 @@ export class MessagesService {
       sender: message.direction === MessageDirection.INBOUND ? "contact" : "agent",
       author_id: message.authorMembership?.user.id ?? null,
       author_membership_id: message.authorMembershipId,
-      author_name:
-        message.authorMembership?.presentationName ??
-        message.participantName ??
-        null,
+      author_name: message.authorMembership?.presentationName ?? message.participantName ?? null,
       author_avatar_url: message.authorMembership?.user.avatarUrl ?? null,
       outbound_origin: outboundMessageOrigin(message),
       content: message.content ?? "",
@@ -610,11 +607,7 @@ function serializeLinkPreview(value: unknown) {
 function serializeQuotedAuthorName(message: MessageWithRelations["quotedMessage"]) {
   if (!message) return null;
   if (message.direction === MessageDirection.INBOUND) return message.participantName ?? null;
-  return (
-    message.authorMembership?.presentationName ??
-    message.participantName ??
-    null
-  );
+  return message.authorMembership?.presentationName ?? message.participantName ?? null;
 }
 
 function isSafeWebUrl(value: string) {

@@ -76,13 +76,23 @@ export class FinancialLedgerController {
   ) {
     return this.service.save(id, d, u);
   }
-  @Patch("invoices/:id") @RequirePlatformPermissions("platform.finance.update", "platform.subscriptions.update")
-  saveInvoice(@Param("id") id:string,@Body() d:FinancialEntryDto,@CurrentUser() u:AuthenticatedUser) {
-    return this.service.saveInvoice(id,d,u);
+  @Patch("invoices/:id")
+  @RequirePlatformPermissions("platform.finance.update", "platform.subscriptions.update")
+  saveInvoice(
+    @Param("id") id: string,
+    @Body() d: FinancialEntryDto,
+    @CurrentUser() u: AuthenticatedUser,
+  ) {
+    return this.service.saveInvoice(id, d, u);
   }
-  @Post("invoices/:id/attachments") @RequirePlatformPermissions("platform.finance.update", "platform.subscriptions.update")
-  attachInvoice(@Param("id") id:string,@Body() d:FinancialAttachmentDto,@CurrentUser() u:AuthenticatedUser) {
-    return this.service.attachInvoice(id,d,u);
+  @Post("invoices/:id/attachments")
+  @RequirePlatformPermissions("platform.finance.update", "platform.subscriptions.update")
+  attachInvoice(
+    @Param("id") id: string,
+    @Body() d: FinancialAttachmentDto,
+    @CurrentUser() u: AuthenticatedUser,
+  ) {
+    return this.service.attachInvoice(id, d, u);
   }
   @Delete("entries/:id") @RequirePlatformPermissions("platform.finance.update") remove(
     @Param("id") id: string,

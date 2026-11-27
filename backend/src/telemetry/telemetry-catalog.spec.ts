@@ -108,6 +108,30 @@ describe("Explicit tenant removal compatibility", () => {
   });
 });
 
-it("accepts an unplated identification and the configured categories",()=>{const fields={identification:"Lancha Azul",withoutPlate:true,category:"jetski",customerId:"c",integrationId:"i",externalId:"e"};expect(validateResource("vehicles",fields)).toMatchObject({identification:"Lancha Azul",withoutPlate:true,category:"jetski"});expect(()=>validateResource("vehicles",{...fields,withoutPlate:false})).toThrow();expect(()=>validateResource("vehicles",{...fields,category:"inventada"})).toThrow();expect(()=>validateResource("vehicles",{...fields,name:"duplicado"})).toThrow();});
+it("accepts an unplated identification and the configured categories", () => {
+  const fields = {
+    identification: "Lancha Azul",
+    withoutPlate: true,
+    category: "jetski",
+    customerId: "c",
+    integrationId: "i",
+    externalId: "e",
+  };
+  expect(validateResource("vehicles", fields)).toMatchObject({
+    identification: "Lancha Azul",
+    withoutPlate: true,
+    category: "jetski",
+  });
+  expect(() => validateResource("vehicles", { ...fields, withoutPlate: false })).toThrow();
+  expect(() => validateResource("vehicles", { ...fields, category: "inventada" })).toThrow();
+  expect(() => validateResource("vehicles", { ...fields, name: "duplicado" })).toThrow();
+});
 
-describe('integration observations removed',()=>{it('does not generate or accept the removed notes field',()=>{expect(validateResource('integrations',integration)).not.toHaveProperty('notes');expect(()=>validateResource('integrations',{...integration,notes:'old field'})).toThrow('Campo de configuração não permitido.')})});
+describe("integration observations removed", () => {
+  it("does not generate or accept the removed notes field", () => {
+    expect(validateResource("integrations", integration)).not.toHaveProperty("notes");
+    expect(() => validateResource("integrations", { ...integration, notes: "old field" })).toThrow(
+      "Campo de configuração não permitido.",
+    );
+  });
+});

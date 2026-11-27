@@ -1,11 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const routeSources = [
-  "admin.assinaturas.tsx",
-  "admin.financeiro.tsx",
-  "admin.tenants.tsx",
-].map((file) => ({ file, source: readFileSync(new URL(`./${file}`, import.meta.url), "utf8") }));
+const routeSources = ["admin.assinaturas.tsx", "admin.financeiro.tsx", "admin.tenants.tsx"].map(
+  (file) => ({ file, source: readFileSync(new URL(`./${file}`, import.meta.url), "utf8") }),
+);
 
 describe("Platform responsive card and table views", () => {
   it.each(routeSources)(
@@ -13,19 +11,35 @@ describe("Platform responsive card and table views", () => {
     ({ source }) => {
       expect(source).toContain("data-platform-mobile-list");
       expect(source).toContain("data-platform-desktop-table");
-      expect(source).toMatch(/const \[viewMode, setViewMode\] = React.useState<"cards" \| "list">\("(?:cards|list)"\)/);
+      expect(source).toMatch(
+        /const \[viewMode, setViewMode\] = React.useState<"cards" \| "list">\("(?:cards|list)"\)/,
+      );
       expect(source).toContain('if (isMobile) {\n      setViewMode("cards");\n      return;');
-      expect(source).toMatch(/className="(?:mb|mt)-3 hidden (?:items-center )?justify-end gap-1 md:flex"/);
+      expect(source).toMatch(
+        /className="(?:mb|mt)-3 hidden (?:items-center )?justify-end gap-1 md:flex"/,
+      );
       expect(source).toContain('viewMode === "cards"');
       expect(source).toContain('viewMode === "list"');
     },
   );
 
   it.each([
-    { source: readFileSync(new URL("../modules/directory/customers.tsx", import.meta.url), "utf8"), label: "clientes" },
-    { source: routeSources.find(row=>row.file==="admin.assinaturas.tsx")!.source, label: "assinaturas" },
-    { source: routeSources.find(row=>row.file==="admin.financeiro.tsx")!.source, label: "faturas" },
-    { source: routeSources.find(row=>row.file==="admin.tenants.tsx")!.source, label: "tenants" },
+    {
+      source: readFileSync(new URL("../modules/directory/customers.tsx", import.meta.url), "utf8"),
+      label: "clientes",
+    },
+    {
+      source: routeSources.find((row) => row.file === "admin.assinaturas.tsx")!.source,
+      label: "assinaturas",
+    },
+    {
+      source: routeSources.find((row) => row.file === "admin.financeiro.tsx")!.source,
+      label: "faturas",
+    },
+    {
+      source: routeSources.find((row) => row.file === "admin.tenants.tsx")!.source,
+      label: "tenants",
+    },
   ])("provides accessible desktop card and list controls for $label", ({ source, label }) => {
     expect(source).toContain(`aria-label="Visualizar ${label} em cards"`);
     expect(source).toContain(`aria-label="Visualizar ${label} em lista"`);
@@ -66,9 +80,9 @@ describe("Platform responsive card and table views", () => {
   );
 
   it("preserves actions in cards and lists with each screen's intended presentation", () => {
-    const subscriptions = routeSources.find(row=>row.file==="admin.assinaturas.tsx")!.source;
-    const invoices = routeSources.find(row=>row.file==="admin.financeiro.tsx")!.source;
-    const tenants = routeSources.find(row=>row.file==="admin.tenants.tsx")!.source;
+    const subscriptions = routeSources.find((row) => row.file === "admin.assinaturas.tsx")!.source;
+    const invoices = routeSources.find((row) => row.file === "admin.financeiro.tsx")!.source;
+    const tenants = routeSources.find((row) => row.file === "admin.tenants.tsx")!.source;
 
     expect(subscriptions.match(/<SubscriptionCardActions/g)).toHaveLength(1);
     expect(subscriptions.match(/<Actions/g)).toHaveLength(1);
@@ -78,7 +92,7 @@ describe("Platform responsive card and table views", () => {
   });
 
   it("keeps invoice cards and grid free from selection checkboxes", () => {
-    const invoices = routeSources.find(row=>row.file==="admin.financeiro.tsx")!.source;
+    const invoices = routeSources.find((row) => row.file === "admin.financeiro.tsx")!.source;
     expect(invoices).not.toContain("Selecionar todas as faturas visíveis");
     expect(invoices).not.toContain("toggleAllVisible");
     expect(invoices).not.toContain("selectedIds");

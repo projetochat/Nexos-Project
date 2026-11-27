@@ -486,10 +486,21 @@ describe("conversation visibility in operational history", () => {
 
 describe("retired ticket requester grouping", () => {
   it("rejects the old direct endpoint before any tenant or ticket query", async () => {
-    const prisma={tenant:{findUnique:vi.fn()},ticket:{groupBy:vi.fn()},contact:{findMany:vi.fn()}};
-    const service=new OperationsService(prisma as never,{} as never);
-    await expect(service.dashboardComponentData({tenantId:"tenant-a",roleKey:"tenant_admin"} as never,{groupBy:"ticketRequesterContact",period:"today"})).rejects.toThrow("Agrupamento descontinuado");
-    expect(prisma.tenant.findUnique).not.toHaveBeenCalled();expect(prisma.ticket.groupBy).not.toHaveBeenCalled();expect(prisma.contact.findMany).not.toHaveBeenCalled();
+    const prisma = {
+      tenant: { findUnique: vi.fn() },
+      ticket: { groupBy: vi.fn() },
+      contact: { findMany: vi.fn() },
+    };
+    const service = new OperationsService(prisma as never, {} as never);
+    await expect(
+      service.dashboardComponentData({ tenantId: "tenant-a", roleKey: "tenant_admin" } as never, {
+        groupBy: "ticketRequesterContact",
+        period: "today",
+      }),
+    ).rejects.toThrow("Agrupamento descontinuado");
+    expect(prisma.tenant.findUnique).not.toHaveBeenCalled();
+    expect(prisma.ticket.groupBy).not.toHaveBeenCalled();
+    expect(prisma.contact.findMany).not.toHaveBeenCalled();
   });
 });
 

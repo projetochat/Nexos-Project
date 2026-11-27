@@ -322,11 +322,21 @@ describe("GroupsController", () => {
               externalReference: true,
               status: true,
               color: true,
-              ownerExternalId:true,
-              ownerPhoneNormalized:true,
+              ownerExternalId: true,
+              ownerPhoneNormalized: true,
             },
           },
-          participants:{where:{active:true,OR:[{isAdmin:true},{isSuperAdmin:true}]},select:{active:true,externalParticipantId:true,lid:true,phone:true,isAdmin:true,isSuperAdmin:true}},
+          participants: {
+            where: { active: true, OR: [{ isAdmin: true }, { isSuperAdmin: true }] },
+            select: {
+              active: true,
+              externalParticipantId: true,
+              lid: true,
+              phone: true,
+              isAdmin: true,
+              isSuperAdmin: true,
+            },
+          },
           _count: { select: { participants: { where: { active: true } } } },
         },
       }),
@@ -802,14 +812,72 @@ describe("GroupsController", () => {
 });
 
 it.each([
- {name:'own admin',externalParticipantId:'5562992728679@s.whatsapp.net',phone:null,active:true,isAdmin:true,isSuperAdmin:false,expected:true},
- {name:'own superadmin',externalParticipantId:'5562992728679@s.whatsapp.net',phone:null,active:true,isAdmin:false,isSuperAdmin:true,expected:true},
- {name:'other administrator',externalParticipantId:'5511999999999@s.whatsapp.net',phone:null,active:true,isAdmin:true,isSuperAdmin:false,expected:false},
- {name:'own ordinary member',externalParticipantId:'5562992728679@s.whatsapp.net',phone:null,active:true,isAdmin:false,isSuperAdmin:false,expected:false},
- {name:'inactive own admin',externalParticipantId:'5562992728679@s.whatsapp.net',phone:null,active:false,isAdmin:true,isSuperAdmin:false,expected:false},
-])('summary reports real instance administrator status: $name',async({expected,name,...participant})=>{
- const summary={...baseGroup,participants:[{...participant,lid:null}],_count:{participants:1015}};
- const prisma={conversation:{findMany:vi.fn().mockResolvedValue([summary]),count:vi.fn().mockResolvedValue(1)},$transaction:vi.fn().mockResolvedValue([[summary],1])};
- const controller=new GroupsController(prisma as never,{} as never,{} as never,{} as never);const result=await controller.listSummary({page:'1',pageSize:'12'},current as never);
- expect(result.items[0].canManageParticipants).toBe(expected);expect(result.items[0].participantsCount).toBe(1015);expect(result.items[0]).not.toHaveProperty('participants');expect(result.items[0].connection).not.toHaveProperty('ownerExternalId');expect(result.items[0].connection).not.toHaveProperty('ownerPhoneNormalized');
-});
+  {
+    name: "own admin",
+    externalParticipantId: "5562992728679@s.whatsapp.net",
+    phone: null,
+    active: true,
+    isAdmin: true,
+    isSuperAdmin: false,
+    expected: true,
+  },
+  {
+    name: "own superadmin",
+    externalParticipantId: "5562992728679@s.whatsapp.net",
+    phone: null,
+    active: true,
+    isAdmin: false,
+    isSuperAdmin: true,
+    expected: true,
+  },
+  {
+    name: "other administrator",
+    externalParticipantId: "5511999999999@s.whatsapp.net",
+    phone: null,
+    active: true,
+    isAdmin: true,
+    isSuperAdmin: false,
+    expected: false,
+  },
+  {
+    name: "own ordinary member",
+    externalParticipantId: "5562992728679@s.whatsapp.net",
+    phone: null,
+    active: true,
+    isAdmin: false,
+    isSuperAdmin: false,
+    expected: false,
+  },
+  {
+    name: "inactive own admin",
+    externalParticipantId: "5562992728679@s.whatsapp.net",
+    phone: null,
+    active: false,
+    isAdmin: true,
+    isSuperAdmin: false,
+    expected: false,
+  },
+])(
+  "summary reports real instance administrator status: $name",
+  async ({ expected, name, ...participant }) => {
+    const summary = {
+      ...baseGroup,
+      participants: [{ ...participant, lid: null }],
+      _count: { participants: 1015 },
+    };
+    const prisma = {
+      conversation: {
+        findMany: vi.fn().mockResolvedValue([summary]),
+        count: vi.fn().mockResolvedValue(1),
+      },
+      $transaction: vi.fn().mockResolvedValue([[summary], 1]),
+    };
+    const controller = new GroupsController(prisma as never, {} as never, {} as never, {} as never);
+    const result = await controller.listSummary({ page: "1", pageSize: "12" }, current as never);
+    expect(result.items[0].canManageParticipants).toBe(expected);
+    expect(result.items[0].participantsCount).toBe(1015);
+    expect(result.items[0]).not.toHaveProperty("participants");
+    expect(result.items[0].connection).not.toHaveProperty("ownerExternalId");
+    expect(result.items[0].connection).not.toHaveProperty("ownerPhoneNormalized");
+  },
+);

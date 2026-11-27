@@ -26,7 +26,7 @@ describe("shared registration navigation", () => {
     );
     expect(
       registrationGroups(permissions, modules, "assinaturas")[0].entries.map((e) => e.to),
-    ).toEqual(['/cadastros/assinaturas-planos']);
+    ).toEqual(["/cadastros/assinaturas-planos"]);
     expect(registrationGroups(permissions, { ...modules, chat: false }, "etiquetas")).toEqual([]);
     expect(registrationGroups(permissions, modules, "Prioridades")).toEqual([]);
   });
@@ -44,7 +44,13 @@ describe("shared registration navigation", () => {
       "/configuracoes/campos-contato",
     ])
       expect(isIndependentRegistrationRoute(path)).toBe(true);
-    for (const path of ["/dashboard-chat", "/inbox", "/instancias", "/campanhas", "/cadastros-falso"])
+    for (const path of [
+      "/dashboard-chat",
+      "/inbox",
+      "/instancias",
+      "/campanhas",
+      "/cadastros-falso",
+    ])
       expect(isIndependentRegistrationRoute(path)).toBe(false);
   });
   it("keeps Campaigns as a Chat capability in menus and profiles, even with legacy flags", () => {
@@ -69,18 +75,79 @@ describe("shared registration navigation", () => {
   });
 });
 
-it('removes the settings-only company, text pattern and ticket numbering shortcuts from registrations',()=>{const entries=registrationGroups(['settings.manage'],{chat:true,tickets:true,subscriptions:true}).flatMap(group=>group.entries);expect(entries.some(entry=>['/cadastros/empresa','/cadastros/padrao-cadastros'].includes(entry.to))).toBe(false);expect(entries.some(entry=>entry.to==='/configuracoes/controle-numeracao'&&entry.search?.module==='TICKET')).toBe(false)});
-
-it('keeps all registration shortcuts under cadastros and excludes settings-only parameters',()=>{const entries=registrationGroups(['contacts.read','users.read','roles.read','departments.read','chat.tags.read','connections.read','quick_replies.read','groups.read','settings.manage','subscriptions.plans.read','subscriptions.products.read'],{chat:true,tickets:true,subscriptions:true}).flatMap(g=>g.entries);expect(entries.every(e=>e.to.startsWith('/cadastros/'))).toBe(true);expect(entries.some(e=>['Campos Adicionais','Filas do Chat','Numeração do Chat'].includes(e.title))).toBe(false)});
-it('allows the root product entry with its own Central grant without licensing unrelated entries',()=>{const groups=registrationGroups(['central.access','platform.plans.read','subscriptions.plans.read'],{subscriptions:false});expect(groups.flatMap(g=>g.entries).map(e=>e.to)).toEqual(['/cadastros/assinaturas-produtos'])});
-
-it('does not present Customers for a Chat-only tenant while retaining Contacts',()=>{
- const entries=registrationGroups(['contacts.read'],{chat:true,tickets:false,telemetry:false,subscriptions:false}).flatMap(g=>g.entries);
- expect(entries.some(e=>e.to==='/cadastros/clientes')).toBe(false);
- expect(entries.some(e=>e.to==='/cadastros/contatos')).toBe(true);
+it("removes the settings-only company, text pattern and ticket numbering shortcuts from registrations", () => {
+  const entries = registrationGroups(["settings.manage"], {
+    chat: true,
+    tickets: true,
+    subscriptions: true,
+  }).flatMap((group) => group.entries);
+  expect(
+    entries.some((entry) =>
+      ["/cadastros/empresa", "/cadastros/padrao-cadastros"].includes(entry.to),
+    ),
+  ).toBe(false);
+  expect(
+    entries.some(
+      (entry) =>
+        entry.to === "/configuracoes/controle-numeracao" && entry.search?.module === "TICKET",
+    ),
+  ).toBe(false);
 });
-it('uses Atendentes only for Chat-only clients',()=>{
- const permissions=['users.read'];
- expect(registrationGroups(permissions,{chat:true}).flatMap(g=>g.entries).find(e=>e.to==='/cadastros/atendentes')?.title).toBe('Atendentes');
- expect(registrationGroups(permissions,{chat:true,tickets:true}).flatMap(g=>g.entries).find(e=>e.to==='/cadastros/atendentes')?.title).toBe('Usuários/Atendentes');
+
+it("keeps all registration shortcuts under cadastros and excludes settings-only parameters", () => {
+  const entries = registrationGroups(
+    [
+      "contacts.read",
+      "users.read",
+      "roles.read",
+      "departments.read",
+      "chat.tags.read",
+      "connections.read",
+      "quick_replies.read",
+      "groups.read",
+      "settings.manage",
+      "subscriptions.plans.read",
+      "subscriptions.products.read",
+    ],
+    { chat: true, tickets: true, subscriptions: true },
+  ).flatMap((g) => g.entries);
+  expect(entries.every((e) => e.to.startsWith("/cadastros/"))).toBe(true);
+  expect(
+    entries.some((e) =>
+      ["Campos Adicionais", "Filas do Chat", "Numeração do Chat"].includes(e.title),
+    ),
+  ).toBe(false);
+});
+it("allows the root product entry with its own Central grant without licensing unrelated entries", () => {
+  const groups = registrationGroups(
+    ["central.access", "platform.plans.read", "subscriptions.plans.read"],
+    { subscriptions: false },
+  );
+  expect(groups.flatMap((g) => g.entries).map((e) => e.to)).toEqual([
+    "/cadastros/assinaturas-produtos",
+  ]);
+});
+
+it("does not present Customers for a Chat-only tenant while retaining Contacts", () => {
+  const entries = registrationGroups(["contacts.read"], {
+    chat: true,
+    tickets: false,
+    telemetry: false,
+    subscriptions: false,
+  }).flatMap((g) => g.entries);
+  expect(entries.some((e) => e.to === "/cadastros/clientes")).toBe(false);
+  expect(entries.some((e) => e.to === "/cadastros/contatos")).toBe(true);
+});
+it("uses Atendentes only for Chat-only clients", () => {
+  const permissions = ["users.read"];
+  expect(
+    registrationGroups(permissions, { chat: true })
+      .flatMap((g) => g.entries)
+      .find((e) => e.to === "/cadastros/atendentes")?.title,
+  ).toBe("Atendentes");
+  expect(
+    registrationGroups(permissions, { chat: true, tickets: true })
+      .flatMap((g) => g.entries)
+      .find((e) => e.to === "/cadastros/atendentes")?.title,
+  ).toBe("Usuários/Atendentes");
 });

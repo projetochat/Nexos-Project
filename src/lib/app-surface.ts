@@ -69,7 +69,9 @@ export function appTitleForHostname(_hostname: string) {
 }
 
 export function appTitleWithUnreadConversations(unreadConversations: number) {
-  const count = Number.isFinite(unreadConversations) ? Math.max(0, Math.floor(unreadConversations)) : 0;
+  const count = Number.isFinite(unreadConversations)
+    ? Math.max(0, Math.floor(unreadConversations))
+    : 0;
   return count > 0 ? `(${count}) Trixus | App` : "Trixus | App";
 }
 

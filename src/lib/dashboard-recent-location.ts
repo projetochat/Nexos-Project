@@ -22,7 +22,10 @@ export function recentConversationTab(conversation: RecentConversation): InboxTa
 
 export function recentConversationDestination(conversation: RecentConversation) {
   if (conversation.status === "fechada") {
-    return { to: "/chat/historico-conversas" as const, search: { conversationId: conversation.id } };
+    return {
+      to: "/chat/historico-conversas" as const,
+      search: { conversationId: conversation.id },
+    };
   }
   return {
     to: "/chat/$conversationId" as const,

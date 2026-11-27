@@ -1,6 +1,6 @@
-import {toast} from "sonner";
-import {settingsRestoredMessage} from "@/lib/settings-restored-message";
-import {registrationSaveLabel} from "@/lib/registration-button";
+import { toast } from "sonner";
+import { settingsRestoredMessage } from "@/lib/settings-restored-message";
+import { registrationSaveLabel } from "@/lib/registration-button";
 import * as React from "react";
 import {
   ChartBar,
@@ -375,7 +375,9 @@ export function DashboardEditorModal({
                       {component.title}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {VISUALIZATION_LABELS[component.visualization]} · {component.columns} coluna
+                      {VISUALIZATION_LABELS[component.visualization]}
+                      {" · "}
+                      {component.columns} coluna
                       {component.columns > 1 ? "s" : ""}
                     </p>
                   </div>
@@ -499,9 +501,13 @@ export function DashboardEditorModal({
         open={!!deleting}
         title="Excluir componente"
         description={
-          deleting
-            ? <>Deseja excluir <strong className="font-semibold text-foreground">{`“${deleting.title}”`}</strong> do Dashboard? Esta ação removerá apenas este componente.</>
-            : undefined
+          deleting ? (
+            <>
+              {"Deseja excluir "}
+              <strong className="font-semibold text-foreground">{`“${deleting.title}”`}</strong>
+              {" do Dashboard? Esta ação removerá apenas este componente."}
+            </>
+          ) : undefined
         }
         confirmLabel="Excluir"
         destructive
@@ -598,7 +604,8 @@ function DashboardComponentConfigModal({
               onSave({ ...draft, title });
             }}
           >
-            {registrationSaveLabel(!creating)}</Button>
+            {registrationSaveLabel(!creating)}
+          </Button>
         </>
       }
     >

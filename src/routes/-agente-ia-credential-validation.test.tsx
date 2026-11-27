@@ -46,7 +46,7 @@ const agent = {
   description: "",
   instructions: "Instrução sintética",
   behavior: "ATTENDANT",
-} as never;
+} as NonNullable<Parameters<typeof AgentEditor>[0]["agent"]>;
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.stubGlobal(
@@ -222,10 +222,31 @@ it("keeps the agent pending during validation and reports transient errors witho
 });
 
 it("keeps an agent copy as a new editable draft until explicit save", async () => {
- await React.act(async () => root.render(<QueryClientProvider client={client}><AgentEditor mode="create" agent={{...(agent as any),name:"Agente sintético - Cópia"}} connections={[connection]} onClose={api.close} onSaved={api.saved}/></QueryClientProvider>));
- expect([...document.querySelectorAll<HTMLInputElement>("input")].some(input=>input.value==="Agente sintético - Cópia")).toBe(true);
- expect(api.createAgent).not.toHaveBeenCalled();expect(api.updateAgent).not.toHaveBeenCalled();
- const cancel=[...document.querySelectorAll<HTMLButtonElement>("button")].find(button=>button.textContent?.trim()==="Cancelar")!;
- await React.act(async()=>cancel.click());
- expect(api.close).toHaveBeenCalled();expect(api.createAgent).not.toHaveBeenCalled();expect(api.updateAgent).not.toHaveBeenCalled();
+  await React.act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <AgentEditor
+          mode="create"
+          agent={{ ...agent, name: "Agente sintético - Cópia" }}
+          connections={[connection]}
+          onClose={api.close}
+          onSaved={api.saved}
+        />
+      </QueryClientProvider>,
+    ),
+  );
+  expect(
+    [...document.querySelectorAll<HTMLInputElement>("input")].some(
+      (input) => input.value === "Agente sintético - Cópia",
+    ),
+  ).toBe(true);
+  expect(api.createAgent).not.toHaveBeenCalled();
+  expect(api.updateAgent).not.toHaveBeenCalled();
+  const cancel = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (button) => button.textContent?.trim() === "Cancelar",
+  )!;
+  await React.act(async () => cancel.click());
+  expect(api.close).toHaveBeenCalled();
+  expect(api.createAgent).not.toHaveBeenCalled();
+  expect(api.updateAgent).not.toHaveBeenCalled();
 });

@@ -2,7 +2,8 @@ export type StoredZipEntry = { name: string; data: Uint8Array<ArrayBuffer>; date
 
 /** Builds a standards-compliant ZIP with no compression, suitable for already-compressed media. */
 export function createStoredZip(entries: StoredZipEntry[]) {
-  if (entries.length > 0xffff) throw new Error("A conversa tem anexos demais para um único arquivo ZIP.");
+  if (entries.length > 0xffff)
+    throw new Error("A conversa tem anexos demais para um único arquivo ZIP.");
   const encoder = new TextEncoder();
   const names = new Map<string, number>();
   const localParts: BlobPart[] = [];
@@ -14,7 +15,8 @@ export function createStoredZip(entries: StoredZipEntry[]) {
     names.set(entry.name, nameCount + 1);
     const name = nameCount === 0 ? entry.name : duplicateName(entry.name, nameCount + 1);
     const nameBytes = encoder.encode(name);
-    if (nameBytes.length > 0xffff) throw new Error("Um nome de anexo excede o limite suportado pelo arquivo ZIP.");
+    if (nameBytes.length > 0xffff)
+      throw new Error("Um nome de anexo excede o limite suportado pelo arquivo ZIP.");
     const data = entry.data;
     const checksum = crc32(data);
     const { dosDate, dosTime } = toDosDateTime(entry.date ?? new Date());
@@ -48,7 +50,8 @@ export function createStoredZip(entries: StoredZipEntry[]) {
     localParts.push(local, data);
     centralParts.push(central);
     offset += local.length + data.length;
-    if (offset > 0xffffffff) throw new Error("A exportação ultrapassa o limite de tamanho do arquivo ZIP.");
+    if (offset > 0xffffffff)
+      throw new Error("A exportação ultrapassa o limite de tamanho do arquivo ZIP.");
   }
 
   const centralSize = centralParts.reduce((size, part) => size + part.length, 0);
@@ -64,7 +67,9 @@ export function createStoredZip(entries: StoredZipEntry[]) {
 
 function duplicateName(name: string, occurrence: number) {
   const dot = name.lastIndexOf(".");
-  return dot <= 0 ? `${name} (${occurrence})` : `${name.slice(0, dot)} (${occurrence})${name.slice(dot)}`;
+  return dot <= 0
+    ? `${name} (${occurrence})`
+    : `${name.slice(0, dot)} (${occurrence})${name.slice(dot)}`;
 }
 
 function toDosDateTime(value: Date) {

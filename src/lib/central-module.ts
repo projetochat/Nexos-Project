@@ -56,13 +56,21 @@ export function canAccessCentralRoute(
   permissions?: readonly string[],
   roleKey?: string,
 ) {
-  if (CONFIGURATION_CENTRAL_SOURCES[path] || Object.values(CONFIGURATION_CENTRAL_SOURCES).includes(path)) return hasCentralAccess(permissions,roleKey)&&permissions?.includes("platform.settings.update")===true;
+  if (
+    CONFIGURATION_CENTRAL_SOURCES[path] ||
+    Object.values(CONFIGURATION_CENTRAL_SOURCES).includes(path)
+  )
+    return (
+      hasCentralAccess(permissions, roleKey) &&
+      permissions?.includes("platform.settings.update") === true
+    );
   path =
     CONFIGURATION_CENTRAL_SOURCES[path] ??
     (path === "/dashboard-admin" ? "/" : groupedRoutePath(rootScreenPath(path)));
   if (path === "/cadastros/assinaturas-produtos") path = "/assinaturas/produtos";
   if (!hasCentralAccess(permissions, roleKey)) return false;
-  if(Object.values(CONFIGURATION_CENTRAL_SOURCES).includes(path))return permissions?.includes("platform.settings.update")===true;
+  if (Object.values(CONFIGURATION_CENTRAL_SOURCES).includes(path))
+    return permissions?.includes("platform.settings.update") === true;
   const route = CENTRAL_MODULE_ROUTES.filter((item) =>
     item.to === "/" ? path === item.to : path === item.to || path.startsWith(item.to + "/"),
   ).sort((a, b) => b.to.length - a.to.length)[0];

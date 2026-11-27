@@ -297,7 +297,11 @@ export function InternationalLocationFields({
         error={stateError}
       >
         {lockDivision || lockDivisionAndCountry ? (
-          <Input value={value.state || emptyDivisionLabel} disabled aria-label="UF definida pela cidade" />
+          <Input
+            value={value.state || emptyDivisionLabel}
+            disabled
+            aria-label="UF definida pela cidade"
+          />
         ) : (
           <Select
             value={value.divisionId}

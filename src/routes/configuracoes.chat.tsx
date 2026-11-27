@@ -1,4 +1,10 @@
-import {cleanSettingsTabUrl} from "@/lib/settings-tab-navigation";
-import {createFileRoute} from '@tanstack/react-router';
-import {ModuleSettingsTabs} from '@/components/module-settings-tabs';
-export const Route=createFileRoute('/configuracoes/chat')({beforeLoad:({location})=>cleanSettingsTabUrl("chat",location),validateSearch:(s:Record<string,unknown>):{tab?:string}=>({tab:typeof s.tab==='string'?s.tab:undefined}),component:()=> <ModuleSettingsTabs module="chat" active="chat-parameters"/>});
+import { cleanSettingsTabUrl } from "@/lib/settings-tab-navigation";
+import { createFileRoute } from "@tanstack/react-router";
+import { ModuleSettingsTabs } from "@/components/module-settings-tabs";
+export const Route = createFileRoute("/configuracoes/chat")({
+  beforeLoad: ({ location }) => cleanSettingsTabUrl("chat", location),
+  validateSearch: (s: Record<string, unknown>): { tab?: string } => ({
+    tab: typeof s.tab === "string" ? s.tab : undefined,
+  }),
+  component: () => <ModuleSettingsTabs module="chat" active="chat-parameters" />,
+});

@@ -1,8 +1,8 @@
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { ConfirmationWarning } from "@/components/trixus-library";
 import { RecordCard, RecordCardSection } from "@/components/trixus-library";
-import {registrationSaveLabel} from "@/lib/registration-button";
-import {redirect as registrationRedirect} from "@tanstack/react-router";
+import { registrationSaveLabel } from "@/lib/registration-button";
+import { redirect as registrationRedirect } from "@tanstack/react-router";
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -94,7 +94,13 @@ import {
 } from "@/lib/trixus-api";
 
 export const Route = createFileRoute("/agente-ia")({
-  beforeLoad: ({search}) => {throw registrationRedirect({to:"/chamados/agente-ia",search:search as never,replace:true});},
+  beforeLoad: ({ search }) => {
+    throw registrationRedirect({
+      to: "/chamados/agente-ia",
+      search: search as never,
+      replace: true,
+    });
+  },
   head: () => ({
     meta: [
       { title: "Trixus | App" },
@@ -2720,17 +2726,13 @@ export function AiAgentsPage() {
     ]);
   }, [qc]);
 
-
-
   const remove = async () => {
     if (!deleteTarget) return;
     try {
       if (deleteTarget.kind === "connection") {
         await aiApi.deleteConnection(deleteTarget.item.id);
-        
       } else {
         await aiApi.deleteAgent(deleteTarget.item.id);
-        
       }
       await invalidate();
     } catch (error) {
@@ -2750,7 +2752,10 @@ export function AiAgentsPage() {
             <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">
               Conexões e Agente de IA
             </h1>
-            <p data-screen-subtitle="description" className="mt-0.5 hidden text-xs text-muted-foreground sm:block sm:text-sm">
+            <p
+              data-screen-subtitle="description"
+              className="mt-0.5 hidden text-xs text-muted-foreground sm:block sm:text-sm"
+            >
               Gerencie suas conexões com provedores de IA e os agentes da sua empresa.
             </p>
           </div>
@@ -2851,7 +2856,12 @@ export function AiAgentsPage() {
                     <label className="flex items-center gap-2 text-xs text-muted-foreground sm:text-sm">
                       <span className="sm:hidden">Todos</span>
                       <span className="hidden sm:inline">Apresentar todos agentes</span>
-                      <Switch checked={showAllAgents} onCheckedChange={setShowAllAgents} disabled={agents.length === 0} aria-label="Apresentar todos agentes" />
+                      <Switch
+                        checked={showAllAgents}
+                        onCheckedChange={setShowAllAgents}
+                        disabled={agents.length === 0}
+                        aria-label="Apresentar todos agentes"
+                      />
                     </label>
                     {canCreate && (
                       <Button
@@ -2883,7 +2893,12 @@ export function AiAgentsPage() {
                     canUpdate={canUpdate}
                     canDelete={canDelete}
                     onView={() => setAgentDialog({ mode: "view", item: agent })}
-                    onDuplicate={() => setAgentDialog({mode: "create", item: {...agent, name: `${agent.name} - Cópia`}})}
+                    onDuplicate={() =>
+                      setAgentDialog({
+                        mode: "create",
+                        item: { ...agent, name: `${agent.name} - Cópia` },
+                      })
+                    }
                     onEdit={() => setAgentDialog({ mode: "edit", item: agent })}
                     onDelete={() => setDeleteTarget({ kind: "agent", item: agent })}
                   />
@@ -2965,7 +2980,12 @@ export function AiAgentsPage() {
             </Button>
           }
         >
-          <ConfirmationWarning framed tone="primary" icon={Info} className="mb-3 border-blue-200 bg-blue-50 [&>svg]:text-blue-800">
+          <ConfirmationWarning
+            framed
+            tone="primary"
+            icon={Info}
+            className="mb-3 border-blue-200 bg-blue-50 [&>svg]:text-blue-800"
+          >
             <p>
               <strong>Gratuito não significa ilimitado.</strong> As cotas pertencem à conta do
               provedor, não ao Trixus, e podem mudar. Ao excedê-las, a API pode pausar as
@@ -3038,7 +3058,8 @@ export function AiAgentsPage() {
               <p>
                 Deseja realmente excluir{" "}
                 {deleteTarget.kind === "connection" ? "a conexão" : "o agente"}{" "}
-                <strong className="font-semibold text-foreground">{`"${deleteTarget.item.name}"`}</strong>?
+                <strong className="font-semibold text-foreground">{`"${deleteTarget.item.name}"`}</strong>
+                ?
               </p>
             ) : undefined
           }
@@ -3341,57 +3362,62 @@ function CardActions({
   onDelete: () => void;
 }) {
   return (
-    <div data-record-actions className="mx-3 flex justify-end gap-1 border-t border-border py-2 sm:mx-4"><RecordActionGroup>
-      {canView && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          title="Visualizar"
-          aria-label="Visualizar"
-          onClick={onView}
-        >
-          <Eye className="h-4 w-4" />
-        </Button>
-      )}
-      {canDuplicate && onDuplicate && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          title="Duplicar"
-          aria-label="Duplicar"
-          onClick={onDuplicate}
-        >
-          <Copy className="h-4 w-4" />
-        </Button>
-      )}
-      {canEdit && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          title="Editar"
-          aria-label="Editar"
-          onClick={onEdit}
-        >
-          <Pencil className="h-4 w-4" />
-        </Button>
-      )}
-      {canDelete && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          title="Excluir"
-          aria-label="Excluir"
-          className="action-hover-destructive"
-          onClick={onDelete}
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
-      )}
-    </RecordActionGroup></div>
+    <div
+      data-record-actions
+      className="mx-3 flex justify-end gap-1 border-t border-border py-2 sm:mx-4"
+    >
+      <RecordActionGroup>
+        {canView && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            title="Visualizar"
+            aria-label="Visualizar"
+            onClick={onView}
+          >
+            <Eye className="h-4 w-4" />
+          </Button>
+        )}
+        {canDuplicate && onDuplicate && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            title="Duplicar"
+            aria-label="Duplicar"
+            onClick={onDuplicate}
+          >
+            <Copy className="h-4 w-4" />
+          </Button>
+        )}
+        {canEdit && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            title="Editar"
+            aria-label="Editar"
+            onClick={onEdit}
+          >
+            <Pencil className="h-4 w-4" />
+          </Button>
+        )}
+        {canDelete && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            title="Excluir"
+            aria-label="Excluir"
+            className="action-hover-destructive"
+            onClick={onDelete}
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        )}
+      </RecordActionGroup>
+    </div>
   );
 }
 

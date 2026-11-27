@@ -106,7 +106,9 @@ export function SearchableSelect({
         id={id}
         role="listbox"
         aria-label={`Resultados de ${label}`}
-        className={fixedFooter ? "catalog-options-scroll min-h-0 max-h-52 overflow-y-auto p-1" : undefined}
+        className={
+          fixedFooter ? "catalog-options-scroll min-h-0 max-h-52 overflow-y-auto p-1" : undefined
+        }
       >
         {loading ? (
           <p role="status" className="p-3 text-sm">

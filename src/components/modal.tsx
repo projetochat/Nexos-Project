@@ -99,22 +99,46 @@ export function Modal({
         role="dialog"
         ref={dialogRef}
         aria-modal="true"
-        className={wizardAppearance ? `${WIZARD_MODAL.frame} ${WIZARD_MODAL.widths[size]} ${className ?? ""}` : `relative z-10 flex max-h-[calc(100dvh-1rem)] min-w-0 w-full ${wizardAppearance ? WIZARD_MODAL.widths[size] : widths[size]} flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl ${className ?? ""}`}
+        className={
+          wizardAppearance
+            ? `${WIZARD_MODAL.frame} ${WIZARD_MODAL.widths[size]} ${className ?? ""}`
+            : `relative z-10 flex max-h-[calc(100dvh-1rem)] min-w-0 w-full ${wizardAppearance ? WIZARD_MODAL.widths[size] : widths[size]} flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl ${className ?? ""}`
+        }
       >
-        <div className={wizardAppearance ? WIZARD_MODAL.header : "flex shrink-0 items-start justify-between gap-3 border-b border-border px-4 py-3 sm:gap-3 sm:px-6 sm:py-4"}>
+        <div
+          className={
+            wizardAppearance
+              ? WIZARD_MODAL.header
+              : "flex shrink-0 items-start justify-between gap-3 border-b border-border px-4 py-3 sm:gap-3 sm:px-6 sm:py-4"
+          }
+        >
           <div className="min-w-0">
             <h2 className="truncate text-base font-semibold">{title}</h2>
             {description && (
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">{emphasizeQuotedNames(description)}</p>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                {emphasizeQuotedNames(description)}
+              </p>
             )}
           </div>
           {dismissible && <CloseButton onClick={onClose} />}
         </div>
-        <div className={wizardAppearance ? WIZARD_MODAL.body : "min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4 sm:px-6 sm:py-5"}>
+        <div
+          className={
+            wizardAppearance
+              ? WIZARD_MODAL.body
+              : "min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4 sm:px-6 sm:py-5"
+          }
+        >
           {children}
         </div>
         {footer && (
-          <div className={wizardAppearance ? WIZARD_MODAL.footer : "flex shrink-0 items-center justify-end gap-2 border-t border-border bg-surface-1 px-4 py-3 sm:px-6"}>
+          <div
+            className={
+              wizardAppearance
+                ? WIZARD_MODAL.footer
+                : "flex shrink-0 items-center justify-end gap-2 border-t border-border bg-surface-1 px-4 py-3 sm:px-6"
+            }
+          >
             {footer}
           </div>
         )}
@@ -188,7 +212,9 @@ export function ConfirmDialog({
             {cancelLabel}
           </Button>
           <Button
-            variant={deleteAction || destructive && accent !== "primary" ? "destructive" : "primary"}
+            variant={
+              deleteAction || (destructive && accent !== "primary") ? "destructive" : "primary"
+            }
             size="sm"
             autoFocus={destructive || /excluir|remover/i.test(confirmLabel)}
             data-confirm-action
@@ -205,15 +231,27 @@ export function ConfirmDialog({
       }
     >
       <div className="flex items-center gap-3 text-left">
-        {destructive ? <ConfirmationWarning tone={accent === "primary" ? "primary" : "destructive"}>
-          {typeof description === "string" ? <p className="whitespace-pre-line text-sm text-muted-foreground">{emphasizeQuotedNames(description)}</p> : description}
-        </ConfirmationWarning> : <>
-        {typeof description === "string" ? (
-          <p className="whitespace-pre-line text-sm text-muted-foreground">{emphasizeQuotedNames(description)}</p>
+        {destructive ? (
+          <ConfirmationWarning tone={accent === "primary" ? "primary" : "destructive"}>
+            {typeof description === "string" ? (
+              <p className="whitespace-pre-line text-sm text-muted-foreground">
+                {emphasizeQuotedNames(description)}
+              </p>
+            ) : (
+              description
+            )}
+          </ConfirmationWarning>
         ) : (
-          <div className="min-w-0 text-sm text-muted-foreground">{description}</div>
+          <>
+            {typeof description === "string" ? (
+              <p className="whitespace-pre-line text-sm text-muted-foreground">
+                {emphasizeQuotedNames(description)}
+              </p>
+            ) : (
+              <div className="min-w-0 text-sm text-muted-foreground">{description}</div>
+            )}
+          </>
         )}
-        </>}
       </div>
     </Modal>
   );

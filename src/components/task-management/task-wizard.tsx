@@ -1,6 +1,6 @@
 import { WizardFrame } from "@/components/wizard-library";
 import { showRequiredFieldsToast } from "@/lib/required-fields";
-import {registrationSaveLabel} from "@/lib/registration-button";
+import { registrationSaveLabel } from "@/lib/registration-button";
 import * as React from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Alert, Button, Card, Field, Input, Select, Textarea } from "@/components/ui-kit";
@@ -104,7 +104,7 @@ export function TaskWizard({
   duplicate?: boolean;
   onClose: () => void;
   onSaved: (task: ManagedTask) => void;
-  onBusyChange?:(busy:boolean)=>void;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const [form, setForm] = React.useState<TaskInput>(() =>
     initial
@@ -179,16 +179,41 @@ export function TaskWizard({
       ...(!form.assignedMembershipId ? ["Responsável"] : []),
       ...(!startLocal.split("T")[0] ? ["Data inicial"] : []),
       ...(!startLocal.split("T")[1] ? ["Horário"] : []),
-      ...(includeChannels && embedded && !form.channels.popup && !form.channels.bell && !form.channels.whatsapp.enabled && !form.channels.email.enabled ? ["Ao menos um canal de notificação"] : []),
-      ...(includeChannels && form.channels.whatsapp.enabled && !form.channels.whatsapp.connectionId ? ["Instância do WhatsApp"] : []),
-      ...(includeChannels && form.channels.whatsapp.enabled && !form.channels.whatsapp.message.trim() ? ["Mensagem do WhatsApp"] : []),
-      ...(includeChannels && form.channels.email.enabled && !form.channels.email.smtpAccountId ? ["Conta SMTP"] : []),
-      ...(includeChannels && form.channels.email.enabled && !form.channels.email.subject.trim() ? ["Assunto do e-mail"] : []),
-      ...(includeChannels && form.channels.email.enabled && !form.channels.email.body.trim() ? ["Corpo do e-mail"] : []),
+      ...(includeChannels &&
+      embedded &&
+      !form.channels.popup &&
+      !form.channels.bell &&
+      !form.channels.whatsapp.enabled &&
+      !form.channels.email.enabled
+        ? ["Ao menos um canal de notificação"]
+        : []),
+      ...(includeChannels && form.channels.whatsapp.enabled && !form.channels.whatsapp.connectionId
+        ? ["Instância do WhatsApp"]
+        : []),
+      ...(includeChannels &&
+      form.channels.whatsapp.enabled &&
+      !form.channels.whatsapp.message.trim()
+        ? ["Mensagem do WhatsApp"]
+        : []),
+      ...(includeChannels && form.channels.email.enabled && !form.channels.email.smtpAccountId
+        ? ["Conta SMTP"]
+        : []),
+      ...(includeChannels && form.channels.email.enabled && !form.channels.email.subject.trim()
+        ? ["Assunto do e-mail"]
+        : []),
+      ...(includeChannels && form.channels.email.enabled && !form.channels.email.body.trim()
+        ? ["Corpo do e-mail"]
+        : []),
     ];
     if (!missing.length) return true;
     setRequiredAttempted(true);
-    if (!form.title.trim() || !form.assignedMembershipId || !startLocal.split("T")[0] || !startLocal.split("T")[1]) setStep(0);
+    if (
+      !form.title.trim() ||
+      !form.assignedMembershipId ||
+      !startLocal.split("T")[0] ||
+      !startLocal.split("T")[1]
+    )
+      setStep(0);
     showRequiredFieldsToast(missing);
     return false;
   };
@@ -198,8 +223,8 @@ export function TaskWizard({
     buildRecurrence();
   };
   const save = useMutation({
-    onMutate:()=>onBusyChange?.(true),
-    onSettled:()=>onBusyChange?.(false),
+    onMutate: () => onBusyChange?.(true),
+    onSettled: () => onBusyChange?.(false),
     mutationFn: async () => {
       validateGeneral();
       const payload = { ...form, title: form.title.trim(), recurrence: buildRecurrence() };
@@ -243,38 +268,42 @@ export function TaskWizard({
   const stepNames = ["Dados gerais", "Destinatários", "Periodicidade", "Notificações"];
   return (
     <WizardFrame className="space-y-4">
-      {!singlePage && !embedded && <div>
-        <h2 className="text-xl font-semibold">
-          {readOnly
-            ? "Visualizar agendamento"
-            : initial && !duplicate
-              ? "Editar agendamento"
-              : "Novo agendamento"}
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {readOnly
-            ? "Consulte os dados e os canais configurados."
-            : "Configure os dados, os destinatários e os avisos."}
-        </p>
-      </div>}
-      {!singlePage && <ol className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label="Etapas do agendamento">
-        {stepNames.map((name, index) => (
-          <li key={name}>
-            <button
-              type="button"
-              disabled={busy || (!readOnly && index > step)}
-              onClick={() => setStep(index)}
-              aria-current={step === index ? "step" : undefined}
-              className={`flex w-full items-center gap-2 rounded-lg border px-3 py-3 text-left text-sm ${step === index ? "border-primary bg-primary/5 text-primary" : "border-border"}`}
-            >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-2">
-                {index + 1}
-              </span>
-              {name}
-            </button>
-          </li>
-        ))}
-      </ol>}
+      {!singlePage && !embedded && (
+        <div>
+          <h2 className="text-xl font-semibold">
+            {readOnly
+              ? "Visualizar agendamento"
+              : initial && !duplicate
+                ? "Editar agendamento"
+                : "Novo agendamento"}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {readOnly
+              ? "Consulte os dados e os canais configurados."
+              : "Configure os dados, os destinatários e os avisos."}
+          </p>
+        </div>
+      )}
+      {!singlePage && (
+        <ol className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label="Etapas do agendamento">
+          {stepNames.map((name, index) => (
+            <li key={name}>
+              <button
+                type="button"
+                disabled={busy || (!readOnly && index > step)}
+                onClick={() => setStep(index)}
+                aria-current={step === index ? "step" : undefined}
+                className={`flex w-full items-center gap-2 rounded-lg border px-3 py-3 text-left text-sm ${step === index ? "border-primary bg-primary/5 text-primary" : "border-border"}`}
+              >
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-2">
+                  {index + 1}
+                </span>
+                {name}
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
       {!singlePage && !embedded && !capabilities.workerEnabled && (
         <Alert tone="warning" title="Execução automática aguardando ativação">
           Você pode salvar a configuração. Avisos automáticos só serão processados após a ativação
@@ -290,21 +319,32 @@ export function TaskWizard({
         }
       >
         {(singlePage || step === 0) && (
-          <div className={singlePage ? "grid items-start gap-3 xl:grid-cols-[minmax(0,1.7fr)_minmax(18rem,1fr)]" : "contents"}>
+          <div
+            className={
+              singlePage
+                ? "grid items-start gap-3 xl:grid-cols-[minmax(0,1.7fr)_minmax(18rem,1fr)]"
+                : "contents"
+            }
+          >
             <Card>
               <h3 className="mb-3 font-semibold">Dados gerais</h3>
               <div className="space-y-3">
                 <Field label="Título do agendamento *">
                   <Input
                     aria-label="Título do agendamento"
-                      aria-invalid={requiredAttempted && !form.title.trim()}
+                    aria-invalid={requiredAttempted && !form.title.trim()}
                     disabled={disabled}
                     value={form.title}
                     onChange={(event) => update({ title: event.target.value })}
                   />
                 </Field>
                 <fieldset>
-                  <legend className="mb-2 text-sm font-medium">Tipo <span className="text-destructive" data-required-indicator="true">*</span></legend>
+                  <legend className="mb-2 text-sm font-medium">
+                    {"Tipo "}
+                    <span className="text-destructive" data-required-indicator="true">
+                      *
+                    </span>
+                  </legend>
                   <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                     {Object.entries(taskTypeLabels).map(([type, label]) => (
                       <Button
@@ -472,7 +512,12 @@ export function TaskWizard({
           />
         )}
         {(singlePage || step === 3) && (
-          <TaskChannelsEditor notificationLayout={embedded} priority={form.priority} title={form.title} description={form.description} onPriorityChange={priority=>update({priority})}
+          <TaskChannelsEditor
+            notificationLayout={embedded}
+            priority={form.priority}
+            title={form.title}
+            description={form.description}
+            onPriorityChange={(priority) => update({ priority })}
             value={form.channels}
             onChange={(channels) => update({ channels })}
             options={options}
@@ -485,7 +530,10 @@ export function TaskWizard({
         )}
       </div>
       <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-4">
-        <Button disabled={busy} onClick={!singlePage && step ? () => setStep((current) => current - 1) : onClose}>
+        <Button
+          disabled={busy}
+          onClick={!singlePage && step ? () => setStep((current) => current - 1) : onClose}
+        >
           {!singlePage && step ? "Voltar" : "Cancelar"}
         </Button>
         <div className="flex gap-2">
@@ -504,7 +552,13 @@ export function TaskWizard({
             </Button>
           ) : (
             !readOnly && (
-              <Button variant="primary" disabled={busy} onClick={() => { if (validateRequired(true)) save.mutate(); }}>
+              <Button
+                variant="primary"
+                disabled={busy}
+                onClick={() => {
+                  if (validateRequired(true)) save.mutate();
+                }}
+              >
                 {busy ? "Salvando..." : registrationSaveLabel(Boolean(initial) && !duplicate)}
               </Button>
             )

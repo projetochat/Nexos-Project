@@ -32,7 +32,9 @@ export class DirectoryBridgeController implements OnModuleDestroy {
     private readonly pictures: ContactProfilePictureSyncService,
     @Inject(EvolutionClient) private readonly evolution: EvolutionClient,
     @Inject(RealtimePublisher) private readonly events: RealtimePublisher,
-    @Optional() @Inject(ConversationRoutingCoordinator) private readonly routing?: ConversationRoutingCoordinator,
+    @Optional()
+    @Inject(ConversationRoutingCoordinator)
+    private readonly routing?: ConversationRoutingCoordinator,
   ) {}
   @Post()
   async execute(
@@ -157,7 +159,8 @@ export class DirectoryBridgeController implements OnModuleDestroy {
       }))
     )
       throw new BadRequestException({ code: "DIRECTORY_BRIDGE_SCOPE_INVALID" });
-    if(input.operation==="event.contact"&&p.contactId&&this.routing)await this.routing.contactChanged(p.tenantId,p.contactId as string);
+    if (input.operation === "event.contact" && p.contactId && this.routing)
+      await this.routing.contactChanged(p.tenantId, p.contactId as string);
     (this.events[method] as (input: unknown) => void).call(this.events, p);
     return { accepted: true };
   }

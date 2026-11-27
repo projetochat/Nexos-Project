@@ -794,10 +794,7 @@ function buildPrompt(
     id: message.id,
     at: message.createdAt,
     direction: message.direction,
-    author:
-      message.authorMembership?.presentationName ??
-      message.participantName ??
-      null,
+    author: message.authorMembership?.presentationName ?? message.participantName ?? null,
     text: String(message.content ?? message.mediaCaption ?? "").slice(0, 4000),
     type: message.type,
   }));

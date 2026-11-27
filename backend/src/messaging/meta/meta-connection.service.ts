@@ -48,7 +48,9 @@ export class MetaConnectionService {
     let base: string | null = null;
     try {
       base = metaPublicBase(this.config.get<string>("META_PUBLIC_BASE_URL"));
-    } catch {}
+    } catch {
+      // Configuration details remain available before the public webhook origin is configured.
+    }
     return {
       connectionId: id,
       app: this.store.metadata(x.app),

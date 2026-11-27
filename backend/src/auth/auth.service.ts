@@ -1,6 +1,11 @@
 import { recordMembershipAccess } from "./membership-last-access";
 import { reserveOriginalAdministratorProducts } from "../control/original-administrator-products.participant";
-import {ORIGINAL_ADMIN_PREFIX,readOriginalTenantAdministrator,assertOriginalAdministratorInvitationSender,claimOriginalTenantAdministratorForMembership} from "./original-tenant-administrator";
+import {
+  ORIGINAL_ADMIN_PREFIX,
+  readOriginalTenantAdministrator,
+  assertOriginalAdministratorInvitationSender,
+  claimOriginalTenantAdministratorForMembership,
+} from "./original-tenant-administrator";
 import { isCentralPermission } from "./central-permissions";
 import { revokeTenantAuthentication } from "../control/tenant-identity-settings.participant";
 import { appendPlatformAudit } from "../control/audit-append.participant";
@@ -206,8 +211,14 @@ export class AuthService {
         },
       });
       await recordMembershipAccess(tx, membership);
-      const access = await tx.tenantMembership.findUnique({where:{id:membership.id},select:{lastAccessAt:true}});
-      return {...result,membership:{...result.membership,lastAccessAt:access?.lastAccessAt ?? null}};
+      const access = await tx.tenantMembership.findUnique({
+        where: { id: membership.id },
+        select: { lastAccessAt: true },
+      });
+      return {
+        ...result,
+        membership: { ...result.membership, lastAccessAt: access?.lastAccessAt ?? null },
+      };
     });
   }
 
@@ -593,7 +604,12 @@ export class AuthService {
 
     const loginProvenance = loginMetricProvenance(this.config);
     return this.prisma.$transaction(async (tx) => {
-      if (membership.role.key === "tenant_admin") await reserveOriginalAdministratorProducts(tx, { tenantId: membership.tenantId, membershipId: membership.id, userId: user.id });
+      if (membership.role.key === "tenant_admin")
+        await reserveOriginalAdministratorProducts(tx, {
+          tenantId: membership.tenantId,
+          membershipId: membership.id,
+          userId: user.id,
+        });
       const permissions = await moduleAwarePermissions(
         tx,
         membership.tenantId,
@@ -670,8 +686,14 @@ export class AuthService {
       });
       await enqueueLoginMetric(tx, loginAudit, membership.tenant, this.config);
       await recordMembershipAccess(tx, membership);
-      const access = await tx.tenantMembership.findUnique({where:{id:membership.id},select:{lastAccessAt:true}});
-      return {...result,membership:{...result.membership,lastAccessAt:access?.lastAccessAt ?? null}};
+      const access = await tx.tenantMembership.findUnique({
+        where: { id: membership.id },
+        select: { lastAccessAt: true },
+      });
+      return {
+        ...result,
+        membership: { ...result.membership, lastAccessAt: access?.lastAccessAt ?? null },
+      };
     });
   }
 
@@ -991,15 +1013,25 @@ export class AuthService {
     const invitationName = invitationContact?.name || requestedName || tenantAdministratorName;
 
     await this.prisma.$transaction(async (tx) => {
-      let adminSender:string|null=null;
-      if(invitation.role.key==="tenant_admin"){
-        if(invitation.contactId||invitation.portalAccessId)throw new ForbiddenException("Convite Administrador não pode pertencer ao Portal.");
-        await tx.$queryRaw(Prisma.sql`SELECT id FROM "tenants" WHERE id=${invitation.tenantId} FOR UPDATE`);
-        await tx.$queryRaw(Prisma.sql`SELECT id FROM "user_invitations" WHERE id=${invitation.id} FOR UPDATE`);
-        const fresh=await tx.userInvitation.findFirst({where:{id:invitation.id,tokenHash,status:"PENDING",expiresAt:{gt:new Date()}},select:{id:true,roleId:true,invitedByMembershipId:true}});
-        if(!fresh||fresh.roleId!==invitation.roleId)throw new UnauthorizedException("Convite inválido ou expirado.");
-        adminSender=fresh.invitedByMembershipId;
-        if(adminSender)await assertOriginalAdministratorInvitationSender(tx,invitation.tenantId,adminSender);
+      let adminSender: string | null = null;
+      if (invitation.role.key === "tenant_admin") {
+        if (invitation.contactId || invitation.portalAccessId)
+          throw new ForbiddenException("Convite Administrador não pode pertencer ao Portal.");
+        await tx.$queryRaw(
+          Prisma.sql`SELECT id FROM "tenants" WHERE id=${invitation.tenantId} FOR UPDATE`,
+        );
+        await tx.$queryRaw(
+          Prisma.sql`SELECT id FROM "user_invitations" WHERE id=${invitation.id} FOR UPDATE`,
+        );
+        const fresh = await tx.userInvitation.findFirst({
+          where: { id: invitation.id, tokenHash, status: "PENDING", expiresAt: { gt: new Date() } },
+          select: { id: true, roleId: true, invitedByMembershipId: true },
+        });
+        if (!fresh || fresh.roleId !== invitation.roleId)
+          throw new UnauthorizedException("Convite inválido ou expirado.");
+        adminSender = fresh.invitedByMembershipId;
+        if (adminSender)
+          await assertOriginalAdministratorInvitationSender(tx, invitation.tenantId, adminSender);
       }
       let user = await tx.user.findUnique({ where: { email: invitation.email } });
       if (user) {
@@ -1026,13 +1058,27 @@ export class AuthService {
           );
         }
       }
-      if(invitation.role.key==="tenant_admin"&&!adminSender){
+      if (invitation.role.key === "tenant_admin" && !adminSender) {
         // Principal invitations from existing Control provisioning have no sender and no Portal/contact.
         // A deleted secondary sender cannot enter this branch: creation already persisted an immutable original marker.
-        const marked=await tx.platformSetting.findUnique({where:{key:ORIGINAL_ADMIN_PREFIX+invitation.tenantId},select:{value:true}});
-        const original=await readOriginalTenantAdministrator(tx,invitation.tenantId);
-        const admins=await tx.tenantMembership.findMany({where:{tenantId:invitation.tenantId,role:{key:"tenant_admin"}},select:{id:true,userId:true},take:2});
-        if((marked&&(!original||original.userId!==user.id))||admins.length>1||(admins.length===1&&admins[0].userId!==user.id))throw new ForbiddenException("Convite principal não corresponde ao administrador original.");
+        const marked = await tx.platformSetting.findUnique({
+          where: { key: ORIGINAL_ADMIN_PREFIX + invitation.tenantId },
+          select: { value: true },
+        });
+        const original = await readOriginalTenantAdministrator(tx, invitation.tenantId);
+        const admins = await tx.tenantMembership.findMany({
+          where: { tenantId: invitation.tenantId, role: { key: "tenant_admin" } },
+          select: { id: true, userId: true },
+          take: 2,
+        });
+        if (
+          (marked && (!original || original.userId !== user.id)) ||
+          admins.length > 1 ||
+          (admins.length === 1 && admins[0].userId !== user.id)
+        )
+          throw new ForbiddenException(
+            "Convite principal não corresponde ao administrador original.",
+          );
       }
       let membership;
       if (invitation.portalAccessId) {
@@ -1068,8 +1114,19 @@ export class AuthService {
           },
         });
       }
-      if(invitation.role.key==="tenant_admin"&&!adminSender)await claimOriginalTenantAdministratorForMembership(tx,invitation.tenantId,membership.id,user.id);
-      if (invitation.role.key === "tenant_admin" && !adminSender) await reserveOriginalAdministratorProducts(tx, { tenantId: invitation.tenantId, membershipId: membership.id, userId: user.id });
+      if (invitation.role.key === "tenant_admin" && !adminSender)
+        await claimOriginalTenantAdministratorForMembership(
+          tx,
+          invitation.tenantId,
+          membership.id,
+          user.id,
+        );
+      if (invitation.role.key === "tenant_admin" && !adminSender)
+        await reserveOriginalAdministratorProducts(tx, {
+          tenantId: invitation.tenantId,
+          membershipId: membership.id,
+          userId: user.id,
+        });
       if (invitation.departmentIds.length && !invitation.portalAccessId) {
         await tx.departmentMembership.deleteMany({
           where: { tenantId: invitation.tenantId, membershipId: membership.id },
@@ -1727,11 +1784,7 @@ function secureToken() {
   return randomBytes(32).toString("base64url");
 }
 
-function membershipDisplayName(
-  membership: {
-    presentationName?: string | null;
-  },
-) {
+function membershipDisplayName(membership: { presentationName?: string | null }) {
   return membership.presentationName?.trim() || "";
 }
 

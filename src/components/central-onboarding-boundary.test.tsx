@@ -40,7 +40,7 @@ vi.mock("@tanstack/react-query", async (original) => ({
     isSuccess: true,
     isError: false,
     data: {
-      features: {chat:true,tickets:true,telemetry:true,subscriptions:true},
+      features: { chat: true, tickets: true, telemetry: true, subscriptions: true },
       required: true,
       status: "pending",
       canManage: false,
@@ -100,6 +100,22 @@ it("does not grant the exception without Central access", async () => {
   expect(host.querySelector("[data-central]")).toBeNull();
 });
 
-it('opens the first root Admin dashboard without requiring the Chat wizard',async()=>{state.path='/';state.permissions=['central.access','platform.dashboard.read','dashboard.read'];const host=await mount();expect(host.querySelector('[data-central]')).not.toBeNull()});
-it('does not block a first Tickets dashboard with the Chat wizard',async()=>{state.path='/';state.permissions=['tickets.dashboard.read'];const host=await mount();expect(host.querySelector('[data-central]')).not.toBeNull()});
-it('preserves the Chat wizard when Chat is the first accessible dashboard',async()=>{state.path='/';state.permissions=['dashboard.read'];const host=await mount();expect(host.querySelector('[data-central]')).toBeNull();expect(host.textContent).toContain('Configuração pendente')});
+it("opens the first root Admin dashboard without requiring the Chat wizard", async () => {
+  state.path = "/";
+  state.permissions = ["central.access", "platform.dashboard.read", "dashboard.read"];
+  const host = await mount();
+  expect(host.querySelector("[data-central]")).not.toBeNull();
+});
+it("does not block a first Tickets dashboard with the Chat wizard", async () => {
+  state.path = "/";
+  state.permissions = ["tickets.dashboard.read"];
+  const host = await mount();
+  expect(host.querySelector("[data-central]")).not.toBeNull();
+});
+it("preserves the Chat wizard when Chat is the first accessible dashboard", async () => {
+  state.path = "/";
+  state.permissions = ["dashboard.read"];
+  const host = await mount();
+  expect(host.querySelector("[data-central]")).toBeNull();
+  expect(host.textContent).toContain("Configuração pendente");
+});

@@ -3,8 +3,10 @@ export function ticketDescriptionHasContent(html: string): boolean {
   if (!html.trim()) return false;
   const fragment = document.createElement("div");
   fragment.innerHTML = html;
-  return Boolean(fragment.textContent?.replace(/[\s\u200b\ufeff]/g, ""))
-    || Boolean(fragment.querySelector("img[src],video[src],audio[src]"));
+  return (
+    Boolean(fragment.textContent?.replace(/[\s\u200b\ufeff]/g, "")) ||
+    Boolean(fragment.querySelector("img[src],video[src],audio[src]"))
+  );
 }
 
 type TicketRequiredInput = {
@@ -21,7 +23,8 @@ type TicketRequiredInput = {
 };
 export function ticketRequiredFields(input: TicketRequiredInput) {
   const missing: Array<{ key: string; label: string }> = [];
-  if (input.requireCustomer && !input.customerId) missing.push({ key: "customerId", label: "Cliente" });
+  if (input.requireCustomer && !input.customerId)
+    missing.push({ key: "customerId", label: "Cliente" });
   if (!input.departmentId && !input.departmentProvidedByPortal)
     missing.push({ key: "departmentId", label: "Departamento responsável" });
   if (input.requireCustomerDepartment && !input.customerDepartmentId)
@@ -29,6 +32,7 @@ export function ticketRequiredFields(input: TicketRequiredInput) {
   if (input.requireOriginBranch && !input.originBranchId)
     missing.push({ key: "originBranchId", label: "Filial de origem" });
   if (!input.title.trim()) missing.push({ key: "title", label: "Título" });
-  if (!ticketDescriptionHasContent(input.description)) missing.push({ key: "description", label: "Descrição" });
+  if (!ticketDescriptionHasContent(input.description))
+    missing.push({ key: "description", label: "Descrição" });
   return missing;
 }

@@ -1,4 +1,15 @@
-import { Body, Controller, ForbiddenException, Get, Inject, Param, Put, Query, Res, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Inject,
+  Param,
+  Put,
+  Query,
+  Res,
+  UseGuards,
+} from "@nestjs/common";
 import {
   IsBoolean,
   IsIn,
@@ -116,7 +127,7 @@ class OperationalQueryDto {
 }
 
 class HistoryQueryDto extends OperationalQueryDto {
-  @IsOptional() @IsString() @MaxLength(16384) contactFilters?:string;
+  @IsOptional() @IsString() @MaxLength(16384) contactFilters?: string;
 }
 
 class ExportQueryDto extends OperationalQueryDto {
@@ -171,7 +182,8 @@ export class OperationsController {
   ) {
     if (query.segment !== undefined) {
       // PermissionsGuard has revalidated the current role, module and membership.
-      if (!current.permissions?.includes("conversations.read")) throw new ForbiddenException("Permissão insuficiente.");
+      if (!current.permissions?.includes("conversations.read"))
+        throw new ForbiddenException("Permissão insuficiente.");
       return this.operations.dashboardDrillDown(current, { ...query, segment: query.segment });
     }
     return this.operations.dashboardComponentData(current, query);

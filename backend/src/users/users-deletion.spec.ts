@@ -100,7 +100,13 @@ function fixture(counts: Partial<Record<string, number>> = {}) {
     },
     notification: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     platformAuditLog: { create: vi.fn().mockResolvedValue({}) },
-    $queryRaw: vi.fn().mockImplementation(async (sql) => String(sql.text).includes('AS "references"') ? [{references:BigInt(values.routing)}] : []),
+    $queryRaw: vi
+      .fn()
+      .mockImplementation(async (sql) =>
+        String(sql.text).includes('AS "references"')
+          ? [{ references: BigInt(values.routing) }]
+          : [],
+      ),
   };
   const prisma = {
     ...tx,
@@ -113,12 +119,20 @@ describe("physical attendant deletion", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("blocks deletion with routing references and preserves its audit", async () => {
-    const {prisma,tx} = fixture({routing:2});
-    const controller = new UsersController(prisma as never,{} as never);
-    const impact = await controller.deletionPreview("membership-agent",current as never);
+    const { prisma, tx } = fixture({ routing: 2 });
+    const controller = new UsersController(prisma as never, {} as never);
+    const impact = await controller.deletionPreview("membership-agent", current as never);
     expect(impact.blockedReason).toContain("Inative");
-    expect(impact.dependencies).toContainEqual(expect.objectContaining({id:"routing-references",count:2}));
-    await expect(controller.remove("membership-agent",{snapshotToken:impact.snapshotToken},current as never)).rejects.toThrow("Inative");
+    expect(impact.dependencies).toContainEqual(
+      expect.objectContaining({ id: "routing-references", count: 2 }),
+    );
+    await expect(
+      controller.remove(
+        "membership-agent",
+        { snapshotToken: impact.snapshotToken },
+        current as never,
+      ),
+    ).rejects.toThrow("Inative");
     expect(tx.tenantMembership.delete).not.toHaveBeenCalled();
   });
 
@@ -230,10 +244,10 @@ describe("physical attendant deletion", () => {
     );
 
     expect(result.status).toBe("changed");
-    const lockCalls = tx.$queryRaw.mock.calls.filter(([sql]) => sql.text.includes('FOR UPDATE'));
+    const lockCalls = tx.$queryRaw.mock.calls.filter(([sql]) => sql.text.includes("FOR UPDATE"));
     expect(lockCalls).toHaveLength(1);
-    expect(lockCalls[0][0].text).toContain('tenant_memberships');
-    expect(lockCalls[0][0].values).toEqual(['membership-agent', 'tenant-a']);
+    expect(lockCalls[0][0].text).toContain("tenant_memberships");
+    expect(lockCalls[0][0].values).toEqual(["membership-agent", "tenant-a"]);
     expect(tx.tenantMembership.delete).not.toHaveBeenCalled();
     expect(tx.platformAuditLog.create).not.toHaveBeenCalled();
   });

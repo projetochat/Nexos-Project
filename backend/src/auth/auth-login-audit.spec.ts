@@ -57,7 +57,14 @@ async function fixture() {
     },
     tenantSubscription: { findFirst: vi.fn().mockResolvedValue(null) },
     $transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) => {
-      const value = await callback({ authSession: transactionSession, platformAuditLog: audit, $executeRaw: vi.fn().mockResolvedValue(1), tenantMembership: {findUnique: vi.fn().mockResolvedValue({lastAccessAt:new Date('2026-11-17T20:46:00Z')})} });
+      const value = await callback({
+        authSession: transactionSession,
+        platformAuditLog: audit,
+        $executeRaw: vi.fn().mockResolvedValue(1),
+        tenantMembership: {
+          findUnique: vi.fn().mockResolvedValue({ lastAccessAt: new Date("2026-11-17T20:46:00Z") }),
+        },
+      });
       committed.push(value);
       return value;
     }),
@@ -111,7 +118,11 @@ describe("durable tenant login audit", () => {
       expect(f.committed).toHaveLength(3);
     }
     expect(events).toHaveLength(18);
-    expect(events.every((event) => event.tenantId === "tenant-a" && event.action === "auth.tenant.login")).toBe(true);
+    expect(
+      events.every(
+        (event) => event.tenantId === "tenant-a" && event.action === "auth.tenant.login",
+      ),
+    ).toBe(true);
     for (let index = 0; index < 6; index += 1)
       expect(events.filter((event) => event.actorUserId === `user-${index}`)).toHaveLength(3);
   });
@@ -125,7 +136,7 @@ describe("durable tenant login audit", () => {
     expect(result).toMatchObject({
       accessToken: `${"access"}-synthetic`,
       refreshToken: `${"refresh"}-synthetic`,
-      membership: {lastAccessAt:new Date('2026-11-17T20:46:00Z')},
+      membership: { lastAccessAt: new Date("2026-11-17T20:46:00Z") },
     });
     expect(f.transactionSession.create).toHaveBeenCalledOnce();
     expect(f.prisma.authSession.create).not.toHaveBeenCalled();
@@ -165,7 +176,9 @@ describe("durable tenant login audit", () => {
       callback({
         authSession: f.transactionSession,
         $executeRaw: vi.fn().mockResolvedValue(1),
-        tenantMembership: {findUnique: vi.fn().mockResolvedValue({lastAccessAt:new Date('2026-11-17T20:46:00Z')})},
+        tenantMembership: {
+          findUnique: vi.fn().mockResolvedValue({ lastAccessAt: new Date("2026-11-17T20:46:00Z") }),
+        },
         platformAuditLog: f.audit,
         outboxEvent: { create: outboxCreate },
       }),
@@ -221,7 +234,9 @@ describe("durable tenant login audit", () => {
       const result = await callback({
         authSession: f.transactionSession,
         $executeRaw: vi.fn().mockResolvedValue(1),
-        tenantMembership: {findUnique: vi.fn().mockResolvedValue({lastAccessAt:new Date('2026-11-17T20:46:00Z')})},
+        tenantMembership: {
+          findUnique: vi.fn().mockResolvedValue({ lastAccessAt: new Date("2026-11-17T20:46:00Z") }),
+        },
         platformAuditLog: f.audit,
         outboxEvent: { create: outboxCreate },
       });

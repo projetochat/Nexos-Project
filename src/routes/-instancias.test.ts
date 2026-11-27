@@ -40,7 +40,12 @@ describe("instancias removal UX", () => {
     expect(source).toContain('variant="destructive"');
     expect(source).toContain('className="h-8 rounded-lg sm:min-w-20"');
     expect(source).toContain("<AlertTriangle");
-    expect(readFileSync(new URL("../components/trixus-library/confirmation-warning.tsx", import.meta.url), "utf8")).toContain("text-sm text-foreground");
+    expect(
+      readFileSync(
+        new URL("../components/trixus-library/confirmation-warning.tsx", import.meta.url),
+        "utf8",
+      ),
+    ).toContain("text-sm text-foreground");
     expect(source).toContain("<ConfirmationWarning");
     expect(source).toContain("const closeDestructiveFlow = () =>");
     expect(source.match(/onClose=\{closeDestructiveFlow\}/g)).toHaveLength(2);

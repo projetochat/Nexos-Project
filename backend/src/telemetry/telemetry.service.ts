@@ -90,20 +90,49 @@ export class TelemetryService {
       );
     }
     if (q.drillGroup !== undefined || q.drillSegment !== undefined) {
-      const groups: Record<string,string> = {severity:"severity",customers:"customerName",operators:"operatorName",types:"name",vehicles:"plate"};
-      if (typeof q.drillGroup !== "string" || !Object.hasOwn(groups,q.drillGroup) || typeof q.drillSegment !== "string" || q.drillSegment.length > 500) throw new BadRequestException("Segmento de telemetria inválido.");
-      clauses.push(Prisma.sql`coalesce(data->>${groups[q.drillGroup]},'Não informado')=${q.drillSegment}`);
+      const groups: Record<string, string> = {
+        severity: "severity",
+        customers: "customerName",
+        operators: "operatorName",
+        types: "name",
+        vehicles: "plate",
+      };
+      if (
+        typeof q.drillGroup !== "string" ||
+        !Object.hasOwn(groups, q.drillGroup) ||
+        typeof q.drillSegment !== "string" ||
+        q.drillSegment.length > 500
+      )
+        throw new BadRequestException("Segmento de telemetria inválido.");
+      clauses.push(
+        Prisma.sql`coalesce(data->>${groups[q.drillGroup]},'Não informado')=${q.drillSegment}`,
+      );
     }
     return Prisma.join(clauses, " AND ");
   }
   async list(q: TelemetryQuery, c: AuthenticatedUser) {
     try {
       const where = this.where(q, c);
-      const allowedSort=["name","customerName","plate","platformName","severity","status","operatorName","occurredAt"];
-      if(q.sortBy !== undefined && (typeof q.sortBy !== "string" || !allowedSort.includes(q.sortBy))) throw new BadRequestException("Ordenação inválida.");
-      if(q.sortDirection !== undefined && !["asc","desc"].includes(q.sortDirection)) throw new BadRequestException("Direção inválida.");
-      const sortKey=q.sortBy ?? "occurredAt";
-      const sortDirection=q.sortBy && q.sortDirection === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+      const allowedSort = [
+        "name",
+        "customerName",
+        "plate",
+        "platformName",
+        "severity",
+        "status",
+        "operatorName",
+        "occurredAt",
+      ];
+      if (
+        q.sortBy !== undefined &&
+        (typeof q.sortBy !== "string" || !allowedSort.includes(q.sortBy))
+      )
+        throw new BadRequestException("Ordenação inválida.");
+      if (q.sortDirection !== undefined && !["asc", "desc"].includes(q.sortDirection))
+        throw new BadRequestException("Direção inválida.");
+      const sortKey = q.sortBy ?? "occurredAt";
+      const sortDirection =
+        q.sortBy && q.sortDirection === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
 
       const page = Number(q.page ?? 1),
         pageSize = Number(q.pageSize ?? 25);
@@ -153,7 +182,12 @@ export class TelemetryService {
     }
   }
   async dashboard(q: TelemetryQuery, c: AuthenticatedUser) {
-    let where:Prisma.Sql;try{where=this.where(q,c)}catch(error){return this.error(error)}
+    let where: Prisma.Sql;
+    try {
+      where = this.where(q, c);
+    } catch (error) {
+      return this.error(error);
+    }
     return this.db.$transaction(
       async (tx) => {
         const groups = async (field: string) => {

@@ -103,7 +103,12 @@ describe("DeletionConfirmDialog", () => {
 
   it("opens only the complete confirmation when initial impact is deferred", async () => {
     let finish!: (value: DeletionImpactPreview) => void;
-    const loadImpact = vi.fn(() => new Promise<DeletionImpactPreview>(resolve => { finish = resolve; }));
+    const loadImpact = vi.fn(
+      () =>
+        new Promise<DeletionImpactPreview>((resolve) => {
+          finish = resolve;
+        }),
+    );
     const { onConfirm } = await renderDialog(baseImpact, { loadImpact, deferInitialOpen: true });
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();
     expect(document.body.textContent).not.toContain("Confirmar exclusão");
@@ -119,49 +124,97 @@ describe("DeletionConfirmDialog", () => {
     const loadImpact = vi.fn().mockResolvedValue(baseImpact);
     function Controlled() {
       const [open, setOpen] = React.useState(true);
-      return <DeletionConfirmDialog open={open} deferInitialOpen resourceKey="contact:test" onOpenChange={setOpen}
-        loadImpact={loadImpact} onConfirm={vi.fn()} />;
+      return (
+        <DeletionConfirmDialog
+          open={open}
+          deferInitialOpen
+          resourceKey="contact:test"
+          onOpenChange={setOpen}
+          loadImpact={loadImpact}
+          onConfirm={vi.fn()}
+        />
+      );
     }
     await React.act(() => root.render(<Controlled />));
     await React.act(async () => Promise.resolve());
     expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
-    await React.act(() => [...document.querySelectorAll('button')].find(button => button.textContent === "Cancelar")!.click());
+    await React.act(() =>
+      [...document.querySelectorAll("button")]
+        .find((button) => button.textContent === "Cancelar")!
+        .click(),
+    );
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();
     expect(document.body.textContent).not.toContain("Confirmar exclusão");
   });
 
   it("keeps retry and cancellation available if deferred impact fails", async () => {
-    await renderDialog(baseImpact, { deferInitialOpen: true, loadImpact: vi.fn().mockRejectedValue(new Error("offline")) });
+    await renderDialog(baseImpact, {
+      deferInitialOpen: true,
+      loadImpact: vi.fn().mockRejectedValue(new Error("offline")),
+    });
     expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
     expect(document.body.textContent).toContain("Não foi possível carregar os dados");
     expect(document.body.textContent).toContain("Tentar novamente");
-    expect([...document.querySelectorAll('button')].find(button => button.textContent === "Excluir")?.disabled).toBe(true);
-    expect([...document.querySelectorAll('button')].find(button => button.textContent === "Cancelar")?.disabled).toBe(false);
+    expect(
+      [...document.querySelectorAll("button")].find((button) => button.textContent === "Excluir")
+        ?.disabled,
+    ).toBe(true);
+    expect(
+      [...document.querySelectorAll("button")].find((button) => button.textContent === "Cancelar")
+        ?.disabled,
+    ).toBe(false);
   });
 
   it("uses the matching History and Chat module icons for contact dependencies", async () => {
-    await renderDialog({ ...baseImpact, dependencies: [
-      { ...baseImpact.dependencies[0], id: "history", label: "Históricos de conversas" },
-      { ...baseImpact.dependencies[1], id: "activeConversation", label: "Conversa ativa" },
-    ] });
-    const history = [...document.querySelectorAll('li')].find(row => row.textContent?.includes("Históricos de conversas"))!;
-    const chat = [...document.querySelectorAll('li')].find(row => row.textContent?.includes("Conversa ativa"))!;
-    expect(history.querySelector('svg.lucide-history')).not.toBeNull();
-    expect(chat.querySelector('svg.lucide-messages-square')).not.toBeNull();
+    await renderDialog({
+      ...baseImpact,
+      dependencies: [
+        { ...baseImpact.dependencies[0], id: "history", label: "Históricos de conversas" },
+        { ...baseImpact.dependencies[1], id: "activeConversation", label: "Conversa ativa" },
+      ],
+    });
+    const history = [...document.querySelectorAll("li")].find((row) =>
+      row.textContent?.includes("Históricos de conversas"),
+    )!;
+    const chat = [...document.querySelectorAll("li")].find((row) =>
+      row.textContent?.includes("Conversa ativa"),
+    )!;
+    expect(history.querySelector("svg.lucide-history")).not.toBeNull();
+    expect(chat.querySelector("svg.lucide-messages-square")).not.toBeNull();
   });
 
   it("orders active conversations before history without changing backend dependencies or counts", async () => {
     const dependencies = [
-      { ...baseImpact.dependencies[0], id: "conversation-history", label: "Históricos de conversas", count: 7 },
-      { ...baseImpact.dependencies[1], id: "active-conversations", label: "Conversa ativa", count: 2 },
+      {
+        ...baseImpact.dependencies[0],
+        id: "conversation-history",
+        label: "Históricos de conversas",
+        count: 7,
+      },
+      {
+        ...baseImpact.dependencies[1],
+        id: "active-conversations",
+        label: "Conversa ativa",
+        count: 2,
+      },
     ];
-    await renderDialog({ ...baseImpact, dependencies }, { dependencyOrder: ["active-conversations", "conversation-history"] });
-    const rows = [...document.querySelectorAll('li')].filter(row => row.textContent?.includes("Conversa ativa") || row.textContent?.includes("Históricos de conversas"));
+    await renderDialog(
+      { ...baseImpact, dependencies },
+      { dependencyOrder: ["active-conversations", "conversation-history"] },
+    );
+    const rows = [...document.querySelectorAll("li")].filter(
+      (row) =>
+        row.textContent?.includes("Conversa ativa") ||
+        row.textContent?.includes("Históricos de conversas"),
+    );
     expect(rows[0].textContent).toContain("Conversa ativa");
     expect(rows[0].textContent).toContain("2");
     expect(rows[1].textContent).toContain("Históricos de conversas");
     expect(rows[1].textContent).toContain("7");
-    expect(dependencies.map(item => item.id)).toEqual(["conversation-history", "active-conversations"]);
+    expect(dependencies.map((item) => item.id)).toEqual([
+      "conversation-history",
+      "active-conversations",
+    ]);
   });
 
   it("closes after one confirmed deletion without rendering another warning", async () => {
@@ -169,12 +222,23 @@ describe("DeletionConfirmDialog", () => {
     const onConfirm = vi.fn().mockResolvedValue({ status: "deleted" });
     function Controlled() {
       const [open, setOpen] = React.useState(true);
-      return <DeletionConfirmDialog open={open} resourceKey="contact:test" onOpenChange={setOpen}
-        loadImpact={loadImpact} onConfirm={onConfirm} />;
+      return (
+        <DeletionConfirmDialog
+          open={open}
+          resourceKey="contact:test"
+          onOpenChange={setOpen}
+          loadImpact={loadImpact}
+          onConfirm={onConfirm}
+        />
+      );
     }
     await React.act(() => root.render(<Controlled />));
     await React.act(async () => Promise.resolve());
-    await React.act(async () => [...document.querySelectorAll('button')].find(button => button.textContent === "Excluir")!.click());
+    await React.act(async () =>
+      [...document.querySelectorAll("button")]
+        .find((button) => button.textContent === "Excluir")!
+        .click(),
+    );
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(loadImpact).toHaveBeenCalledTimes(2);
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();

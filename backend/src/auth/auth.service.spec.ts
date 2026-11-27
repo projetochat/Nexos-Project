@@ -1,3 +1,4 @@
+import type { Prisma } from "../generated/prisma";
 import { describe, expect, it, vi } from "vitest";
 import { compare, hash } from "bcryptjs";
 import { AuthService } from "./auth.service";
@@ -273,8 +274,21 @@ describe("AuthService session hydration", () => {
       user: { findUnique: vi.fn().mockResolvedValue(user) },
       customerPortalAccess: { findMany },
       $queryRaw: vi.fn().mockResolvedValue([]),
-      platformSetting: { findUnique: vi.fn().mockResolvedValue(null), findMany: vi.fn().mockResolvedValue([]) },
-      tenantMembership: { findFirst: vi.fn().mockResolvedValue(membership), findMany: vi.fn().mockResolvedValue([{ ...membership, role: { key: "tenant_admin", active: true }, user: { status: "ACTIVE" } }]) },
+      platformSetting: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      tenantMembership: {
+        findUnique: vi.fn().mockResolvedValue({ lastAccessAt: null }),
+        findFirst: vi.fn().mockResolvedValue(membership),
+        findMany: vi.fn().mockResolvedValue([
+          {
+            ...membership,
+            role: { key: "tenant_admin", active: true },
+            user: { status: "ACTIVE" },
+          },
+        ]),
+      },
       userInvitation: { findFirst: vi.fn().mockResolvedValue(null) },
       authSession: { create: vi.fn().mockResolvedValue({ id: "session-a" }) },
       tenantSubscription: { findFirst: vi.fn().mockResolvedValue(null) },
@@ -314,7 +328,9 @@ describe("AuthService session hydration", () => {
 
     expect(internalResult).toMatchObject({ user: { roleKey: "tenant_admin" } });
     expect(portalResult).toMatchObject({ user: { roleKey: "customer_portal" } });
-    expect((prisma as unknown as {$executeRaw:ReturnType<typeof vi.fn>}).$executeRaw).toHaveBeenCalledOnce();
+    expect(
+      (prisma as unknown as { $executeRaw: ReturnType<typeof vi.fn> }).$executeRaw,
+    ).toHaveBeenCalledOnce();
     expect(audit.create).toHaveBeenCalledOnce();
     expect(audit.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -933,13 +949,50 @@ describe("AuthService session hydration", () => {
     const userCreate = vi.fn().mockImplementation(({ data }) => ({ id: "admin-1", ...data }));
     const membershipUpsert = vi.fn().mockResolvedValue({ id: "membership-a" });
     const tx = {
-      $queryRaw:vi.fn(async(query:any)=>query.sql.includes('claim_original')?[{marker:{version:1,tenantId:'tenant-a',membershipId:'membership-a',userId:'admin-1'}}]:[]),
-      platformSetting:{findUnique:vi.fn().mockResolvedValue(null)},
+      $queryRaw: vi.fn(async (query: Prisma.Sql) =>
+        query.sql.includes("claim_original")
+          ? [
+              {
+                marker: {
+                  version: 1,
+                  tenantId: "tenant-a",
+                  membershipId: "membership-a",
+                  userId: "admin-1",
+                },
+              },
+            ]
+          : [],
+      ),
+      platformSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       user: { findUnique: vi.fn().mockResolvedValue(null), create: userCreate },
-      tenantMembership: { upsert: membershipUpsert, findFirst: vi.fn().mockResolvedValue({id:"membership-a",tenant:{featureOverrides:null}}), findMany:vi.fn().mockResolvedValueOnce([]).mockResolvedValue([{id:"membership-a",userId:"admin-1",status:"ACTIVE",role:{key:"tenant_admin",active:true},user:{status:"ACTIVE"}}]) },
+      tenantMembership: {
+        upsert: membershipUpsert,
+        findFirst: vi
+          .fn()
+          .mockResolvedValue({ id: "membership-a", tenant: { featureOverrides: null } }),
+        findMany: vi
+          .fn()
+          .mockResolvedValueOnce([])
+          .mockResolvedValue([
+            {
+              id: "membership-a",
+              userId: "admin-1",
+              status: "ACTIVE",
+              role: { key: "tenant_admin", active: true },
+              user: { status: "ACTIVE" },
+            },
+          ]),
+      },
       tenantSubscription: { findFirst: vi.fn().mockResolvedValue(null) },
       departmentMembership: { deleteMany: vi.fn(), createMany: vi.fn() },
-      userInvitation: {findFirst:vi.fn().mockResolvedValue({id:"invite-admin",roleId:"role-admin",invitedByMembershipId:null}), update: vi.fn().mockResolvedValue({}) },
+      userInvitation: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: "invite-admin",
+          roleId: "role-admin",
+          invitedByMembershipId: null,
+        }),
+        update: vi.fn().mockResolvedValue({}),
+      },
     };
     const prisma = {
       userInvitation: {
@@ -961,7 +1014,10 @@ describe("AuthService session hydration", () => {
     await service.acceptInvitation({ token: "invite-token", password: "NovaSenha@2026" });
 
     expect(userCreate).toHaveBeenCalledWith({
-      data: expect.objectContaining({ email: "admin@tenant.test", passwordHash: expect.any(String) }),
+      data: expect.objectContaining({
+        email: "admin@tenant.test",
+        passwordHash: expect.any(String),
+      }),
     });
     expect(userCreate.mock.calls[0][0].data).not.toHaveProperty("name");
     expect(membershipUpsert).toHaveBeenCalledWith(

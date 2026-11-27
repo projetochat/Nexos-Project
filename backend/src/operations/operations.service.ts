@@ -21,12 +21,16 @@ import {
   canReadContactAdditionalFields,
   projectContactAdditionalFields,
 } from "../auth/contact-additional-fields-access";
-import { closedConversationWhere, conversationMetricScope, OperationsMetricsService } from "./operations-metrics.service";
-import {historyContactFiltersWhere} from "../conversations/contact-list-filter-predicate";
+import {
+  closedConversationWhere,
+  conversationMetricScope,
+  OperationsMetricsService,
+} from "./operations-metrics.service";
+import { historyContactFiltersWhere } from "../conversations/contact-list-filter-predicate";
 import { conversationVisibilityWhere } from "../conversations/conversation-visibility";
 
 type OperationalQuery = {
-  contactFilters?:string;
+  contactFilters?: string;
   period?:
     | "today"
     | "yesterday"
@@ -170,13 +174,22 @@ export class OperationsService {
     };
   }
 
-  async dashboardDrillDown(current: AuthenticatedUser, query: OperationalQuery & { groupBy: string; segment: string }) {
-    const tenant = await this.prisma.tenant.findUnique({ where: { id: current.tenantId }, select: { timezone: true } });
+  async dashboardDrillDown(
+    current: AuthenticatedUser,
+    query: OperationalQuery & { groupBy: string; segment: string },
+  ) {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: current.tenantId },
+      select: { timezone: true },
+    });
     const range = periodRange(query, "today", tenant?.timezone);
     const scope = conversationMetricScope(current.tenantId, {
-      ...query, conversationAccess: conversationVisibilityWhere(current),
-      allowedConnectionIds: current.roleKey === "tenant_admin" ? undefined : (current.connectionIds ?? []),
-      allowedDepartmentIds: current.roleKey === "tenant_admin" ? undefined : (current.chatDepartmentIds ?? []),
+      ...query,
+      conversationAccess: conversationVisibilityWhere(current),
+      allowedConnectionIds:
+        current.roleKey === "tenant_admin" ? undefined : (current.connectionIds ?? []),
+      allowedDepartmentIds:
+        current.roleKey === "tenant_admin" ? undefined : (current.chatDepartmentIds ?? []),
     });
     const value = query.segment === "__none__" ? null : query.segment;
     let segment: Prisma.ConversationWhereInput;
@@ -186,25 +199,61 @@ export class OperationsService {
         const status = parseConversationStatus(query.segment);
         if (!status) throw new BadRequestException("Situação inválida.");
         segment = { status };
-        if (status === ConversationStatus.FECHADA) period = closedConversationWhere(current.tenantId, range);
+        if (status === ConversationStatus.FECHADA)
+          period = closedConversationWhere(current.tenantId, range);
         if (status === ConversationStatus.EM_ANDAMENTO) period = {};
         break;
       }
-      case "department": segment = { departmentId: value }; break;
-      case "agent": segment = { assignedMembershipId: value }; break;
-      case "connection": segment = { connectionId: value }; break;
-      case "customer": segment = { contact: { customerId: value } }; break;
-      case "tag": segment = { contact: { tags: { some: { tagId: query.segment, tag: { archivedAt: null } } } } }; break;
-      case "conversationContact": segment = { contactId: query.segment, conversationType: ConversationType.DIRECT, isGroup: false, contact: { archivedAt: null } }; break;
-      default: throw new BadRequestException("Detalhamento indisponível.");
+      case "department":
+        segment = { departmentId: value };
+        break;
+      case "agent":
+        segment = { assignedMembershipId: value };
+        break;
+      case "connection":
+        segment = { connectionId: value };
+        break;
+      case "customer":
+        segment = { contact: { customerId: value } };
+        break;
+      case "tag":
+        segment = {
+          contact: { tags: { some: { tagId: query.segment, tag: { archivedAt: null } } } },
+        };
+        break;
+      case "conversationContact":
+        segment = {
+          contactId: query.segment,
+          conversationType: ConversationType.DIRECT,
+          isGroup: false,
+          contact: { archivedAt: null },
+        };
+        break;
+      default:
+        throw new BadRequestException("Detalhamento indisponível.");
     }
-    const where: Prisma.ConversationWhereInput = { AND: [scope, period, segment, { archivedAt: null }] };
-    const page = query.page ?? 1, pageSize = Math.min(query.pageSize ?? 25, 100);
+    const where: Prisma.ConversationWhereInput = {
+      AND: [scope, period, segment, { archivedAt: null }],
+    };
+    const page = query.page ?? 1,
+      pageSize = Math.min(query.pageSize ?? 25, 100);
     const [items, total] = await this.prisma.$transaction([
-      this.prisma.conversation.findMany({ where, include: historyConversationInclude, orderBy: [{ protocol: { sort: "asc", nulls: "last" } }, { id: "asc" }], skip: (page - 1) * pageSize, take: pageSize }),
+      this.prisma.conversation.findMany({
+        where,
+        include: historyConversationInclude,
+        orderBy: [{ protocol: { sort: "asc", nulls: "last" } }, { id: "asc" }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
       this.prisma.conversation.count({ where }),
     ]);
-    return { items: items.map(item => serializeHistoryConversation(item, current)), total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
+    return {
+      items: items.map((item) => serializeHistoryConversation(item, current)),
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    };
   }
 
   async dashboardComponentData(
@@ -212,7 +261,9 @@ export class OperationsService {
     query: OperationalQuery & { groupBy: string },
   ) {
     if (query.groupBy === "ticketRequesterContact") {
-      throw new BadRequestException("Agrupamento descontinuado. Utilize o Ranking de Contatos por conversas.");
+      throw new BadRequestException(
+        "Agrupamento descontinuado. Utilize o Ranking de Contatos por conversas.",
+      );
     }
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: current.tenantId },
@@ -340,7 +391,7 @@ export class OperationsService {
       }
       const fieldId = groupBy.slice("custom:".length);
       const field = await this.prisma.contactCustomField.findFirst({
-        where: { id: fieldId, tenantId: current.tenantId, table:"CONTACTS", archivedAt: null },
+        where: { id: fieldId, tenantId: current.tenantId, table: "CONTACTS", archivedAt: null },
         select: { id: true },
       });
       if (!field) throw new BadRequestException("Campo personalizado inválido.");
@@ -529,7 +580,9 @@ export class OperationsService {
       AND: [
         conversationWhere(current.tenantId, query, range),
         conversationVisibilityWhere(current),
-        ...(query.contactFilters?[await historyContactFiltersWhere(this.prisma,current,query.contactFilters)]:[]),
+        ...(query.contactFilters
+          ? [await historyContactFiltersWhere(this.prisma, current, query.contactFilters)]
+          : []),
       ],
     };
     let closedByOptions: Array<{ membershipId: string; name: string }> = [];

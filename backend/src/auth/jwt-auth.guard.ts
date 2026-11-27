@@ -226,7 +226,8 @@ export function isOnboardingAdministratorRequest(method: string, path: string) {
   }
   if (path === "/messaging/connections") return method === "GET";
   if (path === "/messaging/connections/evolution") return method === "POST";
-  if (/^\/messaging\/connections\/[^/]+\/(status|qr|qr\/current)$/.test(path)) return method === "GET";
+  if (/^\/messaging\/connections\/[^/]+\/(status|qr|qr\/current)$/.test(path))
+    return method === "GET";
   if (/^\/messaging\/connections\/[^/]+\/logout$/.test(path)) return method === "PATCH";
   if (/^\/messaging\/connections\/[^/]+$/.test(path)) {
     return ["GET", "PATCH", "DELETE"].includes(method);

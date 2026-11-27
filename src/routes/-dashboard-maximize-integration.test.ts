@@ -6,7 +6,10 @@ const source = readFileSync(new URL("./index.tsx", import.meta.url), "utf8");
 describe("maximização dos componentes do dashboard principal", () => {
   it("uses the shared accessible dashboard configuration control", () => {
     expect(source).toContain("<DashboardSettingsButton");
-    const settingsSource=readFileSync(new URL("../components/module-dashboard-settings.tsx", import.meta.url),"utf8");
+    const settingsSource = readFileSync(
+      new URL("../components/module-dashboard-settings.tsx", import.meta.url),
+      "utf8",
+    );
     expect(settingsSource).toContain('label = "Config. Dashboard"');
     expect(settingsSource).toContain("aria-label={label}");
     expect(settingsSource).toContain('<Settings className="h-4 w-4" />');

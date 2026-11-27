@@ -20,8 +20,11 @@ it("renders notification queues as toggles without a duplicated Todas option", a
     const switches = host.querySelectorAll('[role="switch"]');
     expect(switches).toHaveLength(4);
     expect(host.textContent).not.toContain("Todas");
-    expect([...switches].map(item => item.getAttribute("aria-label"))).toEqual([
-      "Receber avisos em Ativo", "Receber avisos em Stand by", "Receber avisos em Fila", "Receber avisos em Lead",
+    expect([...switches].map((item) => item.getAttribute("aria-label"))).toEqual([
+      "Receber avisos em Ativo",
+      "Receber avisos em Stand by",
+      "Receber avisos em Fila",
+      "Receber avisos em Lead",
     ]);
     const lead = host.querySelector<HTMLButtonElement>('[aria-label="Receber avisos em Lead"]')!;
     expect(lead.getAttribute("data-state")).toBe("checked");

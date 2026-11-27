@@ -1,4 +1,4 @@
-import {brandedEmail,escapeEmailHtml} from '../email/branded-email';
+import { brandedEmail, escapeEmailHtml } from "../email/branded-email";
 import { queueTaskMessage } from "../messaging/task-message.participant";
 import {
   Inject,
@@ -463,7 +463,13 @@ export class TasksWorker implements OnApplicationBootstrap, OnModuleDestroy {
           to: delivery.payload.email!,
           subject: delivery.payload.input.channels.email.subject,
           body: delivery.payload.input.channels.email.body,
-          html: brandedEmail({category:'AVISO DE AGENDAMENTO',title:delivery.payload.input.channels.email.subject,logoUrl:'cid:trixus-test-logo',bodyHtml:`<p style="white-space:pre-wrap">${escapeEmailHtml(delivery.payload.input.channels.email.body)}</p>`,note:'Aviso automático enviado pelo Trixus.'}),
+          html: brandedEmail({
+            category: "AVISO DE AGENDAMENTO",
+            title: delivery.payload.input.channels.email.subject,
+            logoUrl: "cid:trixus-test-logo",
+            bodyHtml: `<p style="white-space:pre-wrap">${escapeEmailHtml(delivery.payload.input.channels.email.body)}</p>`,
+            note: "Aviso automático enviado pelo Trixus.",
+          }),
           deliveryId: delivery.id,
         },
       );

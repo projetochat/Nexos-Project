@@ -76,8 +76,14 @@ export class TicketsController {
   @RequirePermissions("tickets.dashboard.read")
   dashboard(@Query() query: DashboardTicketQueryDto, @CurrentUser() current: AuthenticatedUser) {
     if (query.drillGroup !== undefined || query.drillSegment !== undefined) {
-      if (!current.permissions?.includes("tickets.read")) throw new ForbiddenException("Permissão insuficiente.");
-      return this.ticketsService.dashboardDrillDown(query, current, query.drillGroup ?? "", query.drillSegment ?? "");
+      if (!current.permissions?.includes("tickets.read"))
+        throw new ForbiddenException("Permissão insuficiente.");
+      return this.ticketsService.dashboardDrillDown(
+        query,
+        current,
+        query.drillGroup ?? "",
+        query.drillSegment ?? "",
+      );
     }
     return this.ticketsService.dashboard(query, current);
   }

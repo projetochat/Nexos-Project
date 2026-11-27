@@ -1,11 +1,17 @@
-import {redirect as rootScreenRedirect} from "@tanstack/react-router";
+import { redirect as rootScreenRedirect } from "@tanstack/react-router";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LifeBuoy } from "lucide-react";
 import { AdminContainer } from "@/components/admin-shell";
 import { Card, SectionHeader } from "@/components/trixus-library";
 
 export const Route = createFileRoute("/admin/suporte")({
- beforeLoad: ({search})=>{throw rootScreenRedirect({to:"/assinaturas/suporte",search:search as never,replace:true});},
+  beforeLoad: ({ search }) => {
+    throw rootScreenRedirect({
+      to: "/assinaturas/suporte",
+      search: search as never,
+      replace: true,
+    });
+  },
   head: () => ({ meta: [{ title: "Trixus | App" }] }),
   component: SuporteAdmin,
 });

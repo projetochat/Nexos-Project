@@ -10,7 +10,11 @@ import { Reflector } from "@nestjs/core";
 import { PrismaService } from "../prisma/prisma.service";
 import type { AuthenticatedRequest } from "../auth/jwt-auth.guard";
 import { assertCentralAuthority } from "../auth/central-authority";
-import { PLATFORM_PERMISSIONS_KEY, PLATFORM_SETTINGS_READ_KEY, type PlatformPermission } from "./platform-auth.decorator";
+import {
+  PLATFORM_PERMISSIONS_KEY,
+  PLATFORM_SETTINGS_READ_KEY,
+  type PlatformPermission,
+} from "./platform-auth.decorator";
 
 const highRiskPermissions = new Set<PlatformPermission>([
   "platform.tenants.update",
@@ -47,9 +51,21 @@ export class PlatformAuthGuard implements CanActivate {
       this.prisma,
       current,
     );
-    const sectionRead=this.reflector.getAllAndOverride<boolean>(PLATFORM_SETTINGS_READ_KEY,[context.getHandler(),context.getClass()]);
-    const usingSectionAccess=Boolean(sectionRead && required?.length && !required.every(permission=>permissions.includes(permission)) && permissions.includes("platform.settings.update"));
-    if (required?.length && !required.every((permission) => permissions.includes(permission)) && !usingSectionAccess) {
+    const sectionRead = this.reflector.getAllAndOverride<boolean>(PLATFORM_SETTINGS_READ_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    const usingSectionAccess = Boolean(
+      sectionRead &&
+      required?.length &&
+      !required.every((permission) => permissions.includes(permission)) &&
+      permissions.includes("platform.settings.update"),
+    );
+    if (
+      required?.length &&
+      !required.every((permission) => permissions.includes(permission)) &&
+      !usingSectionAccess
+    ) {
       throw new ForbiddenException({
         code: "PLATFORM_PERMISSION_DENIED",
         message: "Permissão insuficiente no plano de controle.",

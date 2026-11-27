@@ -1,4 +1,5 @@
-import {RefreshButton,RefreshLoading,RefreshContent,useManualRefresh} from "@/components/refresh-button";
+import { RefreshButton, RefreshLoading, RefreshContent } from "@/components/refresh-button";
+import { useManualRefresh } from "@/hooks/use-manual-refresh";
 import * as React from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button, Card, Field, Input, Select } from "@/components/ui-kit";
@@ -51,7 +52,7 @@ export function TaskAudienceEditor({
   const [search, setSearch] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(25);
-  const manualRefresh=useManualRefresh(null);
+  const manualRefresh = useManualRefresh(null);
   const preview = useMutation({
     mutationFn: async () => ({
       ...(await taskManagementApi.audiencePreview(value, connectionId)),
@@ -278,34 +279,39 @@ export function TaskAudienceEditor({
       </Card>
       <Card>
         <h3 className="mb-3 font-semibold">Prévia dos destinatários</h3>
-        <RefreshButton refresh={manualRefresh} disabled={disabled||preview.isPending} label="Atualizar prévia" onRefresh={()=>preview.mutateAsync()}/>
+        <RefreshButton
+          refresh={manualRefresh}
+          disabled={disabled || preview.isPending}
+          label="Atualizar prévia"
+          onRefresh={() => preview.mutateAsync()}
+        />
         <RefreshContent refreshing={manualRefresh.refreshing}>
-        <TaskError error={preview.error} />
-        {previewFresh && preview.data && (
-          <>
-            <div className="my-3 grid grid-cols-2 gap-2">
-              <div className="rounded-lg bg-primary/5 p-3">
-                <strong>{preview.data.contactCount}</strong>
-                <p className="text-xs">Contatos</p>
+          <TaskError error={preview.error} />
+          {previewFresh && preview.data && (
+            <>
+              <div className="my-3 grid grid-cols-2 gap-2">
+                <div className="rounded-lg bg-primary/5 p-3">
+                  <strong>{preview.data.contactCount}</strong>
+                  <p className="text-xs">Contatos</p>
+                </div>
+                <div className="rounded-lg bg-info/5 p-3">
+                  <strong>{preview.data.groupCount}</strong>
+                  <p className="text-xs">Grupos</p>
+                </div>
               </div>
-              <div className="rounded-lg bg-info/5 p-3">
-                <strong>{preview.data.groupCount}</strong>
-                <p className="text-xs">Grupos</p>
-              </div>
-            </div>
-            <p className="text-sm">{preview.data.total} destinatário(s), sem duplicações.</p>
-            <ul className="mt-2 divide-y divide-border">
-              {preview.data.sample.map((item) => (
-                <li key={`${item.kind}:${item.id}`} className="py-2 text-sm">
-                  {item.name}{" "}
-                  <span className="text-xs text-muted-foreground">
-                    {item.kind === "group" ? "Grupo" : "Contato"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+              <p className="text-sm">{preview.data.total} destinatário(s), sem duplicações.</p>
+              <ul className="mt-2 divide-y divide-border">
+                {preview.data.sample.map((item) => (
+                  <li key={`${item.kind}:${item.id}`} className="py-2 text-sm">
+                    {item.name}{" "}
+                    <span className="text-xs text-muted-foreground">
+                      {item.kind === "group" ? "Grupo" : "Contato"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </RefreshContent>
       </Card>
     </div>

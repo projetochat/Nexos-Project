@@ -1,4 +1,8 @@
-import {normalizeContactCustomFieldValue,isCityContactCustomField,validContactListValue} from "./custom-field-values";
+import {
+  normalizeContactCustomFieldValue,
+  isCityContactCustomField,
+  validContactListValue,
+} from "./custom-field-values";
 import { ContactManagementService } from "./contact-management.service";
 import { ContactReadService, contactInclude } from "./contact-read.service";
 import { ContactCatalogService } from "./contact-catalog.service";
@@ -391,7 +395,10 @@ export class CrmController {
 
   @Get("contact-custom-fields")
   @RequireAnyPermission("settings.manage", "contacts.additional_fields.read")
-  async listContactCustomFields(@CurrentUser() current: AuthenticatedUser, @Query("table") table?: "CONTACTS" | "CUSTOMERS" | "ALL") {
+  async listContactCustomFields(
+    @CurrentUser() current: AuthenticatedUser,
+    @Query("table") table?: "CONTACTS" | "CUSTOMERS" | "ALL",
+  ) {
     return this.contactCatalogs.listContactCustomFields(current, table);
   }
 
@@ -1171,8 +1178,11 @@ export class CrmController {
     values?: Record<string, string | number | boolean | null>,
   ) {
     if (values === undefined) return;
-    const fields = await tx.contactCustomField.findMany({ where: { tenantId, table: "CONTACTS", archivedAt: null } });
-    if (Object.keys(values).some(id=>!fields.some(field=>field.id===id))) throw new BadRequestException("Alguns campos adicionais não foram encontrados nesta tabela.");
+    const fields = await tx.contactCustomField.findMany({
+      where: { tenantId, table: "CONTACTS", archivedAt: null },
+    });
+    if (Object.keys(values).some((id) => !fields.some((field) => field.id === id)))
+      throw new BadRequestException("Alguns campos adicionais não foram encontrados nesta tabela.");
     for (const field of fields) {
       const raw = values[field.id];
       const value = normalizeContactCustomFieldValue(field, raw);
@@ -1309,7 +1319,7 @@ export class CrmController {
   }
 }
 
-export {normalizeContactCustomFieldValue} from "./custom-field-values";
+export { normalizeContactCustomFieldValue } from "./custom-field-values";
 
 export function contactListOrderBy(
   sortBy: ListContactsQueryDto["sortBy"],

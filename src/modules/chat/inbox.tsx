@@ -1,11 +1,20 @@
-import {ChatKanban} from "./kanban";
+import { ChatKanban } from "./kanban";
 import { FilterGrid } from "@/components/trixus-library";
-import {RefreshButton,RefreshLoading,RefreshContent,useManualRefresh} from "@/components/trixus-library";
+import {
+  RefreshButton,
+  RefreshLoading,
+  RefreshContent,
+  useManualRefresh,
+} from "@/components/trixus-library";
 import { ClearFiltersButton } from "@/components/trixus-library";
-import {ContactListFilter} from "@/components/chat-contact-list-filter";
-import {useConfiguredContactFilters} from "@/hooks/use-configured-contact-filters";
-import {useChatFilterConfiguration} from '@/hooks/use-chat-filter-configuration';
-import {CHAT_FILTER_DEFAULT_CONTACT_FIELDS,CHAT_FILTER_DEFAULTS,type ChatFilters} from '@/lib/chat-filter-configuration';
+import { ContactListFilter } from "@/components/chat-contact-list-filter";
+import { useConfiguredContactFilters } from "@/hooks/use-configured-contact-filters";
+import { useChatFilterConfiguration } from "@/hooks/use-chat-filter-configuration";
+import {
+  CHAT_FILTER_DEFAULT_CONTACT_FIELDS,
+  CHAT_FILTER_DEFAULTS,
+  type ChatFilters,
+} from "@/lib/chat-filter-configuration";
 import { publicAssetUrl } from "@/lib/public-runtime-config";
 import { moduleSessionQueryKey } from "@/lib/unified-session-runtime";
 import * as React from "react";
@@ -40,7 +49,15 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShellFull } from "@/components/app-shell";
-import { Avatar, Badge, Button, Field, Input, SearchInput, Select } from "@/components/trixus-library";
+import {
+  Avatar,
+  Badge,
+  Button,
+  Field,
+  Input,
+  SearchInput,
+  Select,
+} from "@/components/trixus-library";
 import { ContactFormModal, contactPayload } from "@/routes/contatos";
 import { CreateGroupModal } from "@/modules/chat/groups";
 import { Modal } from "@/components/trixus-library";
@@ -144,8 +161,16 @@ const inboxListMemory: {
   selectedClientes: [],
 };
 
-export function InboxLayout({ children, onPrintConversation, onExportConversation }: { children: React.ReactNode; onPrintConversation?: () => void; onExportConversation?: () => void }) {
-  const [kanban,setKanban]=React.useState(false);
+export function InboxLayout({
+  children,
+  onPrintConversation,
+  onExportConversation,
+}: {
+  children: React.ReactNode;
+  onPrintConversation?: () => void;
+  onExportConversation?: () => void;
+}) {
+  const [kanban, setKanban] = React.useState(false);
   const memoryScope = JSON.stringify(moduleSessionQueryKey("chat"));
   if (memoryScope !== inboxMemoryScope) {
     Object.assign(inboxListMemory, {
@@ -169,10 +194,28 @@ export function InboxLayout({ children, onPrintConversation, onExportConversatio
   const user = useSession((state) => state.user);
   const permissions = user?.permissions ?? [];
   const filterConfiguration = useChatFilterConfiguration();
-  const configuredFilters = filterConfiguration.data?.configuration ?? {...CHAT_FILTER_DEFAULTS,contactFields:[...CHAT_FILTER_DEFAULT_CONTACT_FIELDS],instances:false};
-  const filters:ChatFilters = {...configuredFilters,contactFields:configuredFilters.contactFields ?? [],search:true,private:true,groups:true,unread:true};
+  const configuredFilters = filterConfiguration.data?.configuration ?? {
+    ...CHAT_FILTER_DEFAULTS,
+    contactFields: [...CHAT_FILTER_DEFAULT_CONTACT_FIELDS],
+    instances: false,
+  };
+  const filters: ChatFilters = {
+    ...configuredFilters,
+    contactFields: configuredFilters.contactFields ?? [],
+    search: true,
+    private: true,
+    groups: true,
+    unread: true,
+  };
   const conversationScope = conversationAuthorizationScope(user);
-  const {catalog:contactCatalog,fields:contactFields,values:contactValues,setValue:setContactValue,clear:clearContactValues,serialized:contactFilters}=useConfiguredContactFilters(conversationScope,filters);
+  const {
+    catalog: contactCatalog,
+    fields: contactFields,
+    values: contactValues,
+    setValue: setContactValue,
+    clear: clearContactValues,
+    serialized: contactFilters,
+  } = useConfiguredContactFilters(conversationScope, filters);
   const emptyFilterSelection = React.useMemo(() => new Set<string>(), []);
   const canStartConversation = canStartActiveConversation(permissions);
   const canBulkActions = permissions.includes("chat.bulk_actions.execute");
@@ -182,7 +225,8 @@ export function InboxLayout({ children, onPrintConversation, onExportConversatio
     [queuePrefs, perms.visualiza_leads],
   );
   const storedTab = React.useSyncExternalStore(subscribeInboxTab, getInboxTab, getInboxTab);
-  const [manuallySelectedTabForConversation, setManuallySelectedTabForConversation] = React.useState<string | null>(null);
+  const [manuallySelectedTabForConversation, setManuallySelectedTabForConversation] =
+    React.useState<string | null>(null);
   const locatedTab = dashboardInboxLocate(locate);
   const activeConversationForTab = useQuery({
     queryKey: ["trixus", "conversations", activeId, conversationScope],
@@ -204,26 +248,35 @@ export function InboxLayout({ children, onPrintConversation, onExportConversatio
           ? "leads"
           : "fila"
     : undefined;
-  const tab = locatedTab ?? (
-    activeId && conversationTab && manuallySelectedTabForConversation !== activeId
+  const tab =
+    locatedTab ??
+    (activeId && conversationTab && manuallySelectedTabForConversation !== activeId
       ? conversationTab
-      : storedTab
-  );
+      : storedTab);
   const setTab = setInboxTab;
   React.useEffect(() => {
     if (!activeTabs.some((item) => item.id === tab) && activeTabs[0]) {
       setTab(activeTabs[0].id);
     }
   }, [activeTabs, setTab, tab]);
-  const manualRefresh=useManualRefresh(error=>(error as Error)?.message||"Não foi possível atualizar as conversas.");
-  const refreshing=manualRefresh.refreshing;
+  const manualRefresh = useManualRefresh(
+    (error) => (error as Error)?.message || "Não foi possível atualizar as conversas.",
+  );
+  const refreshing = manualRefresh.refreshing;
   const [storedSource, setSourceState] = React.useState<SourceId>(inboxListMemory.source);
-  const source: SourceId = (TEMPORARILY_HIDDEN_SOURCES.includes(storedSource) || (storedSource === "privado" && !filters.private) || (storedSource === "grupos" && !filters.groups)) ? "todos" : storedSource;
+  const source: SourceId =
+    TEMPORARILY_HIDDEN_SOURCES.includes(storedSource) ||
+    (storedSource === "privado" && !filters.private) ||
+    (storedSource === "grupos" && !filters.groups)
+      ? "todos"
+      : storedSource;
   const setSource = React.useCallback((next: SourceId) => {
     inboxListMemory.source = next;
     setSourceState(next);
   }, []);
-  React.useEffect(() => { if (storedSource !== source) setSource(source); }, [source, storedSource, setSource]);
+  React.useEffect(() => {
+    if (storedSource !== source) setSource(source);
+  }, [source, storedSource, setSource]);
   const [storedOnlyUnread, setOnlyUnread] = React.useState(inboxListMemory.onlyUnread);
   const [storedQuery, setQuery] = React.useState(inboxListMemory.query);
   const [storedInstancias, setSelectedInstancias] = React.useState<Set<string>>(
@@ -233,16 +286,26 @@ export function InboxLayout({ children, onPrintConversation, onExportConversatio
     () => new Set(inboxListMemory.selectedClientes),
   );
   const onlyUnread = filters.unread && storedOnlyUnread;
-  const query = filters.search ? storedQuery : '';
+  const query = filters.search ? storedQuery : "";
   const selectedInstancias = filters.instances ? storedInstancias : emptyFilterSelection;
   const selectedClientes = filters.customers ? storedClientes : emptyFilterSelection;
   React.useEffect(() => {
     if (!filterConfiguration.data) return;
     if (!filters.unread && storedOnlyUnread) setOnlyUnread(false);
-    if (!filters.search && storedQuery) setQuery('');
+    if (!filters.search && storedQuery) setQuery("");
     if (!filters.instances && storedInstancias.size) setSelectedInstancias(new Set());
     if (!filters.customers && storedClientes.size) setSelectedClientes(new Set());
-  }, [filterConfiguration.data, filters.unread, filters.search, filters.instances, filters.customers, storedOnlyUnread, storedQuery, storedInstancias, storedClientes]);
+  }, [
+    filterConfiguration.data,
+    filters.unread,
+    filters.search,
+    filters.instances,
+    filters.customers,
+    storedOnlyUnread,
+    storedQuery,
+    storedInstancias,
+    storedClientes,
+  ]);
   React.useEffect(() => {
     if (!filterConfiguration.data) return;
     inboxListMemory.onlyUnread = onlyUnread;
@@ -264,10 +327,13 @@ export function InboxLayout({ children, onPrintConversation, onExportConversatio
     void navigate({
       to: "/chat/$conversationId",
       params: { conversationId: activeId },
-      search: (current: { locate?: InboxTabId; tab?: string }) => ({ ...current, locate: undefined }),
+      search: (current: { locate?: InboxTabId; tab?: string }) => ({
+        ...current,
+        locate: undefined,
+      }),
       replace: true,
     });
-  }, [activeId, locate, navigate, setSource, setTab,clearContactValues]);
+  }, [activeId, locate, navigate, setSource, setTab, clearContactValues]);
   const bulkSelection = React.useMemo(
     () => ({
       q: query || undefined,
@@ -277,7 +343,7 @@ export function InboxLayout({ children, onPrintConversation, onExportConversatio
       customerIds: selectedClientes.size ? [...selectedClientes] : undefined,
       instances: selectedInstancias.size ? [...selectedInstancias] : undefined,
     }),
-    [onlyUnread, query, selectedClientes, selectedInstancias, source,contactFilters],
+    [onlyUnread, query, selectedClientes, selectedInstancias, source, contactFilters],
   );
   const selectedCliente = selectedClientes.size === 1 ? [...selectedClientes][0] : undefined;
   const selectedInstancia = selectedInstancias.size === 1 ? [...selectedInstancias][0] : undefined;
@@ -289,11 +355,24 @@ export function InboxLayout({ children, onPrintConversation, onExportConversatio
         "trixus",
         "conversations",
         conversationScope,
-        { tab, source, onlyUnread, query, selectedCliente, selectedInstancia,contactFilters },
+        { tab, source, onlyUnread, query, selectedCliente, selectedInstancia, contactFilters },
       ] as const,
-    [conversationScope, onlyUnread, query, selectedCliente, selectedInstancia, source, tab,contactFilters],
+    [
+      conversationScope,
+      onlyUnread,
+      query,
+      selectedCliente,
+      selectedInstancia,
+      source,
+      tab,
+      contactFilters,
+    ],
   );
-  const { data: conversationsPage, isLoading, isError:listError } = useQuery({
+  const {
+    data: conversationsPage,
+    isLoading,
+    isError: listError,
+  } = useQuery({
     queryKey: conversationListQueryKey,
     queryFn: () =>
       conversationApi.list({
@@ -311,7 +390,9 @@ export function InboxLayout({ children, onPrintConversation, onExportConversatio
     refetchInterval: realtime.status === "connected" ? false : 30_000,
     enabled: !isResolvingActiveTab,
   });
-  React.useEffect(()=>{if(listError)setBulkAction(null)},[listError]);
+  React.useEffect(() => {
+    if (listError) setBulkAction(null);
+  }, [listError]);
   const conversas = React.useMemo(() => conversationsPage?.items ?? [], [conversationsPage?.items]);
   const unread = React.useMemo(
     () => Object.fromEntries(conversas.map((c) => [c.id, c.unreadCount])) as Record<string, number>,
@@ -376,306 +457,413 @@ export function InboxLayout({ children, onPrintConversation, onExportConversatio
 
   return (
     <AppShellFull fitMobileViewport>
-      {kanban ? <ChatKanban onBack={()=>setKanban(false)}/> : <div data-chat-spacing-exempt className="flex h-full min-h-0 w-full">
-        <aside
-          className={`${activeId ? "hidden md:flex" : "flex"} w-full shrink-0 flex-col border-r border-border md:w-[440px] xl:w-[480px]`}
-        >
-          <div data-chat-filter-panel className="space-y-2.5 border-b border-border p-[10px]">
-            <div data-chat-list-actions className={`flex items-center gap-2 ${filters.search ? '' : 'justify-end'}`}>
-              {filters.search && <SearchInput
-                value={query}
-                onChange={setQuery}
-                placeholder="Buscar conversas..."
-                className="flex-1"
-              />}
-              {(filters.instances || filters.customers || filters.private || filters.groups || filters.unread || contactFields.length > 0) && (selectedClientes.size > 0 || selectedInstancias.size > 0 || source !== "todos" || onlyUnread || contactFilters) && <ClearFiltersButton onClick={() => { setQuery(""); setSelectedClientes(new Set()); setSelectedInstancias(new Set()); setSource("todos"); setOnlyUnread(false); clearContactValues(); }} />}
-              <RefreshButton refresh={manualRefresh} iconOnly onRefresh={()=>refreshInboxData(qc,conversationListQueryKey,activeId)}/>
-              {canStartConversation && (
-                <Button
-                  variant="primary"
-                  size="icon"
-                  data-emphasized-new-conversation="chat"
-                  aria-label="Nova Conversa"
-                  title="Nova Conversa"
-                  onClick={newConv.show}
-                >
-                  <MessageSquarePlus className="h-4 w-4" />
-                </Button>
-              )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    disabled={isLoading||listError}
-                    aria-label="Ações das conversas"
-                    title="Ações das conversas"
-                    className="focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!border-primary"
-                  >
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {canBulkActions && <>
-                      <DropdownMenuItem
-                        onSelect={() => setBulkAction("start")}
-                        className="cursor-pointer focus:bg-surface-2 focus:text-foreground data-[highlighted]:bg-surface-2 data-[highlighted]:text-foreground focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-0"
-                      >
-                        <Play className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> Iniciar em Massa
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onSelect={() => setBulkAction("transfer")}
-                        className="cursor-pointer focus:bg-surface-2 focus:text-foreground data-[highlighted]:bg-surface-2 data-[highlighted]:text-foreground focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-0"
-                      >
-                        <ArrowLeftRight className="h-4 w-4 text-blue-600 dark:text-blue-400" /> Transferência em Massa
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onSelect={() => setBulkAction("close")}
-                        className="cursor-pointer focus:bg-surface-2 focus:text-foreground data-[highlighted]:bg-surface-2 data-[highlighted]:text-foreground focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-0"
-                      >
-                        <CircleCheck className="h-4 w-4 text-red-600 dark:text-red-400" />
-                        Encerrar Conversas em Massa
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                  </>}
-                  <DropdownMenuItem
-                    onSelect={() => setKanban(true)}
-                    className="cursor-pointer focus:bg-surface-2 focus:text-foreground data-[highlighted]:bg-surface-2 data-[highlighted]:text-foreground focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-0"
-                  >
-                    <Columns3 className="h-4 w-4" /> Kanban
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  {canPrintExportConversations && (
-                    <>
-                      <DropdownMenuItem
-                        disabled={!activeId || !onPrintConversation}
-                        onSelect={() => onPrintConversation?.()}
-                        className="cursor-pointer focus:bg-surface-2 focus:text-foreground data-[highlighted]:bg-surface-2 data-[highlighted]:text-foreground focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-0"
-                      >
-                        <FileText className="h-4 w-4" /> Imprimir Conversa
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        disabled={!activeId || !onExportConversation}
-                        onSelect={() => onExportConversation?.()}
-                        className="cursor-pointer focus:bg-surface-2 focus:text-foreground data-[highlighted]:bg-surface-2 data-[highlighted]:text-foreground focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-0"
-                      >
-                        <Download className="h-4 w-4" /> Exportar conversa
-                      </DropdownMenuItem>
-                    </>
+      {kanban ? (
+        <ChatKanban onBack={() => setKanban(false)} />
+      ) : (
+        <div data-chat-spacing-exempt className="flex h-full min-h-0 w-full">
+          <aside
+            className={`${activeId ? "hidden md:flex" : "flex"} w-full shrink-0 flex-col border-r border-border md:w-[440px] xl:w-[480px]`}
+          >
+            <div data-chat-filter-panel className="space-y-2.5 border-b border-border p-[10px]">
+              <div
+                data-chat-list-actions
+                className={`flex items-center gap-2 ${filters.search ? "" : "justify-end"}`}
+              >
+                {filters.search && (
+                  <SearchInput
+                    value={query}
+                    onChange={setQuery}
+                    placeholder="Buscar conversas..."
+                    className="flex-1"
+                  />
+                )}
+                {(filters.instances ||
+                  filters.customers ||
+                  filters.private ||
+                  filters.groups ||
+                  filters.unread ||
+                  contactFields.length > 0) &&
+                  (selectedClientes.size > 0 ||
+                    selectedInstancias.size > 0 ||
+                    source !== "todos" ||
+                    onlyUnread ||
+                    contactFilters) && (
+                    <ClearFiltersButton
+                      onClick={() => {
+                        setQuery("");
+                        setSelectedClientes(new Set());
+                        setSelectedInstancias(new Set());
+                        setSource("todos");
+                        setOnlyUnread(false);
+                        clearContactValues();
+                      }}
+                    />
                   )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-
-            {filterConfiguration.isError && <p role="status" className="text-xs text-muted-foreground">Não foi possível carregar a configuração dos filtros. Exibindo o padrão.</p>}
-            <DisconnectedInstanceAlerts connections={filterConnections} />
-
-            {(filters.instances || filters.customers || contactFields.length > 0) && <FilterGrid desktopColumns={2} data-compact-chat-filters className="grid grid-cols-2 gap-2">
-              {filters.instances && <MultiSelect
-                label="Instância"
-                placeholder="Todas"
-                options={instanciaOptions}
-                selected={selectedInstancias}
-                onChange={setSelectedInstancias}
-              />}
-              {filters.customers && <MultiSelect
-                label="Cliente do Contato"
-                placeholder="Todos"
-                options={clientesList.map((c) => ({ id: c.id, label: c.nome, color: c.cor }))}
-                selected={selectedClientes}
-                onChange={setSelectedClientes}
-                emptyHint="Nenhum cliente cadastrado."
-              />}
-              {contactFields.map(field=><ContactListFilter key={field.id} field={field} value={contactValues[field.id]??""} onChange={value=>setContactValue(field.id,value)}/>)}
-            </FilterGrid>}
-
-            {contactCatalog.isError&&<p role="status" className="text-xs text-muted-foreground">Não foi possível atualizar os campos de filtro de Contatos.</p>}
-
-            {/* Tabs */}
-            <div className="flex items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-surface-1 p-0.5 sm:gap-1 sm:p-1">
-              {activeTabs.map((t) => {
-                const Icon = TAB_ICONS[t.id];
-                const active = !isResolvingActiveTab && tab === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    onClick={() => {
-                      setManuallySelectedTabForConversation(activeId ?? null);
-                      setTab(t.id);
-                    }}
-                    className={`flex h-10 min-w-max grow shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-1 py-1.5 text-[11px] font-medium leading-none transition sm:gap-1.5 sm:px-2 sm:text-xs ${
-                      active
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "border-transparent text-muted-foreground hover:text-foreground"
-                    }`}
+                <RefreshButton
+                  refresh={manualRefresh}
+                  iconOnly
+                  onRefresh={() => refreshInboxData(qc, conversationListQueryKey, activeId)}
+                />
+                {canStartConversation && (
+                  <Button
+                    variant="primary"
+                    size="icon"
+                    data-emphasized-new-conversation="chat"
+                    aria-label="Nova Conversa"
+                    title="Nova Conversa"
+                    onClick={newConv.show}
                   >
-                    <Icon className="hidden h-3.5 w-3.5 shrink-0 min-[360px]:block" />
-                    <span className="whitespace-nowrap">{t.label}</span>
-                    <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-primary px-1 font-sans text-[9px] font-semibold leading-none tabular-nums text-primary-foreground">
-                      {listError?"—":counts[t.id]}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                    <MessageSquarePlus className="h-4 w-4" />
+                  </Button>
+                )}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      disabled={isLoading || listError}
+                      aria-label="Ações das conversas"
+                      title="Ações das conversas"
+                      className="focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!border-primary"
+                    >
+                      <MoreVertical className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {canBulkActions && (
+                      <>
+                        <DropdownMenuItem
+                          onSelect={() => setBulkAction("start")}
+                          className="cursor-pointer focus:bg-surface-2 focus:text-foreground data-[highlighted]:bg-surface-2 data-[highlighted]:text-foreground focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-0"
+                        >
+                          <Play className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                          {" Iniciar em Massa"}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={() => setBulkAction("transfer")}
+                          className="cursor-pointer focus:bg-surface-2 focus:text-foreground data-[highlighted]:bg-surface-2 data-[highlighted]:text-foreground focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-0"
+                        >
+                          <ArrowLeftRight className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                          {" Transferência em Massa"}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={() => setBulkAction("close")}
+                          className="cursor-pointer focus:bg-surface-2 focus:text-foreground data-[highlighted]:bg-surface-2 data-[highlighted]:text-foreground focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-0"
+                        >
+                          <CircleCheck className="h-4 w-4 text-red-600 dark:text-red-400" />
+                          {"Encerrar Conversas em Massa"}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                      </>
+                    )}
+                    <DropdownMenuItem
+                      onSelect={() => setKanban(true)}
+                      className="cursor-pointer focus:bg-surface-2 focus:text-foreground data-[highlighted]:bg-surface-2 data-[highlighted]:text-foreground focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-0"
+                    >
+                      <Columns3 className="h-4 w-4" />
+                      {" Kanban"}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    {canPrintExportConversations && (
+                      <>
+                        <DropdownMenuItem
+                          disabled={!activeId || !onPrintConversation}
+                          onSelect={() => onPrintConversation?.()}
+                          className="cursor-pointer focus:bg-surface-2 focus:text-foreground data-[highlighted]:bg-surface-2 data-[highlighted]:text-foreground focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-0"
+                        >
+                          <FileText className="h-4 w-4" />
+                          {" Imprimir Conversa"}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          disabled={!activeId || !onExportConversation}
+                          onSelect={() => onExportConversation?.()}
+                          className="cursor-pointer focus:bg-surface-2 focus:text-foreground data-[highlighted]:bg-surface-2 data-[highlighted]:text-foreground focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-0"
+                        >
+                          <Download className="h-4 w-4" />
+                          {" Exportar conversa"}
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
 
-            {/* Origem do atendimento + Não lidas (compact) */}
-            <div data-chat-quick-filters className="flex flex-wrap items-center justify-center gap-1.5">
-              {SOURCES.filter((item) => !TEMPORARILY_HIDDEN_SOURCES.includes(item.id) && (item.id !== "privado" || filters.private) && (item.id !== "grupos" || filters.groups)).map((s) => {
-                const active = source === s.id;
-                return (
-                  <button
-                    key={s.id}
-                    onClick={() => setSource(s.id)}
-                    title={s.hint}
-                    className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition ${
-                      active
+              {filterConfiguration.isError && (
+                <p role="status" className="text-xs text-muted-foreground">
+                  Não foi possível carregar a configuração dos filtros. Exibindo o padrão.
+                </p>
+              )}
+              <DisconnectedInstanceAlerts connections={filterConnections} />
+
+              {(filters.instances || filters.customers || contactFields.length > 0) && (
+                <FilterGrid
+                  desktopColumns={2}
+                  data-compact-chat-filters
+                  className="grid grid-cols-2 gap-2"
+                >
+                  {filters.instances && (
+                    <MultiSelect
+                      label="Instância"
+                      placeholder="Todas"
+                      options={instanciaOptions}
+                      selected={selectedInstancias}
+                      onChange={setSelectedInstancias}
+                    />
+                  )}
+                  {filters.customers && (
+                    <MultiSelect
+                      label="Cliente do Contato"
+                      placeholder="Todos"
+                      options={clientesList.map((c) => ({ id: c.id, label: c.nome, color: c.cor }))}
+                      selected={selectedClientes}
+                      onChange={setSelectedClientes}
+                      emptyHint="Nenhum cliente cadastrado."
+                    />
+                  )}
+                  {contactFields.map((field) => (
+                    <ContactListFilter
+                      key={field.id}
+                      field={field}
+                      value={contactValues[field.id] ?? ""}
+                      onChange={(value) => setContactValue(field.id, value)}
+                    />
+                  ))}
+                </FilterGrid>
+              )}
+
+              {contactCatalog.isError && (
+                <p role="status" className="text-xs text-muted-foreground">
+                  Não foi possível atualizar os campos de filtro de Contatos.
+                </p>
+              )}
+
+              {/* Tabs */}
+              <div className="flex items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-surface-1 p-0.5 sm:gap-1 sm:p-1">
+                {activeTabs.map((t) => {
+                  const Icon = TAB_ICONS[t.id];
+                  const active = !isResolvingActiveTab && tab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      onClick={() => {
+                        setManuallySelectedTabForConversation(activeId ?? null);
+                        setTab(t.id);
+                      }}
+                      className={`flex h-10 min-w-max grow shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-1 py-1.5 text-[11px] font-medium leading-none transition sm:gap-1.5 sm:px-2 sm:text-xs ${
+                        active
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-transparent text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <Icon className="hidden h-3.5 w-3.5 shrink-0 min-[360px]:block" />
+                      <span className="whitespace-nowrap">{t.label}</span>
+                      <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-primary px-1 font-sans text-[9px] font-semibold leading-none tabular-nums text-primary-foreground">
+                        {listError ? "—" : counts[t.id]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Origem do atendimento + Não lidas (compact) */}
+              <div
+                data-chat-quick-filters
+                className="flex flex-wrap items-center justify-center gap-1.5"
+              >
+                {SOURCES.filter(
+                  (item) =>
+                    !TEMPORARILY_HIDDEN_SOURCES.includes(item.id) &&
+                    (item.id !== "privado" || filters.private) &&
+                    (item.id !== "grupos" || filters.groups),
+                ).map((s) => {
+                  const active = source === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      onClick={() => setSource(s.id)}
+                      title={s.hint}
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition ${
+                        active
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border bg-surface-1 text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  );
+                })}
+                {filters.unread && (
+                  <label
+                    title="Mostrar somente conversas com mensagens não respondidas"
+                    className={`ml-1 inline-flex cursor-pointer select-none items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium transition ${
+                      onlyUnread
                         ? "border-primary bg-primary/10 text-primary"
                         : "border-border bg-surface-1 text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    {s.label}
-                  </button>
-                );
-              })}
-              {filters.unread && <label
-                title="Mostrar somente conversas com mensagens não respondidas"
-                className={`ml-1 inline-flex cursor-pointer select-none items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium transition ${
-                  onlyUnread
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border bg-surface-1 text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={onlyUnread}
-                  onChange={(e) => setOnlyUnread(e.target.checked)}
-                  className="h-3 w-3 accent-primary"
-                />
-                Não lidas
-              </label>}
+                    <input
+                      type="checkbox"
+                      checked={onlyUnread}
+                      onChange={(e) => setOnlyUnread(e.target.checked)}
+                      className="h-3 w-3 accent-primary"
+                    />
+                    {"Não lidas"}
+                  </label>
+                )}
+              </div>
             </div>
-          </div>
 
-          {refreshing && <span role="status" aria-live="polite" className="sr-only">Atualizando conversas...</span>}
-          <ul data-refresh-content data-refresh-conversations aria-busy={refreshing||undefined} aria-hidden={refreshing||undefined} inert={refreshing||undefined} className="flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {isResolvingActiveTab && (
-              <li className="p-6 text-center text-xs text-muted-foreground">
-                Localizando a conversa…
-              </li>
+            {refreshing && (
+              <span role="status" aria-live="polite" className="sr-only">
+                Atualizando conversas...
+              </span>
             )}
-            {!isResolvingActiveTab && isLoading && !refreshing && (
-              <li className="p-6 text-center text-xs text-muted-foreground">
-                Carregando conversas…
-              </li>
-            )}
-            {!isResolvingActiveTab && !isLoading && !listError &&
-              list.map((c) => {
-                const active = activeId === c.id;
-                const u = unread[c.id] ?? 0;
-                const instanceLabel =
-                  c.connection?.name ||
-                  (c.contact?.instancia ? instanciaLabelByValue[c.contact.instancia] : null) ||
-                  c.contact?.instancia;
-                const customerName = (c.contact as unknown as { customer?: { nome?: string } })
-                  ?.customer?.nome;
-                const metadataLabel = conversationListMetadataLabel({
-                  company: customerName,
-                  department: c.contact?.contactDepartment?.nome,
-                  legacyDepartment: c.contact?.departamento,
-                  profile: c.contact?.contactProfile?.nome,
-                  legacyProfile: c.contact?.nivel_gerencia,
-                });
-                return (
-                  <li key={c.id} data-conversation-selected={active || undefined} className={`flex w-full border-b border-border/60 ${active ? "bg-surface-2" : ""}`}>
-                    <Link
-                      to="/chat/$conversationId"
-                      params={{ conversationId: c.id }}
-                      className={`flex w-full min-w-0 flex-1 gap-3 px-[10px] py-2 transition ${active ? "bg-surface-2" : "hover:bg-surface-1"}`}
+            <ul
+              data-refresh-content
+              data-refresh-conversations
+              aria-busy={refreshing || undefined}
+              aria-hidden={refreshing || undefined}
+              inert={refreshing || undefined}
+              className="flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {isResolvingActiveTab && (
+                <li className="p-6 text-center text-xs text-muted-foreground">
+                  {"Localizando a conversa…"}
+                </li>
+              )}
+              {!isResolvingActiveTab && isLoading && !refreshing && (
+                <li className="p-6 text-center text-xs text-muted-foreground">
+                  {"Carregando conversas…"}
+                </li>
+              )}
+              {!isResolvingActiveTab &&
+                !isLoading &&
+                !listError &&
+                list.map((c) => {
+                  const active = activeId === c.id;
+                  const u = unread[c.id] ?? 0;
+                  const instanceLabel =
+                    c.connection?.name ||
+                    (c.contact?.instancia ? instanciaLabelByValue[c.contact.instancia] : null) ||
+                    c.contact?.instancia;
+                  const customerName = (c.contact as unknown as { customer?: { nome?: string } })
+                    ?.customer?.nome;
+                  const metadataLabel = conversationListMetadataLabel({
+                    company: customerName,
+                    department: c.contact?.contactDepartment?.nome,
+                    legacyDepartment: c.contact?.departamento,
+                    profile: c.contact?.contactProfile?.nome,
+                    legacyProfile: c.contact?.nivel_gerencia,
+                  });
+                  return (
+                    <li
+                      key={c.id}
+                      data-conversation-selected={active || undefined}
+                      className={`flex w-full border-b border-border/60 ${active ? "bg-surface-2" : ""}`}
                     >
-                      <div className="relative shrink-0 self-center">
-                        <Avatar
-                          name={c.contact?.nome ?? "?"}
-                          size={38}
-                          src={c.contact?.avatar_url}
-                        />
-                        {u > 0 && (
-                          <span
-                            aria-label={`${u} mensagens não lidas`}
-                            className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-surface-1 bg-success px-1 font-mono text-[10px] font-bold leading-none text-white shadow-card"
-                          >
-                            {u > 99 ? "99+" : u}
-                          </span>
-                        )}
-                      </div>
-                      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2">
-                        <div className="min-w-0">
-                          <p
-                            className={`truncate text-sm ${u > 0 ? "font-semibold" : "font-medium"}`}
-                          >
-                            {c.contact?.nome ?? "Contato"}
-                            {c.is_group && (
-                              <span className="ml-1 text-[10px] text-muted-foreground">
-                                · grupo
-                              </span>
-                            )}
-                          </p>
-                          {metadataLabel && (
-                            <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                              {metadataLabel}
-                            </p>
-                          )}
-                          <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                      <Link
+                        to="/chat/$conversationId"
+                        params={{ conversationId: c.id }}
+                        className={`flex w-full min-w-0 flex-1 gap-3 px-[10px] py-2 transition ${active ? "bg-surface-2" : "hover:bg-surface-1"}`}
+                      >
+                        <div className="relative shrink-0 self-center">
+                          <Avatar
+                            name={c.contact?.nome ?? "?"}
+                            size={38}
+                            src={c.contact?.avatar_url}
+                          />
+                          {u > 0 && (
                             <span
-                              className="h-2 w-2 shrink-0 rounded-full"
-                              style={{
-                                backgroundColor: c.connection?.color ?? "var(--muted-foreground)",
-                              }}
-                              aria-hidden="true"
-                            />
-                            <span className="truncate">
-                              {[
-                                instanceLabel || "Sem instância",
-                                c.department?.nome,
-                                c.agent?.nome || "sem atendente",
-                              ]
-                                .filter(Boolean)
-                                .join(" - ")}
+                              aria-label={`${u} mensagens não lidas`}
+                              className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-surface-1 bg-success px-1 font-mono text-[10px] font-bold leading-none text-white shadow-card"
+                            >
+                              {u > 99 ? "99+" : u}
                             </span>
-                          </div>
-                          <div
-                            className={`mt-0.5 truncate text-xs ${u > 0 ? "font-medium text-foreground" : "text-muted-foreground"}`}
-                          >
-                            <ConversationMessagePreview
-                              value={c.lastMessagePreview}
-                              type={c.lastMessageType}
-                              durationMs={c.lastMessageDurationMs}
-                            />
-                          </div>
+                          )}
                         </div>
-                        <ConversationListTimestamp
-                          value={c.last_message_at}
-                          unread={u > 0}
-                          hasPendingScheduledMessage={Boolean(c.hasPendingScheduledMessage)}
-                        />
-                      </div>
-                    </Link>
-                  </li>
-                );
-              })}
-            {!isResolvingActiveTab && listError&&!refreshing&&<li role="alert" className="space-y-2 p-6 text-center text-xs text-destructive"><p>Não foi possível carregar as conversas com os filtros selecionados.</p><Button size="sm" variant="secondary" onClick={async()=>{await Promise.all([contactCatalog.refetch(),filterConfiguration.refetch()]);await qc.invalidateQueries({queryKey:["trixus","conversations"]})}}>Recarregar filtros</Button></li>}
-            {!isResolvingActiveTab && !isLoading && !listError && list.length === 0 && (
-              <li className="p-8 text-center text-xs text-muted-foreground">
-                Nenhuma conversa neste filtro.
-              </li>
-            )}
-          </ul>
-        </aside>
+                        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2">
+                          <div className="min-w-0">
+                            <p
+                              className={`truncate text-sm ${u > 0 ? "font-semibold" : "font-medium"}`}
+                            >
+                              {c.contact?.nome ?? "Contato"}
+                              {c.is_group && (
+                                <span className="ml-1 text-[10px] text-muted-foreground">
+                                  {"· grupo"}
+                                </span>
+                              )}
+                            </p>
+                            {metadataLabel && (
+                              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                                {metadataLabel}
+                              </p>
+                            )}
+                            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                              <span
+                                className="h-2 w-2 shrink-0 rounded-full"
+                                style={{
+                                  backgroundColor: c.connection?.color ?? "var(--muted-foreground)",
+                                }}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">
+                                {[
+                                  instanceLabel || "Sem instância",
+                                  c.department?.nome,
+                                  c.agent?.nome || "sem atendente",
+                                ]
+                                  .filter(Boolean)
+                                  .join(" - ")}
+                              </span>
+                            </div>
+                            <div
+                              className={`mt-0.5 truncate text-xs ${u > 0 ? "font-medium text-foreground" : "text-muted-foreground"}`}
+                            >
+                              <ConversationMessagePreview
+                                value={c.lastMessagePreview}
+                                type={c.lastMessageType}
+                                durationMs={c.lastMessageDurationMs}
+                              />
+                            </div>
+                          </div>
+                          <ConversationListTimestamp
+                            value={c.last_message_at}
+                            unread={u > 0}
+                            hasPendingScheduledMessage={Boolean(c.hasPendingScheduledMessage)}
+                          />
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              {!isResolvingActiveTab && listError && !refreshing && (
+                <li role="alert" className="space-y-2 p-6 text-center text-xs text-destructive">
+                  <p>Não foi possível carregar as conversas com os filtros selecionados.</p>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={async () => {
+                      await Promise.all([contactCatalog.refetch(), filterConfiguration.refetch()]);
+                      await qc.invalidateQueries({ queryKey: ["trixus", "conversations"] });
+                    }}
+                  >
+                    Recarregar filtros
+                  </Button>
+                </li>
+              )}
+              {!isResolvingActiveTab && !isLoading && !listError && list.length === 0 && (
+                <li className="p-8 text-center text-xs text-muted-foreground">
+                  {"Nenhuma conversa neste filtro."}
+                </li>
+              )}
+            </ul>
+          </aside>
 
-        <section className={`${activeId ? "flex" : "hidden md:flex"} min-w-0 flex-1`}>
-          {children}
-        </section>
-      </div>}
+          <section className={`${activeId ? "flex" : "hidden md:flex"} min-w-0 flex-1`}>
+            {children}
+          </section>
+        </div>
+      )}
 
       {canStartConversation && <NewConversationModal open={newConv.open} onClose={newConv.hide} />}
       {canBulkActions && !listError && !isLoading && !refreshing && bulkAction && (
@@ -779,7 +967,7 @@ export function InboxIndex() {
           </div>
           <h2 className="text-lg font-semibold">Selecione uma conversa</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Escolha uma conversa da lista ou inicie uma nova.
+            {"Escolha uma conversa da lista ou inicie uma nova."}
           </p>
         </div>
       </div>
@@ -814,7 +1002,7 @@ export function NewConversationModal({ open, onClose }: { open: boolean; onClose
   const [contactForm, setContactForm] = React.useState<{ initial?: ApiContact } | null>(null);
   const savingContact = React.useRef(false);
   const { allConnections: availableConnections, error: connectionsError } =
-    useConnectedMessagingConnections({ enabled: open && canStartConversation,includeMeta:true });
+    useConnectedMessagingConnections({ enabled: open && canStartConversation, includeMeta: true });
   const {
     data: contactsPage,
     isFetching: loadingContacts,
@@ -925,7 +1113,7 @@ export function NewConversationModal({ open, onClose }: { open: boolean; onClose
         className="h-[calc(100dvh-1rem)] sm:h-[min(55rem,calc(100dvh-2rem))]"
         footer={
           <Button variant="ghost" size="sm" onClick={onClose}>
-            Cancelar
+            {"Cancelar"}
           </Button>
         }
       >
@@ -942,7 +1130,8 @@ export function NewConversationModal({ open, onClose }: { open: boolean; onClose
                   : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
-              <UserRound className="h-4 w-4" /> Contatos
+              <UserRound className="h-4 w-4" />
+              {" Contatos"}
             </button>
             <button
               type="button"
@@ -956,7 +1145,8 @@ export function NewConversationModal({ open, onClose }: { open: boolean; onClose
                   : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
-              <UsersRound className="h-4 w-4" /> Grupos
+              <UsersRound className="h-4 w-4" />
+              {" Grupos"}
             </button>
           </div>
           {tab === "contacts" && canCreateContact && (
@@ -967,32 +1157,34 @@ export function NewConversationModal({ open, onClose }: { open: boolean; onClose
                 disabled={!formReady}
                 onClick={() => setContactForm({})}
               >
-                <Plus className="h-3.5 w-3.5" /> Novo Contato
+                <Plus className="h-3.5 w-3.5" />
+                {" Novo Contato"}
               </Button>
             </div>
           )}
           {tab === "groups" && canCreateGroup && (
             <div className="flex justify-end">
               <Button variant="primary" size="sm" onClick={() => setCreateGroupOpen(true)}>
-                <Plus className="h-3.5 w-3.5" /> Novo Grupo
+                <Plus className="h-3.5 w-3.5" />
+                {" Novo Grupo"}
               </Button>
             </div>
           )}
           {tab === "contacts" && canCreateContact && (optionsError || customersError) && (
             <p className="text-xs text-destructive">
-              Não foi possível carregar o cadastro de contatos. Tente abrir novamente.
+              {"Não foi possível carregar o cadastro de contatos. Tente abrir novamente."}
             </p>
           )}
           {tab === "groups" && groupInstancesError && (
             <p className="text-xs text-destructive">
-              Não foi possível carregar as instâncias dos grupos. Tente abrir novamente.
+              {"Não foi possível carregar as instâncias dos grupos. Tente abrir novamente."}
             </p>
           )}
           {tab === "contacts" && connectionsError ? (
             <p className="text-xs text-destructive">{(connectionsError as Error).message}</p>
           ) : tab === "contacts" && availableConnections.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              Conecte uma instância antes de iniciar uma conversa.
+              {"Conecte uma instância antes de iniciar uma conversa."}
             </p>
           ) : null}
           {tab === "contacts" ? (
@@ -1050,7 +1242,10 @@ export function NewConversationModal({ open, onClose }: { open: boolean; onClose
               {(contactsPage?.totalPages ?? 0) > 1 && (
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>
-                    Página {page} de {contactsPage?.totalPages}
+                    {"Página "}
+                    {page}
+                    {" de "}
+                    {contactsPage?.totalPages}
                   </span>
                   <div className="flex gap-1">
                     <Button
@@ -1101,7 +1296,8 @@ export function NewConversationModal({ open, onClose }: { open: boolean; onClose
                     <div className="min-w-0 flex-1 text-sm">
                       <p className="truncate font-medium">{group.name}</p>
                       <p className="truncate text-[11px] text-muted-foreground">
-                        {group.participantsCount.toLocaleString("pt-BR")} participante(s)
+                        {group.participantsCount.toLocaleString("pt-BR")}
+                        {" participante(s)"}
                         {group.connection?.name ? ` · ${group.connection.name}` : ""}
                       </p>
                     </div>
@@ -1131,7 +1327,10 @@ export function NewConversationModal({ open, onClose }: { open: boolean; onClose
               {(groupsPage?.totalPages ?? 0) > 1 && (
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>
-                    Página {groupPage} de {groupsPage?.totalPages}
+                    {"Página "}
+                    {groupPage}
+                    {" de "}
+                    {groupsPage?.totalPages}
                   </span>
                   <div className="flex gap-1">
                     <Button
@@ -1311,9 +1510,7 @@ function MultiSelect({
 
   return (
     <div data-filter-field ref={ref} className="relative">
-      <p className="mb-1 text-xs text-muted-foreground">
-        {label}
-      </p>
+      <p className="mb-1 text-xs text-muted-foreground">{label}</p>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -1393,4 +1590,3 @@ function MultiSelect({
     </div>
   );
 }
-

@@ -1,25 +1,81 @@
 import * as React from "react";
 
 /** Local dataset, loaded only when opened. No emoji search or content leaves the app. */
-export function EmojiLibrary({onSelect, disabled=false}: {onSelect:(emoji:string)=>void;disabled?:boolean}) {
-  const host=React.useRef<HTMLDivElement>(null);
-  const callback=React.useRef(onSelect);callback.current=onSelect;
-  const blocked=React.useRef(disabled);blocked.current=disabled;
-  const [error,setError]=React.useState(false),[attempt,setAttempt]=React.useState(0),[loading,setLoading]=React.useState(true);
-  React.useEffect(()=>{
-    let cancelled=false;let node:HTMLElement|undefined;
-    setError(false);setLoading(true);
-    void Promise.all([import("emoji-mart"),import("@emoji-mart/data/sets/15/native.json"),import("@emoji-mart/data/i18n/pt.json"),import("@/lib/emoji-search")]).then(([library,data,i18n,search])=>{
-      if(cancelled||!host.current)return;
-      search.configureEmojiSearch(library.SearchIndex,data.default);
-      node=new library.Picker({data:search.bilingualEmojiData(data.default),i18n:i18n.default,locale:"pt",set:"native",autoFocus:false,theme:document.documentElement.classList.contains("dark")?"dark":"light",perLine:8,previewPosition:"none",skinTonePosition:"search",maxFrequentRows:2,onEmojiSelect:(emoji:{native?:string})=>{if(!blocked.current&&emoji.native)callback.current(emoji.native);}}) as unknown as HTMLElement;
-      node.style.maxWidth="100%";host.current.appendChild(node);setLoading(false);
-    }).catch(()=>{if(!cancelled){setError(true);setLoading(false);}});
-    return ()=>{cancelled=true;node?.remove();};
-  },[attempt]);
-  return <div className="min-w-0 max-w-full" aria-busy={disabled||loading}>
-    {loading&&<p role="status" className="p-3 text-xs text-muted-foreground">Carregando emojis...</p>}
-    {error&&<div role="alert" className="p-3 text-xs text-destructive">Não foi possível carregar os emojis. <button type="button" className="underline" onClick={()=>setAttempt(n=>n+1)}>Tentar novamente</button></div>}
-    <div ref={host} className={disabled?"pointer-events-none opacity-50":""}/>
-  </div>;
+export function EmojiLibrary({
+  onSelect,
+  disabled = false,
+}: {
+  onSelect: (emoji: string) => void;
+  disabled?: boolean;
+}) {
+  const host = React.useRef<HTMLDivElement>(null);
+  const callback = React.useRef(onSelect);
+  callback.current = onSelect;
+  const blocked = React.useRef(disabled);
+  blocked.current = disabled;
+  const [error, setError] = React.useState(false),
+    [attempt, setAttempt] = React.useState(0),
+    [loading, setLoading] = React.useState(true);
+  React.useEffect(() => {
+    let cancelled = false;
+    let node: HTMLElement | undefined;
+    setError(false);
+    setLoading(true);
+    void Promise.all([
+      import("emoji-mart"),
+      import("@emoji-mart/data/sets/15/native.json"),
+      import("@emoji-mart/data/i18n/pt.json"),
+      import("@/lib/emoji-search"),
+    ])
+      .then(([library, data, i18n, search]) => {
+        if (cancelled || !host.current) return;
+        search.configureEmojiSearch(library.SearchIndex, data.default);
+        node = new library.Picker({
+          data: search.bilingualEmojiData(data.default),
+          i18n: i18n.default,
+          locale: "pt",
+          set: "native",
+          autoFocus: false,
+          theme: document.documentElement.classList.contains("dark") ? "dark" : "light",
+          perLine: 8,
+          previewPosition: "none",
+          skinTonePosition: "search",
+          maxFrequentRows: 2,
+          onEmojiSelect: (emoji: { native?: string }) => {
+            if (!blocked.current && emoji.native) callback.current(emoji.native);
+          },
+        }) as unknown as HTMLElement;
+        node.style.maxWidth = "100%";
+        host.current.appendChild(node);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError(true);
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+      node?.remove();
+    };
+  }, [attempt]);
+  return (
+    <div className="min-w-0 max-w-full" aria-busy={disabled || loading}>
+      {loading && (
+        <p role="status" className="p-3 text-xs text-muted-foreground">
+          Carregando emojis...
+        </p>
+      )}
+      {error && (
+        <div role="alert" className="p-3 text-xs text-destructive">
+          {"Não foi possível carregar os emojis. "}
+          <button type="button" className="underline" onClick={() => setAttempt((n) => n + 1)}>
+            Tentar novamente
+          </button>
+        </div>
+      )}
+      <div ref={host} className={disabled ? "pointer-events-none opacity-50" : ""} />
+    </div>
+  );
 }

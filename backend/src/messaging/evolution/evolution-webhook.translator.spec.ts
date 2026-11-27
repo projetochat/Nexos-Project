@@ -765,7 +765,11 @@ describe("EvolutionWebhookTranslator", () => {
                           title: "Escolha uma opção",
                           rows: [
                             { id: "support", title: "Falar com Atendente" },
-                            { id: "meeting", title: "Agendar Reunião", description: "Escolha um horário" },
+                            {
+                              id: "meeting",
+                              title: "Agendar Reunião",
+                              description: "Escolha um horário",
+                            },
                           ],
                         },
                       ],

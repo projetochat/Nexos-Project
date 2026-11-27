@@ -5,7 +5,18 @@ import { cn } from "@/lib/utils";
 
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
   ({ className, type, ...props }, ref) => {
-    if(type === "date" || type === "datetime-local") return <MaskedDateControl {...props} ref={ref} type={type} className={cn("flex h-9 w-full rounded-md border border-input bg-control px-3 py-1 text-base md:text-sm",className)} />;
+    if (type === "date" || type === "datetime-local")
+      return (
+        <MaskedDateControl
+          {...props}
+          ref={ref}
+          type={type}
+          className={cn(
+            "flex h-9 w-full rounded-md border border-input bg-control px-3 py-1 text-base md:text-sm",
+            className,
+          )}
+        />
+      );
     return (
       <input
         type={type}

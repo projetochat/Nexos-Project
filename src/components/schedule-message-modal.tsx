@@ -1,4 +1,4 @@
-import {registrationSaveLabel} from "@/lib/registration-button";
+import { registrationSaveLabel } from "@/lib/registration-button";
 import { sanitizeServiceHourDraft, formatServiceHourDraft } from "@/lib/time-input";
 import { displayDateTime } from "@/lib/format";
 import * as React from "react";
@@ -36,7 +36,7 @@ export function ScheduleMessageModal({
   conversationId: string;
   initialContent: string;
   identifier: string;
-  customFields?: Array<{ label: string; variableKey: string; table?: "CONTACTS"|"CUSTOMERS" }>;
+  customFields?: Array<{ label: string; variableKey: string; table?: "CONTACTS" | "CUSTOMERS" }>;
   onSaved?: (mode: "create" | "edit") => void | Promise<void>;
 }) {
   const queryClient = useQueryClient();

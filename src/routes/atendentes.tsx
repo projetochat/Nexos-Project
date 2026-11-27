@@ -1,23 +1,35 @@
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
-import {ReadonlySection,ReadonlyRecordModal} from '@/components/trixus-library';
+import { ReadonlySection, ReadonlyRecordModal } from "@/components/trixus-library";
 import { MembershipVacationEditor } from "@/modules/directory/membership-vacation-editor";
 import type { ApiVacationDraft } from "@/lib/trixus-api";
-import {RecordStatusFilter,type RecordStatusFilterValue} from "@/components/trixus-library";
-import {RecordAuditFooter as EntityFormLog} from "@/components/trixus-library";
+import { RecordStatusFilter, type RecordStatusFilterValue } from "@/components/trixus-library";
+import { RecordAuditFooter as EntityFormLog } from "@/components/trixus-library";
 import { SearchableSelect } from "@/components/searchable-select";
-import { ColumnSortButton, nextColumnSort, sortTableRecords, type ColumnSortState } from "@/components/trixus-library/column-sort";
+import { ColumnSortButton } from "@/components/trixus-library/column-sort";
+import {
+  nextColumnSort,
+  sortTableRecords,
+  type ColumnSortState,
+} from "@/components/trixus-library/column-sort-state";
 import { RecordCard, RecordCardSection, RecordCardFooter } from "@/components/trixus-library";
 import { RecordAction } from "@/components/trixus-library";
 import { PresentationToggleButton } from "@/components/trixus-library";
-import { DataTable, DataTableHead, DataTableRow, DataTableHeaderCell, DataTableBody, DataTableCell } from "@/components/trixus-library";
+import {
+  DataTable,
+  DataTableHead,
+  DataTableRow,
+  DataTableHeaderCell,
+  DataTableBody,
+  DataTableCell,
+} from "@/components/trixus-library";
 import { GridPaginationFooter } from "@/components/trixus-library";
 import { RefreshContent, useManualRefresh } from "@/components/trixus-library";
-import {RecordActionsHeader} from "@/components/trixus-library";
+import { RecordActionsHeader } from "@/components/trixus-library";
 import { FilterGrid } from "@/components/trixus-library";
-import {recordCountLabel} from "@/lib/record-count-label";
+import { recordCountLabel } from "@/lib/record-count-label";
 import { ExportExcelButton } from "@/components/trixus-library";
-import {registrationSaveLabel} from "@/lib/registration-button";
-import {redirect as registrationRedirect} from "@tanstack/react-router";
+import { registrationSaveLabel } from "@/lib/registration-button";
+import { redirect as registrationRedirect } from "@tanstack/react-router";
 import { sortAtendentes } from "@/lib/attendant-sort";
 import { usePhotoCropper } from "@/hooks/use-photo-cropper";
 import * as React from "react";
@@ -69,7 +81,15 @@ import { requiredFieldClassName, showRequiredFieldsToast } from "@/lib/required-
 import { organizationApi, type ApiUserMembership } from "@/lib/trixus-api";
 
 export const Route = createFileRoute("/atendentes")({
-  beforeLoad: ({search}) => {throw registrationRedirect({to:"/cadastros/atendentes",search:search as never,replace:true});}, component: AtendentesPage });
+  beforeLoad: ({ search }) => {
+    throw registrationRedirect({
+      to: "/cadastros/atendentes",
+      search: search as never,
+      replace: true,
+    });
+  },
+  component: AtendentesPage,
+});
 
 const TONE = { online: "success", ausente: "warning", offline: "default" } as const;
 const DEFAULT_PAGE_SIZE = 25;
@@ -112,12 +132,20 @@ export function AtendentesPage() {
   const qc = useQueryClient();
   const sessionUser = useSession((state) => state.user);
   const entitlements = useTenantEntitlements();
-  const attendantOnly = isChatOnlyTenant(tenantModules(entitlements.data?.features, entitlements.isSuccess), sessionUser?.permissions);
+  const attendantOnly = isChatOnlyTenant(
+    tenantModules(entitlements.data?.features, entitlements.isSuccess),
+    sessionUser?.permissions,
+  );
   const canCreate = sessionUser?.permissions?.includes("users.create") ?? false;
   const canUpdate = sessionUser?.permissions?.includes("users.update") ?? false;
   const canDelete = sessionUser?.permissions?.includes("users.delete") ?? false;
   const canView = sessionUser?.permissions?.includes("users.read") ?? false;
-  const { data: memberships = [], isLoading, isFetching, isError } = useQuery({
+  const {
+    data: memberships = [],
+    isLoading,
+    isFetching,
+    isError,
+  } = useQuery({
     queryKey: ["trixus", "users", "vacation-status"],
     queryFn: organizationApi.listUsers,
   });
@@ -132,10 +160,15 @@ export function AtendentesPage() {
     enabled: !!sessionUser?.empresaId && (canCreate || canUpdate),
     staleTime: 0,
   });
-  const canAssignAdministrator = userCapabilities?.capabilities.canAssignAdministratorProfile === true;
+  const canAssignAdministrator =
+    userCapabilities?.capabilities.canAssignAdministratorProfile === true;
 
   const perfisAtribuiveis = React.useMemo(
-    () => perfis.filter((perfil) => (perfil.key !== "tenant_admin" || canAssignAdministrator) && perfil.active !== false),
+    () =>
+      perfis.filter(
+        (perfil) =>
+          (perfil.key !== "tenant_admin" || canAssignAdministrator) && perfil.active !== false,
+      ),
     [perfis, canAssignAdministrator],
   );
 
@@ -194,13 +227,17 @@ export function AtendentesPage() {
       const updateSession = capturePresentedSessionUpdater();
       const previous = atendentes.find((attendant) => attendant.id === id);
       const membership = await organizationApi.updateUser(id, {
-        ...(data.email?.trim().toLowerCase() !== previous?.email.trim().toLowerCase() ? { email: data.email } : {}),
+        ...(data.email?.trim().toLowerCase() !== previous?.email.trim().toLowerCase()
+          ? { email: data.email }
+          : {}),
         name: data.nome,
         password: data.senha || undefined,
         vacation: data.vacation,
         ...(reactivating ? { status: "ACTIVE" as const } : {}),
         roleId: data.perfilId,
-        ...((data.avatarUrl ?? null) !== (previous?.avatarUrl ?? null) ? { avatarUrl: data.avatarUrl ?? null } : {}),
+        ...((data.avatarUrl ?? null) !== (previous?.avatarUrl ?? null)
+          ? { avatarUrl: data.avatarUrl ?? null }
+          : {}),
         membershipStatus: data.ativo === false ? "DISABLED" : "ACTIVE",
       });
       return { membership, updateSession };
@@ -216,14 +253,40 @@ export function AtendentesPage() {
   });
 
   const [columnSort, setColumnSort] = React.useState<ColumnSortState>(null);
-  const filtered = sortTableRecords(atendentes.filter((a) => {
-    if (perfilFilter && a.perfilId !== perfilFilter) return false;
-    if (ativoFilter === "active" && !a.ativo) return false;
-    if (ativoFilter === "inactive" && a.ativo) return false;
-    if (query) return (a.nome + a.email + a.cargo).toLowerCase().includes(query.toLowerCase());
-    return true;
-  }), columnSort, (a, field) => field === "profile" ? perfis.find(p => p.id === a.perfilId)?.name ?? "" : field === "active" ? a.ativo ? "Ativo" : "Inativo" : field === "vacation" ? a.vacationEnabled === undefined ? null : a.vacationEnabled ? "Ativado" : "Desativado" : field === "lastAccess" ? a.lastAccessAt ? new Date(a.lastAccessAt).getTime() : null : field === "email" ? a.email : a.nome);
-  const toggleColumnSort = (field:string) => {setColumnSort(previous => nextColumnSort(previous,field));setPage(1);};
+  const filtered = sortTableRecords(
+    atendentes.filter((a) => {
+      if (perfilFilter && a.perfilId !== perfilFilter) return false;
+      if (ativoFilter === "active" && !a.ativo) return false;
+      if (ativoFilter === "inactive" && a.ativo) return false;
+      if (query) return (a.nome + a.email + a.cargo).toLowerCase().includes(query.toLowerCase());
+      return true;
+    }),
+    columnSort,
+    (a, field) =>
+      field === "profile"
+        ? (perfis.find((p) => p.id === a.perfilId)?.name ?? "")
+        : field === "active"
+          ? a.ativo
+            ? "Ativo"
+            : "Inativo"
+          : field === "vacation"
+            ? a.vacationEnabled === undefined
+              ? null
+              : a.vacationEnabled
+                ? "Ativado"
+                : "Desativado"
+            : field === "lastAccess"
+              ? a.lastAccessAt
+                ? new Date(a.lastAccessAt).getTime()
+                : null
+              : field === "email"
+                ? a.email
+                : a.nome,
+  );
+  const toggleColumnSort = (field: string) => {
+    setColumnSort((previous) => nextColumnSort(previous, field));
+    setPage(1);
+  };
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageSafe = Math.min(page, totalPages);
   const paginated = filtered.slice((pageSafe - 1) * pageSize, pageSafe * pageSize);
@@ -242,7 +305,9 @@ export function AtendentesPage() {
           <Avatar name={a.nome} src={a.avatarUrl} size={40} />
           <div className="min-w-0">
             <p className="truncate font-semibold">{a.nome}</p>
-            <p className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"><RoleName role={perfil} /></p>
+            <p className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+              <RoleName role={perfil} />
+            </p>
             <p className="truncate text-xs text-muted-foreground">{a.email}</p>
           </div>
           <div className="ml-auto shrink-0 self-start">
@@ -251,30 +316,75 @@ export function AtendentesPage() {
             </Badge>
           </div>
         </RecordCardSection>
-        {(canView || ((a.perfilKey !== "tenant_admin" || (isCurrentUser && canAssignAdministrator)) && (canCreate || canUpdate || canDelete))) && (
-          <RecordCardFooter data-record-actions className="mx-4 flex justify-end gap-1 border-t border-border py-2"><RecordActionGroup>
-            {canView && (
-              <RecordAction icon={<Eye />} label="Visualizar" ariaLabel={`Visualizar ${a.nome}`} onClick={() => setViewing(a)} success />
-            )}
-            {(a.perfilKey !== "tenant_admin" || (isCurrentUser && canAssignAdministrator)) && canCreate && (
-              <RecordAction icon={<Copy />} label="Duplicar" ariaLabel={`Duplicar ${a.nome}`} onClick={() => setDuplicating(a)} />
-            )}
-            {(a.perfilKey !== "tenant_admin" || (isCurrentUser && canAssignAdministrator)) && canUpdate && (
-              <RecordAction icon={<Pencil />} label="Editar" ariaLabel={`Editar ${a.nome}`} onClick={() => setEditing(a)} className="action-hover-warning" />
-            )}
-            {((a.perfilKey === "tenant_admin" && canView) || (canDelete && !isCurrentUser)) && (
-              <RecordAction icon={<Trash2 />} label="Excluir" ariaLabel={`Excluir ${a.nome}`} disabled={a.perfilKey === "tenant_admin"} onClick={() => { if (a.perfilKey !== "tenant_admin") setRemoving(a); }} danger />
-            )}
-          </RecordActionGroup></RecordCardFooter>
+        {(canView ||
+          ((a.perfilKey !== "tenant_admin" || (isCurrentUser && canAssignAdministrator)) &&
+            (canCreate || canUpdate || canDelete))) && (
+          <RecordCardFooter
+            data-record-actions
+            className="mx-4 flex justify-end gap-1 border-t border-border py-2"
+          >
+            <RecordActionGroup>
+              {canView && (
+                <RecordAction
+                  icon={<Eye />}
+                  label="Visualizar"
+                  ariaLabel={`Visualizar ${a.nome}`}
+                  onClick={() => setViewing(a)}
+                  success
+                />
+              )}
+              {(a.perfilKey !== "tenant_admin" || (isCurrentUser && canAssignAdministrator)) &&
+                canCreate && (
+                  <RecordAction
+                    icon={<Copy />}
+                    label="Duplicar"
+                    ariaLabel={`Duplicar ${a.nome}`}
+                    onClick={() => setDuplicating(a)}
+                  />
+                )}
+              {(a.perfilKey !== "tenant_admin" || (isCurrentUser && canAssignAdministrator)) &&
+                canUpdate && (
+                  <RecordAction
+                    icon={<Pencil />}
+                    label="Editar"
+                    ariaLabel={`Editar ${a.nome}`}
+                    onClick={() => setEditing(a)}
+                    className="action-hover-warning"
+                  />
+                )}
+              {((a.perfilKey === "tenant_admin" && canView) || (canDelete && !isCurrentUser)) && (
+                <RecordAction
+                  icon={<Trash2 />}
+                  label="Excluir"
+                  ariaLabel={`Excluir ${a.nome}`}
+                  disabled={a.perfilKey === "tenant_admin"}
+                  onClick={() => {
+                    if (a.perfilKey !== "tenant_admin") setRemoving(a);
+                  }}
+                  danger
+                />
+              )}
+            </RecordActionGroup>
+          </RecordCardFooter>
         )}
       </RecordCard>
     );
   };
 
-  const paginationControls = <GridPaginationFooter visible={num(paginated.length)} total={num(filtered.length)}
-    page={pageSafe} totalPages={totalPages} pageSize={pageSize} pageSizeOptions={PAGE_SIZE_OPTIONS}
-    onPage={next=>setPage(Math.max(1,Math.min(totalPages,next)))} onPageSize={setPageSize}
-    ariaLabelPrefix="atendentes" pageSizeLabel="Registros por página" />;
+  const paginationControls = (
+    <GridPaginationFooter
+      visible={num(paginated.length)}
+      total={num(filtered.length)}
+      page={pageSafe}
+      totalPages={totalPages}
+      pageSize={pageSize}
+      pageSizeOptions={PAGE_SIZE_OPTIONS}
+      onPage={(next) => setPage(Math.max(1, Math.min(totalPages, next)))}
+      onPageSize={setPageSize}
+      ariaLabelPrefix="atendentes"
+      pageSizeLabel="Registros por página"
+    />
+  );
 
   return (
     <AppShell>
@@ -283,18 +393,22 @@ export function AtendentesPage() {
           title={attendantOnly ? "Atendentes" : "Usuários/Atendentes"}
           subtitle={recordCountLabel(atendentes.length)}
           subtitleClassName="hidden sm:block"
-          actions={<>
-            {
-            canCreate ? (
-              <Button variant="primary" size="sm" onClick={novo.show}>
-                <Plus className="h-3.5 w-3.5" /> Novo Atendente
-              </Button>
-            ) : null}</>
+          actions={
+            <>
+              {canCreate ? (
+                <Button variant="primary" size="sm" onClick={novo.show}>
+                  <Plus className="h-3.5 w-3.5" /> Novo Atendente
+                </Button>
+              ) : null}
+            </>
           }
         />
 
         <Card className="mb-3 p-4">
-          <FilterGrid clearFilters={{active: hasFilters, onClear: clearFilters}} className="grid grid-cols-2 gap-3 xl:grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(140px,0.7fr))_auto]">
+          <FilterGrid
+            clearFilters={{ active: hasFilters, onClear: clearFilters }}
+            className="grid grid-cols-2 gap-3 xl:grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(140px,0.7fr))_auto]"
+          >
             <div className="col-span-2 xl:col-span-1">
               <label className="mb-1 block text-xs font-medium text-muted-foreground">Busca</label>
               <SearchInput
@@ -311,157 +425,332 @@ export function AtendentesPage() {
                 </option>
               ))}
             </FilterSelect>
-            <RecordStatusFilter allLabel="Todos" activeLabel="Ativos" inactiveLabel="Inativos" value={(ativoFilter || "all") as RecordStatusFilterValue} onChange={value=>setAtivoFilter(value === "all" ? "" : value)}/>
-            
+            <RecordStatusFilter
+              allLabel="Todos"
+              activeLabel="Ativos"
+              inactiveLabel="Inativos"
+              value={(ativoFilter || "all") as RecordStatusFilterValue}
+              onChange={(value) => setAtivoFilter(value === "all" ? "" : value)}
+            />
           </FilterGrid>
         </Card>
 
         <RefreshContent refreshing={manualRefresh.refreshing}>
-        <div data-listing-toolbar
-          className="mb-3 hidden items-center justify-end gap-1 md:flex"
-          aria-label="Visualização de atendentes"
-        >
-          <ExportExcelButton fileName="usuarios-atendentes" headers={["Nome","Perfil","E-mail","Situação"]} rows={paginated.map(row=>[row.nome,perfis.find(p=>p.id===row.perfilId)?.name ?? "—",row.email,row.ativo ? "Ativo" : "Inativo"])} disabled={isLoading || isFetching || isError || !canView} />
-          <PresentationToggleButton mode="cards" data-presentation-toggle
-            type="button"
-            variant={viewMode === "cards" ? "primary" : "secondary"}
-            size="icon"
-            onClick={() => setViewMode("cards")}
-            aria-label="Visualizar atendentes em cards"
-            aria-pressed={viewMode === "cards"}
-            title="Cards" />
-          <PresentationToggleButton mode="list" data-presentation-toggle
-            type="button"
-            variant={viewMode === "list" ? "primary" : "secondary"}
-            size="icon"
-            onClick={() => setViewMode("list")}
-            aria-label="Visualizar atendentes em lista"
-            aria-pressed={viewMode === "list"}
-            title="Lista" />
-        </div>
-
-        <div className="space-y-3 md:hidden">
-          {isLoading && (
-            <Card className="p-8 text-center text-sm text-muted-foreground">Carregando...</Card>
-          )}
-          {!isLoading && paginated.map(renderAttendantCard)}
-          {!isLoading && filtered.length === 0 && (
-            <Card className="p-8 text-center text-sm text-muted-foreground">Nenhum resultado.</Card>
-          )}
-          <div className="overflow-hidden rounded-xl border border-border">
-            {paginationControls}
+          <div
+            data-listing-toolbar
+            className="mb-3 hidden items-center justify-end gap-1 md:flex"
+            aria-label="Visualização de atendentes"
+          >
+            <ExportExcelButton
+              fileName="usuarios-atendentes"
+              headers={["Nome", "Perfil", "E-mail", "Situação"]}
+              rows={paginated.map((row) => [
+                row.nome,
+                perfis.find((p) => p.id === row.perfilId)?.name ?? "—",
+                row.email,
+                row.ativo ? "Ativo" : "Inativo",
+              ])}
+              disabled={isLoading || isFetching || isError || !canView}
+            />
+            <PresentationToggleButton
+              mode="cards"
+              data-presentation-toggle
+              type="button"
+              variant={viewMode === "cards" ? "primary" : "secondary"}
+              size="icon"
+              onClick={() => setViewMode("cards")}
+              aria-label="Visualizar atendentes em cards"
+              aria-pressed={viewMode === "cards"}
+              title="Cards"
+            />
+            <PresentationToggleButton
+              mode="list"
+              data-presentation-toggle
+              type="button"
+              variant={viewMode === "list" ? "primary" : "secondary"}
+              size="icon"
+              onClick={() => setViewMode("list")}
+              aria-label="Visualizar atendentes em lista"
+              aria-pressed={viewMode === "list"}
+              title="Lista"
+            />
           </div>
-        </div>
 
-        {viewMode === "cards" && (
-          <div className="hidden space-y-3 md:block">
-            <div className="grid gap-3 md:grid-cols-3 2xl:grid-cols-4">
-              {isLoading && (
-                <Card className="p-8 text-center text-sm text-muted-foreground md:col-span-2 xl:col-span-3">
-                  Carregando...
-                </Card>
-              )}
-              {!isLoading && paginated.map(renderAttendantCard)}
-              {!isLoading && filtered.length === 0 && (
-                <Card className="p-8 text-center text-sm text-muted-foreground md:col-span-2 xl:col-span-3">
-                  Nenhum resultado.
-                </Card>
-              )}
-            </div>
+          <div className="space-y-3 md:hidden">
+            {isLoading && (
+              <Card className="p-8 text-center text-sm text-muted-foreground">Carregando...</Card>
+            )}
+            {!isLoading && paginated.map(renderAttendantCard)}
+            {!isLoading && filtered.length === 0 && (
+              <Card className="p-8 text-center text-sm text-muted-foreground">
+                Nenhum resultado.
+              </Card>
+            )}
             <div className="overflow-hidden rounded-xl border border-border">
               {paginationControls}
             </div>
           </div>
-        )}
 
-        <Card
-          padding={false}
-          className={viewMode === "list" ? "hidden overflow-hidden p-0 md:block" : "hidden"}
-        >
-          <div className="overflow-x-auto">
-            <DataTable className="w-full min-w-[1100px] table-fixed text-sm">
-              <DataTableHead className="border-b border-border bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground">
-                <DataTableRow>
-                  <DataTableHeaderCell aria-sort={columnSort?.field === "name" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="w-[22%] rounded-tl-lg px-3 py-3 font-medium sm:px-4"><ColumnSortButton label="Atendente" direction={columnSort?.field === "name" ? columnSort.direction : undefined} onClick={() => toggleColumnSort("name")}/></DataTableHeaderCell>
-                  <DataTableHeaderCell aria-sort={columnSort?.field === "profile" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="w-[16%] px-3 py-3 font-medium sm:px-4"><ColumnSortButton label="Perfil" direction={columnSort?.field === "profile" ? columnSort.direction : undefined} onClick={() => toggleColumnSort("profile")}/></DataTableHeaderCell>
-                  <DataTableHeaderCell aria-sort={columnSort?.field === "email" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="w-[22%] px-3 py-3 font-medium sm:px-4"><ColumnSortButton label="E-mail" direction={columnSort?.field === "email" ? columnSort.direction : undefined} onClick={() => toggleColumnSort("email")}/></DataTableHeaderCell>
-                  <DataTableHeaderCell aria-sort={columnSort?.field === "vacation" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="w-[10%] px-3 py-3 font-medium sm:px-4"><ColumnSortButton label="Modo férias" direction={columnSort?.field === "vacation" ? columnSort.direction : undefined} onClick={() => toggleColumnSort("vacation")}/></DataTableHeaderCell>
-                  <DataTableHeaderCell aria-sort={columnSort?.field === "lastAccess" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="w-[16%] px-3 py-3 font-medium sm:px-4"><ColumnSortButton label="Último acesso" direction={columnSort?.field === "lastAccess" ? columnSort.direction : undefined} onClick={() => toggleColumnSort("lastAccess")}/></DataTableHeaderCell>
-                    <DataTableHeaderCell aria-sort={columnSort?.field === "active" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="w-[8%] px-3 py-3 font-medium sm:px-4"><ColumnSortButton label="Ativo" direction={columnSort?.field === "active" ? columnSort.direction : undefined} onClick={() => toggleColumnSort("active")}/></DataTableHeaderCell>
-                  <RecordActionsHeader className="w-[16%] rounded-tr-lg px-2 py-3 text-center font-medium">Ações</RecordActionsHeader>
-                </DataTableRow>
-              </DataTableHead>
-              <DataTableBody className="divide-y divide-border">
+          {viewMode === "cards" && (
+            <div className="hidden space-y-3 md:block">
+              <div className="grid gap-3 md:grid-cols-3 2xl:grid-cols-4">
                 {isLoading && (
-                  <DataTableRow>
-                    <DataTableCell colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
-                      Carregando...
-                    </DataTableCell>
-                  </DataTableRow>
+                  <Card className="p-8 text-center text-sm text-muted-foreground md:col-span-2 xl:col-span-3">
+                    Carregando...
+                  </Card>
                 )}
-                {!isLoading &&
-                  paginated.map((a) => {
-                    const perfil = perfis.find((p) => p.id === a.perfilId);
-                    const isCurrentUser = a.userId === sessionUser?.id;
-                    return (
-                      <DataTableRow key={a.id} className="transition hover:bg-surface-1">
-                        <DataTableCell className="px-3 py-3 sm:px-4">
-                          <div className="flex items-center gap-3">
-                            <Avatar name={a.nome} src={a.avatarUrl} size={30} />
-                            <p className="truncate font-medium">{a.nome}</p>
-                          </div>
-                        </DataTableCell>
-                        <DataTableCell className="px-3 py-3 text-muted-foreground sm:px-4">
-                          <span className="flex min-w-0 items-center gap-2"><RoleName role={perfil} /></span>
-                        </DataTableCell>
-                        <DataTableCell className="px-3 py-3 text-muted-foreground sm:px-4">
-                          <span className="block truncate">{a.email}</span>
-                        </DataTableCell>
-                        <DataTableCell className="px-3 py-3 sm:px-4">{a.vacationEnabled === undefined ? <span className="text-muted-foreground">—</span> : <Badge tone={a.vacationEnabled ? "success" : "default"}>{a.vacationEnabled ? "Ativado" : "Desativado"}</Badge>}</DataTableCell>
-                        <DataTableCell className="px-3 py-3 text-muted-foreground sm:px-4"><span className="whitespace-nowrap">{formatDateTime(a.lastAccessAt)}</span></DataTableCell>
-                        <DataTableCell className="px-3 py-3 sm:px-4">
-                          <Badge tone={a.ativo ? "success" : "destructive"}>
-                            {a.ativo ? "Ativo" : "Inativo"}
-                          </Badge>
-                        </DataTableCell>
-                        <DataTableCell className="px-2 py-3">
-                          {(canView ||
-                            ((a.perfilKey !== "tenant_admin" || (isCurrentUser && canAssignAdministrator)) &&
-                              (canCreate || canUpdate || canDelete))) && (
-                            <div className="mx-auto flex w-full max-w-[156px] justify-end gap-1"><RecordActionGroup>
-                              {canView && (
-                                <RecordAction icon={<Eye />} label="Visualizar" ariaLabel={`Visualizar ${a.nome}`} onClick={() => setViewing(a)} success />
-                              )}
-                              {(a.perfilKey !== "tenant_admin" || (isCurrentUser && canAssignAdministrator)) && canCreate && (
-                                <RecordAction icon={<Copy />} label="Duplicar" ariaLabel="Duplicar" onClick={() => setDuplicating(a)} />
-                              )}
-                              {(a.perfilKey !== "tenant_admin" || (isCurrentUser && canAssignAdministrator)) && canUpdate && (
-                                <RecordAction icon={<Pencil />} label="Editar" ariaLabel="Editar" onClick={() => setEditing(a)} className="action-hover-warning" />
-                              )}
-                              {((a.perfilKey === "tenant_admin" && canView) || (canDelete && !isCurrentUser)) && (
-                                <RecordAction icon={<Trash2 />} label="Excluir" ariaLabel={`Excluir ${a.nome}`} disabled={a.perfilKey === "tenant_admin"} onClick={() => { if (a.perfilKey !== "tenant_admin") setRemoving(a); }} danger />
-                              )}
-                            </RecordActionGroup></div>
-                          )}
-                        </DataTableCell>
-                      </DataTableRow>
-                    );
-                  })}
+                {!isLoading && paginated.map(renderAttendantCard)}
                 {!isLoading && filtered.length === 0 && (
-                  <DataTableRow>
-                    <DataTableCell colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
-                      Nenhum resultado.
-                    </DataTableCell>
-                  </DataTableRow>
+                  <Card className="p-8 text-center text-sm text-muted-foreground md:col-span-2 xl:col-span-3">
+                    Nenhum resultado.
+                  </Card>
                 )}
-              </DataTableBody>
-            </DataTable>
-          </div>
-          <div className="overflow-hidden">
-            {paginationControls}
-          </div>
-        </Card>
+              </div>
+              <div className="overflow-hidden rounded-xl border border-border">
+                {paginationControls}
+              </div>
+            </div>
+          )}
 
+          <Card
+            padding={false}
+            className={viewMode === "list" ? "hidden overflow-hidden p-0 md:block" : "hidden"}
+          >
+            <div className="overflow-x-auto">
+              <DataTable className="w-full min-w-[1100px] table-fixed text-sm">
+                <DataTableHead className="border-b border-border bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground">
+                  <DataTableRow>
+                    <DataTableHeaderCell
+                      aria-sort={
+                        columnSort?.field === "name"
+                          ? columnSort.direction === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                      className="w-[22%] rounded-tl-lg px-3 py-3 font-medium sm:px-4"
+                    >
+                      <ColumnSortButton
+                        label="Atendente"
+                        direction={columnSort?.field === "name" ? columnSort.direction : undefined}
+                        onClick={() => toggleColumnSort("name")}
+                      />
+                    </DataTableHeaderCell>
+                    <DataTableHeaderCell
+                      aria-sort={
+                        columnSort?.field === "profile"
+                          ? columnSort.direction === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                      className="w-[16%] px-3 py-3 font-medium sm:px-4"
+                    >
+                      <ColumnSortButton
+                        label="Perfil"
+                        direction={
+                          columnSort?.field === "profile" ? columnSort.direction : undefined
+                        }
+                        onClick={() => toggleColumnSort("profile")}
+                      />
+                    </DataTableHeaderCell>
+                    <DataTableHeaderCell
+                      aria-sort={
+                        columnSort?.field === "email"
+                          ? columnSort.direction === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                      className="w-[22%] px-3 py-3 font-medium sm:px-4"
+                    >
+                      <ColumnSortButton
+                        label="E-mail"
+                        direction={columnSort?.field === "email" ? columnSort.direction : undefined}
+                        onClick={() => toggleColumnSort("email")}
+                      />
+                    </DataTableHeaderCell>
+                    <DataTableHeaderCell
+                      aria-sort={
+                        columnSort?.field === "vacation"
+                          ? columnSort.direction === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                      className="w-[10%] px-3 py-3 font-medium sm:px-4"
+                    >
+                      <ColumnSortButton
+                        label="Modo férias"
+                        direction={
+                          columnSort?.field === "vacation" ? columnSort.direction : undefined
+                        }
+                        onClick={() => toggleColumnSort("vacation")}
+                      />
+                    </DataTableHeaderCell>
+                    <DataTableHeaderCell
+                      aria-sort={
+                        columnSort?.field === "lastAccess"
+                          ? columnSort.direction === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                      className="w-[16%] px-3 py-3 font-medium sm:px-4"
+                    >
+                      <ColumnSortButton
+                        label="Último acesso"
+                        direction={
+                          columnSort?.field === "lastAccess" ? columnSort.direction : undefined
+                        }
+                        onClick={() => toggleColumnSort("lastAccess")}
+                      />
+                    </DataTableHeaderCell>
+                    <DataTableHeaderCell
+                      aria-sort={
+                        columnSort?.field === "active"
+                          ? columnSort.direction === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                      className="w-[8%] px-3 py-3 font-medium sm:px-4"
+                    >
+                      <ColumnSortButton
+                        label="Ativo"
+                        direction={
+                          columnSort?.field === "active" ? columnSort.direction : undefined
+                        }
+                        onClick={() => toggleColumnSort("active")}
+                      />
+                    </DataTableHeaderCell>
+                    <RecordActionsHeader className="w-[16%] rounded-tr-lg px-2 py-3 text-center font-medium">
+                      Ações
+                    </RecordActionsHeader>
+                  </DataTableRow>
+                </DataTableHead>
+                <DataTableBody className="divide-y divide-border">
+                  {isLoading && (
+                    <DataTableRow>
+                      <DataTableCell
+                        colSpan={7}
+                        className="px-4 py-12 text-center text-muted-foreground"
+                      >
+                        Carregando...
+                      </DataTableCell>
+                    </DataTableRow>
+                  )}
+                  {!isLoading &&
+                    paginated.map((a) => {
+                      const perfil = perfis.find((p) => p.id === a.perfilId);
+                      const isCurrentUser = a.userId === sessionUser?.id;
+                      return (
+                        <DataTableRow key={a.id} className="transition hover:bg-surface-1">
+                          <DataTableCell className="px-3 py-3 sm:px-4">
+                            <div className="flex items-center gap-3">
+                              <Avatar name={a.nome} src={a.avatarUrl} size={30} />
+                              <p className="truncate font-medium">{a.nome}</p>
+                            </div>
+                          </DataTableCell>
+                          <DataTableCell className="px-3 py-3 text-muted-foreground sm:px-4">
+                            <span className="flex min-w-0 items-center gap-2">
+                              <RoleName role={perfil} />
+                            </span>
+                          </DataTableCell>
+                          <DataTableCell className="px-3 py-3 text-muted-foreground sm:px-4">
+                            <span className="block truncate">{a.email}</span>
+                          </DataTableCell>
+                          <DataTableCell className="px-3 py-3 sm:px-4">
+                            {a.vacationEnabled === undefined ? (
+                              <span className="text-muted-foreground">—</span>
+                            ) : (
+                              <Badge tone={a.vacationEnabled ? "success" : "default"}>
+                                {a.vacationEnabled ? "Ativado" : "Desativado"}
+                              </Badge>
+                            )}
+                          </DataTableCell>
+                          <DataTableCell className="px-3 py-3 text-muted-foreground sm:px-4">
+                            <span className="whitespace-nowrap">
+                              {formatDateTime(a.lastAccessAt)}
+                            </span>
+                          </DataTableCell>
+                          <DataTableCell className="px-3 py-3 sm:px-4">
+                            <Badge tone={a.ativo ? "success" : "destructive"}>
+                              {a.ativo ? "Ativo" : "Inativo"}
+                            </Badge>
+                          </DataTableCell>
+                          <DataTableCell className="px-2 py-3">
+                            {(canView ||
+                              ((a.perfilKey !== "tenant_admin" ||
+                                (isCurrentUser && canAssignAdministrator)) &&
+                                (canCreate || canUpdate || canDelete))) && (
+                              <div className="mx-auto flex w-full max-w-[156px] justify-end gap-1">
+                                <RecordActionGroup>
+                                  {canView && (
+                                    <RecordAction
+                                      icon={<Eye />}
+                                      label="Visualizar"
+                                      ariaLabel={`Visualizar ${a.nome}`}
+                                      onClick={() => setViewing(a)}
+                                      success
+                                    />
+                                  )}
+                                  {(a.perfilKey !== "tenant_admin" ||
+                                    (isCurrentUser && canAssignAdministrator)) &&
+                                    canCreate && (
+                                      <RecordAction
+                                        icon={<Copy />}
+                                        label="Duplicar"
+                                        ariaLabel="Duplicar"
+                                        onClick={() => setDuplicating(a)}
+                                      />
+                                    )}
+                                  {(a.perfilKey !== "tenant_admin" ||
+                                    (isCurrentUser && canAssignAdministrator)) &&
+                                    canUpdate && (
+                                      <RecordAction
+                                        icon={<Pencil />}
+                                        label="Editar"
+                                        ariaLabel="Editar"
+                                        onClick={() => setEditing(a)}
+                                        className="action-hover-warning"
+                                      />
+                                    )}
+                                  {((a.perfilKey === "tenant_admin" && canView) ||
+                                    (canDelete && !isCurrentUser)) && (
+                                    <RecordAction
+                                      icon={<Trash2 />}
+                                      label="Excluir"
+                                      ariaLabel={`Excluir ${a.nome}`}
+                                      disabled={a.perfilKey === "tenant_admin"}
+                                      onClick={() => {
+                                        if (a.perfilKey !== "tenant_admin") setRemoving(a);
+                                      }}
+                                      danger
+                                    />
+                                  )}
+                                </RecordActionGroup>
+                              </div>
+                            )}
+                          </DataTableCell>
+                        </DataTableRow>
+                      );
+                    })}
+                  {!isLoading && filtered.length === 0 && (
+                    <DataTableRow>
+                      <DataTableCell
+                        colSpan={7}
+                        className="px-4 py-12 text-center text-muted-foreground"
+                      >
+                        Nenhum resultado.
+                      </DataTableCell>
+                    </DataTableRow>
+                  )}
+                </DataTableBody>
+              </DataTable>
+            </div>
+            <div className="overflow-hidden">{paginationControls}</div>
+          </Card>
         </RefreshContent>
         {canCreate && (
           <AtendenteForm
@@ -502,7 +791,10 @@ export function AtendentesPage() {
             perfis={sortByOptionLabel(
               perfis.filter(
                 (p) =>
-                  p.active !== false && (p.key !== "tenant_admin" || canAssignAdministrator || p.id === editing?.perfilId),
+                  p.active !== false &&
+                  (p.key !== "tenant_admin" ||
+                    canAssignAdministrator ||
+                    p.id === editing?.perfilId),
               ),
               (p) => p.name,
             ).map((p) => ({
@@ -552,7 +844,7 @@ export function AtendentesPage() {
           }}
           onDeleted={() => {
             qc.invalidateQueries({ queryKey: ["trixus", "users"] });
-            
+
             setRemoving(null);
           }}
           formatError={(error) => (error as Error).message}
@@ -583,13 +875,23 @@ export function AtendenteForm({
   protectOwnAccess?: boolean;
   readOnly?: boolean;
 }) {
-  const {data: emailCapabilities} = useQuery({queryKey:["trixus","administrator-email-edit",initial?.id],queryFn:organizationApi.userCapabilities,enabled:open && initial?.perfilKey === "tenant_admin"});
-  const administratorEmailProtected = Boolean(initial?.perfilKey === "tenant_admin" && !clone && emailCapabilities?.capabilities.canEditAdministratorEmail !== true);
+  const { data: emailCapabilities } = useQuery({
+    queryKey: ["trixus", "administrator-email-edit", initial?.id],
+    queryFn: organizationApi.userCapabilities,
+    enabled: open && initial?.perfilKey === "tenant_admin",
+  });
+  const administratorEmailProtected = Boolean(
+    initial?.perfilKey === "tenant_admin" &&
+    !clone &&
+    emailCapabilities?.capabilities.canEditAdministratorEmail !== true,
+  );
   const [form, setForm] = React.useState<Partial<Atendente>>({});
   const entitlements = useTenantEntitlements(open);
-  const [vacationValid,setVacationValid] = React.useState(true);
-  const [vacationError,setVacationError] = React.useState<string>();
-  React.useEffect(()=>{setVacationValid(true);},[open,initial?.id]);
+  const [vacationValid, setVacationValid] = React.useState(true);
+  const [vacationError, setVacationError] = React.useState<string>();
+  React.useEffect(() => {
+    setVacationValid(true);
+  }, [open, initial?.id]);
   const [profileQuery, setProfileQuery] = React.useState("");
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [showPassword, setShowPassword] = React.useState(false);
@@ -683,10 +985,10 @@ export function AtendenteForm({
     }
     if (form.senha && form.senha.length > 0 && form.senha.length < 6)
       errs.senha = "Senha mínima de 6 caracteres.";
-    if(form.vacation?.enabled){
-      if(!form.vacation.substituteMembershipId) requiredFields.push("Atendente substituto");
-      if(!form.vacation.startsAt) requiredFields.push("Período inicial");
-      if(!form.vacation.endsAt) requiredFields.push("Período final");
+    if (form.vacation?.enabled) {
+      if (!form.vacation.substituteMembershipId) requiredFields.push("Atendente substituto");
+      if (!form.vacation.startsAt) requiredFields.push("Período inicial");
+      if (!form.vacation.endsAt) requiredFields.push("Período final");
     }
     if (Object.keys(errs).length || requiredFields.length) {
       setErrors(errs);
@@ -694,18 +996,52 @@ export function AtendenteForm({
       else toast.error("Revise os campos inválidos.");
       return;
     }
-    if(!vacationValid){toast.error(vacationError??"Revise o período e o atendente substituto.");return;}
+    if (!vacationValid) {
+      toast.error(vacationError ?? "Revise o período e o atendente substituto.");
+      return;
+    }
     onSubmit({ ...form, senha: passwordLocked ? undefined : form.senha });
   };
 
   const canShowPassword = !passwordLocked;
-  if(readOnly)return <ReadonlyRecordModal open={open} onClose={onClose} title="Visualizar Atendente" createdAt={initial?.createdAt} updatedAt={initial?.updatedAt}>
-    <ReadonlySection title="Dados gerais" rows={[
-      ["Foto",form.avatarUrl?<img src={form.avatarUrl} alt={form.nome} className="h-20 w-20 rounded-full object-cover"/>:<Avatar name={form.nome??"?"} size={80}/>],
-      ["Situação",form.ativo!==false?"Ativo":"Inativo"],["Nome",form.nome||"-"],["Perfil de acesso",perfis.find(profile=>profile.id===form.perfilId)?.nome||"-"],["E-mail",form.email||"-"],
-    ]}/>
-    {initial&&entitlements.data?.features.chat===true&&<MembershipVacationEditor membershipId={initial.id} readOnly onChange={()=>{}}/>}
-  </ReadonlyRecordModal>;
+  if (readOnly)
+    return (
+      <ReadonlyRecordModal
+        open={open}
+        onClose={onClose}
+        title="Visualizar Atendente"
+        createdAt={initial?.createdAt}
+        updatedAt={initial?.updatedAt}
+      >
+        <ReadonlySection
+          title="Dados gerais"
+          rows={[
+            [
+              "Foto",
+              form.avatarUrl ? (
+                <img
+                  src={form.avatarUrl}
+                  alt={form.nome}
+                  className="h-20 w-20 rounded-full object-cover"
+                />
+              ) : (
+                <Avatar name={form.nome ?? "?"} size={80} />
+              ),
+            ],
+            ["Situação", form.ativo !== false ? "Ativo" : "Inativo"],
+            ["Nome", form.nome || "-"],
+            [
+              "Perfil de acesso",
+              perfis.find((profile) => profile.id === form.perfilId)?.nome || "-",
+            ],
+            ["E-mail", form.email || "-"],
+          ]}
+        />
+        {initial && entitlements.data?.features.chat === true && (
+          <MembershipVacationEditor membershipId={initial.id} readOnly onChange={() => {}} />
+        )}
+      </ReadonlyRecordModal>
+    );
 
   return (
     <>
@@ -741,7 +1077,8 @@ export function AtendenteForm({
                   onClick={submit}
                   disabled={Boolean(errors.nome || errors.email)}
                 >
-                  {registrationSaveLabel(Boolean(initial) && !clone)}</Button>
+                  {registrationSaveLabel(Boolean(initial) && !clone)}
+                </Button>
               )}
             </div>
           </div>
@@ -857,7 +1194,13 @@ export function AtendenteForm({
                     label="Perfil de acesso"
                     value={form.perfilId ?? ""}
                     selectedName={perfis.find((perfil) => perfil.id === form.perfilId)?.nome}
-                    options={perfis.filter((perfil) => perfil.nome.toLocaleLowerCase("pt-BR").includes(profileQuery.toLocaleLowerCase("pt-BR"))).map((perfil) => ({ id: perfil.id, name: perfil.nome }))}
+                    options={perfis
+                      .filter((perfil) =>
+                        perfil.nome
+                          .toLocaleLowerCase("pt-BR")
+                          .includes(profileQuery.toLocaleLowerCase("pt-BR")),
+                      )
+                      .map((perfil) => ({ id: perfil.id, name: perfil.nome }))}
                     query={profileQuery}
                     onQuery={setProfileQuery}
                     defaultOpen={!initial && !readOnly}
@@ -878,7 +1221,11 @@ export function AtendenteForm({
                   <Input
                     type="email"
                     disabled={administratorEmailProtected}
-                    title={administratorEmailProtected ? "Alteração disponível somente na tenant raiz." : undefined}
+                    title={
+                      administratorEmailProtected
+                        ? "Alteração disponível somente na tenant raiz."
+                        : undefined
+                    }
                     value={form.email ?? ""}
                     onChange={(e) => {
                       const email = e.target.value.toLocaleLowerCase("en-US");
@@ -969,7 +1316,19 @@ export function AtendenteForm({
             </div>
           </div>
         </fieldset>
-        {initial&&!clone&&entitlements.data?.features.chat===true&&<div className="mt-4"><MembershipVacationEditor membershipId={initial.id} readOnly={readOnly} onChange={(vacation,valid,error)=>{setForm(current=>({...current,vacation}));setVacationValid(valid);setVacationError(error);}}/></div>}
+        {initial && !clone && entitlements.data?.features.chat === true && (
+          <div className="mt-4">
+            <MembershipVacationEditor
+              membershipId={initial.id}
+              readOnly={readOnly}
+              onChange={(vacation, valid, error) => {
+                setForm((current) => ({ ...current, vacation }));
+                setVacationValid(valid);
+                setVacationError(error);
+              }}
+            />
+          </div>
+        )}
       </Modal>
       {photoCrop.dialog}
       <AtendenteCameraModal
@@ -1202,7 +1561,6 @@ function PhotoPreviewModal({
   );
 }
 
-
 function syncSessionUserFromMembership(
   membership: ApiUserMembership,
   currentUserId: string | undefined,
@@ -1280,5 +1638,17 @@ function formatDateTime(value?: string | null) {
 
 function RoleName({ role }: { role?: { name: string; metadata?: unknown } }) {
   const color = (role?.metadata as { color?: string } | null)?.color ?? "#3B82F6";
-  return <>{role && <span aria-hidden="true" data-profile-color style={{ backgroundColor: color }} className="h-2 w-2 shrink-0 rounded-full" />}<span className="truncate">{role?.name ?? "-"}</span></>;
+  return (
+    <>
+      {role && (
+        <span
+          aria-hidden="true"
+          data-profile-color
+          style={{ backgroundColor: color }}
+          className="h-2 w-2 shrink-0 rounded-full"
+        />
+      )}
+      <span className="truncate">{role?.name ?? "-"}</span>
+    </>
+  );
 }

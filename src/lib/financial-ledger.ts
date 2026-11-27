@@ -42,8 +42,19 @@ export type FinancialEntry = {
   revision: number;
   createdAt: string;
   updatedAt?: string;
-  audit?: { createdAt: string; updatedAt?: string; createdBy?: string | null; updatedBy?: string | null };
-  history?: Array<{ id: string; action: string; actorUserId: string; actorName?: string | null; createdAt: string }>;
+  audit?: {
+    createdAt: string;
+    updatedAt?: string;
+    createdBy?: string | null;
+    updatedBy?: string | null;
+  };
+  history?: Array<{
+    id: string;
+    action: string;
+    actorUserId: string;
+    actorName?: string | null;
+    createdAt: string;
+  }>;
   attachments?: Array<{ id: string; originalName: string; mimeType: string; sizeBytes: number }>;
 };
 const base = "/platform/financial-ledger";
@@ -71,9 +82,15 @@ export const financialLedgerApi = {
       body: JSON.stringify(data),
     }),
   saveInvoice: (id: string, data: Record<string, unknown>) =>
-    apiRequest<PlatformInvoice>(`${base}/invoices/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+    apiRequest<PlatformInvoice>(`${base}/invoices/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
   attachInvoice: (id: string, data: { name: string; mimeType: string; base64: string }) =>
-    apiRequest(`${base}/invoices/${id}/attachments`, { method: "POST", body: JSON.stringify(data) }),
+    apiRequest(`${base}/invoices/${id}/attachments`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
   remove: (id: string) => apiRequest(`${base}/entries/${id}`, { method: "DELETE" }),
   attach: (id: string, data: { name: string; mimeType: string; base64: string }) =>
     apiRequest(`${base}/entries/${id}/attachments`, { method: "POST", body: JSON.stringify(data) }),
@@ -112,7 +129,7 @@ export function ledgerEntryRow(entry: FinancialEntry): LedgerRow {
     subtotalCents: entry.subtotalCents,
     discountCents: entry.discountCents,
     totalCents: entry.totalCents,
-    paidCents: entry.status === "PAID" ? entry.totalCents : entry.paidCents ?? 0,
+    paidCents: entry.status === "PAID" ? entry.totalCents : (entry.paidCents ?? 0),
     status: entry.status === "OVERDUE" ? "OPEN" : entry.status,
     entry,
   };
@@ -125,7 +142,8 @@ export function ledgerInvoiceRow(invoice: PlatformInvoice): LedgerRow {
     currency: invoice.currency,
     number: details.documentNumber || invoice.number,
     name:
-      details.customerNameSnapshot ?? invoice.client?.name ??
+      details.customerNameSnapshot ??
+      invoice.client?.name ??
       invoice.subscription?.client?.name ??
       invoice.tenant?.name ??
       "Não informado",

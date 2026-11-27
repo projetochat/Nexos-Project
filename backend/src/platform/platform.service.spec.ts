@@ -204,10 +204,18 @@ describe("PlatformService health", () => {
     };
     const updated = { ...existing, tenantId: null, status: "CANCELLED" };
     const tx = {
-      platformSetting:{findUnique:vi.fn().mockResolvedValue({value:{tenantId:"c467de38-04b9-4f88-b643-2264b6062fae"}})},
+      platformSetting: {
+        findUnique: vi
+          .fn()
+          .mockResolvedValue({ value: { tenantId: "c467de38-04b9-4f88-b643-2264b6062fae" } }),
+      },
       $queryRaw: vi
         .fn()
-        .mockImplementation(async(sql)=>sql.strings?.join('').includes('delete_tenant_with_exclusive_logins')?[{result:{tenantId:'tenant-1',deletedUserIds:[]}}]:[{ history: true, deliveries: true, occurrences: true,present:0 }]),
+        .mockImplementation(async (sql) =>
+          sql.strings?.join("").includes("delete_tenant_with_exclusive_logins")
+            ? [{ result: { tenantId: "tenant-1", deletedUserIds: [] } }]
+            : [{ history: true, deliveries: true, occurrences: true, present: 0 }],
+        ),
       $executeRaw: vi.fn().mockResolvedValue(1),
       tenantSubscription: {
         findUnique: vi.fn().mockResolvedValue(existing),
@@ -233,7 +241,13 @@ describe("PlatformService health", () => {
       where: { id: "subscription-1" },
       data: expect.objectContaining({ tenantId: null, status: "CANCELLED" }),
     });
-    expect(tx.$queryRaw.mock.calls.some(([sql])=>sql.strings?.join('').includes('delete_tenant_with_exclusive_logins')&&sql.values[0]==='tenant-1')).toBe(true);
+    expect(
+      tx.$queryRaw.mock.calls.some(
+        ([sql]) =>
+          sql.strings?.join("").includes("delete_tenant_with_exclusive_logins") &&
+          sql.values[0] === "tenant-1",
+      ),
+    ).toBe(true);
     expect(tx.subscriptionHistory.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         tenantId: "tenant-1",
@@ -309,7 +323,7 @@ describe("PlatformService health", () => {
       client: {
         id: "client-1",
         name: "Empresa Teste",
-        customer:{name:"Empresa Teste",document:"12345678000190"},
+        customer: { name: "Empresa Teste", document: "12345678000190" },
         responsibleName: "Ana Admin",
         responsibleEmail: "ANA@example.com",
         document: "12345678000190",
@@ -409,7 +423,12 @@ describe("PlatformService health", () => {
     );
     expect(email.assertInvitationDeliveryReady).not.toHaveBeenCalled();
     expect(email.sendTenantAdministratorInvitation).not.toHaveBeenCalled();
-    expect(tx.customerCommercialProfile.findUnique).toHaveBeenCalledWith(expect.objectContaining({where:{id:"client-1"},include:expect.objectContaining({customer:expect.any(Object)})}));
+    expect(tx.customerCommercialProfile.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "client-1" },
+        include: expect.objectContaining({ customer: expect.any(Object) }),
+      }),
+    );
     expect(tx.customerCommercialProfile.update).not.toHaveBeenCalled();
     expect(tx.tenantSubscription.update).toHaveBeenCalledWith({
       where: { id: "subscription-1" },
@@ -470,7 +489,7 @@ describe("PlatformService health", () => {
       client: {
         id: "client-1",
         name: "Empresa Teste",
-        customer:{name:"Empresa Teste",document:"12345678000190"},
+        customer: { name: "Empresa Teste", document: "12345678000190" },
         responsibleName: "Ana Admin",
         responsibleEmail: "ana@example.com",
         document: "12345678000190",
@@ -612,8 +631,16 @@ describe("PlatformService health", () => {
     };
     originalAdministratorFixture(tx);
     const tenantWithOriginal = await tx.tenant.findUnique();
-    tenantWithOriginal.users.unshift({id:"delegated-membership",userId:"delegated-user",user:{memberships:[{tenantId:"tenant-1",status:"ACTIVE"}]}});
-    (tx as any).platformSetting.findUnique.mockResolvedValue({value:{version:1,tenantId:"tenant-1",membershipId:"membership-1",userId:"user-1"}});
+    tenantWithOriginal.users.unshift({
+      id: "delegated-membership",
+      userId: "delegated-user",
+      user: { memberships: [{ tenantId: "tenant-1", status: "ACTIVE" }] },
+    });
+    (
+      tx as typeof tx & { platformSetting: { findUnique: ReturnType<typeof vi.fn> } }
+    ).platformSetting.findUnique.mockResolvedValue({
+      value: { version: 1, tenantId: "tenant-1", membershipId: "membership-1", userId: "user-1" },
+    });
 
     const prisma = {
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
@@ -630,7 +657,7 @@ describe("PlatformService health", () => {
       actor(),
     );
 
-    expect(userUpdate.mock.calls[0]?.[0].where).toEqual({id:"user-1"});
+    expect(userUpdate.mock.calls[0]?.[0].where).toEqual({ id: "user-1" });
     const userData = userUpdate.mock.calls[0]?.[0].data;
     expect(userData).toMatchObject({ email: "novo@example.com" });
     expect(userData).not.toHaveProperty("name");
@@ -969,7 +996,7 @@ describe("PlatformService health", () => {
         findUnique: vi.fn().mockResolvedValue({
           id: "client-1",
           name: "Cliente novo",
-          customer: {name:"Cliente novo",document:"00000000000000"},
+          customer: { name: "Cliente novo", document: "00000000000000" },
           document: "00000000000000",
           status: "ACTIVE",
           tenantId: null,
@@ -1252,10 +1279,20 @@ function actor() {
 describe("Platform tenant deletion task dependencies", () => {
   function fixture(present = true) {
     const tx = {
-      platformSetting:{findUnique:vi.fn().mockResolvedValue({value:{tenantId:"c467de38-04b9-4f88-b643-2264b6062fae"}})},
+      platformSetting: {
+        findUnique: vi
+          .fn()
+          .mockResolvedValue({ value: { tenantId: "c467de38-04b9-4f88-b643-2264b6062fae" } }),
+      },
       $queryRaw: vi
         .fn()
-        .mockImplementation(async(sql)=>sql.strings?.join('').includes("delete_tenant_with_exclusive_logins")?[{result:{tenantId:"tenant-a",deletedUserIds:[]}}]:sql.strings?.join('').includes("trixus_telemetry")?[{present:0}]:[{ history: present, deliveries: present, occurrences: present }]),
+        .mockImplementation(async (sql) =>
+          sql.strings?.join("").includes("delete_tenant_with_exclusive_logins")
+            ? [{ result: { tenantId: "tenant-a", deletedUserIds: [] } }]
+            : sql.strings?.join("").includes("trixus_telemetry")
+              ? [{ present: 0 }]
+              : [{ history: present, deliveries: present, occurrences: present }],
+        ),
       $executeRaw: vi.fn().mockResolvedValue(1),
       tenant: { delete: vi.fn().mockResolvedValue({ id: "tenant-a" }) },
     };
@@ -1272,8 +1309,14 @@ describe("Platform tenant deletion task dependencies", () => {
   it("protects the canonical root before task cleanup or identity deletion", async () => {
     const { tx } = fixture();
     const service = platformService({}, {});
-    const remove = (service as unknown as { deleteTenantDatabase(client: unknown, tenantId: string): Promise<void> }).deleteTenantDatabase(tx, "c467de38-04b9-4f88-b643-2264b6062fae");
-    await expect(remove).rejects.toMatchObject({ response: { code: "ROOT_TENANT_DELETION_FORBIDDEN" } });
+    const remove = (
+      service as unknown as {
+        deleteTenantDatabase(client: unknown, tenantId: string): Promise<void>;
+      }
+    ).deleteTenantDatabase(tx, "c467de38-04b9-4f88-b643-2264b6062fae");
+    await expect(remove).rejects.toMatchObject({
+      response: { code: "ROOT_TENANT_DELETION_FORBIDDEN" },
+    });
     expect(tx.$executeRaw).not.toHaveBeenCalled();
     expect(tx.tenant.delete).not.toHaveBeenCalled();
   });
@@ -1285,7 +1328,13 @@ describe("Platform tenant deletion task dependencies", () => {
       ['DELETE FROM "task_deliveries" WHERE "tenantId" = ?', "tenant-a"],
       ['DELETE FROM "task_occurrences" WHERE "tenantId" = ?', "tenant-a"],
     ]);
-    expect(tx.$queryRaw.mock.calls.some(([sql])=>sql.strings?.join('').includes('delete_tenant_with_exclusive_logins')&&sql.values[0]==='tenant-a')).toBe(true);
+    expect(
+      tx.$queryRaw.mock.calls.some(
+        ([sql]) =>
+          sql.strings?.join("").includes("delete_tenant_with_exclusive_logins") &&
+          sql.values[0] === "tenant-a",
+      ),
+    ).toBe(true);
     expect(tx.$executeRaw.mock.invocationCallOrder[2]).toBeLessThan(
       tx.$queryRaw.mock.invocationCallOrder.at(-1)!,
     );
@@ -1295,7 +1344,11 @@ describe("Platform tenant deletion task dependencies", () => {
     const { tx, remove } = fixture(false);
     await remove();
     expect(tx.$executeRaw).not.toHaveBeenCalled();
-    expect(tx.$queryRaw.mock.calls.filter(([sql])=>sql.strings?.join('').includes('delete_tenant_with_exclusive_logins'))).toHaveLength(1);
+    expect(
+      tx.$queryRaw.mock.calls.filter(([sql]) =>
+        sql.strings?.join("").includes("delete_tenant_with_exclusive_logins"),
+      ),
+    ).toHaveLength(1);
   });
 
   it("fails closed when the task schema is only partially migrated", async () => {
@@ -1568,25 +1621,83 @@ describe("Commercial version compatibility", () => {
 });
 
 function canonicalLinkFixture(tx: object) {
- const root="22222222-2222-4222-8222-222222222222";
- const customer={id:"canonical-customer",name:"Empresa Teste",status:"ACTIVE",archivedAt:null,personType:"LEGAL",document:"12345678000190",city:"Goiânia",state:"GO"};
- const object=tx as any;
- object.platformSetting={findUnique:vi.fn().mockResolvedValue({value:{tenantId:root}})};
- if(!object.customerCommercialProfile)object.customerCommercialProfile={findUnique:vi.fn().mockResolvedValue({id:"client-1",status:"ACTIVE",customerTenantId:root,customerId:customer.id,customer})};
- else {
-  const original=object.customerCommercialProfile.findUnique.getMockImplementation();
-  object.customerCommercialProfile.findUnique.mockImplementation(async(...args:any[])=>{const row=original?await original(...args):{id:"client-1",status:"ACTIVE"};return row?{...row,customerTenantId:root,customerId:customer.id,customer:{...customer,...row.customer}}:row;});
- }
+  const root = "22222222-2222-4222-8222-222222222222";
+  const customer = {
+    id: "canonical-customer",
+    name: "Empresa Teste",
+    status: "ACTIVE",
+    archivedAt: null,
+    personType: "LEGAL",
+    document: "12345678000190",
+    city: "Goiânia",
+    state: "GO",
+  };
+  type Profile = {
+    id: string;
+    status: string;
+    customer?: Partial<typeof customer>;
+    customerTenantId?: string;
+    customerId?: string;
+  };
+  const object = tx as {
+    platformSetting?: { findUnique: ReturnType<typeof vi.fn> };
+    customerCommercialProfile?: {
+      findUnique: ReturnType<typeof vi.fn<(...args: unknown[]) => Promise<Profile | null>>>;
+    };
+  };
+  object.platformSetting = { findUnique: vi.fn().mockResolvedValue({ value: { tenantId: root } }) };
+  if (!object.customerCommercialProfile)
+    object.customerCommercialProfile = {
+      findUnique: vi.fn().mockResolvedValue({
+        id: "client-1",
+        status: "ACTIVE",
+        customerTenantId: root,
+        customerId: customer.id,
+        customer,
+      }),
+    };
+  else {
+    const original = object.customerCommercialProfile.findUnique.getMockImplementation();
+    object.customerCommercialProfile.findUnique.mockImplementation(async (...args: unknown[]) => {
+      const row = original ? await original(...args) : { id: "client-1", status: "ACTIVE" };
+      return row
+        ? {
+            ...row,
+            customerTenantId: root,
+            customerId: customer.id,
+            customer: { ...customer, ...row.customer },
+          }
+        : row;
+    });
+  }
 }
 
-function originalAdministratorFixture(tx: Record<string, any>) {
+type OriginalFixtureMember = { id: string; userId: string; user: Record<string, unknown> };
+type OriginalFixtureTransaction = {
+  tenant: { findUnique: () => Promise<{ id: string; users: OriginalFixtureMember[] }> };
+  $queryRaw?: ReturnType<typeof vi.fn>;
+  platformSetting?: { findUnique: ReturnType<typeof vi.fn> };
+  tenantMembership?: { findMany?: ReturnType<typeof vi.fn>; findFirst?: ReturnType<typeof vi.fn> };
+};
+function originalAdministratorFixture(tx: OriginalFixtureTransaction) {
   const originalRows = async () => {
     const tenant = await tx.tenant.findUnique();
-    return tenant.users.map((member: any) => ({...member,tenantId:tenant.id,status:"ACTIVE",role:{key:"tenant_admin",active:true},user:{...member.user,status:"ACTIVE"}}));
+    return tenant.users.map((member: OriginalFixtureMember) => ({
+      ...member,
+      tenantId: tenant.id,
+      status: "ACTIVE",
+      role: { key: "tenant_admin", active: true },
+      user: { ...member.user, status: "ACTIVE" },
+    }));
   };
   tx.$queryRaw ??= vi.fn().mockResolvedValue([]);
-  tx.platformSetting = {findUnique:vi.fn().mockResolvedValue(null)};
+  tx.platformSetting = { findUnique: vi.fn().mockResolvedValue(null) };
   tx.tenantMembership ??= {};
   tx.tenantMembership.findMany = vi.fn(originalRows);
-  tx.tenantMembership.findFirst = vi.fn(async ({where}: any) => (await originalRows()).find((member:any)=>member.id===where.id&&member.userId===where.userId));
+  tx.tenantMembership.findFirst = vi.fn(
+    async ({ where }: { where: { id?: string; userId?: string } }) =>
+      (await originalRows()).find(
+        (member: OriginalFixtureMember) => member.id === where.id && member.userId === where.userId,
+      ),
+  );
 }

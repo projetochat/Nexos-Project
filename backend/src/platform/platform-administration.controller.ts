@@ -19,7 +19,10 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PlatformAuthGuard } from "./platform-auth.guard";
-import { AllowPlatformSettingsSectionRead, RequirePlatformPermissions } from "./platform-auth.decorator";
+import {
+  AllowPlatformSettingsSectionRead,
+  RequirePlatformPermissions,
+} from "./platform-auth.decorator";
 import { PlatformService } from "./platform.service";
 import { PlatformExceptionFilter } from "./platform-exception.filter";
 import {
@@ -97,8 +100,21 @@ export class PlatformAdministrationController {
   @Get("settings/licenses")
   @RequirePlatformPermissions("platform.settings.update")
   async settingsLicenses(@Query() query: PlatformListQueryDto) {
-    const page=await this.platform.listTenants(query);
-    return {...page,items:page.items.map(({id,name,slug,status,plan,subscriptionStatus,connections})=>({id,name,slug,status,plan:plan?{name:plan.name}:null,subscriptionStatus,connections}))};
+    const page = await this.platform.listTenants(query);
+    return {
+      ...page,
+      items: page.items.map(
+        ({ id, name, slug, status, plan, subscriptionStatus, connections }) => ({
+          id,
+          name,
+          slug,
+          status,
+          plan: plan ? { name: plan.name } : null,
+          subscriptionStatus,
+          connections,
+        }),
+      ),
+    };
   }
 
   @Get("settings")
@@ -135,7 +151,9 @@ export class PlatformAdministrationController {
   @Post("clients")
   @RequirePlatformPermissions("platform.tenants.create")
   createClient(@Body() dto: CreatePlatformClientDto, @CurrentUser() current: AuthenticatedUser) {
-    throw new GoneException("Cadastre o cliente em /cadastros/clientes e selecione-o na assinatura.");
+    throw new GoneException(
+      "Cadastre o cliente em /cadastros/clientes e selecione-o na assinatura.",
+    );
   }
 
   @Patch("clients/:id")
@@ -250,24 +268,44 @@ export class PlatformAdministrationController {
 
   @Get("customers/commercial-profiles")
   @RequirePlatformPermissions("platform.tenants.read")
-  commercialProfiles(@Query() query:PlatformListQueryDto,@CurrentUser() current:AuthenticatedUser){return this.platform.listClients(query,current);}
+  commercialProfiles(
+    @Query() query: PlatformListQueryDto,
+    @CurrentUser() current: AuthenticatedUser,
+  ) {
+    return this.platform.listClients(query, current);
+  }
   @Get("customers/:customerId/commercial-profile")
   @RequirePlatformPermissions("platform.tenants.read")
-  commercialProfile(@Param("customerId") customerId:string,@CurrentUser() current:AuthenticatedUser){return this.platform.customerCommercialProfile(customerId,current);}
+  commercialProfile(
+    @Param("customerId") customerId: string,
+    @CurrentUser() current: AuthenticatedUser,
+  ) {
+    return this.platform.customerCommercialProfile(customerId, current);
+  }
   @Patch("customers/:customerId/commercial-profile")
   @RequirePlatformPermissions("platform.tenants.update")
-  updateCommercialProfile(@Param("customerId") customerId:string,@Body() dto:UpdatePlatformClientDto,@CurrentUser() current:AuthenticatedUser){return this.platform.updateCustomerCommercialProfile(customerId,dto,current);}
+  updateCommercialProfile(
+    @Param("customerId") customerId: string,
+    @Body() dto: UpdatePlatformClientDto,
+    @CurrentUser() current: AuthenticatedUser,
+  ) {
+    return this.platform.updateCustomerCommercialProfile(customerId, dto, current);
+  }
 
   @Get("customers/options")
   @RequirePlatformPermissions("platform.subscriptions.read")
-  customerOptions(@Query() query:PlatformListQueryDto,@CurrentUser() current:AuthenticatedUser){
-    return this.platform.clientCustomerOptions(query,current);
+  customerOptions(@Query() query: PlatformListQueryDto, @CurrentUser() current: AuthenticatedUser) {
+    return this.platform.clientCustomerOptions(query, current);
   }
 
   @Post("customers/:customerId/subscriptions")
   @RequirePlatformPermissions("platform.subscriptions.create")
-  createCustomerSubscription(@Param("customerId") customerId:string,@Body() dto:CreateCustomerSubscriptionDto,@CurrentUser() current:AuthenticatedUser){
-    return this.platform.createCustomerSubscription(customerId,dto,current);
+  createCustomerSubscription(
+    @Param("customerId") customerId: string,
+    @Body() dto: CreateCustomerSubscriptionDto,
+    @CurrentUser() current: AuthenticatedUser,
+  ) {
+    return this.platform.createCustomerSubscription(customerId, dto, current);
   }
 
   @Post("clients/:clientId/subscriptions")

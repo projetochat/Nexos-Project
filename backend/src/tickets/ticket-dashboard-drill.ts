@@ -10,10 +10,17 @@ const buckets: Record<string, TicketStatus[]> = {
   rejected: [TicketStatus.REPROVADO],
   canceled: [TicketStatus.CANCELADO],
 };
-export function ticketDashboardSegmentWhere(group: string, segment: string): Prisma.TicketWhereInput {
-  if (group === "byCategory" && Object.values(TicketCategory).includes(segment as TicketCategory)) return {category: segment as TicketCategory};
-  if (group === "byStatus" && Object.hasOwn(buckets, segment)) return {status: {in: buckets[segment]}};
-  if (group === "completion" && segment === "completed") return {status: {in: buckets.completed}};
-  if (group === "completion" && segment === "remaining") return {status: {notIn: buckets.completed}};
+export function ticketDashboardSegmentWhere(
+  group: string,
+  segment: string,
+): Prisma.TicketWhereInput {
+  if (group === "byCategory" && Object.values(TicketCategory).includes(segment as TicketCategory))
+    return { category: segment as TicketCategory };
+  if (group === "byStatus" && Object.hasOwn(buckets, segment))
+    return { status: { in: buckets[segment] } };
+  if (group === "completion" && segment === "completed")
+    return { status: { in: buckets.completed } };
+  if (group === "completion" && segment === "remaining")
+    return { status: { notIn: buckets.completed } };
   throw new BadRequestException("Segmento de chamados inválido.");
 }

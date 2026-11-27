@@ -1,12 +1,19 @@
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
-import {useTenantEntitlements,tenantModules} from "@/hooks/use-tenant-entitlements";
-import {isChatOnlyTenant} from "@/lib/registration-catalog";
-import { DataTable, DataTableHead, DataTableRow, DataTableHeaderCell, DataTableBody, DataTableCell } from "@/components/trixus-library";
+import { useTenantEntitlements, tenantModules } from "@/hooks/use-tenant-entitlements";
+import { isChatOnlyTenant } from "@/lib/registration-catalog";
+import {
+  DataTable,
+  DataTableHead,
+  DataTableRow,
+  DataTableHeaderCell,
+  DataTableBody,
+  DataTableCell,
+} from "@/components/trixus-library";
 import { RefreshContent, useManualRefresh } from "@/components/trixus-library";
-import {RecordActionsHeader} from "@/components/trixus-library";
+import { RecordActionsHeader } from "@/components/trixus-library";
 import { FilterGrid } from "@/components/trixus-library";
-import {registrationSaveLabel} from "@/lib/registration-button";
-import {redirect as registrationRedirect} from "@tanstack/react-router";
+import { registrationSaveLabel } from "@/lib/registration-button";
+import { redirect as registrationRedirect } from "@tanstack/react-router";
 import {
   CUSTOM_FIELD_FORMATS,
   customFieldFormat,
@@ -50,7 +57,13 @@ import { requiredFieldClassName, showRequiredFieldsToast } from "@/lib/required-
 const EMPTY_PERMISSIONS: string[] = [];
 
 export const Route = createFileRoute("/configuracoes/campos-contato")({
-  beforeLoad: ({search}) => {throw registrationRedirect({to:"/configuracoes/campos-adicionais",search:search as never,replace:true});},
+  beforeLoad: ({ search }) => {
+    throw registrationRedirect({
+      to: "/configuracoes/campos-adicionais",
+      search: search as never,
+      replace: true,
+    });
+  },
   component: ContactFieldsSettings,
 });
 
@@ -99,24 +112,44 @@ const DEFAULT_CONTACT_CUSTOM_TAB = "Dados Adicionais";
 const FIELD_NAME_CONFLICT_MESSAGE = "Já existe um campo com este nome. Informe um nome diferente.";
 
 export function ContactFieldsSettings() {
-  const manualRefresh=useManualRefresh();
+  const manualRefresh = useManualRefresh();
   const permissions = useSession((state) => state.user?.permissions) ?? EMPTY_PERMISSIONS;
-  const entitlements=useTenantEntitlements();
-  const contactsTableOnly=isChatOnlyTenant(tenantModules(entitlements.data?.features,entitlements.isSuccess),permissions);
+  const entitlements = useTenantEntitlements();
+  const contactsTableOnly = isChatOnlyTenant(
+    tenantModules(entitlements.data?.features, entitlements.isSuccess),
+    permissions,
+  );
   const tenantId = useSession((state) => state.user?.empresaId);
   const userId = useSession((state) => state.user?.id);
   const accessKey = `${tenantId ?? ""}:${userId ?? ""}`;
-  const [creationAccess, setCreationAccess] = React.useState({ key: "", allowed: false, pending: true });
+  const [creationAccess, setCreationAccess] = React.useState({
+    key: "",
+    allowed: false,
+    pending: true,
+  });
   const customerFieldsAllowed = creationAccess.key === accessKey && creationAccess.allowed;
   const creationAccessPending = creationAccess.key !== accessKey || creationAccess.pending;
   React.useEffect(() => {
     let cancelled = false;
     setCreationAccess({ key: accessKey, allowed: false, pending: true });
-    Promise.resolve().then(() => crmApi.customFieldCreationAccess()).then(
-      access => { if (!cancelled) setCreationAccess({ key: accessKey, allowed: access.customerFieldsAllowed === true, pending: false }); },
-      () => { if (!cancelled) setCreationAccess({ key: accessKey, allowed: false, pending: false }); },
-    );
-    return () => { cancelled = true; };
+    Promise.resolve()
+      .then(() => crmApi.customFieldCreationAccess())
+      .then(
+        (access) => {
+          if (!cancelled)
+            setCreationAccess({
+              key: accessKey,
+              allowed: access.customerFieldsAllowed === true,
+              pending: false,
+            });
+        },
+        () => {
+          if (!cancelled) setCreationAccess({ key: accessKey, allowed: false, pending: false });
+        },
+      );
+    return () => {
+      cancelled = true;
+    };
   }, [accessKey]);
   const canRead = permissions.includes("settings.manage");
   const canManage = permissions.includes("settings.manage");
@@ -145,23 +178,26 @@ export function ContactFieldsSettings() {
   const [dragOverFieldId, setDragOverFieldId] = React.useState<string | null>(null);
   const create = useDisclosure();
 
-  const load = React.useCallback(async (preserveContent = false) => {
-    if (!canRead) {
-      setLoading(false);
-      return;
-    }
-    if (!preserveContent) setLoading(true);
-    setLoadError(false);
-    try {
-      setFields(await crmApi.listContactCustomFields("ALL"));
-    } catch (error) {
-      setLoadError(true);
-      if (preserveContent) throw error;
-      toast.error("Falha ao carregar campos", { description: (error as Error).message });
-    } finally {
-      setLoading(false);
-    }
-  }, [canRead]);
+  const load = React.useCallback(
+    async (preserveContent = false) => {
+      if (!canRead) {
+        setLoading(false);
+        return;
+      }
+      if (!preserveContent) setLoading(true);
+      setLoadError(false);
+      try {
+        setFields(await crmApi.listContactCustomFields("ALL"));
+      } catch (error) {
+        setLoadError(true);
+        if (preserveContent) throw error;
+        toast.error("Falha ao carregar campos", { description: (error as Error).message });
+      } finally {
+        setLoading(false);
+      }
+    },
+    [canRead],
+  );
 
   React.useEffect(() => {
     void load();
@@ -287,14 +323,24 @@ export function ContactFieldsSettings() {
         subtitleClassName="hidden md:block"
         actions={
           <div className="flex items-center justify-end gap-2">
-            {canManage && <Button variant="primary" size="sm" disabled={creationAccessPending} onClick={create.show}>
-              <Plus className="h-3.5 w-3.5" /> Novo Campo
-            </Button>}
+            {canManage && (
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={creationAccessPending}
+                onClick={create.show}
+              >
+                <Plus className="h-3.5 w-3.5" /> Novo Campo
+              </Button>
+            )}
           </div>
         }
       />
       <div className="mb-3 rounded-lg border border-border bg-card p-4">
-        <FilterGrid otherFieldPercent={15} className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-[minmax(10rem,1.25fr)_repeat(5,minmax(7rem,0.8fr))_auto]">
+        <FilterGrid
+          otherFieldPercent={15}
+          className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-[minmax(10rem,1.25fr)_repeat(5,minmax(7rem,0.8fr))_auto]"
+        >
           <div className="col-span-2 lg:col-span-1">
             <Field label="Busca">
               <SearchInput
@@ -353,138 +399,235 @@ export function ContactFieldsSettings() {
         </FilterGrid>
       </div>
       <RefreshContent refreshing={manualRefresh.refreshing}>
-      {!loading && loadError && <div role="alert" className="mt-3"><p>Não foi possível carregar os campos adicionais.</p><Button variant="secondary" onClick={() => void load()}>Tentar novamente</Button></div>}
-      {!loading && !loadError && filteredFields.length === 0 && <EmptyState icon={<ListFilter className="h-5 w-5" />} title="Nenhum campo adicional encontrado" description="Ajuste os filtros ou cadastre um novo campo adicional." />}
-      {(loading || filteredFields.length > 0) && <>
-      <div className="mt-3 grid min-w-0 gap-3 md:hidden" aria-label="Campos adicionais em cards">
-        {loading && <p role="status" className="py-8 text-center text-sm">Carregando...</p>}
-        {!loading && filteredFields.map(field => <article key={field.id} className="min-w-0 rounded-xl border border-border bg-surface-1 p-3">
-          <div className="flex items-start justify-between gap-2"><h3 className="min-w-0 break-words text-sm font-semibold">{field.label}</h3><span className="shrink-0 text-xs text-muted-foreground">#{field.position + 1}</span></div>
-          <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-            {[["Tabela",field.table === "CUSTOMERS" ? "Clientes" : "Contatos"],["Tipo",fieldTypeLabel(field)],["Obrigatório",field.required ? "Sim" : "Não"],["Aba",displayFieldTab(field)],["Agrupamento",displayFieldGroup(field)]].map(([label,value])=><div key={label} className="min-w-0"><dt className="text-muted-foreground">{label}</dt><dd className="break-words">{value}</dd></div>)}
-          </dl>
-          {canManage && <div className="mt-3 flex justify-end gap-1 border-t border-border pt-2"><RecordActionGroup>
-            <Button variant="ghost" size="sm" className="duplicate-action-button" title="Duplicar" disabled={creationAccessPending} onClick={()=>setDuplicating(field)}><Copy className="h-3.5 w-3.5"/></Button>
-            <Button variant="ghost" size="sm" title="Editar" onClick={()=>setEditing(field)}><Pencil className="h-3.5 w-3.5"/></Button>
-            <Button variant="ghost" size="sm" className="trash-action" title="Excluir" onClick={()=>setDeleting(field)}><Trash2 className="h-3.5 w-3.5"/></Button>
-          </RecordActionGroup></div>}
-        </article>)}
-      </div>
-      <div className="mt-3 hidden overflow-x-auto rounded-lg border border-border md:block">
-        <DataTable className="w-full min-w-[58rem] table-fixed text-sm">
-          <DataTableHead className="bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground">
-            <DataTableRow>
-              <DataTableHeaderCell className="w-24 px-4 py-3">Posição</DataTableHeaderCell>
-              <DataTableHeaderCell className="w-[24%] px-4 py-3">Campo</DataTableHeaderCell>
-              <DataTableHeaderCell className="w-28 px-4 py-3">Tabela</DataTableHeaderCell>
-              <DataTableHeaderCell className="w-32 px-4 py-3">Tipo</DataTableHeaderCell>
-              <DataTableHeaderCell className="w-36 px-4 py-3">Obrigatório</DataTableHeaderCell>
-              <DataTableHeaderCell className="w-36 px-4 py-3">Aba</DataTableHeaderCell>
-              <DataTableHeaderCell className="w-36 px-4 py-3">Agrupamento</DataTableHeaderCell>
-              <RecordActionsHeader className="w-40 px-4 py-3 text-center">Ações</RecordActionsHeader>
-            </DataTableRow>
-          </DataTableHead>
-          <DataTableBody className="divide-y divide-border">
-            {loading && (
-              <DataTableRow>
-                <DataTableCell colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+        {!loading && loadError && (
+          <div role="alert" className="mt-3">
+            <p>Não foi possível carregar os campos adicionais.</p>
+            <Button variant="secondary" onClick={() => void load()}>
+              Tentar novamente
+            </Button>
+          </div>
+        )}
+        {!loading && !loadError && filteredFields.length === 0 && (
+          <EmptyState
+            icon={<ListFilter className="h-5 w-5" />}
+            title="Nenhum campo adicional encontrado"
+            description="Ajuste os filtros ou cadastre um novo campo adicional."
+          />
+        )}
+        {(loading || filteredFields.length > 0) && (
+          <>
+            <div
+              className="mt-3 grid min-w-0 gap-3 md:hidden"
+              aria-label="Campos adicionais em cards"
+            >
+              {loading && (
+                <p role="status" className="py-8 text-center text-sm">
                   Carregando...
-                </DataTableCell>
-              </DataTableRow>
-            )}
-            {!loading &&
-              filteredFields.map((field) => (
-                <DataTableRow
-                  key={field.id}
-                  draggable={canManage}
-                  onDragStart={(event) => {
-                    event.dataTransfer.effectAllowed = "move";
-                    event.dataTransfer.setData("text/plain", field.id);
-                    setDraggingFieldId(field.id);
-                  }}
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    event.dataTransfer.dropEffect = "move";
-                    setDragOverFieldId(field.id);
-                  }}
-                  onDragLeave={() =>
-                    setDragOverFieldId((current) => (current === field.id ? null : current))
-                  }
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    const draggedId = event.dataTransfer.getData("text/plain") || draggingFieldId;
-                    setDragOverFieldId(null);
-                    setDraggingFieldId(null);
-                    if (draggedId) void reorderField(draggedId, field.id);
-                  }}
-                  onDragEnd={() => {
-                    setDraggingFieldId(null);
-                    setDragOverFieldId(null);
-                  }}
-                  className={`transition hover:bg-surface-1 ${
-                    draggingFieldId === field.id ? "opacity-50" : ""
-                  } ${dragOverFieldId === field.id ? "bg-primary/5" : ""}`}
-                >
-                  <DataTableCell className="px-4 py-3 text-muted-foreground">
-                    <div className="flex cursor-grab items-center gap-2 active:cursor-grabbing">
-                      <GripVertical className="h-4 w-4 text-muted-foreground" />
-                      <span className="w-8 font-mono">{field.position + 1}</span>
+                </p>
+              )}
+              {!loading &&
+                filteredFields.map((field) => (
+                  <article
+                    key={field.id}
+                    className="min-w-0 rounded-xl border border-border bg-surface-1 p-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="min-w-0 break-words text-sm font-semibold">{field.label}</h3>
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        #{field.position + 1}
+                      </span>
                     </div>
-                  </DataTableCell>
-                  <DataTableCell className="px-4 py-3 font-medium">{field.label}</DataTableCell>
-                  <DataTableCell className="px-4 py-3 text-muted-foreground">{field.table === "CUSTOMERS" ? "Clientes" : "Contatos"}</DataTableCell>
-                  <DataTableCell className="px-4 py-3 text-muted-foreground">{fieldTypeLabel(field)}</DataTableCell>
-                  <DataTableCell className="px-4 py-3 text-muted-foreground">
-                    {field.required ? "Sim" : "Não"}
-                  </DataTableCell>
-                  <DataTableCell className="px-4 py-3 text-muted-foreground">{displayFieldTab(field)}</DataTableCell>
-                  <DataTableCell className="px-4 py-3 text-muted-foreground">{displayFieldGroup(field)}</DataTableCell>
-                  <DataTableCell className="px-4 py-3">
+                    <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                      {[
+                        ["Tabela", field.table === "CUSTOMERS" ? "Clientes" : "Contatos"],
+                        ["Tipo", fieldTypeLabel(field)],
+                        ["Obrigatório", field.required ? "Sim" : "Não"],
+                        ["Aba", displayFieldTab(field)],
+                        ["Agrupamento", displayFieldGroup(field)],
+                      ].map(([label, value]) => (
+                        <div key={label} className="min-w-0">
+                          <dt className="text-muted-foreground">{label}</dt>
+                          <dd className="break-words">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
                     {canManage && (
-                      <div className="flex justify-center gap-1"><RecordActionGroup>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="duplicate-action-button"
-                          title="Duplicar"
-                          disabled={creationAccessPending}
-                      onClick={() => setDuplicating(field)}
-                        >
-                          <Copy className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          title="Editar"
-                          onClick={() => setEditing(field)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          title="Excluir"
-                          className="trash-action"
-                          onClick={() => setDeleting(field)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </RecordActionGroup></div>
+                      <div className="mt-3 flex justify-end gap-1 border-t border-border pt-2">
+                        <RecordActionGroup>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="duplicate-action-button"
+                            title="Duplicar"
+                            disabled={creationAccessPending}
+                            onClick={() => setDuplicating(field)}
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            title="Editar"
+                            onClick={() => setEditing(field)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="trash-action"
+                            title="Excluir"
+                            onClick={() => setDeleting(field)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </RecordActionGroup>
+                      </div>
                     )}
-                  </DataTableCell>
-                </DataTableRow>
-              ))}
-            {!loading && filteredFields.length === 0 && (
-              <DataTableRow>
-                <DataTableCell colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
-                  Nenhum campo adicional cadastrado.
-                </DataTableCell>
-              </DataTableRow>
-            )}
-          </DataTableBody>
-        </DataTable>
-      </div>
-      </>}
+                  </article>
+                ))}
+            </div>
+            <div className="mt-3 hidden overflow-x-auto rounded-lg border border-border md:block">
+              <DataTable className="w-full min-w-[58rem] table-fixed text-sm">
+                <DataTableHead className="bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground">
+                  <DataTableRow>
+                    <DataTableHeaderCell className="w-24 px-4 py-3">Posição</DataTableHeaderCell>
+                    <DataTableHeaderCell className="w-[24%] px-4 py-3">Campo</DataTableHeaderCell>
+                    <DataTableHeaderCell className="w-28 px-4 py-3">Tabela</DataTableHeaderCell>
+                    <DataTableHeaderCell className="w-32 px-4 py-3">Tipo</DataTableHeaderCell>
+                    <DataTableHeaderCell className="w-36 px-4 py-3">
+                      Obrigatório
+                    </DataTableHeaderCell>
+                    <DataTableHeaderCell className="w-36 px-4 py-3">Aba</DataTableHeaderCell>
+                    <DataTableHeaderCell className="w-36 px-4 py-3">
+                      Agrupamento
+                    </DataTableHeaderCell>
+                    <RecordActionsHeader className="w-40 px-4 py-3 text-center">
+                      Ações
+                    </RecordActionsHeader>
+                  </DataTableRow>
+                </DataTableHead>
+                <DataTableBody className="divide-y divide-border">
+                  {loading && (
+                    <DataTableRow>
+                      <DataTableCell
+                        colSpan={8}
+                        className="px-4 py-8 text-center text-muted-foreground"
+                      >
+                        Carregando...
+                      </DataTableCell>
+                    </DataTableRow>
+                  )}
+                  {!loading &&
+                    filteredFields.map((field) => (
+                      <DataTableRow
+                        key={field.id}
+                        draggable={canManage}
+                        onDragStart={(event) => {
+                          event.dataTransfer.effectAllowed = "move";
+                          event.dataTransfer.setData("text/plain", field.id);
+                          setDraggingFieldId(field.id);
+                        }}
+                        onDragOver={(event) => {
+                          event.preventDefault();
+                          event.dataTransfer.dropEffect = "move";
+                          setDragOverFieldId(field.id);
+                        }}
+                        onDragLeave={() =>
+                          setDragOverFieldId((current) => (current === field.id ? null : current))
+                        }
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          const draggedId =
+                            event.dataTransfer.getData("text/plain") || draggingFieldId;
+                          setDragOverFieldId(null);
+                          setDraggingFieldId(null);
+                          if (draggedId) void reorderField(draggedId, field.id);
+                        }}
+                        onDragEnd={() => {
+                          setDraggingFieldId(null);
+                          setDragOverFieldId(null);
+                        }}
+                        className={`transition hover:bg-surface-1 ${
+                          draggingFieldId === field.id ? "opacity-50" : ""
+                        } ${dragOverFieldId === field.id ? "bg-primary/5" : ""}`}
+                      >
+                        <DataTableCell className="px-4 py-3 text-muted-foreground">
+                          <div className="flex cursor-grab items-center gap-2 active:cursor-grabbing">
+                            <GripVertical className="h-4 w-4 text-muted-foreground" />
+                            <span className="w-8 font-mono">{field.position + 1}</span>
+                          </div>
+                        </DataTableCell>
+                        <DataTableCell className="px-4 py-3 font-medium">
+                          {field.label}
+                        </DataTableCell>
+                        <DataTableCell className="px-4 py-3 text-muted-foreground">
+                          {field.table === "CUSTOMERS" ? "Clientes" : "Contatos"}
+                        </DataTableCell>
+                        <DataTableCell className="px-4 py-3 text-muted-foreground">
+                          {fieldTypeLabel(field)}
+                        </DataTableCell>
+                        <DataTableCell className="px-4 py-3 text-muted-foreground">
+                          {field.required ? "Sim" : "Não"}
+                        </DataTableCell>
+                        <DataTableCell className="px-4 py-3 text-muted-foreground">
+                          {displayFieldTab(field)}
+                        </DataTableCell>
+                        <DataTableCell className="px-4 py-3 text-muted-foreground">
+                          {displayFieldGroup(field)}
+                        </DataTableCell>
+                        <DataTableCell className="px-4 py-3">
+                          {canManage && (
+                            <div className="flex justify-center gap-1">
+                              <RecordActionGroup>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="duplicate-action-button"
+                                  title="Duplicar"
+                                  disabled={creationAccessPending}
+                                  onClick={() => setDuplicating(field)}
+                                >
+                                  <Copy className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  title="Editar"
+                                  onClick={() => setEditing(field)}
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  title="Excluir"
+                                  className="trash-action"
+                                  onClick={() => setDeleting(field)}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </RecordActionGroup>
+                            </div>
+                          )}
+                        </DataTableCell>
+                      </DataTableRow>
+                    ))}
+                  {!loading && filteredFields.length === 0 && (
+                    <DataTableRow>
+                      <DataTableCell
+                        colSpan={8}
+                        className="px-4 py-8 text-center text-muted-foreground"
+                      >
+                        Nenhum campo adicional cadastrado.
+                      </DataTableCell>
+                    </DataTableRow>
+                  )}
+                </DataTableBody>
+              </DataTable>
+            </div>
+          </>
+        )}
       </RefreshContent>
       {canManage && (
         <>
@@ -518,7 +661,6 @@ export function ContactFieldsSettings() {
               return crmApi.deleteContactCustomField(deleting.id, snapshotToken, signal);
             }}
             onDeleted={() => {
-              
               setDeleting(null);
               void load();
             }}
@@ -578,7 +720,12 @@ function ContactFieldFormModal({
   React.useEffect(() => {
     if (!open) return;
     const next = initial ? fieldToForm(initial, clone) : emptyFieldForm();
-    setForm(((!initial || clone) && contactsTableOnly) || (clone && !customerFieldsAllowed && next.table === "CUSTOMERS") ? { ...next, table: "CONTACTS" } : next);
+    setForm(
+      ((!initial || clone) && contactsTableOnly) ||
+        (clone && !customerFieldsAllowed && next.table === "CUSTOMERS")
+        ? { ...next, table: "CONTACTS" }
+        : next,
+    );
     setLabelError("");
     setRequiredErrors({ label: false, tabName: false });
     setSaving(false);
@@ -626,15 +773,19 @@ function ContactFieldFormModal({
     }
     setSaving(true);
     try {
-      const serverError = await onSubmit(contactsTableOnly && (!initial || clone) ? {...form,table:"CONTACTS"} : form);
+      const serverError = await onSubmit(
+        contactsTableOnly && (!initial || clone) ? { ...form, table: "CONTACTS" } : form,
+      );
       if (serverError) setLabelError(serverError);
     } finally {
       setSaving(false);
     }
   };
 
-  const technicalKey = qualifiedCustomFieldVariableKey(form.table,
-    initial && !clone ? initial.variableKey : previewCustomFieldVariableKey(form.label));
+  const technicalKey = qualifiedCustomFieldVariableKey(
+    form.table,
+    initial && !clone ? initial.variableKey : previewCustomFieldVariableKey(form.label),
+  );
   const listOptions = listOptionsFromText(form.optionsText);
   const setListOptions = (options: string[]) =>
     setForm((current) => ({ ...current, optionsText: options.join("\n") }));
@@ -658,16 +809,29 @@ function ContactFieldFormModal({
             onClick={() => void save()}
             disabled={saving}
           >
-            {registrationSaveLabel(Boolean(initial) && !clone)}</Button>
+            {registrationSaveLabel(Boolean(initial) && !clone)}
+          </Button>
         </>
       }
     >
       <div className="space-y-3">
-        {(!contactsTableOnly || (initial?.table === "CUSTOMERS" && !clone)) && <Field label="Tabela *">
-          <Select value={form.table} disabled={!!initial && !clone} onChange={event=>{setForm({...form,table:event.target.value as FieldForm["table"]});setLabelError("");}}>
-            <option value="CONTACTS">Contatos</option>{(customerFieldsAllowed || (initial?.table === "CUSTOMERS" && !clone)) && <option value="CUSTOMERS">Clientes</option>}
-          </Select>
-        </Field>}
+        {(!contactsTableOnly || (initial?.table === "CUSTOMERS" && !clone)) && (
+          <Field label="Tabela *">
+            <Select
+              value={form.table}
+              disabled={!!initial && !clone}
+              onChange={(event) => {
+                setForm({ ...form, table: event.target.value as FieldForm["table"] });
+                setLabelError("");
+              }}
+            >
+              <option value="CONTACTS">Contatos</option>
+              {(customerFieldsAllowed || (initial?.table === "CUSTOMERS" && !clone)) && (
+                <option value="CUSTOMERS">Clientes</option>
+              )}
+            </Select>
+          </Field>
+        )}
         <Field label="Nome *" error={labelError || undefined}>
           <Input
             value={form.label}

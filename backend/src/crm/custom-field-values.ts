@@ -1,5 +1,8 @@
-import {ContactCustomFieldType} from "../generated/prisma";
-import {isHtmlContactCustomField,sanitizeContactCustomFieldHtml} from "./contact-custom-field-html";
+import { ContactCustomFieldType } from "../generated/prisma";
+import {
+  isHtmlContactCustomField,
+  sanitizeContactCustomFieldHtml,
+} from "./contact-custom-field-html";
 export function normalizeContactCustomFieldValue(
   field: { type: ContactCustomFieldType; mask: string | null },
   raw: string | number | boolean | null | undefined,
@@ -39,7 +42,10 @@ export function isCityContactCustomField(mask: string | null) {
   }
 }
 
-export function validContactListValue(field: { mask: string | null; options: string[] }, value: string) {
+export function validContactListValue(
+  field: { mask: string | null; options: string[] },
+  value: string,
+) {
   if (!isMultiListField(field.mask)) return field.options.includes(value);
   return parseMultiListValue(value).every((item) => field.options.includes(item));
 }
@@ -102,4 +108,3 @@ function contactDateVariantFromMask(mask: string | null) {
     return "date";
   }
 }
-

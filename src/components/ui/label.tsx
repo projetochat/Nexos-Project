@@ -1,5 +1,6 @@
-import { requiredLabelContent } from "../required-indicator";
 "use client";
+
+import { requiredLabelContent } from "@/components/required-label-content";
 
 import * as React from "react";
 import * as LabelPrimitive from "@radix-ui/react-label";
@@ -15,7 +16,9 @@ const Label = React.forwardRef<
   React.ElementRef<typeof LabelPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root> & VariantProps<typeof labelVariants>
 >(({ className, children, ...props }, ref) => (
-  <LabelPrimitive.Root ref={ref} className={cn(labelVariants(), className)} {...props}>{requiredLabelContent(children)}</LabelPrimitive.Root>
+  <LabelPrimitive.Root ref={ref} className={cn(labelVariants(), className)} {...props}>
+    {requiredLabelContent(children)}
+  </LabelPrimitive.Root>
 ));
 Label.displayName = LabelPrimitive.Root.displayName;
 

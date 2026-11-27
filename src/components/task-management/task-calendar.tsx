@@ -10,7 +10,7 @@ import { taskDate } from "./task-labels";
 const civil = (date: Date) => date.toISOString().slice(0, 10);
 export function TaskCalendar({
   timezone,
-  notificationsOnly=false,
+  notificationsOnly = false,
   onView,
   canUpdate,
   tenantId,
@@ -18,7 +18,7 @@ export function TaskCalendar({
   memberships,
 }: {
   timezone: string;
-  notificationsOnly?:boolean;
+  notificationsOnly?: boolean;
   onView: (id: string) => void;
   canUpdate: boolean;
   tenantId?: string;
@@ -151,27 +151,36 @@ export function TaskCalendar({
               ))}
             </Select>
           </Field>
-          {(search.trim() || assignedMembershipId || channel || status) && <div className="flex items-end">
-            <ClearFiltersButton
-              onClick={() => {
-                setSearch("");
-                setAssignedMembershipId("");
-                setChannel("");
-                setStatus("");
-              }}
-            />
-          </div>}
+          {(search.trim() || assignedMembershipId || channel || status) && (
+            <div className="flex items-end">
+              <ClearFiltersButton
+                onClick={() => {
+                  setSearch("");
+                  setAssignedMembershipId("");
+                  setChannel("");
+                  setStatus("");
+                }}
+              />
+            </div>
+          )}
         </FilterGrid>
       </Card>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="primary" aria-label="Período anterior" onClick={() => shift(-1)}>
+          <Button
+            size="sm"
+            variant="primary"
+            aria-label="Período anterior"
+            onClick={() => shift(-1)}
+          >
             Anterior
           </Button>
           <Button size="sm" variant="primary" aria-label="Próximo período" onClick={() => shift(1)}>
             Próximo
           </Button>
-          <Button size="sm" variant="primary"
+          <Button
+            size="sm"
+            variant="primary"
             onClick={() =>
               setAnchor(
                 new Date(
@@ -198,7 +207,8 @@ export function TaskCalendar({
               ["day", "Dia"],
             ] as const
           ).map(([value, label]) => (
-            <Button size="sm"
+            <Button
+              size="sm"
               key={value}
               variant={mode === value ? "primary" : "outline"}
               onClick={() => setMode(value)}

@@ -970,14 +970,23 @@ export function InvoiceView({
   onClose: () => void;
 }) {
   const [auditDetail, setAuditDetail] = React.useState<PlatformInvoice | null>(null);
+  const invoiceId = invoice?.id;
   React.useEffect(() => {
     let active = true;
     setAuditDetail(null);
-    if (invoice) void platformApi.invoice(invoice.id).then(detail => {
-      if (active) setAuditDetail(detail);
-    }).catch(() => { /* Keep supplied data; never infer audit authors. */ });
-    return () => { active = false; };
-  }, [invoice?.id]);
+    if (invoiceId)
+      void platformApi
+        .invoice(invoiceId)
+        .then((detail) => {
+          if (active) setAuditDetail(detail);
+        })
+        .catch(() => {
+          /* Keep supplied data; never infer audit authors. */
+        });
+    return () => {
+      active = false;
+    };
+  }, [invoiceId]);
   return (
     <FinancialDetailView
       onClose={onClose}
@@ -985,7 +994,10 @@ export function InvoiceView({
         invoice
           ? {
               number: invoice.number,
-              audit: auditDetail?.id === invoice.id && auditDetail.audit ? auditDetail.audit : { createdAt: invoice.createdAt, updatedAt: invoice.updatedAt },
+              audit:
+                auditDetail?.id === invoice.id && auditDetail.audit
+                  ? auditDetail.audit
+                  : { createdAt: invoice.createdAt, updatedAt: invoice.updatedAt },
               customer: invoiceClientName(invoice),
               nature: "RECEIPT",
               category: "Mensalidade",
@@ -1001,13 +1013,31 @@ export function InvoiceView({
               coupon: invoice.couponCode,
               notes: invoice.notes,
               subscription: invoice.subscription?.plan?.name ?? invoice.subscription?.id,
-              history: auditDetail?.id === invoice.id && auditDetail.history ? auditDetail.history.map(event => ({ id: event.id, label: ({ CREATED: "Criação", UPDATED: "Alteração", STATUS_CHANGED: "Status alterado", ATTACHMENT_ADDED: "Anexo incluído" } as Record<string,string>)[event.action] ?? event.action, at: event.createdAt, actor: event.actorName ?? undefined })) : [
-                ...(invoice.paidAt ? [{ id: "paid", label: "Paga", at: invoice.paidAt }] : []),
-                ...(invoice.releasedAt
-                  ? [{ id: "released", label: "Liberada", at: invoice.releasedAt }]
-                  : []),
-                { id: "created", label: "Criada", at: invoice.createdAt },
-              ].sort((a, b) => b.at.localeCompare(a.at)),
+              history:
+                auditDetail?.id === invoice.id && auditDetail.history
+                  ? auditDetail.history.map((event) => ({
+                      id: event.id,
+                      label:
+                        (
+                          {
+                            CREATED: "Criação",
+                            UPDATED: "Alteração",
+                            STATUS_CHANGED: "Status alterado",
+                            ATTACHMENT_ADDED: "Anexo incluído",
+                          } as Record<string, string>
+                        )[event.action] ?? event.action,
+                      at: event.createdAt,
+                      actor: event.actorName ?? undefined,
+                    }))
+                  : [
+                      ...(invoice.paidAt
+                        ? [{ id: "paid", label: "Paga", at: invoice.paidAt }]
+                        : []),
+                      ...(invoice.releasedAt
+                        ? [{ id: "released", label: "Liberada", at: invoice.releasedAt }]
+                        : []),
+                      { id: "created", label: "Criada", at: invoice.createdAt },
+                    ].sort((a, b) => b.at.localeCompare(a.at)),
             }
           : null
       }
@@ -1043,7 +1073,7 @@ function Toggle({
     >
       <span
         data-toggle-track
-                    className={`relative h-6 w-11 rounded-full transition ${checked ? "bg-primary" : "bg-muted"}`}
+        className={`relative h-6 w-11 rounded-full transition ${checked ? "bg-primary" : "bg-muted"}`}
       >
         <span
           className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${checked ? "left-[22px]" : "left-0.5"}`}
@@ -1106,21 +1136,23 @@ function InvoiceActions({
           ? "mt-3 flex justify-end gap-1.5"
           : "mt-3 flex min-w-max justify-end gap-1.5 md:mt-0 md:justify-center"
       }
-    ><RecordActionGroup>
-      <InvoiceAction label="Visualizar" onClick={onView}>
-        <Eye className="h-4 w-4" />
-      </InvoiceAction>
-      <CentralAction permission="platform.subscriptions.update">
-        <InvoiceAction label="Editar" onClick={onEdit}>
-          <Pencil className="h-4 w-4" />
+    >
+      <RecordActionGroup>
+        <InvoiceAction label="Visualizar" onClick={onView}>
+          <Eye className="h-4 w-4" />
         </InvoiceAction>
-      </CentralAction>
-      <CentralAction permission="platform.subscriptions.update">
-        <InvoiceAction label="Excluir" disabled={row.status === "VOID"} onClick={onRemove}>
-          <Trash2 className="h-4 w-4" />
-        </InvoiceAction>
-      </CentralAction>
-    </RecordActionGroup></div>
+        <CentralAction permission="platform.subscriptions.update">
+          <InvoiceAction label="Editar" onClick={onEdit}>
+            <Pencil className="h-4 w-4" />
+          </InvoiceAction>
+        </CentralAction>
+        <CentralAction permission="platform.subscriptions.update">
+          <InvoiceAction label="Excluir" disabled={row.status === "VOID"} onClick={onRemove}>
+            <Trash2 className="h-4 w-4" />
+          </InvoiceAction>
+        </CentralAction>
+      </RecordActionGroup>
+    </div>
   );
 }
 

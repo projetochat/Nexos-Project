@@ -212,4 +212,14 @@ describe("SSX alerts", () => {
     ).toThrow("INVALID_MEASUREMENTS"));
 });
 
-it("allows a manual canonical reference to an unbound vehicle while retaining external binding checks",()=>{const unbound={...vehicle,id:"manual-v",integrationId:null,externalId:null};expect(createOccurrence({...event,vehicleExternalId:undefined,vehicleId:"manual-v"},rule,unbound).vehicleId).toBe("manual-v");expect(()=>createOccurrence(event,rule,unbound)).toThrow("INTEGRATION_BINDING_MISMATCH");});
+it("allows a manual canonical reference to an unbound vehicle while retaining external binding checks", () => {
+  const unbound = { ...vehicle, id: "manual-v", integrationId: null, externalId: null };
+  expect(
+    createOccurrence(
+      { ...event, vehicleExternalId: undefined, vehicleId: "manual-v" },
+      rule,
+      unbound,
+    ).vehicleId,
+  ).toBe("manual-v");
+  expect(() => createOccurrence(event, rule, unbound)).toThrow("INTEGRATION_BINDING_MISMATCH");
+});

@@ -33,7 +33,11 @@ test("catalogue deletion authority does not grant template, auth or contact-iden
     .filter((t) => t.tableGrants?.includes("DELETE"))
     .map((t) => t.table)
     .sort();
-  assert.deepEqual(deletes, ["contact_custom_field_values", "contact_custom_fields", "customer_custom_field_values"]);
+  assert.deepEqual(deletes, [
+    "contact_custom_field_values",
+    "contact_custom_fields",
+    "customer_custom_field_values",
+  ]);
   for (const table of ["campaigns", "quick_replies", "automation_rules", "schedules"])
     assert.deepEqual(
       Object.keys(directoryCatalogProfile.tables.find((t) => t.table === table).grants),
@@ -55,4 +59,10 @@ test("catalogue deletion authority does not grant template, auth or contact-iden
   assert.match(sql, /allowed_relations/);
 });
 
-test("customer value deletion preview cannot read stored values",()=>{const value=directoryCatalogProfile.tables.find(t=>t.table==="customer_custom_field_values");assert.ok(value.tableGrants.includes("DELETE"));assert.ok(!value.grants.SELECT.includes("value"));});
+test("customer value deletion preview cannot read stored values", () => {
+  const value = directoryCatalogProfile.tables.find(
+    (t) => t.table === "customer_custom_field_values",
+  );
+  assert.ok(value.tableGrants.includes("DELETE"));
+  assert.ok(!value.grants.SELECT.includes("value"));
+});

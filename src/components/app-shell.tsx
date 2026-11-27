@@ -1,15 +1,42 @@
+import {
+  useRegistrationGroupsWithMenuFallback,
+  useCurrentScreenInSidebar,
+  useRegistrationBackLink,
+} from "@/hooks/use-app-shell-navigation";
+import {
+  type NavItem,
+  topNav,
+  adminGroups,
+  customerPortalGroups,
+  canSeeNavItem,
+  filterAdminGroupsByPermissions,
+  registrationMenuItems,
+  useConfiguredAdminGroups,
+  effectiveAdminMenu,
+} from "@/lib/app-shell-menu";
 import { useMobileVisualViewport } from "@/hooks/use-mobile-visual-viewport";
-import {selectedSettingsTab} from "@/lib/settings-tab-navigation";
+import { selectedSettingsTab } from "@/lib/settings-tab-navigation";
 import { UserGroupIcon } from "./user-group-icon";
-import {effectiveMenuEditorLayout} from '@/lib/menu-layout';
-import {settingsTabLabel,SETTINGS_SECTIONS} from '@/lib/settings-route-context';
+import { effectiveMenuEditorLayout } from "@/lib/menu-layout";
+import { settingsTabLabel, SETTINGS_SECTIONS } from "@/lib/settings-route-context";
 import { useSidebarHoverPreference } from "@/lib/sidebar-hover-preference";
-import { SHELL_COLUMN_CLASS, SHELL_SCROLL_CONTENT_CLASS, SHELL_FULL_CONTENT_CLASS } from "./trixus-library/shell-layout";
+import {
+  SHELL_COLUMN_CLASS,
+  SHELL_SCROLL_CONTENT_CLASS,
+  SHELL_FULL_CONTENT_CLASS,
+} from "./trixus-library/shell-layout";
 import { useAdaptiveAlertIcons } from "@/hooks/use-adaptive-alert-icons";
-import {navigationOriginState,pageNavigationOrigin,showHubReturn} from "@/lib/page-navigation-origin";
-import {PAGE_WIDTH_CLASS,PAGE_VERTICAL_CLASS} from "@/lib/page-layout";
-import {sharedRegistrationSourcePath} from "@/lib/registration-route-paths";
-import { hasSingleRegistrationModule, singleModuleRegistrationMenu } from "@/lib/single-module-registration-menu";
+import {
+  navigationOriginState,
+  pageNavigationOrigin,
+  showHubReturn,
+} from "@/lib/page-navigation-origin";
+import { PAGE_WIDTH_CLASS, PAGE_VERTICAL_CLASS } from "@/lib/page-layout";
+import { sharedRegistrationSourcePath } from "@/lib/registration-route-paths";
+import {
+  hasSingleRegistrationModule,
+  singleModuleRegistrationMenu,
+} from "@/lib/single-module-registration-menu";
 import { registrationGroupsWithMenuFallback } from "@/lib/menu-registration-fallback";
 import { MenuSettings } from "./menu-settings";
 import { useMenuLayout } from "@/hooks/use-menu-layout";
@@ -19,7 +46,7 @@ import { capturePresentedSessionUpdater, usePresentedSession } from "@/lib/unifi
 import { menuItemId } from "@/lib/menu-item-id";
 import type { RegistrationEntry } from "@/lib/registration-catalog";
 import { registrationIcons } from "./registration-icons";
-import {ChatWaitingAlerts} from "./chat-waiting-alerts";
+import { ChatWaitingAlerts } from "./chat-waiting-alerts";
 import { TaskAlerts } from "@/components/task-alerts";
 import { displayDateTime } from "@/lib/format";
 import * as React from "react";
@@ -94,200 +121,52 @@ import { tenantModules, useTenantEntitlements } from "@/hooks/use-tenant-entitle
 import { toast } from "sonner";
 import { hasCentralAccess, isCentralRoute, canAccessCentralRoute } from "@/lib/central-module";
 import { TenantOnboardingBoundary } from "./tenant-onboarding-boundary";
-
-/* ============================================================
-   Trixus · App Shell (Painel Administrativo da Empresa)
-   Sidebar refinada: rail colapsado 56px, tooltips, trigger no
-   topbar, persistência em localStorage e menu de perfil.
-   ============================================================ */
-
-type NavItem = {
-  to: string;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  badge?: string;
-  search?: RegistrationEntry["search"];
-};
-
-// Itens exibidos no topo da sidebar (sem agrupador).
-const topNav: NavItem[] = [{ to: "/", label: "Dashboards", icon: LayoutDashboard }];
-
-// Navegação universal do tenant, filtrada exclusivamente pelas permissões do perfil.
-const adminGroups: { title: string; items: NavItem[] }[] = [
-  {
-    title: "Chat",
-    items: [
-      { to: "/chat", label: "Chat", icon: MessagesSquare },
-      { to: "/cadastros/contatos", label: "Contatos", icon: UserPlus },
-      { to: "/cadastros/gerenciar-grupos", label: "Gerenciar Grupos", icon: UserGroupIcon },
-      { to: "/chat/historico-conversas", label: "Histórico de Conversas", icon: History },
-      { to: "/chat/campanhas", label: "Campanhas", icon: Megaphone },
-      { to: "/chat/agendamentos", label: "Agendamentos", icon: CalendarClock },
-    ],
-  },
-  { title: "Chamados", items: [{ to: "/chamados", label: "Chamados", icon: Ticket }, {to:"/chamados/clientes",label:"Clientes",icon:Building2}, {to:"/chamados/agente-ia",label:"Agente de IA",icon:Sparkles}] },
-  {
-    title: "Assinaturas",
-    items: [
-      { to: "/assinaturas/clientes", label: "Clientes", icon: Building2 },
-      { to: "/cadastros/assinaturas-produtos", label: "Produtos", icon: Package },
-      { to: "/assinaturas/planos", label: "Planos", icon: ClipboardPen },
-      { to: "/assinaturas", label: "Assinaturas", icon: CreditCard },
-      { to: "/assinaturas/financeiro", label: "Financeiro", icon: DollarSign },
-      { to: "/assinaturas/tenants", label: "Tenant", icon: Layers3 },
-    ],
-  },
-  {
-    title: "Telemetria",
-    items: [
-      { to: "/telemetria", label: "Central de Alertas", icon: Bell },
-      { to: "/telemetria/clientes", label: "Clientes", icon: Building2 },
-      { to: "/telemetria/veiculos", label: "Veículos", icon: Car },
-      { to: "/configuracoes/eventos-telemetria", label: "Eventos", icon: ListChecks },
-      { to: "/configuracoes/integracoes-telemetria", label: "Integrações", icon: Plug },
-      { to: "/telemetria/relatorios", label: "Relatórios", icon: ChartNoAxesCombined },
-    ],
-  },
-];
-
-const customerPortalGroups: { title: string; items: NavItem[] }[] = [
-  {
-    title: "Portal do Cliente",
-    items: [
-      { to: CUSTOMER_PORTAL_DASHBOARD_PATH, label: "Dashboard", icon: LayoutDashboard },
-      { to: CUSTOMER_PORTAL_TICKETS_PATH, label: "Chamados", icon: Ticket },
-    ],
-  },
-];
-
-function canSeeNavItem(
-  item: NavItem,
-  permissions?: string[],
-  modules?: Parameters<typeof canAccessTenantRoute>[2],
-) {
-  return item.to === "/admin"
-    ? hasCentralAccess(permissions)
-    : canAccessTenantRoute(item.to, permissions, modules);
-}
-
-function filterAdminGroupsByPermissions(
-  groups: { title: string; items: NavItem[] }[],
-  permissions?: string[],
-  modules?: Partial<
-    Record<"chat" | "campaigns" | "tickets" | "subscriptions" | "telemetry", boolean>
-  >,
-) {
-  return groups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter((item) => {
-        if (group.title === "Chat" && item.to === "/cadastros/contatos" && !modules?.chat) return false;
-        return isCentralRoute(item.to)
-          ? canAccessCentralRoute(item.to, permissions)
-          : canAccessTenantRoute(item.to, permissions, modules);
-      }),
-    }))
-    .filter((group) => group.items.length > 0);
-}
-
-function registrationMenuItems(
-  groups: { title: string; items: NavItem[] }[],
-  permissions: readonly string[] | undefined,
-  modules: Parameters<typeof registrationGroups>[1],
-) {
-  const items = groups.flatMap((group) => group.items);
-  for (const group of registrationGroups(permissions, modules))
-    for (const entry of group.entries) {
-      if (!items.some((item) => menuItemId(item) === menuItemId(entry)))
-        items.push({
-          to: entry.to,
-          search: entry.search,
-          label: entry.title,
-          icon: entry.to === "/cadastros/contatos" ? UserPlus : registrationIcons[entry.icon] ?? Database,
-        });
-    }
-  return items;
-}
-function useConfiguredAdminGroups(
-  groups: { title: string; items: NavItem[] }[],
-  permissions: readonly string[] | undefined,
-  modules: Parameters<typeof registrationGroups>[1],
-  isCustomerPortal: boolean,
-) {
-  const { layout } = useMenuLayout();
-  return effectiveAdminMenu(groups,permissions,modules,isCustomerPortal,layout);
-}
-function effectiveAdminMenu(
-  groups: {title:string;items:NavItem[]}[],
-  permissions:readonly string[]|undefined,
-  modules:Parameters<typeof registrationGroups>[1],
-  isCustomerPortal:boolean,
-  layout:Parameters<typeof applyMenuLayout>[2],
-){
-  if (isCustomerPortal) return groups;
-  const configured = applyMenuLayout(
-    groups,
-    registrationMenuItems(groups, permissions, modules),
-    layout,
-  );
-  const registrations = registrationGroups(permissions, modules).flatMap((group) =>
-    group.entries.map((entry) => ({
-      to: entry.to,
-      search: entry.search,
-      label: entry.title,
-      icon: entry.to === "/cadastros/contatos" ? UserPlus : registrationIcons[entry.icon] ?? Database,
-    })),
-  );
-  return (hasCentralAccess(permissions)?configured:singleModuleRegistrationMenu(configured, modules ?? {}, registrations))
-    .map(group=>({...group,items:group.items.filter(item=>item.to!=="/cadastros" && !(item.to==="/cadastros/clientes" && isChatOnlyTenant(modules ?? {}, permissions)))}))
-    .map(group=>({...group,items:group.items.map(item=>item.to==="/cadastros/atendentes" && isChatOnlyTenant(modules ?? {}, permissions)?{...item,label:"Atendentes"}:item)}))
-    .filter(group=>group.items.length>0)
-    .sort((a,b)=>{ const rank=(title:string)=>title.toLocaleLowerCase("pt-BR")==="conexões"?3:title.toLocaleLowerCase("pt-BR")==="cadastros"?2:title.toLocaleLowerCase("pt-BR")==="assinaturas"?1:0; return rank(a.title)-rank(b.title); });
-}
-export function MenuConfiguration({tile=false,inline=false}:{tile?:boolean;inline?:boolean}={}) {
+export function MenuConfiguration({
+  tile = false,
+  inline = false,
+}: { tile?: boolean; inline?: boolean } = {}) {
   const user = useSession((s) => s.user);
   const entitlements = useTenantEntitlements();
   const modules = tenantModules(entitlements.data?.features, entitlements.isSuccess);
   const preferences = useMenuLayout();
   if (entitlements.isPending) return <p role="status">Carregando configuração de menu...</p>;
-  if (entitlements.isError) return <p role="status">Não foi possível carregar os módulos da empresa.</p>;
+  if (entitlements.isError)
+    return <p role="status">Não foi possível carregar os módulos da empresa.</p>;
   if (!user || user.roleKey === "customer_portal" || !preferences.canConfigure) return null;
-  if(preferences.scope!==JSON.stringify([user.empresaId,user.id]))return <p role="status">Carregando o menu da empresa atual...</p>;
+  if (preferences.scope !== JSON.stringify([user.empresaId, user.id]))
+    return <p role="status">Carregando o menu da empresa atual...</p>;
   const groups = filterAdminGroupsByPermissions(adminGroups, user.permissions, modules);
-  const originalGroups=effectiveAdminMenu(groups,user.permissions,modules,false,null);
-  const editorGroups=effectiveAdminMenu(groups,user.permissions,modules,false,preferences.layout);
-  const projectedLayout=effectiveMenuEditorLayout(preferences.layout,editorGroups);
+  const originalGroups = effectiveAdminMenu(groups, user.permissions, modules, false, null);
+  const editorGroups = effectiveAdminMenu(
+    groups,
+    user.permissions,
+    modules,
+    false,
+    preferences.layout,
+  );
+  const projectedLayout = effectiveMenuEditorLayout(preferences.layout, editorGroups);
   return (
-    <MenuSettings key={JSON.stringify(editorGroups.map(group=>[group.title,group.items.map(menuItemId)]))} tile={tile} inline={inline}
+    <MenuSettings
+      key={JSON.stringify(editorGroups.map((group) => [group.title, group.items.map(menuItemId)]))}
+      tile={tile}
+      inline={inline}
       defaults={originalGroups}
       items={registrationMenuItems(groups, user.permissions, modules)}
       {...preferences}
       layout={projectedLayout}
-      previewGroups={draft=>effectiveAdminMenu(groups,user.permissions,modules,false,draft)}
+      previewGroups={(draft) => effectiveAdminMenu(groups, user.permissions, modules, false, draft)}
     />
   );
 }
 
-export function useRegistrationGroupsWithMenuFallback(query: string) {
-  const user = usePresentedSession((s) => s.user);
-  const entitlements = useTenantEntitlements();
-  const modules = tenantModules(entitlements.data?.features, entitlements.isSuccess);
-  const { layout } = useMenuLayout();
-  const authorizedMenu =
-    user?.roleKey === "customer_portal"
-      ? []
-      : filterAdminGroupsByPermissions(adminGroups, user?.permissions, modules);
-  return registrationGroupsWithMenuFallback(
-    registrationGroups(user?.permissions, modules),
-    authorizedMenu,
-    layout,
-    query,
-  );
-}
-
-function settingsNav(permissions?: string[], modules?: Parameters<typeof registrationGroups>[1]): NavItem[] {
+function settingsNav(
+  permissions?: string[],
+  modules?: Parameters<typeof registrationGroups>[1],
+): NavItem[] {
   return [
-    ...(!hasSingleRegistrationModule(modules ?? {}) ? [{to:"/cadastros",label:"Cadastros",icon:Database}] : []),
+    ...(!hasSingleRegistrationModule(modules ?? {})
+      ? [{ to: "/cadastros", label: "Cadastros", icon: Database }]
+      : []),
     {
       to: "/configuracoes",
       label: "Configurações",
@@ -303,13 +182,13 @@ const LABELS: Record<string, string> = {
   "eventos-telemetria": "Eventos de Telemetria",
   "grupos-whatsapp": "Gerenciar Grupos",
   "gerenciar-grupos": "Gerenciar Grupos",
-  "controle-numeracao-chat":"Numeração do Chat",
-  "controle-numeracao-chamados":"Numeração de Chamados",
-  "dicionario-elementos":"Dicionário de Elementos",
-  "assinaturas-produtos":"Produtos",
-  "assinaturas-planos":"Planos",
-  "assinaturas-contratos":"Contratos",
-  "assinaturas-faturas":"Faturas",
+  "controle-numeracao-chat": "Numeração do Chat",
+  "controle-numeracao-chamados": "Numeração de Chamados",
+  "dicionario-elementos": "Dicionário de Elementos",
+  "assinaturas-produtos": "Produtos",
+  "assinaturas-planos": "Planos",
+  "assinaturas-contratos": "Contratos",
+  "assinaturas-faturas": "Faturas",
   "": "Dashboard",
   "dashboard-admin": "Dashboard Admin",
   "dashboard-chat": "Dashboard Chat",
@@ -370,10 +249,13 @@ const LABELS: Record<string, string> = {
 function useBreadcrumbs() {
   const entitlements = useTenantEntitlements();
   const permissions = useSession((state) => state.user?.permissions);
-  const attendantOnly = isChatOnlyTenant(tenantModules(entitlements.data?.features, entitlements.isSuccess), permissions);
+  const attendantOnly = isChatOnlyTenant(
+    tenantModules(entitlements.data?.features, entitlements.isSuccess),
+    permissions,
+  );
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const settingsLocation = useRouterState({select:s=>s.location});
-  const settingsSearch = {tab:selectedSettingsTab(settingsLocation)};
+  const settingsLocation = useRouterState({ select: (s) => s.location });
+  const settingsSearch = { tab: selectedSettingsTab(settingsLocation) };
   const roleKey = useSession((state) => state.user?.roleKey);
   const portalAccessProfile = useSession((state) => state.user?.portalAccessProfile);
   const parts = pathname.split("/").filter(Boolean);
@@ -425,7 +307,14 @@ function useBreadcrumbs() {
           : "Contato";
     crumbs.push({
       href: acc,
-      label: acc===pathname&&settingsTabLabel(pathname,settingsSearch.tab)?settingsTabLabel(pathname,settingsSearch.tab)!:isConversation ? conversationLabel : (part === "atendentes" && attendantOnly ? "Atendentes" : LABELS[part] ?? decodeURIComponent(part)),
+      label:
+        acc === pathname && settingsTabLabel(pathname, settingsSearch.tab)
+          ? settingsTabLabel(pathname, settingsSearch.tab)!
+          : isConversation
+            ? conversationLabel
+            : part === "atendentes" && attendantOnly
+              ? "Atendentes"
+              : (LABELS[part] ?? decodeURIComponent(part)),
     });
   }
   return crumbs;
@@ -463,12 +352,27 @@ function useSidebarState() {
         if (e.repeat || savingF7Preference.current || !userId) return;
         savingF7Preference.current = true;
         const updateSession = capturePresentedSessionUpdater();
-        void organizationApi.updateMyProfile({ keepSidebarCollapsed: !keepSidebarCollapsed })
-          .then((updated) => updateSession((state) => ({
-            user: state.user ? { ...state.user, keepSidebarCollapsed: updated.user.keepSidebarCollapsed ?? !keepSidebarCollapsed } : state.user,
-          })))
-          .catch((error) => toast.error((error as Error).message || "Não foi possível atualizar a preferência do menu."))
-          .finally(() => { savingF7Preference.current = false; });
+        void organizationApi
+          .updateMyProfile({ keepSidebarCollapsed: !keepSidebarCollapsed })
+          .then((updated) =>
+            updateSession((state) => ({
+              user: state.user
+                ? {
+                    ...state.user,
+                    keepSidebarCollapsed:
+                      updated.user.keepSidebarCollapsed ?? !keepSidebarCollapsed,
+                  }
+                : state.user,
+            })),
+          )
+          .catch((error) =>
+            toast.error(
+              (error as Error).message || "Não foi possível atualizar a preferência do menu.",
+            ),
+          )
+          .finally(() => {
+            savingF7Preference.current = false;
+          });
         return;
       }
       if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
@@ -483,7 +387,15 @@ function useSidebarState() {
 }
 
 /* ---------- Sidebar item ---------- */
-function NavLink({ item, collapsed, fixedIcons = false }: { item: NavItem; collapsed: boolean; fixedIcons?:boolean }) {
+function NavLink({
+  item,
+  collapsed,
+  fixedIcons = false,
+}: {
+  item: NavItem;
+  collapsed: boolean;
+  fixedIcons?: boolean;
+}) {
   const Icon = item.icon;
   return (
     <Link
@@ -494,7 +406,11 @@ function NavLink({ item, collapsed, fixedIcons = false }: { item: NavItem; colla
       title={collapsed ? item.label : undefined}
       data-sidebar-fixed-icon={fixedIcons || undefined}
       className={`group relative flex items-center rounded-lg text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground data-[status=active]:bg-surface-2 data-[status=active]:text-foreground ${
-        fixedIcons ? "h-9 w-full justify-start gap-3 pl-2.5 pr-2" : collapsed ? "h-9 w-9 justify-center" : "gap-3 pl-5 pr-3 py-2"
+        fixedIcons
+          ? "h-9 w-full justify-start gap-3 pl-2.5 pr-2"
+          : collapsed
+            ? "h-9 w-9 justify-center"
+            : "gap-3 pl-5 pr-3 py-2"
       }`}
     >
       <span
@@ -531,7 +447,7 @@ function NavSection({
   items: NavItem[];
   collapsed: boolean;
   flush?: boolean;
-  fixedIcons?:boolean;
+  fixedIcons?: boolean;
 }) {
   return (
     <div
@@ -635,7 +551,9 @@ function SidebarUser({ collapsed }: { collapsed: boolean }) {
             <div className="mt-1 text-xs text-muted-foreground">
               {user ? ROLE_META[user.role].label : ""}
             </div>
-            <div className="mt-1 text-xs text-muted-foreground">Último login: {displayDateTime(user?.lastAccessAt)}</div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              Último login: {displayDateTime(user?.lastAccessAt)}
+            </div>
           </div>
           <button
             onClick={() => {
@@ -678,7 +596,7 @@ function SidebarUser({ collapsed }: { collapsed: boolean }) {
 
 /* ---------- Sidebar ---------- */
 function Sidebar({ collapsed: preferenceCollapsed }: { collapsed: boolean }) {
-  const hoverUserId = useSession(s => s.user?.id);
+  const hoverUserId = useSession((s) => s.user?.id);
   const [hoverEnabled] = useSidebarHoverPreference(hoverUserId);
   const [pointerWithin, setPointerWithin] = React.useState(false);
   const collapsed = preferenceCollapsed && !(hoverEnabled && pointerWithin);
@@ -723,7 +641,7 @@ function Sidebar({ collapsed: preferenceCollapsed }: { collapsed: boolean }) {
       }}
       onPointerLeave={() => setPointerWithin(false)}
       data-sidebar-preference-collapsed={preferenceCollapsed || undefined}
-      data-sidebar-preview={preferenceCollapsed && hoverEnabled && pointerWithin || undefined}
+      data-sidebar-preview={(preferenceCollapsed && hoverEnabled && pointerWithin) || undefined}
       className={`hidden shrink-0 border-r border-border bg-surface-1 transition-[width] duration-200 ease-out md:flex md:flex-col ${
         collapsed ? "w-14" : "w-64"
       } sidebar-admin-compact`}
@@ -751,20 +669,39 @@ function Sidebar({ collapsed: preferenceCollapsed }: { collapsed: boolean }) {
           className={`space-y-0.5 ${collapsed && !preferenceCollapsed ? "flex flex-col items-center gap-0.5 space-y-0" : ""}`}
         >
           {visibleTopNav.map((item) => (
-            <NavLink key={menuItemId(item)} item={item} collapsed={collapsed} fixedIcons={preferenceCollapsed} />
+            <NavLink
+              key={menuItemId(item)}
+              item={item}
+              collapsed={collapsed}
+              fixedIcons={preferenceCollapsed}
+            />
           ))}
         </div>
         {visibleAdminGroups.map((g) => (
-          <NavSection key={g.title} title={g.title} items={g.items} collapsed={collapsed} flush fixedIcons={preferenceCollapsed} />
+          <NavSection
+            key={g.title}
+            title={g.title}
+            items={g.items}
+            collapsed={collapsed}
+            flush
+            fixedIcons={preferenceCollapsed}
+          />
         ))}
       </nav>
-      <div className={`shrink-0 border-t border-border ${preferenceCollapsed ? "px-2" : "px-3"} py-3`}>
+      <div
+        className={`shrink-0 border-t border-border ${preferenceCollapsed ? "px-2" : "px-3"} py-3`}
+      >
         {sysNav.length > 0 && (
           <div
             className={`space-y-0.5 ${collapsed && !preferenceCollapsed ? "flex flex-col items-center gap-0.5 space-y-0" : ""}`}
           >
             {sysNav.map((item) => (
-              <NavLink key={menuItemId(item)} item={item} collapsed={collapsed} fixedIcons={preferenceCollapsed} />
+              <NavLink
+                key={menuItemId(item)}
+                item={item}
+                collapsed={collapsed}
+                fixedIcons={preferenceCollapsed}
+              />
             ))}
           </div>
         )}
@@ -798,9 +735,7 @@ function UserMenu() {
         className="flex shrink-0 items-center gap-2 rounded-lg border border-border bg-surface-1 px-2 py-1 pr-3 transition hover:bg-surface-2"
       >
         <Avatar name={user?.nome ?? "?"} src={user?.avatarUrl} size={26} />
-        <span className="hidden text-sm font-medium sm:inline">
-          {user?.nome ?? "Convidado"}
-        </span>
+        <span className="hidden text-sm font-medium sm:inline">{user?.nome ?? "Convidado"}</span>
       </button>
       {open && (
         <div className="absolute right-0 top-full mt-2 w-[218px] origin-top-right animate-scale-in rounded-xl border border-border bg-popover p-1.5 shadow-elevated">
@@ -810,7 +745,9 @@ function UserMenu() {
             <div className="mt-1 text-xs text-muted-foreground">
               {user ? ROLE_META[user.role].label : ""}
             </div>
-            <div className="mt-1 text-xs text-muted-foreground">Último login: {displayDateTime(user?.lastAccessAt)}</div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              Último login: {displayDateTime(user?.lastAccessAt)}
+            </div>
           </div>
           <button
             onClick={() => {
@@ -1167,7 +1104,6 @@ function MobileNav({ open, onClose }: { open: boolean; onClose: () => void }) {
               ))}
             </div>
           )}
-
         </div>
       </aside>
     </>
@@ -1212,16 +1148,18 @@ function useTenantAuthGate() {
     [entitlements.data, entitlements.isError],
   );
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const settingsLocation = useRouterState({select:s=>s.location});
-  const settingsSearch = {tab:selectedSettingsTab(settingsLocation)};
-  const sourcePath=sharedRegistrationSourcePath(pathname);
+  const settingsLocation = useRouterState({ select: (s) => s.location });
+  const settingsSearch = { tab: selectedSettingsTab(settingsLocation) };
+  const sourcePath = sharedRegistrationSourcePath(pathname);
   const waitingForModule =
     ((pathname.startsWith("/dashboard-") && pathname !== "/dashboard-admin") ||
       pathname === "/cadastros" ||
-      Object.values(SETTINGS_SECTIONS).some(section=>section.path===pathname) ||
+      Object.values(SETTINGS_SECTIONS).some((section) => section.path === pathname) ||
       pathname.startsWith("/cadastros/assinaturas-") ||
-      sourcePath==="/chat/instancias" ||
-      ["/configuracoes/integracoes-telemetria","/configuracoes/eventos-telemetria"].includes(pathname) ||
+      sourcePath === "/chat/instancias" ||
+      ["/configuracoes/integracoes-telemetria", "/configuracoes/eventos-telemetria"].includes(
+        pathname,
+      ) ||
       isChatOnlyTenantRoute(pathname) ||
       pathname === "/chat/instancias" ||
       pathname.startsWith("/chat/instancias/") ||
@@ -1348,25 +1286,6 @@ function ImpersonationBanner() {
 }
 
 const RegistrationPageContext = React.createContext(false);
-/** Match the effective authorized sidebar, including tenant customization and single-module menus. */
-export function useCurrentScreenInSidebar() {
-  const pathname = useRouterState({select:s=>s.location.pathname.replace(/\/$/, "")});
-  const user = useSession(s=>s.user);
-  const entitlements = useTenantEntitlements();
-  const modules = tenantModules(entitlements.data?.features, Boolean(entitlements.data) && !entitlements.isError);
-  const portal = user?.roleKey === "customer_portal";
-  const groups = useConfiguredAdminGroups(
-    portal ? [] : filterAdminGroupsByPermissions(adminGroups, user?.permissions, modules),
-    user?.permissions, modules, portal,
-  );
-  return groups.some(group=>group.items.some(item=>item.to.replace(/\/$/, "") === pathname));
-}
-
-export function useRegistrationBackLink() {
-  const location = useRouterState({select:s=>({pathname:s.location.pathname,state:s.location.state})});
-  const inSidebar = useCurrentScreenInSidebar();
-  return showHubReturn("registrations",location.pathname,pageNavigationOrigin(location.state),inSidebar);
-}
 
 /* ---------- Shell ---------- */
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -1382,14 +1301,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <TenantOnboardingBoundary>
       <div className="flex h-screen h-dvh min-h-screen min-h-dvh overflow-hidden bg-background text-foreground">
         <TopProgress active={isNavigating} />
-        <TaskAlerts /><ChatWaitingAlerts />
+        <TaskAlerts />
+        <ChatWaitingAlerts />
         <Sidebar collapsed={collapsed} />
         <div className={SHELL_COLUMN_CLASS}>
           <ImpersonationBanner />
           <OfflineBanner />
           <Topbar onToggleSidebar={toggle} onOpenMobileNav={() => setMobileNavOpen(true)} />
           <main className={SHELL_SCROLL_CONTENT_CLASS}>
-            <RegistrationPageContext.Provider value={registrationPage}>{children}</RegistrationPageContext.Provider>
+            <RegistrationPageContext.Provider value={registrationPage}>
+              {children}
+            </RegistrationPageContext.Provider>
           </main>
           <MobileNav open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
         </div>
@@ -1398,7 +1320,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function AppShellFull({ children, fitMobileViewport = false }: { children: React.ReactNode; fitMobileViewport?: boolean }) {
+export function AppShellFull({
+  children,
+  fitMobileViewport = false,
+}: {
+  children: React.ReactNode;
+  fitMobileViewport?: boolean;
+}) {
   const mobileViewportRef = useMobileVisualViewport(fitMobileViewport);
   useAdaptiveAlertIcons();
   useInstanceAccessUpdates();
@@ -1410,15 +1338,23 @@ export function AppShellFull({ children, fitMobileViewport = false }: { children
   if (!authorized) return null;
   return (
     <TenantOnboardingBoundary>
-      <div ref={mobileViewportRef} className="flex h-screen h-dvh min-h-screen min-h-dvh overflow-hidden bg-background text-foreground">
+      <div
+        ref={mobileViewportRef}
+        className="flex h-screen h-dvh min-h-screen min-h-dvh overflow-hidden bg-background text-foreground"
+      >
         <TopProgress active={isNavigating} />
-        <TaskAlerts /><ChatWaitingAlerts />
+        <TaskAlerts />
+        <ChatWaitingAlerts />
         <Sidebar collapsed={collapsed} />
         <div className={SHELL_COLUMN_CLASS}>
           <ImpersonationBanner />
           <OfflineBanner />
           <Topbar onToggleSidebar={toggle} onOpenMobileNav={() => setMobileNavOpen(true)} />
-          <main className={SHELL_FULL_CONTENT_CLASS}><RegistrationPageContext.Provider value={registrationPage}>{children}</RegistrationPageContext.Provider></main>
+          <main className={SHELL_FULL_CONTENT_CLASS}>
+            <RegistrationPageContext.Provider value={registrationPage}>
+              {children}
+            </RegistrationPageContext.Provider>
+          </main>
           <MobileNav open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
         </div>
       </div>
@@ -1435,21 +1371,39 @@ export function PageContainer({
   className?: string;
   compensateScrollbar?: boolean;
 }) {
-  const pageRef=React.useRef<HTMLDivElement>(null);
-  React.useLayoutEffect(()=>{
-    if(!compensateScrollbar)return;
-    const page=pageRef.current;const main=page?.closest("main");if(!page||!main)return;
-    const update=()=>{const gutter=Math.max(0,main.offsetWidth-main.clientWidth);const padding=parseFloat(getComputedStyle(page).paddingInlineStart)||0;page.style.paddingInlineEnd=`${Math.max(0,padding-gutter)}px`;};
-    update();const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(update):null;observer?.observe(main);window.addEventListener("resize",update);
-    return()=>{observer?.disconnect();window.removeEventListener("resize",update);page.style.removeProperty("padding-inline-end");};
-  },[compensateScrollbar]);
+  const pageRef = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    if (!compensateScrollbar) return;
+    const page = pageRef.current;
+    const main = page?.closest("main");
+    if (!page || !main) return;
+    const update = () => {
+      const gutter = Math.max(0, main.offsetWidth - main.clientWidth);
+      const padding = parseFloat(getComputedStyle(page).paddingInlineStart) || 0;
+      page.style.paddingInlineEnd = `${Math.max(0, padding - gutter)}px`;
+    };
+    update();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    observer?.observe(main);
+    window.addEventListener("resize", update);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", update);
+      page.style.removeProperty("padding-inline-end");
+    };
+  }, [compensateScrollbar]);
   const registrationPage = React.useContext(RegistrationPageContext);
   return (
-    <div
-      ref={pageRef}
-      className={`${PAGE_WIDTH_CLASS} ${PAGE_VERTICAL_CLASS} ${className}`}
-    >
-      {registrationPage && <Link to="/cadastros" className="mb-3 inline-flex items-center gap-2 text-sm text-muted-foreground transition hover:text-primary"><ArrowLeft className="h-4 w-4"/>Todos os cadastros</Link>}
+    <div ref={pageRef} className={`${PAGE_WIDTH_CLASS} ${PAGE_VERTICAL_CLASS} ${className}`}>
+      {registrationPage && (
+        <Link
+          to="/cadastros"
+          className="mb-3 inline-flex items-center gap-2 text-sm text-muted-foreground transition hover:text-primary"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Todos os cadastros
+        </Link>
+      )}
       {children}
     </div>
   );

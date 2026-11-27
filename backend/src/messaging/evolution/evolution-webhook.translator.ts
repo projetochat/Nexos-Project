@@ -645,14 +645,20 @@ function interactiveListData(
   };
 }
 
-function quickReplyData(labels: Array<string | null | undefined>): InboundMessageEvent["interactive"] {
+function quickReplyData(
+  labels: Array<string | null | undefined>,
+): InboundMessageEvent["interactive"] {
   const options = [
     ...new Set(
       labels
         .map((label) => label?.trim())
         .filter(
           (label): label is string =>
-            !!label && label.length <= 200 && !/[\r\n\u0000-\u001f\u007f]/.test(label),
+            !!label &&
+            label.length <= 200 &&
+            !Array.from(label).some(
+              (character) => character.charCodeAt(0) <= 31 || character.charCodeAt(0) === 127,
+            ),
         ),
     ),
   ]
@@ -708,7 +714,9 @@ function templateQuickReplyData(
   );
 }
 
-function legacyQuickReplyData(buttons: Record<string, unknown>): InboundMessageEvent["interactive"] {
+function legacyQuickReplyData(
+  buttons: Record<string, unknown>,
+): InboundMessageEvent["interactive"] {
   return quickReplyData(
     recordArray(buttons.buttons).map((button) => {
       if (Number(button.type) !== 1 && button.type !== "quick_reply") return null;
@@ -718,7 +726,9 @@ function legacyQuickReplyData(buttons: Record<string, unknown>): InboundMessageE
   );
 }
 
-function nativeQuickReplyData(interactive: Record<string, unknown>): InboundMessageEvent["interactive"] {
+function nativeQuickReplyData(
+  interactive: Record<string, unknown>,
+): InboundMessageEvent["interactive"] {
   const nativeFlow = readRecord(interactive, "nativeFlowMessage");
   if (!nativeFlow) return null;
   return quickReplyData(
@@ -804,7 +814,9 @@ function interactiveButtonsText(buttons: Record<string, unknown>) {
 function nativeInteractiveText(interactive: Record<string, unknown>, includeOptions = true) {
   const nativeFlow = readRecord(interactive, "nativeFlowMessage");
   const options = includeOptions
-    ? recordArray(nativeFlow?.buttons).flatMap(nativeFlowButtonLabels).map((option) => `• ${option}`)
+    ? recordArray(nativeFlow?.buttons)
+        .flatMap(nativeFlowButtonLabels)
+        .map((option) => `• ${option}`)
     : [];
   return joinMessageParts([
     readNestedString(interactive, ["header", "title"]),
@@ -839,7 +851,10 @@ function nativeInteractiveListData(
           .filter((option): option is { title: string; description: string | null } =>
             Boolean(option.title),
           )
-          .map((option) => ({ title: option.title!, description: option.description ?? undefined })),
+          .map((option) => ({
+            title: option.title!,
+            description: option.description ?? undefined,
+          })),
       }))
       .filter((section) => section.options.length > 0);
     if (!sections.length) return null;

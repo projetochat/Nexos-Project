@@ -1,29 +1,54 @@
+import {
+  type ContactCustomField,
+  type ContactTextVariant,
+  type ContactNumberSymbol,
+  type ContactDateVariant,
+  type ContactListVariant,
+  type ContactFieldConfig,
+  normalizeCustomFieldValues,
+  parseContactFieldConfig,
+  contactDateVariant,
+  parseDateDraft,
+} from "@/modules/directory/contact-field-values";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
-import {settingsRestoredMessage} from "@/lib/settings-restored-message";
+import { settingsRestoredMessage } from "@/lib/settings-restored-message";
 import { useTenantEntitlements } from "@/hooks/use-tenant-entitlements";
 import { ContactRoutingEditor } from "./contact-routing-editor";
 import type { ApiContactRoutingDraft } from "@/lib/trixus-api";
-import {RecordAuditFooter as EntityFormLog} from "@/components/trixus-library";
-import {RecordStatusFilter,type RecordStatusFilterValue} from "@/components/record-status-filter";
-import {contactListingFilters} from "@/lib/chat-filter-configuration";
-import {loadPlatformPages} from "@/lib/load-platform-pages";
-import {sortTableRecords} from "@/components/trixus-library/column-sort";
-import { ColumnSortButton, nextColumnSort, type ColumnSortState } from "@/components/trixus-library/column-sort";
+import { RecordAuditFooter as EntityFormLog } from "@/components/trixus-library";
+import { RecordStatusFilter } from "@/components/record-status-filter";
+import { type RecordStatusFilterValue } from "@/lib/record-status-filter";
+import { contactListingFilters } from "@/lib/chat-filter-configuration";
+import { loadPlatformPages } from "@/lib/load-platform-pages";
+
+import { sortTableRecords } from "@/components/trixus-library/column-sort-state";
+import { ColumnSortButton } from "@/components/trixus-library/column-sort";
+import {
+  nextColumnSort,
+  type ColumnSortState,
+} from "@/components/trixus-library/column-sort-state";
 import { ConfirmationWarning } from "@/components/trixus-library/confirmation-warning";
 import { RecordCard, RecordCardSection } from "@/components/trixus-library";
 import { ReadonlySection } from "@/components/trixus-library";
 import { PresentationToggleButton } from "@/components/trixus-library";
-import { DataTable, DataTableHead, DataTableRow, DataTableHeaderCell, DataTableBody, DataTableCell } from "@/components/trixus-library";
+import {
+  DataTable,
+  DataTableHead,
+  DataTableRow,
+  DataTableHeaderCell,
+  DataTableBody,
+  DataTableCell,
+} from "@/components/trixus-library";
 import { RecordAction } from "@/components/trixus-library";
 import { RefreshContent, useManualRefresh } from "@/components/trixus-library";
-import {RecordActionsHeader} from "@/components/trixus-library";
+import { RecordActionsHeader } from "@/components/trixus-library";
 import { FilterGrid } from "@/components/trixus-library";
-import {useChatFilterConfiguration} from "@/hooks/use-chat-filter-configuration";
-import {useConfiguredContactFilters} from "@/hooks/use-configured-contact-filters";
-import {ContactListFilter} from "@/components/chat-contact-list-filter";
-import {recordCountLabel} from "@/lib/record-count-label";
-import {registrationSaveLabel} from "@/lib/registration-button";
-import {GridPaginationFooter} from "@/components/trixus-library";
+import { useChatFilterConfiguration } from "@/hooks/use-chat-filter-configuration";
+import { useConfiguredContactFilters } from "@/hooks/use-configured-contact-filters";
+import { ContactListFilter } from "@/components/chat-contact-list-filter";
+import { recordCountLabel } from "@/lib/record-count-label";
+import { registrationSaveLabel } from "@/lib/registration-button";
+import { GridPaginationFooter } from "@/components/trixus-library";
 import {
   contactPayload,
   formatPhoneForSubmit,
@@ -167,7 +192,7 @@ type ContactFiltersMemory = {
 
 function defaultContactFiltersMemory(): ContactFiltersMemory {
   return {
-    status:"all",
+    status: "all",
     query: "",
     instance: "",
     department: "",
@@ -176,7 +201,6 @@ function defaultContactFiltersMemory(): ContactFiltersMemory {
     pageSize: DEFAULT_PAGE_SIZE,
   };
 }
-
 
 function loadContactFiltersMemory(storageKey: string): ContactFiltersMemory {
   const fallback = defaultContactFiltersMemory();
@@ -190,7 +214,7 @@ function loadContactFiltersMemory(storageKey: string): ContactFiltersMemory {
     const filters = parsed as Record<string, unknown>;
     const pageSize = Number(filters.pageSize);
     return {
-      status:filters.status === "active" || filters.status === "inactive" ? filters.status : "all",
+      status: filters.status === "active" || filters.status === "inactive" ? filters.status : "all",
       query: typeof filters.query === "string" ? filters.query : fallback.query,
       instance: typeof filters.instance === "string" ? filters.instance : fallback.instance,
       department: typeof filters.department === "string" ? filters.department : fallback.department,
@@ -402,23 +426,10 @@ type Contact = ApiContact;
 type Tag = ApiTag;
 type ContactCatalog = ApiContactCatalog;
 type ContactInstanceOption = ApiContactInstanceOption;
-type ContactCustomField = ApiContactCustomField;
 type DepartamentoFormData = {
   name?: string;
   description?: string | null;
   color?: string;
-};
-
-type ContactTextVariant = "short" | "long" | "html";
-type ContactNumberSymbol = "" | "R$" | "%" | "$" | "€" | "£" | "¥";
-type ContactDateVariant = "date" | "datetime";
-type ContactListVariant = "single" | "multi";
-type ContactFieldConfig = {
-  text?: { variant?: ContactTextVariant };
-  number?: { decimals?: number; thousands?: boolean; symbol?: ContactNumberSymbol };
-  date?: { variant?: ContactDateVariant };
-  list?: { variant?: ContactListVariant };
-  checkbox?: { description?: string };
 };
 type ImportSource = "agenda" | "excel";
 type ImportProgressStatus = "idle" | "running" | "completed" | "partial" | "cancelled";
@@ -457,9 +468,13 @@ export function ContatosPage() {
   const canReadAdditionalFields =
     user?.permissions?.includes("contacts.additional_fields.read") ?? false;
   const canStartConversation = canStartActiveConversation(user?.permissions);
-  const sharedFilterSettings=useChatFilterConfiguration("contacts");
-  const sharedFilters=contactListingFilters(sharedFilterSettings.data);
-  const configuredContactFilters=useConfiguredContactFilters(`${user?.empresaId}:${user?.id}`,sharedFilters,"contacts");
+  const sharedFilterSettings = useChatFilterConfiguration("contacts");
+  const sharedFilters = contactListingFilters(sharedFilterSettings.data);
+  const configuredContactFilters = useConfiguredContactFilters(
+    `${user?.empresaId}:${user?.id}`,
+    sharedFilters,
+    "contacts",
+  );
   const filtersStorageKey = `trixus.contacts.filters.v2.${user?.id ?? "anonymous"}`;
   const [contacts, setContacts] = React.useState<Contact[]>([]);
   const [customers, setCustomers] = React.useState<Customer[]>([]);
@@ -473,18 +488,34 @@ export function ContatosPage() {
   const [customFieldsLoaded, setCustomFieldsLoaded] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<ContactViewMode>("list");
   const [columnSort, setColumnSort] = React.useState<ColumnSortState>(null);
-  const sortKeys: Record<string, NonNullable<Parameters<typeof crmApi.listContacts>[0]>["sortBy"]> = {"native:name":"name","native:whatsapp":"phone","native:email":"email","native:customer":"customer","native:instances":"instance","native:profile":"profile","native:createdAt":"createdAt","native:updatedAt":"updatedAt",active:"active"};
-  const sortMode = columnSort ? sortKeys[columnSort.field] ?? "name" : "name";
+  const sortKeys: Record<string, NonNullable<Parameters<typeof crmApi.listContacts>[0]>["sortBy"]> =
+    {
+      "native:name": "name",
+      "native:whatsapp": "phone",
+      "native:email": "email",
+      "native:customer": "customer",
+      "native:instances": "instance",
+      "native:profile": "profile",
+      "native:createdAt": "createdAt",
+      "native:updatedAt": "updatedAt",
+      active: "active",
+    };
+  const sortMode = columnSort ? (sortKeys[columnSort.field] ?? "name") : "name";
   const sortDirection = columnSort?.direction ?? "asc";
-  const localSortField=columnSort && !sortKeys[columnSort.field] ? columnSort.field : null;
-  const toggleColumnSort = (field: string) => { setColumnSort(previous => nextColumnSort(previous,field)); setPage(1); };
+  const localSortField = columnSort && !sortKeys[columnSort.field] ? columnSort.field : null;
+  const toggleColumnSort = (field: string) => {
+    setColumnSort((previous) => nextColumnSort(previous, field));
+    setPage(1);
+  };
   const [visibleGridColumns, setVisibleGridColumns] = React.useState<ContactGridColumnKey[]>([
     ...DEFAULT_CONTACT_GRID_COLUMNS,
   ]);
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState(false);
   const [query, setQuery] = React.useState(() => loadContactFiltersMemory(filtersStorageKey).query);
-  const [statusFilter,setStatusFilter]=React.useState<RecordStatusFilterValue>(()=>loadContactFiltersMemory(filtersStorageKey).status);
+  const [statusFilter, setStatusFilter] = React.useState<RecordStatusFilterValue>(
+    () => loadContactFiltersMemory(filtersStorageKey).status,
+  );
   const [instanciaFilter, setInstanciaFilter] = React.useState(
     () => loadContactFiltersMemory(filtersStorageKey).instance,
   );
@@ -559,8 +590,11 @@ export function ContatosPage() {
     React.useState<ActiveConversationRequest | null>(null);
   const conversationRequestKey = React.useRef(0);
   const create = useDisclosure();
-  const [duplicateDraft,setDuplicateDraft] = React.useState<Contact | undefined>();
-  const duplicateContact = (contact:Contact) => {setDuplicateDraft({...contact,nome:`${contact.nome} - Cópia`,telefone:"",email:null});create.show();};
+  const [duplicateDraft, setDuplicateDraft] = React.useState<Contact | undefined>();
+  const duplicateContact = (contact: Contact) => {
+    setDuplicateDraft({ ...contact, nome: `${contact.nome} - Cópia`, telefone: "", email: null });
+    create.show();
+  };
   const visibleInstances = React.useMemo(
     () =>
       sortByOptionLabel(
@@ -619,16 +653,28 @@ export function ContatosPage() {
     () => allEligibleGridColumnKeys.filter((key) => visibleGridColumnSet.has(key)),
     [allEligibleGridColumnKeys, visibleGridColumnSet],
   );
-  const sharedFiltersUnavailable=!sharedFilterSettings.data || !configuredContactFilters.catalog.data || sharedFilterSettings.isError || configuredContactFilters.catalog.isError;
+  const sharedFiltersUnavailable =
+    !sharedFilterSettings.data ||
+    !configuredContactFilters.catalog.data ||
+    sharedFilterSettings.isError ||
+    configuredContactFilters.catalog.isError;
   const currentContactFilters = React.useMemo(
     () => ({
       q: query,
       status: statusFilter,
-      instance: sharedFilters.instances?instanciaFilter:undefined,
-      customerId: sharedFilters.customers?clienteFilter:undefined,
-      contactFilters:configuredContactFilters.serialized,
+      instance: sharedFilters.instances ? instanciaFilter : undefined,
+      customerId: sharedFilters.customers ? clienteFilter : undefined,
+      contactFilters: configuredContactFilters.serialized,
     }),
-    [clienteFilter, instanciaFilter, query, statusFilter, sharedFilters.instances,sharedFilters.customers,configuredContactFilters.serialized],
+    [
+      clienteFilter,
+      instanciaFilter,
+      query,
+      statusFilter,
+      sharedFilters.instances,
+      sharedFilters.customers,
+      configuredContactFilters.serialized,
+    ],
   );
 
   React.useEffect(() => {
@@ -665,7 +711,7 @@ export function ContatosPage() {
         filtersStorageKey,
         JSON.stringify({
           query,
-          status:statusFilter,
+          status: statusFilter,
           instance: instanciaFilter,
           department: departamentoFilter,
           customer: clienteFilter,
@@ -688,68 +734,122 @@ export function ContatosPage() {
     tagFilter,
   ]);
 
-  const contactLoadVersion=React.useRef(0);
-  const load = React.useCallback(async (preserveContent = false) => {
-    const version=++contactLoadVersion.current;
-    if (!preserveContent) setLoading(true);
-    setLoadError(false);
-    try {
-      if(localSortField){
-        const all=await loadPlatformPages(params=>crmApi.listContacts({...currentContactFilters,sortBy:"name",sortDirection:"asc",...params}));
-        const field=eligibleGridCustomFields.find(item=>`custom:${item.id}`===localSortField);
-        const cityLabels=new Map<string,string>();
-        const raw=(contact:Contact)=>field ? contact.customFields?.[field.id] ?? contact.customFieldValues?.find(item=>item.fieldId===field.id)?.value : undefined;
-        if(field && customFieldFormat(field)==="city"){
-          const ids=[...new Set(all.map(row=>String(raw(row)??"")).filter(Boolean))];
-          for(const id of ids){
-            const city=await queryClient.fetchQuery({queryKey:["locations","city",id],queryFn:()=>locationApi.city(id),staleTime:60*60*1000});
-            cityLabels.set(id,[city.name,city.divisionName||city.divisionCode,city.countryName].filter(Boolean).join(" — "));
-          }
-        }
-        const ordered=sortTableRecords(all,{field:localSortField,direction:sortDirection},contact=>{
-          switch(localSortField){
-            case "native:department": return contact.customerDepartment?.name ?? contact.effectiveDepartment?.name ?? "-";
-            case "native:tags": return contact.tags.map(tag=>tag.nome).join(", ") || "-";
-            case "native:managementLevel": return contact.nivel_gerencia ?? "-";
-            default:{
-              const value=raw(contact);
-              if(field && customFieldFormat(field)==="city")return cityLabels.get(String(value??""))??"-";
-              if(value!=null && value!=="" && field?.type==="number")return Number.isFinite(Number(value))?Number(value):String(value);
-              if(value && field?.type==="date")return Number.isFinite(Date.parse(String(value)))?Date.parse(String(value)):String(value);
-              return formatContactGridValue(value,field);
+  const contactLoadVersion = React.useRef(0);
+  const load = React.useCallback(
+    async (preserveContent = false) => {
+      const version = ++contactLoadVersion.current;
+      if (!preserveContent) setLoading(true);
+      setLoadError(false);
+      try {
+        if (localSortField) {
+          const all = await loadPlatformPages((params) =>
+            crmApi.listContacts({
+              ...currentContactFilters,
+              sortBy: "name",
+              sortDirection: "asc",
+              ...params,
+            }),
+          );
+          const field = eligibleGridCustomFields.find(
+            (item) => `custom:${item.id}` === localSortField,
+          );
+          const cityLabels = new Map<string, string>();
+          const raw = (contact: Contact) =>
+            field
+              ? (contact.customFields?.[field.id] ??
+                contact.customFieldValues?.find((item) => item.fieldId === field.id)?.value)
+              : undefined;
+          if (field && customFieldFormat(field) === "city") {
+            const ids = [...new Set(all.map((row) => String(raw(row) ?? "")).filter(Boolean))];
+            for (const id of ids) {
+              const city = await queryClient.fetchQuery({
+                queryKey: ["locations", "city", id],
+                queryFn: () => locationApi.city(id),
+                staleTime: 60 * 60 * 1000,
+              });
+              cityLabels.set(
+                id,
+                [city.name, city.divisionName || city.divisionCode, city.countryName]
+                  .filter(Boolean)
+                  .join(" — "),
+              );
             }
           }
+          const ordered = sortTableRecords(
+            all,
+            { field: localSortField, direction: sortDirection },
+            (contact) => {
+              switch (localSortField) {
+                case "native:department":
+                  return (
+                    contact.customerDepartment?.name ?? contact.effectiveDepartment?.name ?? "-"
+                  );
+                case "native:tags":
+                  return contact.tags.map((tag) => tag.nome).join(", ") || "-";
+                case "native:managementLevel":
+                  return contact.nivel_gerencia ?? "-";
+                default: {
+                  const value = raw(contact);
+                  if (field && customFieldFormat(field) === "city")
+                    return cityLabels.get(String(value ?? "")) ?? "-";
+                  if (value != null && value !== "" && field?.type === "number")
+                    return Number.isFinite(Number(value)) ? Number(value) : String(value);
+                  if (value && field?.type === "date")
+                    return Number.isFinite(Date.parse(String(value)))
+                      ? Date.parse(String(value))
+                      : String(value);
+                  return formatContactGridValue(value, field);
+                }
+              }
+            },
+          );
+          if (version !== contactLoadVersion.current) return;
+          const pages = Math.max(1, Math.ceil(all.length / pageSize));
+          setContacts(
+            ordered.slice((Math.min(page, pages) - 1) * pageSize, Math.min(page, pages) * pageSize),
+          );
+          setTotal(all.length);
+          setTotalPages(pages);
+          return;
+        }
+        const contactResponse = await crmApi.listContacts({
+          ...currentContactFilters,
+          sortBy: sortMode,
+          sortDirection,
+          page,
+          pageSize,
         });
-        if(version!==contactLoadVersion.current)return;
-        const pages=Math.max(1,Math.ceil(all.length/pageSize));
-        setContacts(ordered.slice((Math.min(page,pages)-1)*pageSize,Math.min(page,pages)*pageSize));setTotal(all.length);setTotalPages(pages);
-        return;
+        if (version !== contactLoadVersion.current) return;
+        setContacts(contactResponse.items);
+        setTotal(contactResponse.total);
+        setTotalPages(contactResponse.totalPages);
+      } catch (e) {
+        if (version !== contactLoadVersion.current) return;
+        setLoadError(true);
+        toast.error("Falha ao carregar", { description: (e as Error).message });
+        if (preserveContent) throw e;
+      } finally {
+        if (version === contactLoadVersion.current && !preserveContent) setLoading(false);
       }
-      const contactResponse = await crmApi.listContacts({
-        ...currentContactFilters,
-        sortBy: sortMode,
-        sortDirection,
-        page,
-        pageSize,
-      });
-      if(version!==contactLoadVersion.current)return;
-      setContacts(contactResponse.items);
-      setTotal(contactResponse.total);
-      setTotalPages(contactResponse.totalPages);
-    } catch (e) {
-      if(version!==contactLoadVersion.current)return;
-      setLoadError(true);
-      toast.error("Falha ao carregar", { description: (e as Error).message });
-      if (preserveContent) throw e;
-    } finally {
-      if (version===contactLoadVersion.current && !preserveContent) setLoading(false);
-    }
-  }, [currentContactFilters, page, pageSize, sortMode, sortDirection,localSortField,eligibleGridCustomFields,queryClient,user?.empresaId,user?.id]);
+    },
+    [
+      currentContactFilters,
+      page,
+      pageSize,
+      sortMode,
+      sortDirection,
+      localSortField,
+      eligibleGridCustomFields,
+      queryClient,
+    ],
+  );
 
   React.useEffect(() => {
     void load();
-    return ()=>{contactLoadVersion.current+=1};
-  }, [load]);
+    return () => {
+      contactLoadVersion.current += 1;
+    };
+  }, [load, user?.empresaId, user?.id]);
   React.useEffect(() => {
     let active = true;
     setCustomFieldsLoaded(false);
@@ -781,9 +881,13 @@ export function ContatosPage() {
     setPage(1);
     setSelectedIds([]);
     setAllFilteredSelected(false);
-  }, [currentContactFilters,pageSize,sortMode,sortDirection,sharedFiltersUnavailable]);
+  }, [currentContactFilters, pageSize, sortMode, sortDirection, sharedFiltersUnavailable]);
   const hasContactFilters = Boolean(
-    statusFilter !== "all" || query.trim() || (sharedFilters.instances && instanciaFilter) || (sharedFilters.customers && clienteFilter) || configuredContactFilters.serialized,
+    statusFilter !== "all" ||
+    query.trim() ||
+    (sharedFilters.instances && instanciaFilter) ||
+    (sharedFilters.customers && clienteFilter) ||
+    configuredContactFilters.serialized,
   );
   const clearContactFilters = () => {
     configuredContactFilters.clear();
@@ -898,9 +1002,11 @@ export function ContatosPage() {
       toast.error("Selecione algum registro p/ prosseguir com a exportação");
       return;
     }
-    const sourceRows = screenOnly ? contacts : exportAllRecords
-      ? await loadContactsForExport()
-      : contacts.filter((contact) => selectedIds.includes(contact.id));
+    const sourceRows = screenOnly
+      ? contacts
+      : exportAllRecords
+        ? await loadContactsForExport()
+        : contacts.filter((contact) => selectedIds.includes(contact.id));
     const rows = screenOnly ? sourceRows : sourceRows.filter(isExportableContact);
     if (rows.length === 0) {
       toast.error("Nenhum contato válido para exportar", {
@@ -1391,7 +1497,10 @@ export function ContatosPage() {
     );
 
   const applyBulkAction = async () => {
-    if(allFilteredSelected && sharedFiltersUnavailable){toast.error("Recarregue a configuração dos filtros antes de alterar todos os resultados.");return;}
+    if (allFilteredSelected && sharedFiltersUnavailable) {
+      toast.error("Recarregue a configuração dos filtros antes de alterar todos os resultados.");
+      return;
+    }
     if (!selectedBulkCount || !bulkMode) return;
     if (bulkMode === "delete" && !canDeleteContacts) {
       toast.error("Você não possui permissão para excluir contatos.");
@@ -1498,7 +1607,14 @@ export function ContatosPage() {
                 )}
               </div>
               {canCreateContacts && (
-                <Button variant="primary" size="sm" onClick={()=>{setDuplicateDraft(undefined);create.show();}}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    setDuplicateDraft(undefined);
+                    create.show();
+                  }}
+                >
                   <Plus className="h-3.5 w-3.5" /> Novo Contato
                 </Button>
               )}
@@ -1507,8 +1623,15 @@ export function ContatosPage() {
         />
 
         <Card className="mb-3 p-4">
-          <FilterGrid clearFilters={{active: hasContactFilters, onClear: clearContactFilters}}
-            data-contact-search-tags={configuredContactFilters.fields.length === 1 && /^etiquetas?$/i.test(configuredContactFilters.fields[0].label) && !sharedFilters.instances && !sharedFilters.customers || undefined}
+          <FilterGrid
+            clearFilters={{ active: hasContactFilters, onClear: clearContactFilters }}
+            data-contact-search-tags={
+              (configuredContactFilters.fields.length === 1 &&
+                /^etiquetas?$/i.test(configuredContactFilters.fields[0].label) &&
+                !sharedFilters.instances &&
+                !sharedFilters.customers) ||
+              undefined
+            }
             className={`grid grid-cols-2 gap-3 ${hasContactFilters ? "xl:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(140px,0.7fr))_auto]" : "xl:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(140px,0.7fr))]"}`}
           >
             <div className="col-span-2 xl:col-span-1">
@@ -1519,57 +1642,73 @@ export function ContatosPage() {
                 placeholder="Buscar por nome, WhatsApp ou empresa..."
               />
             </div>
-            {sharedFilters.instances && <>
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-muted-foreground">
-                Instância
-              </span>
-              <InstanceFilterSelect
-                value={instanciaFilter}
-                onChange={setInstanciaFilter}
-                extraOptions={[
-                  { value: EMPTY_FILTER_VALUE, label: "- Sem instância -", color: "#9ca3af" },
-                ]}
-                options={visibleInstances.map((option) => ({
-                  value: option.value,
-                  label: option.name,
-                  color: option.color,
-                }))}
+            {sharedFilters.instances && (
+              <>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Instância
+                  </span>
+                  <InstanceFilterSelect
+                    value={instanciaFilter}
+                    onChange={setInstanciaFilter}
+                    extraOptions={[
+                      { value: EMPTY_FILTER_VALUE, label: "- Sem instância -", color: "#9ca3af" },
+                    ]}
+                    options={visibleInstances.map((option) => ({
+                      value: option.value,
+                      label: option.name,
+                      color: option.color,
+                    }))}
+                  />
+                </label>
+              </>
+            )}
+            {sharedFilters.customers && (
+              <>
+                <FilterSelect
+                  label="Empresa"
+                  value={clienteFilter}
+                  onChange={(value) => {
+                    setClienteFilter(value);
+                    setDepartamentoFilter("");
+                  }}
+                >
+                  {[
+                    <option key="all" value="">
+                      Todas
+                    </option>,
+                    <option key="empty" value={EMPTY_FILTER_VALUE}>
+                      - Sem empresa -
+                    </option>,
+                    ...customers.map((customer) => (
+                      <option key={customer.id} value={customer.id}>
+                        {customer.nome}
+                      </option>
+                    )),
+                  ]}
+                </FilterSelect>
+              </>
+            )}
+            {configuredContactFilters.fields.map((field) => (
+              <ContactListFilter
+                key={field.id}
+                field={field}
+                value={configuredContactFilters.values[field.id] ?? ""}
+                onChange={(value) => configuredContactFilters.setValue(field.id, value)}
               />
-            </label>
-            </>}
-            {sharedFilters.customers && <>
-            <FilterSelect
-              label="Empresa"
-              value={clienteFilter}
-              onChange={(value) => {
-                setClienteFilter(value);
-                setDepartamentoFilter("");
-              }}
-            >
-              {[
-                <option key="all" value="">
-                  Todas
-                </option>,
-                <option key="empty" value={EMPTY_FILTER_VALUE}>
-                  - Sem empresa -
-                </option>,
-                ...customers.map((customer) => (
-                  <option key={customer.id} value={customer.id}>
-                    {customer.nome}
-                  </option>
-                )),
-              ]}
-            </FilterSelect>
-            </>}
-            {configuredContactFilters.fields.map(field=><ContactListFilter key={field.id} field={field} value={configuredContactFilters.values[field.id]??""} onChange={value=>configuredContactFilters.setValue(field.id,value)}/>)}
-            <RecordStatusFilter allLabel="Todos" value={statusFilter} onChange={setStatusFilter}/>
-            {(sharedFilterSettings.isError || configuredContactFilters.catalog.isError)&&<p role="alert" className="col-span-full text-xs text-destructive">Não foi possível carregar a configuração dos filtros. Recarregue antes de selecionar todos os resultados.</p>}
-            
+            ))}
+            <RecordStatusFilter allLabel="Todos" value={statusFilter} onChange={setStatusFilter} />
+            {(sharedFilterSettings.isError || configuredContactFilters.catalog.isError) && (
+              <p role="alert" className="col-span-full text-xs text-destructive">
+                Não foi possível carregar a configuração dos filtros. Recarregue antes de selecionar
+                todos os resultados.
+              </p>
+            )}
           </FilterGrid>
         </Card>
 
-        <div data-listing-toolbar
+        <div
+          data-listing-toolbar
           className="mb-3 flex flex-wrap items-center justify-end gap-1"
           aria-label="Visualização de contatos"
         >
@@ -1577,38 +1716,52 @@ export function ContatosPage() {
             visibleColumns={visibleGridColumnSet}
             customFields={eligibleGridCustomFields}
             onToggle={toggleGridColumn}
-            onRestore={() => {setVisibleGridColumns([...DEFAULT_CONTACT_GRID_COLUMNS]);toast.success(settingsRestoredMessage("Grade de Contatos"));}}
+            onRestore={() => {
+              setVisibleGridColumns([...DEFAULT_CONTACT_GRID_COLUMNS]);
+              toast.success(settingsRestoredMessage("Grade de Contatos"));
+            }}
             onHideAll={() => setVisibleGridColumns([])}
             onShowAll={() => setVisibleGridColumns(allEligibleGridColumnKeys)}
           />
-          {canViewContacts && contacts.length > 0 && <Button
-            type="button"
-            variant="secondary"
-            size="icon"
-            disabled={loading || loadError}
-            aria-label="Exportar Excel"
-            title="Exportar Excel"
-            onClick={() => void exportContacts("xlsx", true).catch(() => toast.error("Não foi possível gerar o Excel. Tente novamente."))}
-          >
-            <Download className="h-4 w-4" aria-hidden="true" />
-          </Button>}
-          <PresentationToggleButton mode="cards" data-presentation-toggle
+          {canViewContacts && contacts.length > 0 && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon"
+              disabled={loading || loadError}
+              aria-label="Exportar Excel"
+              title="Exportar Excel"
+              onClick={() =>
+                void exportContacts("xlsx", true).catch(() =>
+                  toast.error("Não foi possível gerar o Excel. Tente novamente."),
+                )
+              }
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          )}
+          <PresentationToggleButton
+            mode="cards"
+            data-presentation-toggle
             type="button"
             variant={viewMode === "cards" ? "primary" : "secondary"}
             size="icon"
             onClick={() => setViewMode("cards")}
             aria-pressed={viewMode === "cards"}
             aria-label="Visualizar contatos em cards"
-            title="Cards" />
-          <PresentationToggleButton mode="list" data-presentation-toggle
+            title="Cards"
+          />
+          <PresentationToggleButton
+            mode="list"
+            data-presentation-toggle
             type="button"
             variant={viewMode === "list" ? "primary" : "secondary"}
             size="icon"
             onClick={() => setViewMode("list")}
             aria-pressed={viewMode === "list"}
             aria-label="Visualizar contatos em lista"
-            title="Lista" />
-
+            title="Lista"
+          />
         </div>
 
         {selectedBulkCount > 0 && (canUpdateContacts || canDeleteContacts) && (
@@ -1820,7 +1973,7 @@ export function ContatosPage() {
                       type="checkbox"
                       className="h-5 w-5 shrink-0"
                       checked={allFilteredSelected}
-                  disabled={sharedFiltersUnavailable}
+                      disabled={sharedFiltersUnavailable}
                       onChange={(event) => {
                         setAllFilteredSelected(event.target.checked);
                         setSelectedIds(
@@ -1988,148 +2141,300 @@ export function ContatosPage() {
           </div>
         )}
 
-        {loadError && <div role="alert" className="mb-3 rounded-xl border border-border bg-card p-4"><p className="text-sm">Não foi possível atualizar os contatos.</p><Button variant="secondary" className="mt-3" onClick={()=>void load()}>Tentar novamente</Button></div>}
+        {loadError && (
+          <div role="alert" className="mb-3 rounded-xl border border-border bg-card p-4">
+            <p className="text-sm">Não foi possível atualizar os contatos.</p>
+            <Button variant="secondary" className="mt-3" onClick={() => void load()}>
+              Tentar novamente
+            </Button>
+          </div>
+        )}
         <RefreshContent refreshing={manualRefresh.refreshing}>
-        <div className="relative">
-          <AlphabetFloatingNav
-            availableLetters={availableContactLetters}
-            onLetterClick={scrollToContactLetter}
-            onFooterClick={scrollToContactsFooter}
-          />
-          {!loading && !loadError && contacts.length === 0 ? (
-            <EmptyState icon={<Building2 className="h-5 w-5" />} title="Nenhum contato encontrado." description="Ajuste os filtros ou cadastre um novo contato." />
-          ) : <Card
-            padding={false}
-            className={
-              viewMode === "cards"
-                ? "overflow-visible !rounded-none border-0 bg-transparent shadow-none"
-                : "overflow-visible rounded-none border-0 bg-transparent p-0 shadow-none md:overflow-hidden md:rounded-lg md:border md:border-border md:bg-card md:shadow-card"
-            }
-          >
-            <div className="space-y-3 md:hidden">
-              {loading && <Card className="p-8 text-center text-sm text-muted-foreground">Carregando...</Card>}
-              {!loading && contacts.map(contact=><ContactListingCard key={contact.id} contact={contact} anchor={contactAnchorLetters.get(contact.id)} selectable={canUpdateContacts || canDeleteContacts} selected={allFilteredSelected || selectedIds.includes(contact.id)} onSelect={()=>toggleContactSelection(contact.id)} actions={<ContactActions contact={contact} canViewContacts={canViewContacts} canStartConversation={canStartConversation} canUpdateContacts={canUpdateContacts} canDeleteContacts={canDeleteContacts} canDuplicateContacts={canCreateContacts} onDuplicate={duplicateContact} onOpenConversation={openConversation} onView={setViewing} onEdit={setEditing} onDelete={setDeleting}/>}/>)}
-              {!loading && !loadError && contacts.length===0 && <Card className="p-8 text-center text-sm text-muted-foreground">Nenhum contato encontrado.</Card>}
-            </div>
-            {viewMode === "list" ? (
-              <div className="hidden overflow-x-auto md:block">
-                <DataTable className="w-full table-fixed text-xs [&_td]:overflow-hidden [&_td]:text-ellipsis">
-                  <DataTableHead className="border-b border-border bg-surface-2 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
-                    <DataTableRow>
-                      <DataTableHeaderCell className="w-9 rounded-tl-lg px-2 py-3 font-semibold">
-                        {(canUpdateContacts || canDeleteContacts) && (
-                          <input
-                            type="checkbox"
-                            className="h-4 w-4"
-                            checked={allVisibleSelected}
-                            onChange={toggleVisibleSelection}
-                            aria-label="Selecionar contatos visíveis"
+          <div className="relative">
+            <AlphabetFloatingNav
+              availableLetters={availableContactLetters}
+              onLetterClick={scrollToContactLetter}
+              onFooterClick={scrollToContactsFooter}
+            />
+            {!loading && !loadError && contacts.length === 0 ? (
+              <EmptyState
+                icon={<Building2 className="h-5 w-5" />}
+                title="Nenhum contato encontrado."
+                description="Ajuste os filtros ou cadastre um novo contato."
+              />
+            ) : (
+              <Card
+                padding={false}
+                className={
+                  viewMode === "cards"
+                    ? "overflow-visible !rounded-none border-0 bg-transparent shadow-none"
+                    : "overflow-visible rounded-none border-0 bg-transparent p-0 shadow-none md:overflow-hidden md:rounded-lg md:border md:border-border md:bg-card md:shadow-card"
+                }
+              >
+                <div className="space-y-3 md:hidden">
+                  {loading && (
+                    <Card className="p-8 text-center text-sm text-muted-foreground">
+                      Carregando...
+                    </Card>
+                  )}
+                  {!loading &&
+                    contacts.map((contact) => (
+                      <ContactListingCard
+                        key={contact.id}
+                        contact={contact}
+                        anchor={contactAnchorLetters.get(contact.id)}
+                        selectable={canUpdateContacts || canDeleteContacts}
+                        selected={allFilteredSelected || selectedIds.includes(contact.id)}
+                        onSelect={() => toggleContactSelection(contact.id)}
+                        actions={
+                          <ContactActions
+                            contact={contact}
+                            canViewContacts={canViewContacts}
+                            canStartConversation={canStartConversation}
+                            canUpdateContacts={canUpdateContacts}
+                            canDeleteContacts={canDeleteContacts}
+                            canDuplicateContacts={canCreateContacts}
+                            onDuplicate={duplicateContact}
+                            onOpenConversation={openConversation}
+                            onView={setViewing}
+                            onEdit={setEditing}
+                            onDelete={setDeleting}
                           />
-                        )}
-                      </DataTableHeaderCell>
-                      {displayedGridColumns.map((columnKey) => (
-                        <DataTableHeaderCell key={columnKey} aria-sort={columnSort?.field === columnKey ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="min-w-0 px-2 py-3 font-semibold" style={{width:`calc((100% - 248px) / ${displayedGridColumns.length + 1})`}}>
-                          {<ColumnSortButton label={contactGridColumnLabel(columnKey, eligibleGridCustomFields)} direction={columnSort?.field === columnKey ? columnSort.direction : undefined} onClick={() => toggleColumnSort(columnKey)}/>}
-                        </DataTableHeaderCell>
-                      ))}
-                      <DataTableHeaderCell aria-sort={columnSort?.field === "active" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-2 py-3 font-semibold" style={{width:`calc((100% - 248px) / ${displayedGridColumns.length + 1})`}}><ColumnSortButton label="Situação" direction={columnSort?.field === "active" ? columnSort.direction : undefined} onClick={() => toggleColumnSort("active")}/></DataTableHeaderCell>
-                      <RecordActionsHeader className="sticky right-0 w-[212px] min-w-9 rounded-tr-lg bg-surface-2 px-2 py-2 text-center font-semibold">
-                        Ações
-                      </RecordActionsHeader>
-                    </DataTableRow>
-                  </DataTableHead>
-                  <DataTableBody className="divide-y divide-border">
-                    {loading && (
-                      <DataTableRow>
-                        <DataTableCell
-                          colSpan={displayedGridColumns.length + 3}
-                          className="px-2 py-12 text-center text-sm text-muted-foreground"
-                        >
-                          Carregando...
-                        </DataTableCell>
-                      </DataTableRow>
-                    )}
-                    {!loading &&
-                      contacts.map((contact) => (
-                        <DataTableRow
-                          key={contact.id}
-                          data-contact-letter-anchor={
-                            contactAnchorLetters.get(contact.id) ?? undefined
-                          }
-                          className="group transition hover:bg-surface-1/70 scroll-mt-4"
-                        >
-                          <DataTableCell className="px-2 py-3">
+                        }
+                      />
+                    ))}
+                  {!loading && !loadError && contacts.length === 0 && (
+                    <Card className="p-8 text-center text-sm text-muted-foreground">
+                      Nenhum contato encontrado.
+                    </Card>
+                  )}
+                </div>
+                {viewMode === "list" ? (
+                  <div className="hidden overflow-x-auto md:block">
+                    <DataTable className="w-full table-fixed text-xs [&_td]:overflow-hidden [&_td]:text-ellipsis">
+                      <DataTableHead className="border-b border-border bg-surface-2 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                        <DataTableRow>
+                          <DataTableHeaderCell className="w-9 rounded-tl-lg px-2 py-3 font-semibold">
                             {(canUpdateContacts || canDeleteContacts) && (
                               <input
                                 type="checkbox"
                                 className="h-4 w-4"
-                                checked={allFilteredSelected || selectedIds.includes(contact.id)}
-                                onChange={() => toggleContactSelection(contact.id)}
-                                aria-label={`Selecionar ${contact.nome}`}
+                                checked={allVisibleSelected}
+                                onChange={toggleVisibleSelection}
+                                aria-label="Selecionar contatos visíveis"
                               />
                             )}
-                          </DataTableCell>
+                          </DataTableHeaderCell>
                           {displayedGridColumns.map((columnKey) => (
-                            <DataTableCell key={columnKey} className="max-w-72 px-2 py-3">
-                              <ContactGridValue
-                                columnKey={columnKey}
-                                contact={contact}
-                                customFields={eligibleGridCustomFields}
-                                connectionLabelByValue={connectionLabelByValue}
-                              />
-                            </DataTableCell>
+                            <DataTableHeaderCell
+                              key={columnKey}
+                              aria-sort={
+                                columnSort?.field === columnKey
+                                  ? columnSort.direction === "asc"
+                                    ? "ascending"
+                                    : "descending"
+                                  : "none"
+                              }
+                              className="min-w-0 px-2 py-3 font-semibold"
+                              style={{
+                                width: `calc((100% - 248px) / ${displayedGridColumns.length + 1})`,
+                              }}
+                            >
+                              {
+                                <ColumnSortButton
+                                  label={contactGridColumnLabel(
+                                    columnKey,
+                                    eligibleGridCustomFields,
+                                  )}
+                                  direction={
+                                    columnSort?.field === columnKey
+                                      ? columnSort.direction
+                                      : undefined
+                                  }
+                                  onClick={() => toggleColumnSort(columnKey)}
+                                />
+                              }
+                            </DataTableHeaderCell>
                           ))}
-                          <DataTableCell className="px-3 py-3"><Badge tone={contact.active === false ? "destructive" : "success"}>{contact.active === false ? "Inativo" : "Ativo"}</Badge></DataTableCell>
-                          <DataTableCell className="sticky right-0 bg-card px-2 py-3 group-hover:bg-surface-1">
+                          <DataTableHeaderCell
+                            aria-sort={
+                              columnSort?.field === "active"
+                                ? columnSort.direction === "asc"
+                                  ? "ascending"
+                                  : "descending"
+                                : "none"
+                            }
+                            className="px-2 py-3 font-semibold"
+                            style={{
+                              width: `calc((100% - 248px) / ${displayedGridColumns.length + 1})`,
+                            }}
+                          >
+                            <ColumnSortButton
+                              label="Situação"
+                              direction={
+                                columnSort?.field === "active" ? columnSort.direction : undefined
+                              }
+                              onClick={() => toggleColumnSort("active")}
+                            />
+                          </DataTableHeaderCell>
+                          <RecordActionsHeader className="sticky right-0 w-[212px] min-w-9 rounded-tr-lg bg-surface-2 px-2 py-2 text-center font-semibold">
+                            Ações
+                          </RecordActionsHeader>
+                        </DataTableRow>
+                      </DataTableHead>
+                      <DataTableBody className="divide-y divide-border">
+                        {loading && (
+                          <DataTableRow>
+                            <DataTableCell
+                              colSpan={displayedGridColumns.length + 3}
+                              className="px-2 py-12 text-center text-sm text-muted-foreground"
+                            >
+                              Carregando...
+                            </DataTableCell>
+                          </DataTableRow>
+                        )}
+                        {!loading &&
+                          contacts.map((contact) => (
+                            <DataTableRow
+                              key={contact.id}
+                              data-contact-letter-anchor={
+                                contactAnchorLetters.get(contact.id) ?? undefined
+                              }
+                              className="group transition hover:bg-surface-1/70 scroll-mt-4"
+                            >
+                              <DataTableCell className="px-2 py-3">
+                                {(canUpdateContacts || canDeleteContacts) && (
+                                  <input
+                                    type="checkbox"
+                                    className="h-4 w-4"
+                                    checked={
+                                      allFilteredSelected || selectedIds.includes(contact.id)
+                                    }
+                                    onChange={() => toggleContactSelection(contact.id)}
+                                    aria-label={`Selecionar ${contact.nome}`}
+                                  />
+                                )}
+                              </DataTableCell>
+                              {displayedGridColumns.map((columnKey) => (
+                                <DataTableCell key={columnKey} className="max-w-72 px-2 py-3">
+                                  <ContactGridValue
+                                    columnKey={columnKey}
+                                    contact={contact}
+                                    customFields={eligibleGridCustomFields}
+                                    connectionLabelByValue={connectionLabelByValue}
+                                  />
+                                </DataTableCell>
+                              ))}
+                              <DataTableCell className="px-3 py-3">
+                                <Badge tone={contact.active === false ? "destructive" : "success"}>
+                                  {contact.active === false ? "Inativo" : "Ativo"}
+                                </Badge>
+                              </DataTableCell>
+                              <DataTableCell className="sticky right-0 bg-card px-2 py-3 group-hover:bg-surface-1">
+                                <ContactActions
+                                  contact={contact}
+                                  canDuplicateContacts={canCreateContacts}
+                                  onDuplicate={duplicateContact}
+                                  canViewContacts={canViewContacts}
+                                  canStartConversation={canStartConversation}
+                                  canUpdateContacts={canUpdateContacts}
+                                  canDeleteContacts={canDeleteContacts}
+                                  onOpenConversation={openConversation}
+                                  onView={setViewing}
+                                  onEdit={setEditing}
+                                  onDelete={setDeleting}
+                                />
+                              </DataTableCell>
+                            </DataTableRow>
+                          ))}
+                        {!loading && !loadError && contacts.length === 0 && (
+                          <DataTableRow>
+                            <DataTableCell
+                              colSpan={displayedGridColumns.length + 3}
+                              className="px-2 py-12 text-center text-sm text-muted-foreground"
+                            >
+                              Nenhum contato encontrado.
+                            </DataTableCell>
+                          </DataTableRow>
+                        )}
+                      </DataTableBody>
+                    </DataTable>
+                  </div>
+                ) : (
+                  <div className="hidden gap-3 md:grid md:grid-cols-3 2xl:grid-cols-4">
+                    {loading && (
+                      <Card className="col-span-full p-8 text-center text-sm text-muted-foreground">
+                        Carregando...
+                      </Card>
+                    )}
+                    {!loading &&
+                      contacts.map((contact) => (
+                        <ContactListingCard
+                          key={contact.id}
+                          contact={contact}
+                          anchor={contactAnchorLetters.get(contact.id)}
+                          selectable={canUpdateContacts || canDeleteContacts}
+                          selected={allFilteredSelected || selectedIds.includes(contact.id)}
+                          onSelect={() => toggleContactSelection(contact.id)}
+                          actions={
                             <ContactActions
                               contact={contact}
-                              canDuplicateContacts={canCreateContacts}
-                              onDuplicate={duplicateContact}
                               canViewContacts={canViewContacts}
                               canStartConversation={canStartConversation}
                               canUpdateContacts={canUpdateContacts}
                               canDeleteContacts={canDeleteContacts}
+                              canDuplicateContacts={canCreateContacts}
+                              onDuplicate={duplicateContact}
                               onOpenConversation={openConversation}
                               onView={setViewing}
                               onEdit={setEditing}
                               onDelete={setDeleting}
                             />
-                          </DataTableCell>
-                        </DataTableRow>
+                          }
+                        />
                       ))}
                     {!loading && !loadError && contacts.length === 0 && (
-                      <DataTableRow>
-                        <DataTableCell
-                          colSpan={displayedGridColumns.length + 3}
-                          className="px-2 py-12 text-center text-sm text-muted-foreground"
-                        >
-                          Nenhum contato encontrado.
-                        </DataTableCell>
-                      </DataTableRow>
+                      <Card className="col-span-full p-8 text-center text-sm text-muted-foreground">
+                        Nenhum contato encontrado.
+                      </Card>
                     )}
-                  </DataTableBody>
-                </DataTable>
-              </div>
-            ) : (
-              <div className="hidden gap-3 md:grid md:grid-cols-3 2xl:grid-cols-4">
-                {loading && <Card className="col-span-full p-8 text-center text-sm text-muted-foreground">Carregando...</Card>}
-                {!loading && contacts.map(contact=><ContactListingCard key={contact.id} contact={contact} anchor={contactAnchorLetters.get(contact.id)} selectable={canUpdateContacts || canDeleteContacts} selected={allFilteredSelected || selectedIds.includes(contact.id)} onSelect={()=>toggleContactSelection(contact.id)} actions={<ContactActions contact={contact} canViewContacts={canViewContacts} canStartConversation={canStartConversation} canUpdateContacts={canUpdateContacts} canDeleteContacts={canDeleteContacts} canDuplicateContacts={canCreateContacts} onDuplicate={duplicateContact} onOpenConversation={openConversation} onView={setViewing} onEdit={setEditing} onDelete={setDeleting}/>}/>)}
-                {!loading && !loadError && contacts.length===0 && <Card className="col-span-full p-8 text-center text-sm text-muted-foreground">Nenhum contato encontrado.</Card>}
-              </div>
+                  </div>
+                )}
+                {!loading && contacts.length > 0 && (
+                  <div
+                    data-contacts-list-footer
+                    className={
+                      viewMode === "cards"
+                        ? "mt-3 overflow-hidden rounded-xl border border-border"
+                        : "mt-3 overflow-hidden rounded-xl border border-border md:mt-0 md:rounded-none md:border-0"
+                    }
+                  >
+                    <GridPaginationFooter
+                      visible={formatIntegerPtBr(contacts.length)}
+                      total={formatIntegerPtBr(total)}
+                      page={pageSafe}
+                      totalPages={totalPages}
+                      pageSize={pageSize}
+                      onPage={setPage}
+                      onPageSize={setPageSize}
+                      pageSizeOptions={PAGE_SIZE_OPTIONS}
+                      ariaLabelPrefix="contatos"
+                    />
+                  </div>
+                )}
+              </Card>
             )}
-            {!loading && contacts.length > 0 && <div data-contacts-list-footer className={viewMode === "cards" ? "mt-3 overflow-hidden rounded-xl border border-border" : "mt-3 overflow-hidden rounded-xl border border-border md:mt-0 md:rounded-none md:border-0"}>
-              <GridPaginationFooter visible={formatIntegerPtBr(contacts.length)} total={formatIntegerPtBr(total)} page={pageSafe} totalPages={totalPages} pageSize={pageSize} onPage={setPage} onPageSize={setPageSize} pageSizeOptions={PAGE_SIZE_OPTIONS} ariaLabelPrefix="contatos"/>
-            </div>}
-          </Card>}
-        </div>
-
+          </div>
         </RefreshContent>
         {canCreateContacts && (
           <ContactFormModal
             showRoutingRules
             open={create.open}
             draft={duplicateDraft}
-            onClose={()=>{create.hide();setDuplicateDraft(undefined);}}
+            onClose={() => {
+              create.hide();
+              setDuplicateDraft(undefined);
+            }}
             customers={customers}
             tags={tags}
             departments={departments}
@@ -2288,7 +2593,6 @@ export function ContatosPage() {
               crmApi.deleteContact(deleting!.id, snapshotToken, signal)
             }
             onDeleted={() => {
-              
               setDeleting(null);
               void load();
               void queryClient.invalidateQueries({ queryKey: ["operations", "history"] });
@@ -2301,16 +2605,60 @@ export function ContatosPage() {
   );
 }
 
-function ContactListingCard({contact,anchor,selectable,selected,onSelect,actions}:{contact:Contact;anchor?:string;selectable:boolean;selected:boolean;onSelect:()=>void;actions:React.ReactNode}) {
- return <div data-contact-letter-anchor={anchor} className="min-w-0 scroll-mt-4"><RecordCard padding={false} className="min-w-0 overflow-hidden">
-  <RecordCardSection className="space-y-2 p-4">
-   <div className="flex min-w-0 items-center gap-3">{selectable&&<input type="checkbox" className="h-4 w-4 shrink-0" checked={selected} onChange={onSelect} aria-label={`Selecionar ${contact.nome}`}/>}<Avatar name={contact.nome} src={contact.avatar_url??undefined} size={36}/><p title={contact.nome} className="min-w-0 flex-1 truncate text-sm font-semibold">{contact.nome}</p><Badge tone={contact.active===false?"destructive":"success"}>{contact.active===false?"Inativo":"Ativo"}</Badge></div>
-   <p className="flex items-center gap-2 text-xs text-muted-foreground"><Phone className="h-3.5 w-3.5 shrink-0"/>{formatPhoneWithDdi(contact.telefone)}</p>
-   <p className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"><Mail className="h-3.5 w-3.5 shrink-0"/><span className="truncate">{contact.email||"Sem e-mail"}</span></p>
-   <p className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"><Building2 className="h-3.5 w-3.5 shrink-0"/><span className="truncate">{contact.customer?.nome||"Sem empresa"}</span></p>
-   <div className="border-t border-border pt-2">{actions}</div>
-  </RecordCardSection>
- </RecordCard></div>;
+function ContactListingCard({
+  contact,
+  anchor,
+  selectable,
+  selected,
+  onSelect,
+  actions,
+}: {
+  contact: Contact;
+  anchor?: string;
+  selectable: boolean;
+  selected: boolean;
+  onSelect: () => void;
+  actions: React.ReactNode;
+}) {
+  return (
+    <div data-contact-letter-anchor={anchor} className="min-w-0 scroll-mt-4">
+      <RecordCard padding={false} className="min-w-0 overflow-hidden">
+        <RecordCardSection className="space-y-2 p-4">
+          <div className="flex min-w-0 items-center gap-3">
+            {selectable && (
+              <input
+                type="checkbox"
+                className="h-4 w-4 shrink-0"
+                checked={selected}
+                onChange={onSelect}
+                aria-label={`Selecionar ${contact.nome}`}
+              />
+            )}
+            <Avatar name={contact.nome} src={contact.avatar_url ?? undefined} size={36} />
+            <p title={contact.nome} className="min-w-0 flex-1 truncate text-sm font-semibold">
+              {contact.nome}
+            </p>
+            <Badge tone={contact.active === false ? "destructive" : "success"}>
+              {contact.active === false ? "Inativo" : "Ativo"}
+            </Badge>
+          </div>
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Phone className="h-3.5 w-3.5 shrink-0" />
+            {formatPhoneWithDdi(contact.telefone)}
+          </p>
+          <p className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+            <Mail className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{contact.email || "Sem e-mail"}</span>
+          </p>
+          <p className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+            <Building2 className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{contact.customer?.nome || "Sem empresa"}</span>
+          </p>
+          <div className="border-t border-border pt-2">{actions}</div>
+        </RecordCardSection>
+      </RecordCard>
+    </div>
+  );
 }
 
 function ContactActions({
@@ -2328,7 +2676,7 @@ function ContactActions({
 }: {
   contact: Contact;
   canDuplicateContacts: boolean;
-  onDuplicate: (contact:Contact)=>void;
+  onDuplicate: (contact: Contact) => void;
   canViewContacts: boolean;
   canStartConversation: boolean;
   canUpdateContacts: boolean;
@@ -2339,17 +2687,64 @@ function ContactActions({
   onDelete: (contact: Contact) => void;
 }) {
   return (
-    <div data-record-actions data-contact-actions className="ml-auto flex min-w-0 w-full max-w-[196px] justify-end gap-1"><RecordActionGroup>
-      {canViewContacts && <RecordAction icon={<Eye />} label="Visualizar" ariaLabel={`Visualizar ${contact.nome}`} onClick={()=>onView(contact)} />}
-      {canDuplicateContacts && <RecordAction icon={<Copy />} label="Duplicar" ariaLabel={`Duplicar ${contact.nome}`} onClick={()=>onDuplicate(contact)} />}
-      {canStartConversation && <RecordAction data-new-conversation icon={<MessageSquarePlus />} label="Abrir conversa"
-        title={contact.active===false ? "Contato inativo — reative para abrir uma conversa" : "Abrir conversa"}
-        ariaLabel={`Abrir conversa com ${contact.nome}`} disabled={contact.active===false}
-        className="record-action-button hover:!border-primary hover:!bg-primary hover:!text-primary-foreground focus-visible:!border-primary focus-visible:!bg-primary focus-visible:!text-primary-foreground"
-        onClick={()=>onOpenConversation(contact)} />}
-      {canUpdateContacts && <RecordAction icon={<Pencil />} label="Editar" ariaLabel={`Editar ${contact.nome}`} onClick={()=>onEdit(contact)} />}
-      {canDeleteContacts && <RecordAction icon={<Trash2 />} label="Excluir" ariaLabel={`Excluir ${contact.nome}`} danger className="trash-action" onClick={()=>onDelete(contact)} />}
-    </RecordActionGroup></div>
+    <div
+      data-record-actions
+      data-contact-actions
+      className="ml-auto flex min-w-0 w-full max-w-[196px] justify-end gap-1"
+    >
+      <RecordActionGroup>
+        {canViewContacts && (
+          <RecordAction
+            icon={<Eye />}
+            label="Visualizar"
+            ariaLabel={`Visualizar ${contact.nome}`}
+            onClick={() => onView(contact)}
+          />
+        )}
+        {canDuplicateContacts && (
+          <RecordAction
+            icon={<Copy />}
+            label="Duplicar"
+            ariaLabel={`Duplicar ${contact.nome}`}
+            onClick={() => onDuplicate(contact)}
+          />
+        )}
+        {canStartConversation && (
+          <RecordAction
+            data-new-conversation
+            icon={<MessageSquarePlus />}
+            label="Abrir conversa"
+            title={
+              contact.active === false
+                ? "Contato inativo — reative para abrir uma conversa"
+                : "Abrir conversa"
+            }
+            ariaLabel={`Abrir conversa com ${contact.nome}`}
+            disabled={contact.active === false}
+            className="record-action-button hover:!border-primary hover:!bg-primary hover:!text-primary-foreground focus-visible:!border-primary focus-visible:!bg-primary focus-visible:!text-primary-foreground"
+            onClick={() => onOpenConversation(contact)}
+          />
+        )}
+        {canUpdateContacts && (
+          <RecordAction
+            icon={<Pencil />}
+            label="Editar"
+            ariaLabel={`Editar ${contact.nome}`}
+            onClick={() => onEdit(contact)}
+          />
+        )}
+        {canDeleteContacts && (
+          <RecordAction
+            icon={<Trash2 />}
+            label="Excluir"
+            ariaLabel={`Excluir ${contact.nome}`}
+            danger
+            className="trash-action"
+            onClick={() => onDelete(contact)}
+          />
+        )}
+      </RecordActionGroup>
+    </div>
   );
 }
 
@@ -3490,7 +3885,7 @@ export function ContactFormModal({
       return;
     }
     const source = initial ?? draft;
-    const sessionKey = initial?.id ?? (draft ? "duplicate:"+draft.id : "new-contact");
+    const sessionKey = initial?.id ?? (draft ? "duplicate:" + draft.id : "new-contact");
     if (initializedFormSession.current === sessionKey) return;
     initializedFormSession.current = sessionKey;
     setActive(source?.active ?? true);
@@ -3503,7 +3898,15 @@ export function ContactFormModal({
         : "",
     );
     setCustomerId(source?.customer_id ?? defaultCustomerId ?? "");
-    setCorporateEnabled(Boolean(source?.customer_id || defaultCustomerId || source?.customerBranchId || source?.customerDepartmentId || source?.contactProfileId));
+    setCorporateEnabled(
+      Boolean(
+        source?.customer_id ||
+        defaultCustomerId ||
+        source?.customerBranchId ||
+        source?.customerDepartmentId ||
+        source?.contactProfileId,
+      ),
+    );
     setCustomerBranchId(source?.customerBranchId ?? "");
     setCustomerDepartmentId(source?.customerDepartmentId ?? "");
     setEmail((source?.email ?? "").toLocaleLowerCase("en-US"));
@@ -3589,9 +3992,11 @@ export function ContactFormModal({
     setTelefone((current) => formatPhoneDraftOnBlur(current, countryCode));
   };
 
-  const [routingDraft,setRoutingDraft] = React.useState<ApiContactRoutingDraft|undefined>();
+  const [routingDraft, setRoutingDraft] = React.useState<ApiContactRoutingDraft | undefined>();
   const routingEntitlements = useTenantEntitlements(open);
-  React.useEffect(()=>{setRoutingDraft(undefined);},[open,initial?.id]);
+  React.useEffect(() => {
+    setRoutingDraft(undefined);
+  }, [open, initial?.id]);
 
   const handle = () => {
     const errs: Record<string, string> = {};
@@ -3629,7 +4034,7 @@ export function ContactFormModal({
       toast.info("Referências antigas de instância foram removidas deste contato.");
     }
     void onSubmit({
-      routing:routingDraft,
+      routing: routingDraft,
       active,
       nome: nome.trim(),
       telefone,
@@ -3646,20 +4051,85 @@ export function ContactFormModal({
     });
   };
 
-  if (readOnly) return <Modal open={open} onClose={onClose} title="Visualizar Contato" size="lg" footer={<div className="flex w-full items-center justify-between gap-2"><ContactFormLog contact={initial}/><Button size="sm" variant="secondary" onClick={onClose}>Fechar</Button></div>}>
-    <ReadonlySection title="Dados gerais" rows={[
-      ...(avatarUrl ? [["Foto", <img key="photo" src={avatarUrl} alt={nome} className="h-20 w-20 rounded-full object-cover"/>]] : []),
-      ["Situação",active?"Ativo":"Inativo"],["Nome",nome||"-"],
-      ["WhatsApp",telefone?`+${countryCode} ${telefone}`:"-"],["E-mail",email||"-"],
-      ["Empresa do Contato",customers.find(row=>row.id===customerId)?.nome||"-"],
-      ["Departamento",(customerDepartments.data??[]).find(row=>row.id===customerDepartmentId)?.name||(customerDepartmentId?"Carregando...":"-")],
-      ["Filial",(customerBranches.data??[]).find(row=>row.id===customerBranchId)?.name||(customerBranchId?"Carregando...":"-")],
-      ["Perfil do Contato",profiles.find(row=>row.id===contactProfileId)?.nome||"-"],
-      ["Instâncias",instances.filter(row=>[row.id,row.value,row.externalReference].some(id=>id&&instanceIds.includes(id))).map(row=>row.name).join(", ")||"-"],
-      ["Etiquetas",availableTags.filter(row=>tagIds.includes(row.id)).map(row=>row.nome).join(", ")||"-"],
-    ]}/>
-    {canReadAdditionalFields&&customFieldDefinitions.length>0&&<ReadonlySection title="Dados adicionais" rows={customFieldDefinitions.map(field=>[field.label,formatContactGridValue(customFields[field.id],field)])}/>}
-  </Modal>;
+  if (readOnly)
+    return (
+      <Modal
+        open={open}
+        onClose={onClose}
+        title="Visualizar Contato"
+        size="lg"
+        footer={
+          <div className="flex w-full items-center justify-between gap-2">
+            <ContactFormLog contact={initial} />
+            <Button size="sm" variant="secondary" onClick={onClose}>
+              Fechar
+            </Button>
+          </div>
+        }
+      >
+        <ReadonlySection
+          title="Dados gerais"
+          rows={[
+            ...(avatarUrl
+              ? [
+                  [
+                    "Foto",
+                    <img
+                      key="photo"
+                      src={avatarUrl}
+                      alt={nome}
+                      className="h-20 w-20 rounded-full object-cover"
+                    />,
+                  ],
+                ]
+              : []),
+            ["Situação", active ? "Ativo" : "Inativo"],
+            ["Nome", nome || "-"],
+            ["WhatsApp", telefone ? `+${countryCode} ${telefone}` : "-"],
+            ["E-mail", email || "-"],
+            ["Empresa do Contato", customers.find((row) => row.id === customerId)?.nome || "-"],
+            [
+              "Departamento",
+              (customerDepartments.data ?? []).find((row) => row.id === customerDepartmentId)
+                ?.name || (customerDepartmentId ? "Carregando..." : "-"),
+            ],
+            [
+              "Filial",
+              (customerBranches.data ?? []).find((row) => row.id === customerBranchId)?.name ||
+                (customerBranchId ? "Carregando..." : "-"),
+            ],
+            ["Perfil do Contato", profiles.find((row) => row.id === contactProfileId)?.nome || "-"],
+            [
+              "Instâncias",
+              instances
+                .filter((row) =>
+                  [row.id, row.value, row.externalReference].some(
+                    (id) => id && instanceIds.includes(id),
+                  ),
+                )
+                .map((row) => row.name)
+                .join(", ") || "-",
+            ],
+            [
+              "Etiquetas",
+              availableTags
+                .filter((row) => tagIds.includes(row.id))
+                .map((row) => row.nome)
+                .join(", ") || "-",
+            ],
+          ]}
+        />
+        {canReadAdditionalFields && customFieldDefinitions.length > 0 && (
+          <ReadonlySection
+            title="Dados adicionais"
+            rows={customFieldDefinitions.map((field) => [
+              field.label,
+              formatContactGridValue(customFields[field.id], field),
+            ])}
+          />
+        )}
+      </Modal>
+    );
 
   const saveLabel = registrationSaveLabel(Boolean(initial));
 
@@ -3741,17 +4211,17 @@ export function ContactFormModal({
                           )}
                         </div>
                       </div>
-                <div className="flex items-center gap-2">
-                  <Switch
-                    id="contact-active"
-                    checked={active}
-                    onCheckedChange={setActive}
-                    aria-label={active ? "Contato ativo" : "Contato inativo"}
-                  />
-                  <label htmlFor="contact-active" className="text-sm text-foreground">
-                    {active ? "Ativo" : "Inativo"}
-                  </label>
-                </div>
+                      <div className="flex items-center gap-2">
+                        <Switch
+                          id="contact-active"
+                          checked={active}
+                          onCheckedChange={setActive}
+                          aria-label={active ? "Contato ativo" : "Contato inativo"}
+                        />
+                        <label htmlFor="contact-active" className="text-sm text-foreground">
+                          {active ? "Ativo" : "Inativo"}
+                        </label>
+                      </div>
                       <Field label="Nome *">
                         <Input
                           value={nome}
@@ -3812,108 +4282,117 @@ export function ContactFormModal({
                             onChange={setTagIds}
                           />
                         </div>
-
                       </div>
                     </Field>
-                    
-                    <section className="space-y-3 border-t border-border pt-3" aria-labelledby="contact-corporate-title">
+
+                    <section
+                      className="space-y-3 border-t border-border pt-3"
+                      aria-labelledby="contact-corporate-title"
+                    >
                       <label className="flex items-center gap-2">
-                        <Switch aria-label="Dados Corporativo" checked={corporateEnabled} onCheckedChange={setCorporateEnabled} />
-                        <span id="contact-corporate-title" className="text-sm font-semibold">Dados Corporativo</span>
+                        <Switch
+                          aria-label="Dados Corporativo"
+                          checked={corporateEnabled}
+                          onCheckedChange={setCorporateEnabled}
+                        />
+                        <span id="contact-corporate-title" className="text-sm font-semibold">
+                          Dados Corporativo
+                        </span>
                       </label>
-                      {corporateEnabled && <div className="space-y-3">
-                    <Field label="Empresa">
-                      <div className="flex gap-2">
-                        <Select
-                          value={customerId}
-                          disabled={lockCustomer}
-                          onChange={(e) => {
-                            setCustomerId(e.target.value);
-                            setCustomerBranchId("");
-                            setCustomerDepartmentId("");
-                          }}
-                        >
-                          <option value="">- Sem empresa -</option>
-                          {customers.map((customer) => (
-                            <option key={customer.id} value={customer.id}>
-                              {customer.nome}
-                            </option>
-                          ))}
-                        </Select>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={customersManager.show}
-                          title="Gerenciar empresas"
-                          className={lockCustomer ? "hidden" : undefined}
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </Field>
-                    <Field label="Departamento">
-                      <div className="space-y-1.5">
-                        <div className="flex gap-2">
-                          <Select
-                            value={customerDepartmentId}
-                            onChange={(e) => setCustomerDepartmentId(e.target.value)}
-                            disabled={!customerId || customerDepartments.isLoading}
-                          >
-                            <option value="">- Sem departamento -</option>
-                            {(customerDepartments.data ?? [])
-                              .filter(
-                                (department) =>
-                                  department.active || department.id === customerDepartmentId,
-                              )
-                              .map((department) => (
-                                <option key={department.id} value={department.id}>
-                                  {department.name}
-                                </option>
-                              ))}
-                          </Select>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={departmentsManager.show}
-                            title={
-                              customerId
-                                ? "Gerenciar departamentos"
-                                : "Selecione uma empresa primeiro"
-                            }
-                            disabled={!customerId}
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </Button>
+                      {corporateEnabled && (
+                        <div className="space-y-3">
+                          <Field label="Empresa">
+                            <div className="flex gap-2">
+                              <Select
+                                value={customerId}
+                                disabled={lockCustomer}
+                                onChange={(e) => {
+                                  setCustomerId(e.target.value);
+                                  setCustomerBranchId("");
+                                  setCustomerDepartmentId("");
+                                }}
+                              >
+                                <option value="">- Sem empresa -</option>
+                                {customers.map((customer) => (
+                                  <option key={customer.id} value={customer.id}>
+                                    {customer.nome}
+                                  </option>
+                                ))}
+                              </Select>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={customersManager.show}
+                                title="Gerenciar empresas"
+                                className={lockCustomer ? "hidden" : undefined}
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </Field>
+                          <Field label="Departamento">
+                            <div className="space-y-1.5">
+                              <div className="flex gap-2">
+                                <Select
+                                  value={customerDepartmentId}
+                                  onChange={(e) => setCustomerDepartmentId(e.target.value)}
+                                  disabled={!customerId || customerDepartments.isLoading}
+                                >
+                                  <option value="">- Sem departamento -</option>
+                                  {(customerDepartments.data ?? [])
+                                    .filter(
+                                      (department) =>
+                                        department.active || department.id === customerDepartmentId,
+                                    )
+                                    .map((department) => (
+                                      <option key={department.id} value={department.id}>
+                                        {department.name}
+                                      </option>
+                                    ))}
+                                </Select>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={departmentsManager.show}
+                                  title={
+                                    customerId
+                                      ? "Gerenciar departamentos"
+                                      : "Selecione uma empresa primeiro"
+                                  }
+                                  disabled={!customerId}
+                                >
+                                  <Plus className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            </div>
+                          </Field>
+
+                          <Field label="Perfil">
+                            <div className="flex gap-2">
+                              <Select
+                                value={contactProfileId}
+                                onChange={(e) => setContactProfileId(e.target.value)}
+                              >
+                                <option value="">- Sem perfil -</option>
+                                {profiles.map((profile) => (
+                                  <option key={profile.id} value={profile.id}>
+                                    {profile.nome}
+                                  </option>
+                                ))}
+                              </Select>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={profilesManager.show}
+                                title="Gerenciar perfis"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </Field>
                         </div>
-                      </div>
-                    </Field>
-
-                    <Field label="Perfil">
-                      <div className="flex gap-2">
-                        <Select
-                          value={contactProfileId}
-                          onChange={(e) => setContactProfileId(e.target.value)}
-                        >
-                          <option value="">- Sem perfil -</option>
-                          {profiles.map((profile) => (
-                            <option key={profile.id} value={profile.id}>
-                              {profile.nome}
-                            </option>
-                          ))}
-                        </Select>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={profilesManager.show}
-                          title="Gerenciar perfis"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </Field>
-                      </div>}
+                      )}
                     </section>
-
                   </div>
                 </div>
               </div>
@@ -3975,7 +4454,13 @@ export function ContactFormModal({
                 </div>
               </div>
             ))}
-            {showRoutingRules&&initial&&routingEntitlements.data?.features.chat===true&&<ContactRoutingEditor contactId={initial.id} readOnly={readOnly} onChange={setRoutingDraft}/>}
+            {showRoutingRules && initial && routingEntitlements.data?.features.chat === true && (
+              <ContactRoutingEditor
+                contactId={initial.id}
+                readOnly={readOnly}
+                onChange={setRoutingDraft}
+              />
+            )}
           </fieldset>
         </div>
         {!readOnly && (
@@ -4117,14 +4602,19 @@ function CustomersManagerModal({
     try {
       await crmApi.deleteCustomer(deleting.id);
       await load();
-      
     } catch (error) {
       toast.error("Falha ao excluir empresa", { description: (error as Error).message });
       throw error;
     }
   };
   return (
-    <Modal open={open} onClose={onClose} title="Empresa do Contato" size="md" className="sm:!max-w-[432px]">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Empresa do Contato"
+      size="md"
+      className="sm:!max-w-[432px]"
+    >
       <div className="space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
           <div></div>
@@ -4320,7 +4810,6 @@ function DepartmentsManagerModal({
     try {
       await crmApi.deleteCustomerDepartment(customerId, deleting.id);
       await load();
-      
     } catch (error) {
       toast.error("Falha ao excluir departamento", { description: (error as Error).message });
       throw error;
@@ -4401,7 +4890,17 @@ function DepartmentsManagerModal({
             </div>
           )}
         </div>
-        <GridPaginationFooter visible={formatIntegerPtBr(visibleRows.length)} total={formatIntegerPtBr(filtered.length)} page={pageSafe} totalPages={totalPages} pageSize={pageSize} onPage={setPage} onPageSize={setPageSize} pageSizeOptions={CUSTOMER_PAGE_SIZE_OPTIONS} ariaLabelPrefix="departamento do contato" />
+        <GridPaginationFooter
+          visible={formatIntegerPtBr(visibleRows.length)}
+          total={formatIntegerPtBr(filtered.length)}
+          page={pageSafe}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          onPage={setPage}
+          onPageSize={setPageSize}
+          pageSizeOptions={CUSTOMER_PAGE_SIZE_OPTIONS}
+          ariaLabelPrefix="departamento do contato"
+        />
       </div>
       <DepartmentFormModal
         open={create.open || !!editing}
@@ -4478,13 +4977,18 @@ function DepartmentFormModal({
       className="sm:!max-w-[432px]"
       footer={
         <div className="flex w-full items-center justify-between gap-2">
-          <EntityFormLog show={!!initial} createdAt={initial?.createdAt} updatedAt={initial?.updatedAt} />
+          <EntityFormLog
+            show={!!initial}
+            createdAt={initial?.createdAt}
+            updatedAt={initial?.updatedAt}
+          />
           <div className="flex shrink-0 justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={onClose}>
               Cancelar
             </Button>
             <Button variant="primary" size="sm" className="save-action-button" onClick={save}>
-              {registrationSaveLabel(Boolean(initial))}</Button>
+              {registrationSaveLabel(Boolean(initial))}
+            </Button>
           </div>
         </div>
       }
@@ -4599,7 +5103,6 @@ function ContactProfilesManagerModal({
     try {
       await crmApi.deleteContactProfile(deleting.id);
       await load();
-      
     } catch (error) {
       toast.error("Falha ao excluir perfil", { description: (error as Error).message });
       throw error;
@@ -4696,7 +5199,17 @@ function ContactProfilesManagerModal({
             </div>
           )}
         </div>
-        <GridPaginationFooter visible={formatIntegerPtBr(visibleRows.length)} total={formatIntegerPtBr(filtered.length)} page={pageSafe} totalPages={totalPages} pageSize={pageSize} onPage={setPage} onPageSize={setPageSize} pageSizeOptions={CUSTOMER_PAGE_SIZE_OPTIONS} ariaLabelPrefix="perfil do contato" />
+        <GridPaginationFooter
+          visible={formatIntegerPtBr(visibleRows.length)}
+          total={formatIntegerPtBr(filtered.length)}
+          page={pageSafe}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          onPage={setPage}
+          onPageSize={setPageSize}
+          pageSizeOptions={CUSTOMER_PAGE_SIZE_OPTIONS}
+          ariaLabelPrefix="perfil do contato"
+        />
       </div>
       <DepartmentFormModal
         open={create.open || !!editing}
@@ -5030,7 +5543,11 @@ function TagMultiSelect({
     </div>
   );
 }
-function ContactFormLog({contact}:{contact?:Contact}){return <EntityFormLog show={!!contact} createdAt={contact?.createdAt} updatedAt={contact?.updatedAt}/>;}
+function ContactFormLog({ contact }: { contact?: Contact }) {
+  return (
+    <EntityFormLog show={!!contact} createdAt={contact?.createdAt} updatedAt={contact?.updatedAt} />
+  );
+}
 
 export function CustomContactFieldInput({
   field,
@@ -5626,14 +6143,31 @@ function ToolbarSelect({
   );
 }
 
-function CustomDateInput({value,variant,onChange}:{value:string;variant:ContactDateVariant;onChange:(value:string)=>void}) {
- return <Input type={variant === "datetime" ? "datetime-local" : "date"}
-  value={nativeDateInputValue(value,variant)}
-  onChange={event=>{
-   if(!event.target.value){onChange("");return;}
-   const date=new Date(variant === "date" ? `${event.target.value}T00:00:00` : event.target.value);
-   if(!Number.isNaN(date.getTime()))onChange(dateDraftFromDate(date,variant).iso);
-  }}/>;
+function CustomDateInput({
+  value,
+  variant,
+  onChange,
+}: {
+  value: string;
+  variant: ContactDateVariant;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Input
+      type={variant === "datetime" ? "datetime-local" : "date"}
+      value={nativeDateInputValue(value, variant)}
+      onChange={(event) => {
+        if (!event.target.value) {
+          onChange("");
+          return;
+        }
+        const date = new Date(
+          variant === "date" ? `${event.target.value}T00:00:00` : event.target.value,
+        );
+        if (!Number.isNaN(date.getTime())) onChange(dateDraftFromDate(date, variant).iso);
+      }}
+    />
+  );
 }
 
 function nativeDateInputValue(value: string, variant: ContactDateVariant) {
@@ -5659,33 +6193,6 @@ function dateDraftFromDate(date: Date, variant: ContactDateVariant) {
   };
 }
 
-export function normalizeCustomFieldValues(
-  values: Record<string, string | boolean>,
-  fields: ContactCustomField[],
-) {
-  const normalized = { ...values };
-  for (const field of fields) {
-    const format = customFieldFormat(field);
-    if (format && typeof values[field.id] === "string")
-      normalized[field.id] = formatCustomField(String(values[field.id]), format);
-    if (field.type !== "date") continue;
-    const value = values[field.id];
-    if (typeof value !== "string" || !value.trim()) continue;
-    const parsed = parseDateDraft(value, contactDateVariant(field));
-    if (parsed) normalized[field.id] = parsed.iso;
-  }
-  return normalized;
-}
-
-function parseContactFieldConfig(mask?: string | null): ContactFieldConfig {
-  if (!mask?.trim().startsWith("{")) return {};
-  try {
-    return JSON.parse(mask) as ContactFieldConfig;
-  } catch {
-    return {};
-  }
-}
-
 function contactTextVariant(field: ContactCustomField): ContactTextVariant {
   return parseContactFieldConfig(field.mask).text?.variant ?? "short";
 }
@@ -5697,10 +6204,6 @@ function contactNumberConfig(field: ContactCustomField) {
     thousands: config?.thousands ?? true,
     symbol: (config?.symbol ?? "") as ContactNumberSymbol,
   };
-}
-
-function contactDateVariant(field: ContactCustomField): ContactDateVariant {
-  return parseContactFieldConfig(field.mask).date?.variant ?? "date";
 }
 
 function contactListVariant(field: ContactCustomField): ContactListVariant {
@@ -5734,31 +6237,6 @@ function formatDateForDisplay(value: string, variant: ContactDateVariant) {
   const base = `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
   if (variant === "date") return base;
   return `${base} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-function parseDateDraft(value: string, variant: ContactDateVariant) {
-  const digits = onlyDigits(value);
-  const expectedLength = variant === "datetime" ? 12 : 8;
-  if (digits.length < expectedLength) return null;
-  const day = Number(digits.slice(0, 2));
-  const month = Number(digits.slice(2, 4));
-  const year = Number(digits.slice(4, 8));
-  const hour = variant === "datetime" ? Number(digits.slice(8, 10)) : 0;
-  const minute = variant === "datetime" ? Number(digits.slice(10, 12)) : 0;
-  const date = new Date(year, month - 1, day, hour, minute, 0, 0);
-  const valid =
-    date.getFullYear() === year &&
-    date.getMonth() === month - 1 &&
-    date.getDate() === day &&
-    date.getHours() === hour &&
-    date.getMinutes() === minute;
-  if (!valid) return null;
-  const pad = (part: number) => String(part).padStart(2, "0");
-  const displayDate = `${pad(day)}/${pad(month)}/${year}`;
-  return {
-    display: variant === "datetime" ? `${displayDate} ${pad(hour)}:${pad(minute)}` : displayDate,
-    iso: date.toISOString(),
-  };
 }
 
 function maskAdditionalNumber(value: string, config: ReturnType<typeof contactNumberConfig>) {
@@ -6194,7 +6672,8 @@ export function CountryCodeSelect({
     if (!group) return;
     const openCountry = (event: KeyboardEvent) => {
       if (event.altKey && event.key === "ArrowDown" && event.target instanceof HTMLInputElement) {
-        event.preventDefault(); setOpen(true);
+        event.preventDefault();
+        setOpen(true);
       }
     };
     group.addEventListener("keydown", openCountry);
@@ -6504,13 +6983,18 @@ function CustomerFormModal({
       title={initial ? "Editar Empresa do Contato" : "Nova Empresa do Contato"}
       footer={
         <div className="flex w-full items-center justify-between gap-2">
-          <EntityFormLog show={!!initial} createdAt={initial?.createdAt} updatedAt={initial?.updatedAt} />
+          <EntityFormLog
+            show={!!initial}
+            createdAt={initial?.createdAt}
+            updatedAt={initial?.updatedAt}
+          />
           <div className="flex shrink-0 justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={onClose}>
               Cancelar
             </Button>
             <Button variant="primary" size="sm" className="save-action-button" onClick={save}>
-              {registrationSaveLabel(Boolean(initial))}</Button>
+              {registrationSaveLabel(Boolean(initial))}
+            </Button>
           </div>
         </div>
       }

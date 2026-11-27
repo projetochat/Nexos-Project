@@ -1,4 +1,4 @@
-import {defaultSidebarPermissionOrder} from "./default-sidebar-order";
+import { defaultSidebarPermissionOrder } from "./default-sidebar-order";
 export const ACCESS_MODULES = [
   { id: "geral", label: "Geral" },
   { id: "chat", label: "Chat" },
@@ -41,9 +41,7 @@ function permissionModule(id: string, fallback: string): AccessModule {
     : "geral";
 }
 function isDashboardGroup(group: { items: { id: string }[] }) {
-  return group.items.some(
-    ({ id }) => id.startsWith("dashboard.") || id.includes(".dashboard."),
-  );
+  return group.items.some(({ id }) => id.startsWith("dashboard.") || id.includes(".dashboard."));
 }
 /** Presentation only: callers pass the catalog already filtered for this tenant/profile. */
 export function permissionModuleTabs<
@@ -61,7 +59,9 @@ export function permissionModuleTabs<
     .filter((module) => module.groups.length)
     .map((module) => ({
       ...module,
-      groups: [...module.groups].sort((a,b)=>defaultSidebarPermissionOrder(a)-defaultSidebarPermissionOrder(b)),
+      groups: [...module.groups].sort(
+        (a, b) => defaultSidebarPermissionOrder(a) - defaultSidebarPermissionOrder(b),
+      ),
     }));
 }
 

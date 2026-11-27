@@ -9,13 +9,14 @@ const locationFieldsSource = readFileSync(
 );
 
 describe("international city integration in client registration", () => {
-  it.each([
-    ["cliente da tenant", customerSource],
-  ])("uses the shared async location selector in %s", (_label, source) => {
-    expect(source).toContain("<InternationalLocationFields");
-    expect(source).toContain("cityId:");
-    expect(source).toContain("country:");
-  });
+  it.each([["cliente da tenant", customerSource]])(
+    "uses the shared async location selector in %s",
+    (_label, source) => {
+      expect(source).toContain("<InternationalLocationFields");
+      expect(source).toContain("cityId:");
+      expect(source).toContain("country:");
+    },
+  );
 
   it("keeps a single paginated location API contract", () => {
     expect(apiSource).toContain('apiRequest<ApiCountry[]>("/locations/countries")');
@@ -78,7 +79,7 @@ describe("international city integration in client registration", () => {
   it("protects every derived state while keeping country editable on Platform", () => {
     expect(locationFieldsSource).toContain("lockDivision?: boolean");
     expect(locationFieldsSource).toContain("lockDivisionAndCountry?: boolean");
-    expect(locationFieldsSource).toContain('value={value.state || emptyDivisionLabel}');
+    expect(locationFieldsSource).toContain("value={value.state || emptyDivisionLabel}");
     expect(customerSource).toContain('emptyDivisionLabel=""');
     expect(locationFieldsSource).toContain('aria-label="UF definida pela cidade"');
     expect(locationFieldsSource).toContain(

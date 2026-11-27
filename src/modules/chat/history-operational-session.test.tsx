@@ -161,4 +161,19 @@ it.each([true, false])(
   },
 );
 
-vi.mock("@/hooks/use-chat-filter-configuration",()=>({useChatFilterConfiguration:()=>({data:{configuration:{search:true,instances:true,customers:true,private:true,groups:true,unread:true}},refetch:vi.fn()}),useChatContactFilterCatalog:()=>({data:[],refetch:vi.fn()})}));
+vi.mock("@/hooks/use-chat-filter-configuration", () => ({
+  useChatFilterConfiguration: () => ({
+    data: {
+      configuration: {
+        search: true,
+        instances: true,
+        customers: true,
+        private: true,
+        groups: true,
+        unread: true,
+      },
+    },
+    refetch: vi.fn(),
+  }),
+  useChatContactFilterCatalog: () => ({ data: [], refetch: vi.fn() }),
+}));

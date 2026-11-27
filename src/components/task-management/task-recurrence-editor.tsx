@@ -1,4 +1,5 @@
-import {RefreshButton,RefreshLoading,RefreshContent,useManualRefresh} from "@/components/refresh-button";
+import { RefreshButton, RefreshLoading, RefreshContent } from "@/components/refresh-button";
+import { useManualRefresh } from "@/hooks/use-manual-refresh";
 import * as React from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button, Card, Field, Input, Select } from "@/components/ui-kit";
@@ -23,7 +24,7 @@ export function TaskRecurrenceEditor({
   const [ending, setEnding] = React.useState<"never" | "date" | "count">(
     value.endAt ? "date" : value.maxOccurrences ? "count" : "never",
   );
-  const manualRefresh=useManualRefresh(null);
+  const manualRefresh = useManualRefresh(null);
   const preview = useMutation({
     mutationFn: async () => {
       const recurrence = buildRecurrence();
@@ -196,17 +197,22 @@ export function TaskRecurrenceEditor({
         <p className="mb-3 text-xs text-muted-foreground">
           Fuso horário: {value.timezone}. Datas calculadas pelo servidor.
         </p>
-        <RefreshButton refresh={manualRefresh} disabled={disabled||preview.isPending} label="Atualizar prévia das datas" onRefresh={()=>preview.mutateAsync()}/>
+        <RefreshButton
+          refresh={manualRefresh}
+          disabled={disabled || preview.isPending}
+          label="Atualizar prévia das datas"
+          onRefresh={() => preview.mutateAsync()}
+        />
         <RefreshContent refreshing={manualRefresh.refreshing}>
-        <TaskError error={preview.error} />
-        <ol className="mt-3 divide-y divide-border">
-          {preview.data?.snapshot === currentSnapshot &&
-            preview.data.dates.map((date) => (
-              <li key={date} className="py-2 text-sm">
-                {taskDate(date, value.timezone)}
-              </li>
-            ))}
-        </ol>
+          <TaskError error={preview.error} />
+          <ol className="mt-3 divide-y divide-border">
+            {preview.data?.snapshot === currentSnapshot &&
+              preview.data.dates.map((date) => (
+                <li key={date} className="py-2 text-sm">
+                  {taskDate(date, value.timezone)}
+                </li>
+              ))}
+          </ol>
         </RefreshContent>
       </Card>
     </div>

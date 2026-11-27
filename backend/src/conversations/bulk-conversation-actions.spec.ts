@@ -73,10 +73,9 @@ describe("bulk conversation actions", () => {
   });
 
   it("starts each selected conversation through the existing assignment validation", async () => {
-    const findMany = vi.fn().mockResolvedValue([
-      { id: "conversation-a" },
-      { id: "conversation-b" },
-    ]);
+    const findMany = vi
+      .fn()
+      .mockResolvedValue([{ id: "conversation-a" }, { id: "conversation-b" }]);
     const subject = new ConversationsController(
       { conversation: { findMany } } as never,
       {} as never,

@@ -1,23 +1,44 @@
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
-import {loadPlatformPages} from "@/lib/load-platform-pages";
-import { ColumnSortButton, nextColumnSort, sortTableRecords, type ColumnSortState } from "@/components/trixus-library/column-sort";
+import { loadPlatformPages } from "@/lib/load-platform-pages";
+import { ColumnSortButton } from "@/components/trixus-library/column-sort";
+import {
+  nextColumnSort,
+  sortTableRecords,
+  type ColumnSortState,
+} from "@/components/trixus-library/column-sort-state";
 import { RecordCard, RecordCardSection, RecordCardFooter } from "@/components/trixus-library";
 import { ReadonlySection } from "@/components/trixus-library";
 import { PresentationToggleButton } from "@/components/trixus-library";
-import { DataTable, DataTableHead, DataTableRow, DataTableHeaderCell, DataTableBody, DataTableCell } from "@/components/trixus-library";
+import {
+  DataTable,
+  DataTableHead,
+  DataTableRow,
+  DataTableHeaderCell,
+  DataTableBody,
+  DataTableCell,
+} from "@/components/trixus-library";
 import { RecordAction as Action } from "@/components/trixus-library";
 import { GridPaginationFooter } from "@/components/trixus-library";
-import { Select as PersonSelect, SelectTrigger as PersonSelectTrigger, SelectValue as PersonSelectValue, SelectContent as PersonSelectContent, SelectItem as PersonSelectItem } from "@/components/ui/select";
+import {
+  Select as PersonSelect,
+  SelectTrigger as PersonSelectTrigger,
+  SelectValue as PersonSelectValue,
+  SelectContent as PersonSelectContent,
+  SelectItem as PersonSelectItem,
+} from "@/components/ui/select";
 import { RefreshContent, useManualRefresh } from "@/components/trixus-library";
 import { EmptyState } from "@/components/trixus-library";
-import {RecordActionsHeader} from "@/components/trixus-library";
+import { RecordActionsHeader } from "@/components/trixus-library";
 import { FilterGrid } from "@/components/trixus-library";
-import {recordCountLabel} from "@/lib/record-count-label";
+import { recordCountLabel } from "@/lib/record-count-label";
 import { ClearFiltersButton } from "@/components/trixus-library";
 import { ExportExcelButton } from "@/components/trixus-library";
-import {registrationSaveLabel} from "@/lib/registration-button";
+import { registrationSaveLabel } from "@/lib/registration-button";
 import { customFieldFormat, customFieldError } from "@/lib/custom-field-formats";
-import {usePresentedSession, captureUnifiedSessionRequestGuard} from "@/lib/unified-session-runtime";
+import {
+  usePresentedSession,
+  captureUnifiedSessionRequestGuard,
+} from "@/lib/unified-session-runtime";
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { fetchCompanyRegistry, fillEmptyCompanyFields, validCnpj } from "./customer-cnpj";
 import { displayDateTime } from "@/lib/format";
@@ -78,10 +99,10 @@ import { requiredFieldClassName, showRequiredFieldsToast } from "@/lib/required-
 import {
   ContactFormModal as ContactRegistryFormModal,
   CustomContactFieldInput,
-  normalizeCustomFieldValues,
   CountryCodeSelect,
   contactPayload,
 } from "./contacts";
+import { normalizeCustomFieldValues } from "@/modules/directory/contact-field-values";
 import {
   crmApi,
   locationApi,
@@ -203,7 +224,13 @@ const REQUIRED_CUSTOMER_FIELDS = [
   ["city", "Cidade"],
 ] as const;
 
-export function ClientesPage({ selectedCustomerId, ticketTabs = false }: { selectedCustomerId?: string; ticketTabs?: boolean }) {
+export function ClientesPage({
+  selectedCustomerId,
+  ticketTabs = false,
+}: {
+  selectedCustomerId?: string;
+  ticketTabs?: boolean;
+}) {
   React.useEffect(() => {
     if (!selectedCustomerId) return;
     let active = true;
@@ -221,8 +248,10 @@ export function ClientesPage({ selectedCustomerId, ticketTabs = false }: { selec
   }, [selectedCustomerId]);
   const queryClient = useQueryClient();
   const manualRefresh = useManualRefresh();
-  const sessionUser = usePresentedSession(state=>state.user);
-  const canReadAdditionalFields = sessionUser?.roleKey === "tenant_admin" || sessionUser?.permissions?.includes("contacts.additional_fields.read") === true;
+  const sessionUser = usePresentedSession((state) => state.user);
+  const canReadAdditionalFields =
+    sessionUser?.roleKey === "tenant_admin" ||
+    sessionUser?.permissions?.includes("contacts.additional_fields.read") === true;
   const isMobile = useIsMobile();
   const [query, setQuery] = React.useState("");
   const [personType, setPersonType] = React.useState("");
@@ -237,41 +266,55 @@ export function ClientesPage({ selectedCustomerId, ticketTabs = false }: { selec
   const [duplicateDraft, setDuplicateDraft] = React.useState<TicketCustomer | null>(null);
   const [deleting, setDeleting] = React.useState<TicketCustomer | null>(null);
 
-  const [columnSort,setColumnSort] = React.useState<ColumnSortState>(null);
+  const [columnSort, setColumnSort] = React.useState<ColumnSortState>(null);
   const customers = useQuery({
-    queryKey: ["tickets", "customers", "catalog",Boolean(columnSort)],
+    queryKey: ["tickets", "customers", "catalog", Boolean(columnSort)],
     queryFn: async () => {
-      if (!columnSort) return crmApi.listCustomers({pageSize:10_000});
-      const items=await loadPlatformPages(params=>crmApi.listCustomers(params));
-      return {items,total:items.length,page:1,pageSize:items.length,totalPages:1};
+      if (!columnSort) return crmApi.listCustomers({ pageSize: 10_000 });
+      const items = await loadPlatformPages((params) => crmApi.listCustomers(params));
+      return { items, total: items.length, page: 1, pageSize: items.length, totalPages: 1 };
     },
   });
-  const toggleColumnSort = (field:string) => {setColumnSort(previous=>nextColumnSort(previous,field));setPage(1);};
+  const toggleColumnSort = (field: string) => {
+    setColumnSort((previous) => nextColumnSort(previous, field));
+    setPage(1);
+  };
   const items = React.useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("pt-BR");
-    return sortTableRecords(((customers.data?.items ?? []) as TicketCustomer[]).filter((customer) => {
-      const matchesQuery =
-        !normalized ||
-        [customer.nome, customer.document, customer.contato_responsavel, customer.email]
-          .filter(Boolean)
-          .some((value) => String(value).toLocaleLowerCase("pt-BR").includes(normalized));
-      return (
-        matchesQuery &&
-        (!personType || customerPersonType(customer) === personType) &&
-        (!status || customerStatus(customer) === status)
-      );
-    }),columnSort,(customer,field)=>{
-      switch(field){
-        case "document":return customer.document;
-        case "personType":return customerPersonType(customer) === "LEGAL" ? "Jurídica" : "Física";
-        case "phone":return customer.telefone;
-        case "location":return customerLocation(customer);
-        case "createdAt":return customer.createdAt;
-        case "status":return customerStatus(customer);
-        default:return customer.nome;
-      }
-    });
-  }, [customers.data?.items, personType, query, status,columnSort]);
+    return sortTableRecords(
+      ((customers.data?.items ?? []) as TicketCustomer[]).filter((customer) => {
+        const matchesQuery =
+          !normalized ||
+          [customer.nome, customer.document, customer.contato_responsavel, customer.email]
+            .filter(Boolean)
+            .some((value) => String(value).toLocaleLowerCase("pt-BR").includes(normalized));
+        return (
+          matchesQuery &&
+          (!personType || customerPersonType(customer) === personType) &&
+          (!status || customerStatus(customer) === status)
+        );
+      }),
+      columnSort,
+      (customer, field) => {
+        switch (field) {
+          case "document":
+            return customer.document;
+          case "personType":
+            return customerPersonType(customer) === "LEGAL" ? "Jurídica" : "Física";
+          case "phone":
+            return customer.telefone;
+          case "location":
+            return customerLocation(customer);
+          case "createdAt":
+            return customer.createdAt;
+          case "status":
+            return customerStatus(customer);
+          default:
+            return customer.nome;
+        }
+      },
+    );
+  }, [customers.data?.items, personType, query, status, columnSort]);
   const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
   const visibleItems = items.slice((page - 1) * pageSize, page * pageSize);
 
@@ -290,7 +333,6 @@ export function ClientesPage({ selectedCustomerId, ticketTabs = false }: { selec
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["tickets", "customers"] });
       setDeleting(null);
-      
     },
     onError: (error) => toast.error((error as Error).message),
   });
@@ -302,7 +344,12 @@ export function ClientesPage({ selectedCustomerId, ticketTabs = false }: { selec
       assertCurrent();
       setEditing(null);
       setViewing(null);
-      setDuplicateDraft({...detail, nome: `${customer.nome} - Cópia`, document: null, email: null});
+      setDuplicateDraft({
+        ...detail,
+        nome: `${customer.nome} - Cópia`,
+        document: null,
+        email: null,
+      });
       setCreating(true);
     } catch (error) {
       toast.error((error as Error).message);
@@ -366,128 +413,80 @@ export function ClientesPage({ selectedCustomerId, ticketTabs = false }: { selec
           </FilterGrid>
         </Card>
         <RefreshContent refreshing={manualRefresh.refreshing}>
-        <div data-listing-toolbar
-          className="mb-3 flex items-center justify-end gap-1"
-          aria-label="Visualização de clientes"
-        >
-          <ExportExcelButton fileName="clientes" headers={["Cliente","CPF / CNPJ","Tipo de pessoa","Responsável","Telefone","E-mail","Cidade","Situação"]} rows={visibleItems.map(row=>[row.nome,row.document,customerPersonType(row) === "LEGAL" ? "Jurídica" : "Física",row.contato_responsavel,row.telefone,row.email,customerLocation(row),customerStatus(row) === "ACTIVE" ? "Ativo" : "Inativo"])} disabled={customers.isFetching || customers.isError} />
-          <PresentationToggleButton mode="cards" data-presentation-toggle
-            type="button"
-            variant={viewMode === "cards" ? "primary" : "secondary"}
-            size="icon"
-            onClick={() => {
-              viewModeTouched.current = true;
-              setViewMode("cards");
-            }}
-            aria-label="Visualizar clientes em cards"
-            aria-pressed={viewMode === "cards"}
-            title="Cards" />
-          <PresentationToggleButton mode="list" data-presentation-toggle
-            type="button"
-            variant={viewMode === "list" ? "primary" : "secondary"}
-            size="icon"
-            onClick={() => {
-              viewModeTouched.current = true;
-              setViewMode("list");
-            }}
-            aria-label="Visualizar clientes em lista"
-            aria-pressed={viewMode === "list"}
-            title="Lista" />
-        </div>
-        {customers.isPending ? (
-          <Card>
-            <p className="text-sm text-muted-foreground">Carregando clientes...</p>
-          </Card>
-        ) : customers.isError ? (
-          <Card>
-            <p className="text-sm text-destructive">{customers.error.message}</p>
-          </Card>
-        ) : visibleItems.length === 0 ? (
-          <EmptyState icon={<Building2 className="h-5 w-5" />} title="Nenhum cliente encontrado" description="Ajuste os filtros ou cadastre um novo cliente." />
-        ) : viewMode === "cards" ? (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {visibleItems.map((customer) => (
-              <CustomerCard
-                key={customer.id}
-                customer={customer}
-                onView={() => setViewing(customer)}
-                onDuplicate={() => void duplicate(customer)}
-                onEdit={() => setEditing(customer)}
-                onDelete={() => setDeleting(customer)}
-              />
-            ))}
+          <div
+            data-listing-toolbar
+            className="mb-3 flex items-center justify-end gap-1"
+            aria-label="Visualização de clientes"
+          >
+            <ExportExcelButton
+              fileName="clientes"
+              headers={[
+                "Cliente",
+                "CPF / CNPJ",
+                "Tipo de pessoa",
+                "Responsável",
+                "Telefone",
+                "E-mail",
+                "Cidade",
+                "Situação",
+              ]}
+              rows={visibleItems.map((row) => [
+                row.nome,
+                row.document,
+                customerPersonType(row) === "LEGAL" ? "Jurídica" : "Física",
+                row.contato_responsavel,
+                row.telefone,
+                row.email,
+                customerLocation(row),
+                customerStatus(row) === "ACTIVE" ? "Ativo" : "Inativo",
+              ])}
+              disabled={customers.isFetching || customers.isError}
+            />
+            <PresentationToggleButton
+              mode="cards"
+              data-presentation-toggle
+              type="button"
+              variant={viewMode === "cards" ? "primary" : "secondary"}
+              size="icon"
+              onClick={() => {
+                viewModeTouched.current = true;
+                setViewMode("cards");
+              }}
+              aria-label="Visualizar clientes em cards"
+              aria-pressed={viewMode === "cards"}
+              title="Cards"
+            />
+            <PresentationToggleButton
+              mode="list"
+              data-presentation-toggle
+              type="button"
+              variant={viewMode === "list" ? "primary" : "secondary"}
+              size="icon"
+              onClick={() => {
+                viewModeTouched.current = true;
+                setViewMode("list");
+              }}
+              aria-label="Visualizar clientes em lista"
+              aria-pressed={viewMode === "list"}
+              title="Lista"
+            />
           </div>
-        ) : (
-          <>
-            <Card padding={false} className="hidden overflow-hidden p-0 md:block">
-              <div className="overflow-x-auto">
-                <DataTable className="w-full min-w-[1120px] text-sm">
-                  <DataTableHead className="bg-surface-2">
-                    <DataTableRow className="border-b border-border text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      <DataTableHeaderCell aria-sort={columnSort?.field === "name" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3"><ColumnSortButton label="Cliente" direction={columnSort?.field === "name" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("name")}/></DataTableHeaderCell>
-                      <DataTableHeaderCell aria-sort={columnSort?.field === "document" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-3 py-3"><ColumnSortButton label="CPF / CNPJ" direction={columnSort?.field === "document" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("document")}/></DataTableHeaderCell>
-                      <DataTableHeaderCell aria-sort={columnSort?.field === "personType" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-3 py-3"><ColumnSortButton label="Tipo de pessoa" direction={columnSort?.field === "personType" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("personType")}/></DataTableHeaderCell>
-                      <DataTableHeaderCell aria-sort={columnSort?.field === "phone" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-3 py-3"><ColumnSortButton label="Telefone" direction={columnSort?.field === "phone" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("phone")}/></DataTableHeaderCell>
-                      <DataTableHeaderCell aria-sort={columnSort?.field === "location" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-3 py-3"><ColumnSortButton label="Cidade - UF" direction={columnSort?.field === "location" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("location")}/></DataTableHeaderCell>
-                      <DataTableHeaderCell aria-sort={columnSort?.field === "createdAt" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-3 py-3"><ColumnSortButton label="Dt. Cadastro" direction={columnSort?.field === "createdAt" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("createdAt")}/></DataTableHeaderCell>
-                      <DataTableHeaderCell aria-sort={columnSort?.field === "status" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-3 py-3"><ColumnSortButton label="Situação" direction={columnSort?.field === "status" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("status")}/></DataTableHeaderCell>
-                      <RecordActionsHeader className="px-4 py-3 text-center">Ações</RecordActionsHeader>
-                    </DataTableRow>
-                  </DataTableHead>
-                  <DataTableBody>
-                    {visibleItems.map((customer) => (
-                      <DataTableRow
-                        key={customer.id}
-                        className="border-b border-border/70 last:border-0 hover:bg-surface-1/70"
-                      >
-                        <DataTableCell className="px-4 py-3">
-                          <p className="font-semibold">{customer.nome}</p>{customer.registrationNumber != null && <p className="text-xs text-muted-foreground">Nº {customer.registrationNumber}</p>}
-                          <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <UserRound className="h-3 w-3" />{" "}
-                            {customer.contato_responsavel || "Sem responsável"}
-                          </p>
-                          <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <Mail className="h-3 w-3" /> {customer.email || "Sem e-mail"}
-                          </p>
-                        </DataTableCell>
-                        <DataTableCell className="px-3 py-3">{customerDocument(customer)}</DataTableCell>
-                        <DataTableCell className="px-3 py-3">
-                          {customerPersonType(customer) === "LEGAL" ? "Jurídica" : "Física"}
-                        </DataTableCell>
-                        <DataTableCell className="px-3 py-3">
-                          {customer.telefone ? formatPhoneForDisplay(customer.telefone) : "-"}
-                        </DataTableCell>
-                        <DataTableCell className="px-3 py-3">{customerLocation(customer)}</DataTableCell>
-                        <DataTableCell className="px-3 py-3">
-                          {formatCustomerRegistrationDate(customer.createdAt)}
-                        </DataTableCell>
-                        <DataTableCell className="px-3 py-3">
-                          <CustomerStatusBadge status={customerStatus(customer)} />
-                        </DataTableCell>
-                        <DataTableCell className="px-4 py-3">
-                          <CustomerActions
-                            onView={() => setViewing(customer)}
-                            onDuplicate={() => void duplicate(customer)}
-                            onEdit={() => setEditing(customer)}
-                            onDelete={() => setDeleting(customer)}
-                          />
-                        </DataTableCell>
-                      </DataTableRow>
-                    ))}
-                  </DataTableBody>
-                </DataTable>
-              </div>
-              <Pagination
-                total={items.length}
-                visible={visibleItems.length}
-                page={page}
-                totalPages={totalPages}
-                pageSize={pageSize}
-                onPage={setPage}
-                onPageSize={setPageSize}
-              />
+          {customers.isPending ? (
+            <Card>
+              <p className="text-sm text-muted-foreground">Carregando clientes...</p>
             </Card>
-            <div className="grid gap-3 md:hidden">
+          ) : customers.isError ? (
+            <Card>
+              <p className="text-sm text-destructive">{customers.error.message}</p>
+            </Card>
+          ) : visibleItems.length === 0 ? (
+            <EmptyState
+              icon={<Building2 className="h-5 w-5" />}
+              title="Nenhum cliente encontrado"
+              description="Ajuste os filtros ou cadastre um novo cliente."
+            />
+          ) : viewMode === "cards" ? (
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {visibleItems.map((customer) => (
                 <CustomerCard
                   key={customer.id}
@@ -499,21 +498,233 @@ export function ClientesPage({ selectedCustomerId, ticketTabs = false }: { selec
                 />
               ))}
             </div>
-          </>
-        )}
-        {items.length > 0 && viewMode === "cards" && (
-          <div className="mt-3 overflow-hidden rounded-xl border border-border">
-            <Pagination
-              total={items.length}
-              visible={visibleItems.length}
-              page={page}
-              totalPages={totalPages}
-              pageSize={pageSize}
-              onPage={setPage}
-              onPageSize={setPageSize}
-            />
-          </div>
-        )}
+          ) : (
+            <>
+              <Card padding={false} className="hidden overflow-hidden p-0 md:block">
+                <div className="overflow-x-auto">
+                  <DataTable className="w-full min-w-[1120px] text-sm">
+                    <DataTableHead className="bg-surface-2">
+                      <DataTableRow className="border-b border-border text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        <DataTableHeaderCell
+                          aria-sort={
+                            columnSort?.field === "name"
+                              ? columnSort.direction === "asc"
+                                ? "ascending"
+                                : "descending"
+                              : "none"
+                          }
+                          className="px-4 py-3"
+                        >
+                          <ColumnSortButton
+                            label="Cliente"
+                            direction={
+                              columnSort?.field === "name" ? columnSort.direction : undefined
+                            }
+                            onClick={() => toggleColumnSort("name")}
+                          />
+                        </DataTableHeaderCell>
+                        <DataTableHeaderCell
+                          aria-sort={
+                            columnSort?.field === "document"
+                              ? columnSort.direction === "asc"
+                                ? "ascending"
+                                : "descending"
+                              : "none"
+                          }
+                          className="px-3 py-3"
+                        >
+                          <ColumnSortButton
+                            label="CPF / CNPJ"
+                            direction={
+                              columnSort?.field === "document" ? columnSort.direction : undefined
+                            }
+                            onClick={() => toggleColumnSort("document")}
+                          />
+                        </DataTableHeaderCell>
+                        <DataTableHeaderCell
+                          aria-sort={
+                            columnSort?.field === "personType"
+                              ? columnSort.direction === "asc"
+                                ? "ascending"
+                                : "descending"
+                              : "none"
+                          }
+                          className="px-3 py-3"
+                        >
+                          <ColumnSortButton
+                            label="Tipo de pessoa"
+                            direction={
+                              columnSort?.field === "personType" ? columnSort.direction : undefined
+                            }
+                            onClick={() => toggleColumnSort("personType")}
+                          />
+                        </DataTableHeaderCell>
+                        <DataTableHeaderCell
+                          aria-sort={
+                            columnSort?.field === "phone"
+                              ? columnSort.direction === "asc"
+                                ? "ascending"
+                                : "descending"
+                              : "none"
+                          }
+                          className="px-3 py-3"
+                        >
+                          <ColumnSortButton
+                            label="Telefone"
+                            direction={
+                              columnSort?.field === "phone" ? columnSort.direction : undefined
+                            }
+                            onClick={() => toggleColumnSort("phone")}
+                          />
+                        </DataTableHeaderCell>
+                        <DataTableHeaderCell
+                          aria-sort={
+                            columnSort?.field === "location"
+                              ? columnSort.direction === "asc"
+                                ? "ascending"
+                                : "descending"
+                              : "none"
+                          }
+                          className="px-3 py-3"
+                        >
+                          <ColumnSortButton
+                            label="Cidade - UF"
+                            direction={
+                              columnSort?.field === "location" ? columnSort.direction : undefined
+                            }
+                            onClick={() => toggleColumnSort("location")}
+                          />
+                        </DataTableHeaderCell>
+                        <DataTableHeaderCell
+                          aria-sort={
+                            columnSort?.field === "createdAt"
+                              ? columnSort.direction === "asc"
+                                ? "ascending"
+                                : "descending"
+                              : "none"
+                          }
+                          className="px-3 py-3"
+                        >
+                          <ColumnSortButton
+                            label="Dt. Cadastro"
+                            direction={
+                              columnSort?.field === "createdAt" ? columnSort.direction : undefined
+                            }
+                            onClick={() => toggleColumnSort("createdAt")}
+                          />
+                        </DataTableHeaderCell>
+                        <DataTableHeaderCell
+                          aria-sort={
+                            columnSort?.field === "status"
+                              ? columnSort.direction === "asc"
+                                ? "ascending"
+                                : "descending"
+                              : "none"
+                          }
+                          className="px-3 py-3"
+                        >
+                          <ColumnSortButton
+                            label="Situação"
+                            direction={
+                              columnSort?.field === "status" ? columnSort.direction : undefined
+                            }
+                            onClick={() => toggleColumnSort("status")}
+                          />
+                        </DataTableHeaderCell>
+                        <RecordActionsHeader className="px-4 py-3 text-center">
+                          Ações
+                        </RecordActionsHeader>
+                      </DataTableRow>
+                    </DataTableHead>
+                    <DataTableBody>
+                      {visibleItems.map((customer) => (
+                        <DataTableRow
+                          key={customer.id}
+                          className="border-b border-border/70 last:border-0 hover:bg-surface-1/70"
+                        >
+                          <DataTableCell className="px-4 py-3">
+                            <p className="font-semibold">{customer.nome}</p>
+                            {customer.registrationNumber != null && (
+                              <p className="text-xs text-muted-foreground">
+                                Nº {customer.registrationNumber}
+                              </p>
+                            )}
+                            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                              <UserRound className="h-3 w-3" />{" "}
+                              {customer.contato_responsavel || "Sem responsável"}
+                            </p>
+                            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                              <Mail className="h-3 w-3" /> {customer.email || "Sem e-mail"}
+                            </p>
+                          </DataTableCell>
+                          <DataTableCell className="px-3 py-3">
+                            {customerDocument(customer)}
+                          </DataTableCell>
+                          <DataTableCell className="px-3 py-3">
+                            {customerPersonType(customer) === "LEGAL" ? "Jurídica" : "Física"}
+                          </DataTableCell>
+                          <DataTableCell className="px-3 py-3">
+                            {customer.telefone ? formatPhoneForDisplay(customer.telefone) : "-"}
+                          </DataTableCell>
+                          <DataTableCell className="px-3 py-3">
+                            {customerLocation(customer)}
+                          </DataTableCell>
+                          <DataTableCell className="px-3 py-3">
+                            {formatCustomerRegistrationDate(customer.createdAt)}
+                          </DataTableCell>
+                          <DataTableCell className="px-3 py-3">
+                            <CustomerStatusBadge status={customerStatus(customer)} />
+                          </DataTableCell>
+                          <DataTableCell className="px-4 py-3">
+                            <CustomerActions
+                              onView={() => setViewing(customer)}
+                              onDuplicate={() => void duplicate(customer)}
+                              onEdit={() => setEditing(customer)}
+                              onDelete={() => setDeleting(customer)}
+                            />
+                          </DataTableCell>
+                        </DataTableRow>
+                      ))}
+                    </DataTableBody>
+                  </DataTable>
+                </div>
+                <Pagination
+                  total={items.length}
+                  visible={visibleItems.length}
+                  page={page}
+                  totalPages={totalPages}
+                  pageSize={pageSize}
+                  onPage={setPage}
+                  onPageSize={setPageSize}
+                />
+              </Card>
+              <div className="grid gap-3 md:hidden">
+                {visibleItems.map((customer) => (
+                  <CustomerCard
+                    key={customer.id}
+                    customer={customer}
+                    onView={() => setViewing(customer)}
+                    onDuplicate={() => void duplicate(customer)}
+                    onEdit={() => setEditing(customer)}
+                    onDelete={() => setDeleting(customer)}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+          {items.length > 0 && viewMode === "cards" && (
+            <div className="mt-3 overflow-hidden rounded-xl border border-border">
+              <Pagination
+                total={items.length}
+                visible={visibleItems.length}
+                page={page}
+                totalPages={totalPages}
+                pageSize={pageSize}
+                onPage={setPage}
+                onPageSize={setPageSize}
+              />
+            </div>
+          )}
         </RefreshContent>
       </PageContainer>
       <CustomerFormModal
@@ -574,7 +785,12 @@ function CustomerCard({
     <RecordCard padding={false} className="overflow-hidden">
       <RecordCardSection className="p-4">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0"><p className="truncate font-semibold">{customer.nome}</p>{customer.registrationNumber != null && <p className="text-xs text-muted-foreground">Nº {customer.registrationNumber}</p>}</div>
+          <div className="min-w-0">
+            <p className="truncate font-semibold">{customer.nome}</p>
+            {customer.registrationNumber != null && (
+              <p className="text-xs text-muted-foreground">Nº {customer.registrationNumber}</p>
+            )}
+          </div>
           <CustomerStatusBadge status={customerStatus(customer)} />
         </div>
         <div className="mt-2 space-y-1 text-sm text-muted-foreground">
@@ -625,21 +841,29 @@ function CustomerActions({
   onDelete: () => void;
 }) {
   return (
-    <div data-record-actions className="flex justify-end gap-2"><RecordActionGroup>
-      <Action icon={<Eye />} label="Ver" onClick={onView} />
-      <Action icon={<Copy />} label="Duplicar" onClick={onDuplicate} />
-      <Action icon={<Pencil />} label="Editar" onClick={onEdit} />
-      <Action icon={<Trash2 />} label="Excluir" onClick={onDelete} danger />
-    </RecordActionGroup></div>
+    <div data-record-actions className="flex justify-end gap-2">
+      <RecordActionGroup>
+        <Action icon={<Eye />} label="Ver" onClick={onView} />
+        <Action icon={<Copy />} label="Duplicar" onClick={onDuplicate} />
+        <Action icon={<Pencil />} label="Editar" onClick={onEdit} />
+        <Action icon={<Trash2 />} label="Excluir" onClick={onDelete} danger />
+      </RecordActionGroup>
+    </div>
   );
 }
 
-
 function Pagination(props: {
-  total: number; visible: number; page: number; totalPages: number; pageSize: number;
-  onPage: (page: number) => void; onPageSize: (size: number) => void;
+  total: number;
+  visible: number;
+  page: number;
+  totalPages: number;
+  pageSize: number;
+  onPage: (page: number) => void;
+  onPageSize: (size: number) => void;
 }) {
-  return <GridPaginationFooter {...props} footerAttributes={{"data-customers-list-footer": true}} />;
+  return (
+    <GridPaginationFooter {...props} footerAttributes={{ "data-customers-list-footer": true }} />
+  );
 }
 
 function CustomerFormModal({
@@ -663,7 +887,7 @@ function CustomerFormModal({
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [saving, setSaving] = React.useState(false);
   const additional = useCustomerAdditionalFields(open);
-  const [customFields, setCustomFields] = React.useState<Record<string,string|boolean>>({});
+  const [customFields, setCustomFields] = React.useState<Record<string, string | boolean>>({});
   const portalUsers = useQuery({
     queryKey: ["tickets", "customer-portal-users", initial?.id],
     queryFn: () => ticketApi.listCustomerPortalUsers(initial!.id),
@@ -714,7 +938,11 @@ function CustomerFormModal({
   }, [form, initial]);
   const save = async () => {
     if (additional.canRead && (additional.loading || additional.isError)) {
-      toast.error(additional.isError ? "Não foi possível carregar os campos adicionais. Tente novamente antes de salvar." : "Aguarde o carregamento dos campos adicionais.");
+      toast.error(
+        additional.isError
+          ? "Não foi possível carregar os campos adicionais. Tente novamente antes de salvar."
+          : "Aguarde o carregamento dos campos adicionais.",
+      );
       return;
     }
     const nextErrors: Record<string, string> = {};
@@ -739,29 +967,34 @@ function CustomerFormModal({
       nextErrors.neighborhood = "Informe o bairro.";
     const normalizedCustomFields = normalizeCustomFieldValues(customFields, additional.fields);
     const additionalRequired: string[] = [];
-    if (additional.canRead) for (const field of additional.fields) {
-      const value = String(normalizedCustomFields[field.id] ?? "");
-      const format = customFieldFormat(field);
-      const formatError = format ? customFieldError(value, format) : null;
-      if (formatError) nextErrors[`custom_${field.id}`] = formatError;
-      if (field.required && !value.trim()) {
-        nextErrors[`custom_${field.id}`] = "Campo obrigatório.";
-        additionalRequired.push(field.label);
+    if (additional.canRead)
+      for (const field of additional.fields) {
+        const value = String(normalizedCustomFields[field.id] ?? "");
+        const format = customFieldFormat(field);
+        const formatError = format ? customFieldError(value, format) : null;
+        if (formatError) nextErrors[`custom_${field.id}`] = formatError;
+        if (field.required && !value.trim()) {
+          nextErrors[`custom_${field.id}`] = "Campo obrigatório.";
+          additionalRequired.push(field.label);
+        }
       }
-    }
     if (Object.keys(nextErrors).length) {
       setErrors(nextErrors);
       setTab("general");
       const pendingFields = REQUIRED_CUSTOMER_FIELDS.filter(([key]) => nextErrors[key]).map(
         ([, label]) => label,
       );
-      if (pendingFields.length || additionalRequired.length) showRequiredFieldsToast([...pendingFields, ...additionalRequired]);
+      if (pendingFields.length || additionalRequired.length)
+        showRequiredFieldsToast([...pendingFields, ...additionalRequired]);
       else toast.error("Revise os campos inválidos.");
       return;
     }
     setSaving(true);
     try {
-      const payload = {...customerPayload(form), ...(additional.canRead ? {customFields: normalizedCustomFields} : {})};
+      const payload = {
+        ...customerPayload(form),
+        ...(additional.canRead ? { customFields: normalizedCustomFields } : {}),
+      };
       if (initial) await crmApi.updateCustomer(initial.id, payload);
       else await crmApi.createCustomer(payload);
       toast.success(initial ? "Cliente atualizado." : "Cliente cadastrado.");
@@ -786,36 +1019,68 @@ function CustomerFormModal({
             <Button variant="ghost" size="sm" onClick={onClose}>
               Cancelar
             </Button>
-            <Button className="save-action-button" onClick={() => void save()} disabled={saving || (additional.canRead && (additional.loading || additional.isError))}>
+            <Button
+              className="save-action-button"
+              onClick={() => void save()}
+              disabled={
+                saving || (additional.canRead && (additional.loading || additional.isError))
+              }
+            >
               {saving ? "Salvando..." : registrationSaveLabel(Boolean(initial))}
             </Button>
           </div>
         </div>
       }
     >
-      {ticketTabs && <div className="-mx-4 -mt-4 mb-5 flex overflow-x-auto border-b border-border px-4 sm:-mx-6 sm:-mt-5 sm:px-6">
-        {(
-          [
-            ["general", "Geral"],
-            ["branches", "Filiais"],
-            ["departments", "Departamentos"],
-            ["contacts", "Contatos"],
-          ] as Array<[CustomerTab, string]>
-        ).filter(([value]) => ticketTabs || value === "general").map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => setTab(value)}
-            className={`shrink-0 border-b-2 px-4 py-3 text-sm ${activeTab === value ? "border-primary font-medium text-primary" : "border-transparent text-muted-foreground"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>}
+      {ticketTabs && (
+        <div className="-mx-4 -mt-4 mb-5 flex overflow-x-auto border-b border-border px-4 sm:-mx-6 sm:-mt-5 sm:px-6">
+          {(
+            [
+              ["general", "Geral"],
+              ["branches", "Filiais"],
+              ["departments", "Departamentos"],
+              ["contacts", "Contatos"],
+            ] as Array<[CustomerTab, string]>
+          )
+            .filter(([value]) => ticketTabs || value === "general")
+            .map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setTab(value)}
+                className={`shrink-0 border-b-2 px-4 py-3 text-sm ${activeTab === value ? "border-primary font-medium text-primary" : "border-transparent text-muted-foreground"}`}
+              >
+                {label}
+              </button>
+            ))}
+        </div>
+      )}
       {activeTab === "general" ? (
         <>
-          <GeneralForm key={`${open}:${initial?.id ?? "new"}`} form={form} setForm={setForm} errors={errors} />
-          {additional.canRead && <CustomerAdditionalFields fields={additional.fields} values={customFields} errors={errors} loading={additional.loading} failed={additional.isError} retry={() => void additional.refetch()} onChange={(id,value)=>{setCustomFields(current=>({...current,[id]:value}));setErrors(current=>{const next={...current};delete next[`custom_${id}`];return next;});}}/>}
+          <GeneralForm
+            key={`${open}:${initial?.id ?? "new"}`}
+            form={form}
+            setForm={setForm}
+            errors={errors}
+          />
+          {additional.canRead && (
+            <CustomerAdditionalFields
+              fields={additional.fields}
+              values={customFields}
+              errors={errors}
+              loading={additional.loading}
+              failed={additional.isError}
+              retry={() => void additional.refetch()}
+              onChange={(id, value) => {
+                setCustomFields((current) => ({ ...current, [id]: value }));
+                setErrors((current) => {
+                  const next = { ...current };
+                  delete next[`custom_${id}`];
+                  return next;
+                });
+              }}
+            />
+          )}
         </>
       ) : activeTab === "branches" ? (
         <BranchesTab customer={initial} items={branches.data ?? []} loading={branches.isPending} />
@@ -847,38 +1112,111 @@ function GeneralForm({
   setForm: React.Dispatch<React.SetStateAction<CustomerForm>>;
   errors: Record<string, string>;
 }) {
-  const phoneInputRef=React.useRef<HTMLInputElement>(null);
-  const [loadingCnpj,setLoadingCnpj]=React.useState(false);
-  const cnpjRequest=React.useRef<AbortController|null>(null);
-  const currentForm=React.useRef(form);currentForm.current=form;
-  React.useEffect(()=>()=>{cnpjRequest.current?.abort();cnpjRequest.current=null;},[]);
-  React.useEffect(()=>{cnpjRequest.current?.abort();cnpjRequest.current=null;setLoadingCnpj(false);},[form.document,form.personType]);
-  const lookupCnpj=async()=>{
-    const document=onlyDigits(form.document);
-    if(form.personType!=="LEGAL" || loadingCnpj)return;
-    if(!validCnpj(document)){toast.error("Informe um CNPJ válido para consultar.");return;}
-    const controller=new AbortController();cnpjRequest.current?.abort();cnpjRequest.current=controller;
-    const timeout=setTimeout(()=>controller.abort(),12000);setLoadingCnpj(true);
-    try{
-      const company=await fetchCompanyRegistry(document,controller.signal);
-      let location:InternationalLocationValue|null=null;
-      if(company.city&&company.state){
-        try{const result=await locationApi.cities({q:company.city,countryCode:"BR",page:1,pageSize:20});
-          const city=result.items.find(item=>normalizeLocationName(item.name)===normalizeLocationName(company.city)&&item.divisionCode?.toUpperCase()===company.state.toUpperCase());
-          if(city)location={cityId:city.id,city:city.name,divisionId:city.divisionId??"",state:city.divisionCode||company.state,countryCode:city.countryCode,country:city.countryName};
-        }catch{/* Cadastro manual continua disponível se o catálogo estiver indisponível. */}
+  const phoneInputRef = React.useRef<HTMLInputElement>(null);
+  const [loadingCnpj, setLoadingCnpj] = React.useState(false);
+  const cnpjRequest = React.useRef<AbortController | null>(null);
+  const currentForm = React.useRef(form);
+  currentForm.current = form;
+  React.useEffect(
+    () => () => {
+      cnpjRequest.current?.abort();
+      cnpjRequest.current = null;
+    },
+    [],
+  );
+  React.useEffect(() => {
+    cnpjRequest.current?.abort();
+    cnpjRequest.current = null;
+    setLoadingCnpj(false);
+  }, [form.document, form.personType]);
+  const lookupCnpj = async () => {
+    const document = onlyDigits(form.document);
+    if (form.personType !== "LEGAL" || loadingCnpj) return;
+    if (!validCnpj(document)) {
+      toast.error("Informe um CNPJ válido para consultar.");
+      return;
+    }
+    const controller = new AbortController();
+    cnpjRequest.current?.abort();
+    cnpjRequest.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    setLoadingCnpj(true);
+    try {
+      const company = await fetchCompanyRegistry(document, controller.signal);
+      let location: InternationalLocationValue | null = null;
+      if (company.city && company.state) {
+        try {
+          const result = await locationApi.cities({
+            q: company.city,
+            countryCode: "BR",
+            page: 1,
+            pageSize: 20,
+          });
+          const city = result.items.find(
+            (item) =>
+              normalizeLocationName(item.name) === normalizeLocationName(company.city) &&
+              item.divisionCode?.toUpperCase() === company.state.toUpperCase(),
+          );
+          if (city)
+            location = {
+              cityId: city.id,
+              city: city.name,
+              divisionId: city.divisionId ?? "",
+              state: city.divisionCode || company.state,
+              countryCode: city.countryCode,
+              country: city.countryName,
+            };
+        } catch {
+          /* Cadastro manual continua disponível se o catálogo estiver indisponível. */
+        }
       }
-      if(controller.signal.aborted || currentForm.current.personType!=="LEGAL" || onlyDigits(currentForm.current.document)!==document)return;
-      setForm(current=>{
-        if(current.personType!=="LEGAL"||onlyDigits(current.document)!==document)return current;
-        const {city,state,...fields}=company;
-        let next=fillEmptyCompanyFields(current,fields);
-        if(!current.city.trim()&&!current.cityId&&!current.state.trim()&&!current.addressDivisionId&&(!current.addressCountryCode||current.addressCountryCode==="BR")&&(!current.country||current.country==="Brasil")&&location)next={...next,cityId:location.cityId,city:location.city,addressDivisionId:location.divisionId,state:location.state,addressCountryCode:location.countryCode,country:location.country};
+      if (
+        controller.signal.aborted ||
+        currentForm.current.personType !== "LEGAL" ||
+        onlyDigits(currentForm.current.document) !== document
+      )
+        return;
+      setForm((current) => {
+        if (current.personType !== "LEGAL" || onlyDigits(current.document) !== document)
+          return current;
+        const { city, state, ...fields } = company;
+        let next = fillEmptyCompanyFields(current, fields);
+        if (
+          !current.city.trim() &&
+          !current.cityId &&
+          !current.state.trim() &&
+          !current.addressDivisionId &&
+          (!current.addressCountryCode || current.addressCountryCode === "BR") &&
+          (!current.country || current.country === "Brasil") &&
+          location
+        )
+          next = {
+            ...next,
+            cityId: location.cityId,
+            city: location.city,
+            addressDivisionId: location.divisionId,
+            state: location.state,
+            addressCountryCode: location.countryCode,
+            country: location.country,
+          };
         return next;
       });
       toast.success("Consulta concluída. Campos vazios preenchidos; revise antes de salvar.");
-    }catch(error){if(cnpjRequest.current===controller && currentForm.current.personType==="LEGAL" && onlyDigits(currentForm.current.document)===document)toast.error(controller.signal.aborted?"Consulta demorou demais. Tente novamente ou preencha manualmente.":(error as Error).message);}
-    finally{clearTimeout(timeout);if(cnpjRequest.current===controller)setLoadingCnpj(false);}
+    } catch (error) {
+      if (
+        cnpjRequest.current === controller &&
+        currentForm.current.personType === "LEGAL" &&
+        onlyDigits(currentForm.current.document) === document
+      )
+        toast.error(
+          controller.signal.aborted
+            ? "Consulta demorou demais. Tente novamente ou preencha manualmente."
+            : (error as Error).message,
+        );
+    } finally {
+      clearTimeout(timeout);
+      if (cnpjRequest.current === controller) setLoadingCnpj(false);
+    }
   };
 
   const [cnpjHelpOpen, setCnpjHelpOpen] = React.useState(false);
@@ -976,137 +1314,245 @@ function GeneralForm({
   return (
     <div data-customer-general-form className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-3">
       <Field label="Situação *">
-        <StatusSelect value={form.status} onChange={value=>set("status",value)} />
+        <StatusSelect value={form.status} onChange={(value) => set("status", value)} />
       </Field>
       <Field label="Tipo Pessoa *">
         <div className="md:hidden">
-          <PersonSelect value={form.personType} onValueChange={value=>set("personType",value as PersonType)}>
-            <PersonSelectTrigger aria-label="Tipo Pessoa" className="h-10 bg-surface-1 text-base"><PersonSelectValue /></PersonSelectTrigger>
-            <PersonSelectContent position="popper" className="z-[350] w-[var(--radix-select-trigger-width)] min-w-0">
-              <PersonSelectItem value="LEGAL"><span className="flex items-center gap-2"><Building2 aria-hidden="true" className="h-4 w-4 shrink-0"/>Jurídica</span></PersonSelectItem>
-              <PersonSelectItem value="PHYSICAL"><span className="flex items-center gap-2"><UserRound aria-hidden="true" className="h-4 w-4 shrink-0"/>Física</span></PersonSelectItem>
+          <PersonSelect
+            value={form.personType}
+            onValueChange={(value) => set("personType", value as PersonType)}
+          >
+            <PersonSelectTrigger aria-label="Tipo Pessoa" className="h-10 bg-surface-1 text-base">
+              <PersonSelectValue />
+            </PersonSelectTrigger>
+            <PersonSelectContent
+              position="popper"
+              className="z-[350] w-[var(--radix-select-trigger-width)] min-w-0"
+            >
+              <PersonSelectItem value="LEGAL">
+                <span className="flex items-center gap-2">
+                  <Building2 aria-hidden="true" className="h-4 w-4 shrink-0" />
+                  Jurídica
+                </span>
+              </PersonSelectItem>
+              <PersonSelectItem value="PHYSICAL">
+                <span className="flex items-center gap-2">
+                  <UserRound aria-hidden="true" className="h-4 w-4 shrink-0" />
+                  Física
+                </span>
+              </PersonSelectItem>
             </PersonSelectContent>
           </PersonSelect>
         </div>
-        <div className="hidden md:block"><Select value={form.personType} onChange={event=>set("personType",event.target.value as PersonType)}>
-          <option value="LEGAL">Jurídica</option>
-          <option value="PHYSICAL">Física</option>
-        </Select></div>
+        <div className="hidden md:block">
+          <Select
+            value={form.personType}
+            onChange={(event) => set("personType", event.target.value as PersonType)}
+          >
+            <option value="LEGAL">Jurídica</option>
+            <option value="PHYSICAL">Física</option>
+          </Select>
+        </div>
       </Field>
       <Field label={company ? "CNPJ" : "CPF"} asLabel={false}>
-            {company ? (
-          <div className="relative group/customer-lookup" onFocusCapture={()=>setCnpjHelpOpen(true)} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setCnpjHelpOpen(false)}}>
+        {company ? (
+          <div
+            className="relative group/customer-lookup"
+            onFocusCapture={() => setCnpjHelpOpen(true)}
+            onBlurCapture={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+                setCnpjHelpOpen(false);
+            }}
+          >
             <Input
               aria-label="CNPJ"
               value={maskDocument(form.document, "LEGAL")}
               maxLength={18}
               className="pr-10"
-              onChange={(event) => set("document", onlyDigits(event.target.value).slice(0,14))}
+              onChange={(event) => set("document", onlyDigits(event.target.value).slice(0, 14))}
             />
             <TooltipProvider delayDuration={200}>
               <Tooltip open={cnpjHelpOpen} onOpenChange={setCnpjHelpOpen}>
                 <TooltipTrigger asChild>
-                  <button type="button" aria-label={loadingCnpj ? "Consultando CNPJ" : "Consultar CNPJ"}
-                    aria-busy={loadingCnpj} aria-disabled={loadingCnpj || onlyDigits(form.document).length!==14}
+                  <button
+                    type="button"
+                    aria-label={loadingCnpj ? "Consultando CNPJ" : "Consultar CNPJ"}
+                    aria-busy={loadingCnpj}
+                    aria-disabled={loadingCnpj || onlyDigits(form.document).length !== 14}
                     className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50"
-                    onClick={()=>{if(!loadingCnpj && onlyDigits(form.document).length===14)void lookupCnpj();}}>
-                    <Search className={`h-4 w-4${loadingCnpj ? " animate-pulse" : ""}`} aria-hidden="true"/>
+                    onClick={() => {
+                      if (!loadingCnpj && onlyDigits(form.document).length === 14)
+                        void lookupCnpj();
+                    }}
+                  >
+                    <Search
+                      className={`h-4 w-4${loadingCnpj ? " animate-pulse" : ""}`}
+                      aria-hidden="true"
+                    />
                   </button>
                 </TooltipTrigger>
                 <TooltipContent className="z-[300] max-w-[min(18rem,calc(100vw-2rem))] border-blue-200 !bg-blue-50 !text-blue-950 dark:border-blue-700 dark:!bg-blue-950 dark:!text-blue-100">
-                  <p>Clique no botão de pesquisa para carregar automaticamente os dados do cliente.</p>
+                  <p>
+                    Clique no botão de pesquisa para carregar automaticamente os dados do cliente.
+                  </p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
           </div>
-            ) : <Input aria-label="CPF" value={maskDocument(form.document,"PHYSICAL")} onChange={event=>set("document",onlyDigits(event.target.value))} />}
+        ) : (
+          <Input
+            aria-label="CPF"
+            value={maskDocument(form.document, "PHYSICAL")}
+            onChange={(event) => set("document", onlyDigits(event.target.value))}
+          />
+        )}
       </Field>
       <div className={`grid min-w-0 grid-cols-2 items-start gap-3 ${company ? "" : "sm:hidden"}`}>
-        <div className="min-w-0 pl-[10px]"><span className="mb-1.5 block text-xs font-medium text-muted-foreground">Cliente</span><div className="flex h-10 items-center"><Switch aria-label="Cliente" checked={form.isCustomer} onCheckedChange={value=>set("isCustomer",value)}/></div></div>
-        <div className="min-w-0 pl-[10px]"><span className="mb-1.5 block text-xs font-medium text-muted-foreground">Fornecedor</span><div className="flex h-10 items-center"><Switch aria-label="Fornecedor" checked={form.isSupplier} onCheckedChange={value=>set("isSupplier",value)}/></div></div>
+        <div className="min-w-0 pl-[10px]">
+          <span className="mb-1.5 block text-xs font-medium text-muted-foreground">Cliente</span>
+          <div className="flex h-10 items-center">
+            <Switch
+              aria-label="Cliente"
+              checked={form.isCustomer}
+              onCheckedChange={(value) => set("isCustomer", value)}
+            />
+          </div>
+        </div>
+        <div className="min-w-0 pl-[10px]">
+          <span className="mb-1.5 block text-xs font-medium text-muted-foreground">Fornecedor</span>
+          <div className="flex h-10 items-center">
+            <Switch
+              aria-label="Fornecedor"
+              checked={form.isSupplier}
+              onCheckedChange={(value) => set("isSupplier", value)}
+            />
+          </div>
+        </div>
       </div>
 
-      <div className={`col-span-full grid gap-3 sm:gap-3 ${company ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"}`}>
-      <div className="contents"><Field label={company ? "Nome Fantasia *" : "Nome do cliente *"}>
-        <Input
-          value={form.name}
-          aria-invalid={Boolean(errors.name)}
-          className={validationBorder("name")}
-          onChange={(event) => set("name", event.target.value)}
-        />
-      </Field></div>
-      {!company && (<div className="hidden min-w-0 grid-cols-2 items-start gap-3 sm:grid">
-        <div className="min-w-0 pl-[10px]"><span className="mb-1.5 block text-xs font-medium text-muted-foreground">Cliente</span><div className="flex h-10 items-center"><Switch aria-label="Cliente" checked={form.isCustomer} onCheckedChange={value=>set("isCustomer",value)}/></div></div>
-        <div className="min-w-0 pl-[10px]"><span className="mb-1.5 block text-xs font-medium text-muted-foreground">Fornecedor</span><div className="flex h-10 items-center"><Switch aria-label="Fornecedor" checked={form.isSupplier} onCheckedChange={value=>set("isSupplier",value)}/></div></div>
-      </div>)}
-      {company ? (
-        <div className="contents"><Field label={`Razão Social${isProspect ? "" : " *"}`}>
-          <Input
-            value={form.legalName}
-            aria-invalid={Boolean(errors.legalName)}
-            className={validationBorder("legalName")}
-            onChange={(event) => set("legalName", event.target.value)}
-          />
-        </Field></div>
-      ) : null}
+      <div
+        className={`col-span-full grid gap-3 sm:gap-3 ${company ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"}`}
+      >
+        <div className="contents">
+          <Field label={company ? "Nome Fantasia *" : "Nome do cliente *"}>
+            <Input
+              value={form.name}
+              aria-invalid={Boolean(errors.name)}
+              className={validationBorder("name")}
+              onChange={(event) => set("name", event.target.value)}
+            />
+          </Field>
+        </div>
+        {!company && (
+          <div className="hidden min-w-0 grid-cols-2 items-start gap-3 sm:grid">
+            <div className="min-w-0 pl-[10px]">
+              <span className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                Cliente
+              </span>
+              <div className="flex h-10 items-center">
+                <Switch
+                  aria-label="Cliente"
+                  checked={form.isCustomer}
+                  onCheckedChange={(value) => set("isCustomer", value)}
+                />
+              </div>
+            </div>
+            <div className="min-w-0 pl-[10px]">
+              <span className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                Fornecedor
+              </span>
+              <div className="flex h-10 items-center">
+                <Switch
+                  aria-label="Fornecedor"
+                  checked={form.isSupplier}
+                  onCheckedChange={(value) => set("isSupplier", value)}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+        {company ? (
+          <div className="contents">
+            <Field label={`Razão Social${isProspect ? "" : " *"}`}>
+              <Input
+                value={form.legalName}
+                aria-invalid={Boolean(errors.legalName)}
+                className={validationBorder("legalName")}
+                onChange={(event) => set("legalName", event.target.value)}
+              />
+            </Field>
+          </div>
+        ) : null}
       </div>
 
       {company && (
         <Field label={`Responsável${isProspect ? "" : " *"}`}>
           <Input
             value={form.responsibleContactName}
-            onKeyDown={event=>{if(event.key==="Tab"&&!event.shiftKey&&!event.ctrlKey&&!event.altKey&&!event.metaKey&&phoneInputRef.current){event.preventDefault();phoneInputRef.current.focus();}}}
+            onKeyDown={(event) => {
+              if (
+                event.key === "Tab" &&
+                !event.shiftKey &&
+                !event.ctrlKey &&
+                !event.altKey &&
+                !event.metaKey &&
+                phoneInputRef.current
+              ) {
+                event.preventDefault();
+                phoneInputRef.current.focus();
+              }
+            }}
             aria-invalid={Boolean(errors.responsibleContactName)}
             className={validationBorder("responsibleContactName")}
             onChange={(event) => set("responsibleContactName", event.target.value)}
           />
         </Field>
       )}
-      <div className="contents"><Field label={"Telefone *"}>
-        <div
-          className={`customer-experiment-phone flex h-9 overflow-hidden rounded-md border bg-transparent transition-colors ${errors.phone ? "border-destructive focus-within:border-destructive" : "border-input focus-within:border-primary"}`}
+      <div className="contents">
+        <Field label={"Telefone *"}>
+          <div
+            className={`customer-experiment-phone flex h-9 overflow-hidden rounded-md border bg-transparent transition-colors ${errors.phone ? "border-destructive focus-within:border-destructive" : "border-input focus-within:border-primary"}`}
+          >
+            <CountryCodeSelect
+              value={form.countryCode}
+              onChange={(value) => set("countryCode", value)}
+              compact
+              embedded
+            />
+            <Input
+              ref={phoneInputRef}
+              type="tel"
+              inputMode="tel"
+              aria-invalid={Boolean(errors.phone)}
+              value={form.countryCode === "55" ? maskBrazilPhone(form.phone) : form.phone}
+              onChange={(event) =>
+                set(
+                  "phone",
+                  form.countryCode === "55"
+                    ? event.target.value
+                    : onlyDigits(event.target.value).slice(0, 15),
+                )
+              }
+              placeholder={form.countryCode === "55" ? "(00) 00000-0000" : undefined}
+              className="!h-9 !min-h-0 rounded-none border-0 !py-0 !pl-0 leading-normal shadow-none focus-visible:ring-0"
+            />
+          </div>
+        </Field>
+      </div>
+      <div className={company ? "col-span-full sm:contents" : "contents lg:block lg:col-span-2"}>
+        <Field
+          label={company ? `E-mail${isProspect ? "" : " *"}` : `E-mail${isProspect ? "" : " *"}`}
         >
-          <CountryCodeSelect
-            value={form.countryCode}
-            onChange={(value) => set("countryCode", value)}
-            compact
-            embedded
-          />
           <Input
-            ref={phoneInputRef}
-            type="tel"
-            inputMode="tel"
-            aria-invalid={Boolean(errors.phone)}
-            value={form.countryCode === "55" ? maskBrazilPhone(form.phone) : form.phone}
-            onChange={(event) =>
-              set(
-                "phone",
-                form.countryCode === "55"
-                  ? event.target.value
-                  : onlyDigits(event.target.value).slice(0, 15),
-              )
-            }
-            placeholder={form.countryCode === "55" ? "(00) 00000-0000" : undefined}
-            className="!h-9 !min-h-0 rounded-none border-0 !py-0 !pl-0 leading-normal shadow-none focus-visible:ring-0"
+            type="email"
+            value={form.email}
+            aria-invalid={Boolean(errors.email)}
+            className={validationBorder("email")}
+            onChange={(event) => set("email", event.target.value.toLocaleLowerCase("en-US"))}
+            placeholder="email@exemplo.com"
           />
-        </div>
-      </Field></div>
-      <div className={company ? "col-span-full sm:contents" : "contents lg:block lg:col-span-2"}><Field
-        label={
-          company
-            ? `E-mail${isProspect ? "" : " *"}`
-            : `E-mail${isProspect ? "" : " *"}`
-        }
-      >
-        <Input
-          type="email"
-          value={form.email}
-          aria-invalid={Boolean(errors.email)}
-          className={validationBorder("email")}
-          onChange={(event) => set("email", event.target.value.toLocaleLowerCase("en-US"))}
-          placeholder="email@exemplo.com"
-        />
-      </Field></div>
+        </Field>
+      </div>
       <div className="col-span-full">
         <Field label="Observações">
           <Textarea
@@ -1133,7 +1579,14 @@ function GeneralForm({
           <div className="mb-3 space-y-3">
             <div className="grid gap-3 sm:grid-cols-[minmax(8.5rem,0.6fr)_minmax(0,2.1fr)_minmax(8rem,0.3fr)]">
               <Field label="Código Postal (CEP) *">
-                <div className="relative group/customer-lookup" onFocusCapture={()=>setCepHelpOpen(true)} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setCepHelpOpen(false)}}>
+                <div
+                  className="relative group/customer-lookup"
+                  onFocusCapture={() => setCepHelpOpen(true)}
+                  onBlurCapture={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+                      setCepHelpOpen(false);
+                  }}
+                >
                   <Input
                     value={maskZipCode(form.zipCode)}
                     aria-invalid={Boolean(errors.zipCode)}
@@ -1142,15 +1595,29 @@ function GeneralForm({
                     placeholder="00000-000"
                     className={`pr-10 ${validationBorder("zipCode")}`}
                   />
-                  <TooltipProvider delayDuration={200}><Tooltip open={cepHelpOpen} onOpenChange={setCepHelpOpen}><TooltipTrigger asChild><button
-                    type="button"
-                    disabled={onlyDigits(form.zipCode).length !== 8 || loadingPostalCode}
-                    onClick={() => void lookupPostalCode()}
-                    aria-label="Buscar CEP"
-                    className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Search className="h-4 w-4" />
-                  </button></TooltipTrigger><TooltipContent align="start" alignOffset={0} className="z-[300] max-w-[min(18.9rem,calc(100vw-2rem))] border-blue-200 !bg-blue-50 !text-blue-950 dark:border-blue-700 dark:!bg-blue-950 dark:!text-blue-100">Clique no botão de pesquisa para consultar o CEP e preencher o endereço automaticamente.</TooltipContent></Tooltip></TooltipProvider>
+                  <TooltipProvider delayDuration={200}>
+                    <Tooltip open={cepHelpOpen} onOpenChange={setCepHelpOpen}>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          disabled={onlyDigits(form.zipCode).length !== 8 || loadingPostalCode}
+                          onClick={() => void lookupPostalCode()}
+                          aria-label="Buscar CEP"
+                          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Search className="h-4 w-4" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent
+                        align="start"
+                        alignOffset={0}
+                        className="z-[300] max-w-[min(18.9rem,calc(100vw-2rem))] border-blue-200 !bg-blue-50 !text-blue-950 dark:border-blue-700 dark:!bg-blue-950 dark:!text-blue-100"
+                      >
+                        Clique no botão de pesquisa para consultar o CEP e preencher o endereço
+                        automaticamente.
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
                 </div>
               </Field>
               <Field label="Endereço *">
@@ -2477,7 +2944,9 @@ function ContactFormModal({
             </Select>
           </Field>
           <p className="text-xs text-muted-foreground sm:col-span-2">
-            {!isEditing && active ? "Ao salvar, será enviado um convite para ativar o acesso ao portal do cliente." : "O convite permite ao contato ativar o acesso ao portal do cliente."}
+            {!isEditing && active
+              ? "Ao salvar, será enviado um convite para ativar o acesso ao portal do cliente."
+              : "O convite permite ao contato ativar o acesso ao portal do cliente."}
           </p>
         </div>
       </Modal>
@@ -2720,7 +3189,8 @@ function BranchFormModal({
             Cancelar
           </Button>
           <Button className="save-action-button" onClick={() => void save()}>
-            {registrationSaveLabel(isEditing)}</Button>
+            {registrationSaveLabel(isEditing)}
+          </Button>
         </>
       }
     >
@@ -2957,7 +3427,8 @@ function DepartmentFormModal({
             Cancelar
           </Button>
           <Button className="save-action-button" onClick={() => void save()}>
-            {registrationSaveLabel(isEditing)}</Button>
+            {registrationSaveLabel(isEditing)}
+          </Button>
         </>
       }
     >
@@ -3040,34 +3511,116 @@ function EmptyRows({ label }: { label: string }) {
 }
 
 function useCustomerAdditionalFields(open: boolean) {
-  const user = usePresentedSession(state=>state.user);
-  const canRead = user?.roleKey === "tenant_admin" || user?.permissions?.includes("contacts.additional_fields.read") === true;
+  const user = usePresentedSession((state) => state.user);
+  const canRead =
+    user?.roleKey === "tenant_admin" ||
+    user?.permissions?.includes("contacts.additional_fields.read") === true;
   const query = useQuery({
-    queryKey:["directory","customer-custom-field-definitions",user?.empresaId,user?.id],
-    queryFn:async()=>{const guard=captureUnifiedSessionRequestGuard();const fields=await crmApi.listContactCustomFields("CUSTOMERS");guard();return fields.filter(field=>field.table === "CUSTOMERS" && !field.archivedAt);},
-    enabled:open && canRead,
-    retry:false,
+    queryKey: ["directory", "customer-custom-field-definitions", user?.empresaId, user?.id],
+    queryFn: async () => {
+      const guard = captureUnifiedSessionRequestGuard();
+      const fields = await crmApi.listContactCustomFields("CUSTOMERS");
+      guard();
+      return fields.filter((field) => field.table === "CUSTOMERS" && !field.archivedAt);
+    },
+    enabled: open && canRead,
+    retry: false,
   });
-  return {...query,canRead,fields:query.data ?? [],loading:canRead && (query.isPending || query.isFetching)};
+  return {
+    ...query,
+    canRead,
+    fields: query.data ?? [],
+    loading: canRead && (query.isPending || query.isFetching),
+  };
 }
 
-export function CustomerAdditionalFields({fields,values,onChange,errors={},loading=false,failed=false,retry,readOnly=false}:{
-  fields:ApiContactCustomField[];values:Record<string,string|boolean>;onChange?:(id:string,value:string|boolean)=>void;errors?:Record<string,string>;loading?:boolean;failed?:boolean;retry?:()=>void;readOnly?:boolean;
+export function CustomerAdditionalFields({
+  fields,
+  values,
+  onChange,
+  errors = {},
+  loading = false,
+  failed = false,
+  retry,
+  readOnly = false,
+}: {
+  fields: ApiContactCustomField[];
+  values: Record<string, string | boolean>;
+  onChange?: (id: string, value: string | boolean) => void;
+  errors?: Record<string, string>;
+  loading?: boolean;
+  failed?: boolean;
+  retry?: () => void;
+  readOnly?: boolean;
 }) {
-  const groups = new Map<string,ApiContactCustomField[]>();
-  for(const field of fields){const key=[field.tabName?.trim() || "Dados Adicionais",field.groupName?.trim() || ""].filter(Boolean).join(" · ");groups.set(key,[...(groups.get(key)??[]),field]);}
-  if(!loading&&!failed&&!fields.length)return null;
-  return <section aria-label="Campos Adicionais do Cliente" className="mt-6 space-y-3 border-t border-border pt-5">
-    <h3 className="text-sm font-semibold">Campos Adicionais</h3>
-    {loading?<p role="status" className="text-sm text-muted-foreground">Carregando campos adicionais...</p>:failed?<div role="alert" className="space-y-2 text-sm"><p>Não foi possível carregar os campos adicionais.</p><Button variant="secondary" size="sm" onClick={retry}>Tentar novamente</Button></div>:Array.from(groups,([group,definitions])=><fieldset key={group} disabled={readOnly} className="space-y-3 border-0 p-0">
-      <legend className="text-xs font-semibold text-muted-foreground">{group}</legend>
-      <div className="grid gap-3 md:grid-cols-2">{definitions.map(field=>{const key=`custom_${field.id}`;const format=customFieldFormat(field);const error=errors[key] ?? (format?customFieldError(String(values[field.id]??""),format):null);return <div key={field.id} className="min-w-0">
-        {field.type!=="checkbox"&&format!=="city"&&<div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><span>{field.label}{field.required&&<span className="text-destructive"> *</span>}</span>{field.note&&<InfoTooltip label={field.label}>{field.note}</InfoTooltip>}</div>}
-        <CustomContactFieldInput field={field} value={values[field.id]} error={error} readOnly={readOnly} onChange={value=>onChange?.(field.id,value)}/>
-        {error&&!readOnly&&<p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
-      </div>})}</div>
-    </fieldset>)}
-  </section>;
+  const groups = new Map<string, ApiContactCustomField[]>();
+  for (const field of fields) {
+    const key = [field.tabName?.trim() || "Dados Adicionais", field.groupName?.trim() || ""]
+      .filter(Boolean)
+      .join(" · ");
+    groups.set(key, [...(groups.get(key) ?? []), field]);
+  }
+  if (!loading && !failed && !fields.length) return null;
+  return (
+    <section
+      aria-label="Campos Adicionais do Cliente"
+      className="mt-6 space-y-3 border-t border-border pt-5"
+    >
+      <h3 className="text-sm font-semibold">Campos Adicionais</h3>
+      {loading ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Carregando campos adicionais...
+        </p>
+      ) : failed ? (
+        <div role="alert" className="space-y-2 text-sm">
+          <p>Não foi possível carregar os campos adicionais.</p>
+          <Button variant="secondary" size="sm" onClick={retry}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : (
+        Array.from(groups, ([group, definitions]) => (
+          <fieldset key={group} disabled={readOnly} className="space-y-3 border-0 p-0">
+            <legend className="text-xs font-semibold text-muted-foreground">{group}</legend>
+            <div className="grid gap-3 md:grid-cols-2">
+              {definitions.map((field) => {
+                const key = `custom_${field.id}`;
+                const format = customFieldFormat(field);
+                const error =
+                  errors[key] ??
+                  (format ? customFieldError(String(values[field.id] ?? ""), format) : null);
+                return (
+                  <div key={field.id} className="min-w-0">
+                    {field.type !== "checkbox" && format !== "city" && (
+                      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                        <span>
+                          {field.label}
+                          {field.required && <span className="text-destructive"> *</span>}
+                        </span>
+                        {field.note && <InfoTooltip label={field.label}>{field.note}</InfoTooltip>}
+                      </div>
+                    )}
+                    <CustomContactFieldInput
+                      field={field}
+                      value={values[field.id]}
+                      error={error}
+                      readOnly={readOnly}
+                      onChange={(value) => onChange?.(field.id, value)}
+                    />
+                    {error && !readOnly && (
+                      <p role="alert" className="mt-1 text-xs text-destructive">
+                        {error}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </fieldset>
+        ))
+      )}
+    </section>
+  );
 }
 
 function CustomerViewModal({
@@ -3102,7 +3655,16 @@ function CustomerViewModal({
     <Modal open onClose={onClose} title="Visualizar Cliente" size="lg">
       <ReadonlySection title="Dados gerais" rows={rows} />
       <ReadonlySection title="Endereço" rows={address} />
-      {additional.canRead && <CustomerAdditionalFields fields={additional.fields} values={customer.customFields ?? {}} loading={additional.loading} failed={additional.isError} retry={()=>void additional.refetch()} readOnly/>}
+      {additional.canRead && (
+        <CustomerAdditionalFields
+          fields={additional.fields}
+          values={customer.customFields ?? {}}
+          loading={additional.loading}
+          failed={additional.isError}
+          retry={() => void additional.refetch()}
+          readOnly
+        />
+      )}
       <Audit customer={customer} />
     </Modal>
   );

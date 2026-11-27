@@ -7,5 +7,10 @@ export const Route = createFileRoute("/dashboard-chamados")({
   component: DashboardRoute,
 });
 function DashboardRoute() {
-  return <DashboardHubView fixedDashboard="tickets" search={{ ...Route.useSearch(), dashboard: "tickets" }} />;
+  return (
+    <DashboardHubView
+      fixedDashboard="tickets"
+      search={{ ...Route.useSearch(), dashboard: "tickets" }}
+    />
+  );
 }

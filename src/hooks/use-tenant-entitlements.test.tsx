@@ -21,7 +21,11 @@ vi.mock("@/lib/unified-session-runtime", async (original) => ({
   },
   refreshPresentedSessionAuthorization: vi.fn(async () => undefined),
 }));
-import { useTenantEntitlements, tenantModules, TENANT_ENTITLEMENTS_REFRESH_MS } from "./use-tenant-entitlements";
+import {
+  useTenantEntitlements,
+  tenantModules,
+  TENANT_ENTITLEMENTS_REFRESH_MS,
+} from "./use-tenant-entitlements";
 it("never reuses another tenant or user's effective modules during a scope switch", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.stubGlobal(
@@ -141,8 +145,8 @@ it("refreshes active consumers once per interval, deduplicates and pauses while 
   }
 });
 
-it('derives Campaigns availability only from Chat, retaining fail-closed loading',()=>{
- expect(tenantModules({chat:true,campaigns:false},true).campaigns).toBe(true);
- expect(tenantModules({chat:false,campaigns:true},true).campaigns).toBe(false);
- expect(tenantModules(undefined,false).campaigns).toBe(false);
+it("derives Campaigns availability only from Chat, retaining fail-closed loading", () => {
+  expect(tenantModules({ chat: true, campaigns: false }, true).campaigns).toBe(true);
+  expect(tenantModules({ chat: false, campaigns: true }, true).campaigns).toBe(false);
+  expect(tenantModules(undefined, false).campaigns).toBe(false);
 });

@@ -7,8 +7,22 @@ vi.mock("@/components/app-shell", () => ({ AppShell: () => null }));
 // Editor tests exercise cursor insertion and callback wiring, independently of the
 // vendor picker's lazy custom-element/layout lifecycle (not provided by jsdom).
 vi.mock("@/components/emoji-library", () => ({
-  EmojiLibrary: ({onSelect, disabled}: {onSelect: (emoji: string) => void; disabled?: boolean}) =>
-    <button type="button" aria-label="Inserir emoji 😊" disabled={disabled} onClick={() => onSelect("😊")}>😊</button>,
+  EmojiLibrary: ({
+    onSelect,
+    disabled,
+  }: {
+    onSelect: (emoji: string) => void;
+    disabled?: boolean;
+  }) => (
+    <button
+      type="button"
+      aria-label="Inserir emoji 😊"
+      disabled={disabled}
+      onClick={() => onSelect("😊")}
+    >
+      😊
+    </button>
+  ),
 }));
 import { GreetingMessageEditor, ServiceHoursTable } from "../routes/chat.instancias";
 import { sameServiceHours, serviceHoursError } from "./instance-validation";
@@ -130,12 +144,16 @@ describe("service hours editor", () => {
       expect(start.getAttribute("aria-invalid")).toBe("true");
       expect(end.getAttribute("aria-invalid")).toBe("true");
       await type(start, "19:00");
-      expect(host.querySelector('[role="alert"]')?.textContent).toContain("Hora final deve ser maior que a inicial.");
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "Hora final deve ser maior que a inicial.",
+      );
       await type(end, "20:00");
       expect(host.querySelector('[role="alert"]')).toBeNull();
       expect(start.getAttribute("aria-invalid")).toBe("false");
       await type(end, "07:00");
-      expect(host.querySelector('[role="alert"]')?.textContent).toContain("Hora final deve ser maior que a inicial.");
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "Hora final deve ser maior que a inicial.",
+      );
       await act(async () =>
         host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(),
       );
@@ -568,8 +586,10 @@ describe("service hours editor", () => {
           .parentElement?.className,
       ).toContain("flex-col");
       expect(
-        host.querySelector<HTMLButtonElement>('[aria-label="Excluir período 2 de Segunda"]')!
-          .closest("[data-record-actions]")?.hasAttribute("data-record-actions"),
+        host
+          .querySelector<HTMLButtonElement>('[aria-label="Excluir período 2 de Segunda"]')!
+          .closest("[data-record-actions]")
+          ?.hasAttribute("data-record-actions"),
       ).toBe(true);
     } finally {
       await act(async () => root.unmount());

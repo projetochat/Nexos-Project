@@ -31,9 +31,9 @@ describe("tenant permission navigation", () => {
   });
 
   it("blocks optional modules disabled for the tenant", () => {
-    expect(canAccessTenantRoute("/campanhas", ["campaigns.read"], { chat: false, campaigns: false })).toBe(
-      false,
-    );
+    expect(
+      canAccessTenantRoute("/campanhas", ["campaigns.read"], { chat: false, campaigns: false }),
+    ).toBe(false);
     expect(canAccessTenantRoute("/chamados/ticket-1", ["tickets.read"], { tickets: false })).toBe(
       false,
     );
@@ -159,26 +159,69 @@ it("autoriza rotas explícitas de dashboards somente com módulo e permissão co
     expect(canAccessSessionRoute(path, "agent", [permission], { [module]: true })).toBe(true);
     expect(canAccessSessionRoute(path, "agent", [permission], { [module]: false })).toBe(false);
     expect(canAccessSessionRoute(path, "agent", [], { [module]: true })).toBe(false);
-    expect(canAccessSessionRoute(path, "customer_portal", [permission], { [module]: true })).toBe(false);
+    expect(canAccessSessionRoute(path, "customer_portal", [permission], { [module]: true })).toBe(
+      false,
+    );
   }
   expect(canAccessSessionRoute("/dashboard-admin", "agent", ["central.access"])).toBe(false);
-  expect(canAccessSessionRoute("/dashboard-admin", "agent", ["central.access", "platform.dashboard.read"])).toBe(true);
+  expect(
+    canAccessSessionRoute("/dashboard-admin", "agent", [
+      "central.access",
+      "platform.dashboard.read",
+    ]),
+  ).toBe(true);
 });
-it('preserves Central product grants on the shared canonical path',()=>{
- expect(canAccessSessionRoute('/cadastros/assinaturas-produtos','tenant_admin',['central.access','platform.plans.read'],{subscriptions:false})).toBe(true);
- expect(canAccessSessionRoute('/cadastros/assinaturas-produtos','tenant_admin',['central.access','subscriptions.products.read'],{subscriptions:true})).toBe(false);
+it("preserves Central product grants on the shared canonical path", () => {
+  expect(
+    canAccessSessionRoute(
+      "/cadastros/assinaturas-produtos",
+      "tenant_admin",
+      ["central.access", "platform.plans.read"],
+      { subscriptions: false },
+    ),
+  ).toBe(true);
+  expect(
+    canAccessSessionRoute(
+      "/cadastros/assinaturas-produtos",
+      "tenant_admin",
+      ["central.access", "subscriptions.products.read"],
+      { subscriptions: true },
+    ),
+  ).toBe(false);
 });
 
-it('uses the root landing as home for Tickets or Subscriptions dashboard access',()=>{expect(tenantHomeForPermissions(['tickets.dashboard.read'],{tickets:true})).toBe('/');expect(tenantHomeForPermissions(['subscriptions.dashboard.read'],{subscriptions:true})).toBe('/');expect(canAccessSessionRoute('/','agent',[],{})).toBe(true);expect(canAccessSessionRoute('/','customer_portal',['dashboard.read'],{chat:true})).toBe(false)});
-it.each([['/chamados/clientes','tickets'],['/assinaturas/clientes','subscriptions']] as const)('gates the shared customers at %s by contacts.read and the module', (path,module)=>{
- expect(canAccessSessionRoute(path,'agent',['contacts.read'],{[module]:true})).toBe(true);
- expect(canAccessSessionRoute(path,'agent',['tickets.read','subscriptions.contracts.read'],{[module]:true})).toBe(false);
- expect(canAccessSessionRoute(path,'agent',['contacts.read'],{[module]:false})).toBe(false);
- expect(canAccessSessionRoute(path,'customer_portal',['contacts.read'],{[module]:true})).toBe(false);
+it("uses the root landing as home for Tickets or Subscriptions dashboard access", () => {
+  expect(tenantHomeForPermissions(["tickets.dashboard.read"], { tickets: true })).toBe("/");
+  expect(tenantHomeForPermissions(["subscriptions.dashboard.read"], { subscriptions: true })).toBe(
+    "/",
+  );
+  expect(canAccessSessionRoute("/", "agent", [], {})).toBe(true);
+  expect(canAccessSessionRoute("/", "customer_portal", ["dashboard.read"], { chat: true })).toBe(
+    false,
+  );
+});
+it.each([
+  ["/chamados/clientes", "tickets"],
+  ["/assinaturas/clientes", "subscriptions"],
+] as const)("gates the shared customers at %s by contacts.read and the module", (path, module) => {
+  expect(canAccessSessionRoute(path, "agent", ["contacts.read"], { [module]: true })).toBe(true);
+  expect(
+    canAccessSessionRoute(path, "agent", ["tickets.read", "subscriptions.contracts.read"], {
+      [module]: true,
+    }),
+  ).toBe(false);
+  expect(canAccessSessionRoute(path, "agent", ["contacts.read"], { [module]: false })).toBe(false);
+  expect(
+    canAccessSessionRoute(path, "customer_portal", ["contacts.read"], { [module]: true }),
+  ).toBe(false);
 });
 
-it('admits the Campaigns screen through Chat without a separate Campaign module flag',()=>{
- expect(canAccessTenantRoute('/chat/campanhas',['campaigns.read'],{chat:true,campaigns:false})).toBe(true);
- expect(canAccessTenantRoute('/chat/campanhas',[],{chat:true,campaigns:true})).toBe(false);
- expect(canAccessTenantRoute('/chat/campanhas',['campaigns.read'],{chat:false,campaigns:true})).toBe(false);
+it("admits the Campaigns screen through Chat without a separate Campaign module flag", () => {
+  expect(
+    canAccessTenantRoute("/chat/campanhas", ["campaigns.read"], { chat: true, campaigns: false }),
+  ).toBe(true);
+  expect(canAccessTenantRoute("/chat/campanhas", [], { chat: true, campaigns: true })).toBe(false);
+  expect(
+    canAccessTenantRoute("/chat/campanhas", ["campaigns.read"], { chat: false, campaigns: true }),
+  ).toBe(false);
 });

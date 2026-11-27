@@ -345,13 +345,37 @@ describe("DashboardEditorModal", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it("persists an opt-in restore before closing and keeps failure visible",async()=>{
-    const onSave=vi.fn().mockRejectedValueOnce(new Error('Conflito de revisão')).mockResolvedValueOnce(undefined),onClose=vi.fn(),onChange=vi.fn();
-    await act(async()=>root.render(<DashboardEditorModal open persistRestore components={DEFAULT_DASHBOARD_COMPONENTS} customFields={[]} resolveData={()=>[]} onChange={onChange} onSave={onSave} onClose={onClose}/>));
-    await click(buttonByText('Restaurar padrão'));await click(buttonsByText('Restaurar padrão').at(-1)??null);
-    expect(onSave).toHaveBeenCalledOnce();expect(onClose).not.toHaveBeenCalled();expect(onChange).not.toHaveBeenCalled();expect(document.body.textContent).toContain('Conflito de revisão');
-    await click(buttonByText('Restaurar padrão'));await click(buttonsByText('Restaurar padrão').at(-1)??null);
-    expect(onSave).toHaveBeenCalledTimes(2);expect(onClose).toHaveBeenCalledOnce();
+  it("persists an opt-in restore before closing and keeps failure visible", async () => {
+    const onSave = vi
+        .fn()
+        .mockRejectedValueOnce(new Error("Conflito de revisão"))
+        .mockResolvedValueOnce(undefined),
+      onClose = vi.fn(),
+      onChange = vi.fn();
+    await act(async () =>
+      root.render(
+        <DashboardEditorModal
+          open
+          persistRestore
+          components={DEFAULT_DASHBOARD_COMPONENTS}
+          customFields={[]}
+          resolveData={() => []}
+          onChange={onChange}
+          onSave={onSave}
+          onClose={onClose}
+        />,
+      ),
+    );
+    await click(buttonByText("Restaurar padrão"));
+    await click(buttonsByText("Restaurar padrão").at(-1) ?? null);
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("Conflito de revisão");
+    await click(buttonByText("Restaurar padrão"));
+    await click(buttonsByText("Restaurar padrão").at(-1) ?? null);
+    expect(onSave).toHaveBeenCalledTimes(2);
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("keeps the saved dashboard unchanged when edit or restore is cancelled", async () => {

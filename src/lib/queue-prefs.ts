@@ -30,7 +30,12 @@ function sanitize(input: unknown): QueuePref[] {
         typeof item.label === "string" && item.label.trim()
           ? item.label.trim().slice(0, 24)
           : def.label,
-      enabled: def.id !== "standby" ? true : typeof item.enabled === "boolean" ? item.enabled : def.enabled,
+      enabled:
+        def.id !== "standby"
+          ? true
+          : typeof item.enabled === "boolean"
+            ? item.enabled
+            : def.enabled,
     });
   }
   const ordered: QueuePref[] = [];
@@ -82,4 +87,9 @@ export function useQueuePrefs(): QueuePref[] {
 }
 
 /** Established queue colors shared by dashboard and queue settings. */
-export const QUEUE_ICON_COLOR: Record<QueueId,string> = {ativas:"text-green-600",standby:"text-red-600",fila:"text-yellow-500",leads:"text-purple-800 dark:text-purple-400"};
+export const QUEUE_ICON_COLOR: Record<QueueId, string> = {
+  ativas: "text-green-600",
+  standby: "text-red-600",
+  fila: "text-yellow-500",
+  leads: "text-purple-800 dark:text-purple-400",
+};

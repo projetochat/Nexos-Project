@@ -29,7 +29,11 @@ function resolve(snapshot: IndependentUiSnapshot, domain: string, name: string) 
 }
 
 /** Warm the same immutable cache consumed by rendering, without mounting a component. */
-export async function preloadIndependentUiComponent(snapshot: IndependentUiSnapshot, domain: string, name: string) {
+export async function preloadIndependentUiComponent(
+  snapshot: IndependentUiSnapshot,
+  domain: string,
+  name: string,
+) {
   const { key, load } = resolve(snapshot, domain, name);
   await load.promise;
   if ("error" in load) {

@@ -127,7 +127,12 @@ import {
   currentTransferQueue,
   type TransferQueue,
 } from "@/lib/conversation-transfer";
-import { getInboxTab, setInboxTab, subscribeInboxTab, type InboxTabId } from "@/lib/inbox-tab-state";
+import {
+  getInboxTab,
+  setInboxTab,
+  subscribeInboxTab,
+  type InboxTabId,
+} from "@/lib/inbox-tab-state";
 import {
   departmentsForConnection,
   favoriteDepartmentForConnection,
@@ -290,20 +295,31 @@ function formatExportDate(value: string) {
 
 function fallbackMediaName(message: Message) {
   const mime = message.media_data?.mime_type?.split(";", 1)[0].toLowerCase() ?? "";
-  const extension = mime === "image/jpeg" ? ".jpg"
-    : mime === "image/png" ? ".png"
-      : mime === "image/webp" ? ".webp"
-        : mime === "image/gif" ? ".gif"
-          : mime === "application/pdf" ? ".pdf"
-            : mime.startsWith("video/") ? `.${mime.slice(6)}`
-              : mime.startsWith("audio/") ? `.${mime.slice(6)}`
-                : "";
+  const extension =
+    mime === "image/jpeg"
+      ? ".jpg"
+      : mime === "image/png"
+        ? ".png"
+        : mime === "image/webp"
+          ? ".webp"
+          : mime === "image/gif"
+            ? ".gif"
+            : mime === "application/pdf"
+              ? ".pdf"
+              : mime.startsWith("video/")
+                ? `.${mime.slice(6)}`
+                : mime.startsWith("audio/")
+                  ? `.${mime.slice(6)}`
+                  : "";
   return `${message.type}-${message.id.slice(0, 8)}${extension}`;
 }
 
 function safeArchiveFileName(value: string) {
-  const safe = value
-    .replace(/[\u0000-\u001f\u007f<>:"|?*\\/]/g, "_")
+  const safe = Array.from(value, (character) =>
+    character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127 ? "_" : character,
+  )
+    .join("")
+    .replace(/[<>:"|?*\\/]/g, "_")
     .replace(/\s+/g, " ")
     .replace(/^\.+|[. ]+$/g, "")
     .trim();
@@ -451,15 +467,16 @@ export function ConversationPage({ conversationId }: { conversationId: string })
   React.useEffect(() => {
     if (!conv || initializedInboxConversation.current === conv.id) return;
     initializedInboxConversation.current = conv.id;
-    const tab: InboxTabId = conv.status === "em_andamento"
-      ? "ativas"
-      : conv.status === "aguardando"
-        ? "standby"
-        : conv.is_lead
-          ? "leads"
-          : "fila";
+    const tab: InboxTabId =
+      conv.status === "em_andamento"
+        ? "ativas"
+        : conv.status === "aguardando"
+          ? "standby"
+          : conv.is_lead
+            ? "leads"
+            : "fila";
     setInboxTab(tab);
-  }, [conv?.id, conv?.is_lead, conv?.status]);
+  }, [conv]);
 
   const { data: mensagens = [], isLoading: messagesLoading } = useQuery({
     queryKey: ["trixus", "messages", conversationId],
@@ -472,8 +489,9 @@ export function ConversationPage({ conversationId }: { conversationId: string })
     const firstDay = orderedMessages[0]
       ? conversationDayLabel(orderedMessages[0].created_at)
       : null;
-    return !!firstDay && orderedMessages.some(
-      (message) => conversationDayLabel(message.created_at) !== firstDay,
+    return (
+      !!firstDay &&
+      orderedMessages.some((message) => conversationDayLabel(message.created_at) !== firstDay)
     );
   }, [orderedMessages]);
 
@@ -556,8 +574,9 @@ export function ConversationPage({ conversationId }: { conversationId: string })
   const shouldFollowLatestRef = React.useRef(true);
   const initialScrollInterruptedRef = React.useRef(false);
   const initialScrollConversationRef = React.useRef<string | null>(conversationId);
-  const [initialScrollReadyForConversation, setInitialScrollReadyForConversation] =
-    React.useState<string | null>(null);
+  const [initialScrollReadyForConversation, setInitialScrollReadyForConversation] = React.useState<
+    string | null
+  >(null);
   const scrollToLatest = React.useCallback(() => {
     const element = scrollRef.current;
     if (!element) return;
@@ -894,111 +913,162 @@ export function ConversationPage({ conversationId }: { conversationId: string })
     let includeSystemLogs = chatPrintSettings.data?.configuration.printLogs === true;
     if (!chatPrintSettings.data) {
       try {
-        includeSystemLogs = (await chatPrintSettings.refetch()).data?.configuration.printLogs === true;
+        includeSystemLogs =
+          (await chatPrintSettings.refetch()).data?.configuration.printLogs === true;
       } catch {
         // A missing/unavailable preference preserves the agreed safe default: logs stay hidden.
       }
     }
     const printableMessages = includeSystemLogs
       ? orderedMessages
-      : orderedMessages.filter((message) => message.type !== "system" && message.direction !== "system");
+      : orderedMessages.filter(
+          (message) => message.type !== "system" && message.direction !== "system",
+        );
     const escapeHtml = (value: unknown) =>
-      String(value ?? "").replace(/[&<>\"']/g, (character) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;",
-      })[character]!);
-    const fmt = (value?: string | null) => value
-      ? displayDateTime(value, { dateStyle: "short", timeStyle: "short" }, "Não informado")
-      : "Não informado";
+      String(value ?? "").replace(
+        /[&<>"']/g,
+        (character) =>
+          ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          })[character]!,
+      );
+    const fmt = (value?: string | null) =>
+      value
+        ? displayDateTime(value, { dateStyle: "short", timeStyle: "short" }, "Não informado")
+        : "Não informado";
     const imageDataByMessageId = new Map<string, string>();
-    await Promise.all(printableMessages
-      .filter((message) => message.type === "image" && (!message.media_data?.state || message.media_data.state === "ready"))
-      .map(async (message) => {
-        try {
-          const blob = await messageApi.downloadMedia(message.conversation_id, message.id, true);
-          if (!blob.type.startsWith("image/")) return;
-          const dataUrl = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => typeof reader.result === "string"
-              ? resolve(reader.result)
-              : reject(new Error("Imagem inválida"));
-            reader.onerror = () => reject(reader.error ?? new Error("Não foi possível ler a imagem"));
-            reader.readAsDataURL(blob);
-          });
-          imageDataByMessageId.set(message.id, dataUrl);
-        } catch {
-          // Se a mídia não puder ser lida, o relatório mantém o nome do anexo como alternativa.
+    await Promise.all(
+      printableMessages
+        .filter(
+          (message) =>
+            message.type === "image" &&
+            (!message.media_data?.state || message.media_data.state === "ready"),
+        )
+        .map(async (message) => {
+          try {
+            const blob = await messageApi.downloadMedia(message.conversation_id, message.id, true);
+            if (!blob.type.startsWith("image/")) return;
+            const dataUrl = await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () =>
+                typeof reader.result === "string"
+                  ? resolve(reader.result)
+                  : reject(new Error("Imagem inválida"));
+              reader.onerror = () =>
+                reject(reader.error ?? new Error("Não foi possível ler a imagem"));
+              reader.readAsDataURL(blob);
+            });
+            imageDataByMessageId.set(message.id, dataUrl);
+          } catch {
+            // Se a mídia não puder ser lida, o relatório mantém o nome do anexo como alternativa.
+          }
+        }),
+    );
+    const entries = printableMessages
+      .map((message) => {
+        const isSystem = message.direction === "system" || message.type === "system";
+        const isContact = !isSystem && message.direction === "inbound";
+        const isExternalSender =
+          message.direction === "outbound" && message.outbound_origin === "external";
+        const kind = isSystem
+          ? "Registro do sistema"
+          : isContact
+            ? conv.is_group
+              ? message.participant?.name?.trim() ||
+                conv.contact?.nome?.trim() ||
+                conv.group_name?.trim() ||
+                "Contato"
+              : conv.contact?.nome?.trim() || message.participant?.name?.trim() || "Contato"
+            : isExternalSender
+              ? conv.connection?.name || "Sistema externo"
+              : message.author_name?.trim() || conv.connection?.name?.trim() || "Atendente Trixus";
+        // External channel origin still represents a non-contact, outbound message in the
+        // Trixus transcript. Keep the sender marker blue; reserve green for inbound contacts.
+        const messageClass = isSystem ? "system" : isContact ? "contact" : "trixus";
+        if (isSystem) {
+          const timestamp = new Date(message.created_at).getTime();
+          const normalizedContent = normalizeSystemLogLabel(message.content);
+          const legacyPassiveOpening = /nova conversa.*passiva/i.test(normalizedContent);
+          const displayContent = legacyPassiveOpening
+            ? (conv.originated_as_lead ?? conv.is_lead)
+              ? "Novo Lead"
+              : "Nova conversa"
+            : normalizedContent.replace(/\s*\(passiva\)\s*/i, "");
+          const isClosing = /encerra/i.test(normalizedContent);
+          const isAttendantClosing = /^Conversa encerrada(?:\s*-\s*protocolo\s+[^.]+)?\.?$/i.test(
+            normalizedContent,
+          );
+          const isLead = /nov[ao] lead/i.test(displayContent);
+          const isConversationOpening = /nova conversa/i.test(displayContent);
+          const isStarted = /atendimento iniciado|conversa iniciada/i.test(normalizedContent);
+          const eventAuthorName =
+            message.author_name?.trim() ||
+            conv.agent?.nome ||
+            conv.assigned_membership_name_snapshot ||
+            "Não informado";
+          const startedParts = normalizedContent.match(
+            /^Atendimento iniciado \((passivo|passiva|ativo|ativa)\)(?:\s*-\s*protocolo:\s*(.+?))?\.?$/i,
+          );
+          const tone = isClosing
+            ? "closed"
+            : isLead || isConversationOpening
+              ? "opening"
+              : isStarted
+                ? "started"
+                : "other";
+          const logLines = isAttendantClosing
+            ? [`ATENDIMENTO ENCERRADO — ${fmtLogStamp(timestamp)}`, `ATENDENTE: ${eventAuthorName}`]
+            : startedParts
+              ? [
+                  `ATENDIMENTO INICIADO — ${fmtLogStamp(timestamp)}`,
+                  `TIPO: ${/^passiv[oa]$/i.test(startedParts[1]) ? "PASSIVO" : "ATIVO"} — PROTOCOLO: ${startedParts[2]?.trim() || "NÃO INFORMADO"}`,
+                  `ATENDENTE: ${eventAuthorName}`,
+                ]
+              : [`${displayContent.toLocaleUpperCase("pt-BR")} — ${fmtLogStamp(timestamp)}`];
+          const linesVisible = isClosing || isLead || isConversationOpening || isStarted;
+          return `<div class="system-log ${tone}${linesVisible ? " with-lines" : ""}"><span class="system-log-line"></span><div class="system-log-pill">${logLines.map((line) => `<span>${escapeHtml(line)}</span>`).join("")}</div><span class="system-log-line"></span></div>`;
         }
-      }));
-    const entries = printableMessages.map((message) => {
-      const isSystem = message.direction === "system" || message.type === "system";
-      const isContact = !isSystem && message.direction === "inbound";
-      const isExternalSender = message.direction === "outbound" && message.outbound_origin === "external";
-      const kind = isSystem
-        ? "Registro do sistema"
-        : isContact
-          ? (conv.is_group
-            ? (message.participant?.name?.trim() || conv.contact?.nome?.trim() || conv.group_name?.trim() || "Contato")
-            : (conv.contact?.nome?.trim() || message.participant?.name?.trim() || "Contato"))
+        const identityIcon = isContact
+          ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.5-3.4 2.8-5.2 6.5-5.2s6 1.8 6.5 5.2"/></svg>'
+          : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3.5" y="12" width="4" height="6" rx="1.5"/><rect x="16.5" y="12" width="4" height="6" rx="1.5"/><path d="M18.5 18c-.5 1.5-1.8 2.3-4 2.3H13"/></svg>';
+        const identityAvatarUrl = isContact
+          ? conv.contact?.avatar_url
           : isExternalSender
-            ? (conv.connection?.name || "Sistema externo")
-            : (message.author_name?.trim() || conv.connection?.name?.trim() || "Atendente Trixus");
-      // External channel origin still represents a non-contact, outbound message in the
-      // Trixus transcript. Keep the sender marker blue; reserve green for inbound contacts.
-      const messageClass = isSystem ? "system" : isContact ? "contact" : "trixus";
-      if (isSystem) {
-        const timestamp = new Date(message.created_at).getTime();
-        const normalizedContent = normalizeSystemLogLabel(message.content);
-        const legacyPassiveOpening = /nova conversa.*passiva/i.test(normalizedContent);
-        const displayContent = legacyPassiveOpening
-          ? (conv.originated_as_lead ?? conv.is_lead) ? "Novo Lead" : "Nova conversa"
-          : normalizedContent.replace(/\s*\(passiva\)\s*/i, "");
-        const isClosing = /encerra/i.test(normalizedContent);
-        const isAttendantClosing = /^Conversa encerrada(?:\s*-\s*protocolo\s+[^.]+)?\.?$/i.test(normalizedContent);
-        const isLead = /nov[ao] lead/i.test(displayContent);
-        const isConversationOpening = /nova conversa/i.test(displayContent);
-        const isStarted = /atendimento iniciado|conversa iniciada/i.test(normalizedContent);
-        const eventAuthorName = message.author_name?.trim() || conv.agent?.nome || conv.assigned_membership_name_snapshot || "Não informado";
-        const startedParts = normalizedContent.match(/^Atendimento iniciado \((passivo|passiva|ativo|ativa)\)(?:\s*-\s*protocolo:\s*(.+?))?\.?$/i);
-        const tone = isClosing ? "closed" : isLead || isConversationOpening ? "opening" : isStarted ? "started" : "other";
-        const logLines = isAttendantClosing
-          ? [`ATENDIMENTO ENCERRADO — ${fmtLogStamp(timestamp)}`, `ATENDENTE: ${eventAuthorName}`]
-          : startedParts
-            ? [`ATENDIMENTO INICIADO — ${fmtLogStamp(timestamp)}`, `TIPO: ${/^passiv[oa]$/i.test(startedParts[1]) ? "PASSIVO" : "ATIVO"} — PROTOCOLO: ${startedParts[2]?.trim() || "NÃO INFORMADO"}`, `ATENDENTE: ${eventAuthorName}`]
-            : [`${displayContent.toLocaleUpperCase("pt-BR")} — ${fmtLogStamp(timestamp)}`];
-        const linesVisible = isClosing || isLead || isConversationOpening || isStarted;
-        return `<div class="system-log ${tone}${linesVisible ? " with-lines" : ""}"><span class="system-log-line"></span><div class="system-log-pill">${logLines.map((line) => `<span>${escapeHtml(line)}</span>`).join("")}</div><span class="system-log-line"></span></div>`;
-      }
-      const identityIcon = isContact
-        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.5-3.4 2.8-5.2 6.5-5.2s6 1.8 6.5 5.2"/></svg>'
-        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3.5" y="12" width="4" height="6" rx="1.5"/><rect x="16.5" y="12" width="4" height="6" rx="1.5"/><path d="M18.5 18c-.5 1.5-1.8 2.3-4 2.3H13"/></svg>';
-      const identityAvatarUrl = isContact
-        ? conv.contact?.avatar_url
-        : isExternalSender
-          ? conv.connection?.logo_url
-          : message.author_avatar_url;
-      const attachment = message.media_data?.file_name
-        ? `<p class="attachment">Anexo: ${escapeHtml(message.media_data.file_name)}${message.media_data.mime_type ? ` · ${escapeHtml(message.media_data.mime_type)}` : ""}</p>`
-        : "";
-      const quote = message.quoted?.content_preview
-        ? `<blockquote>${escapeHtml(message.quoted.content_preview)}</blockquote>`
-        : "";
-      const choices = message.interactive_data?.kind === "list"
-        ? message.interactive_data.sections.flatMap((section) => section.options.map((option) => option.title)).join(" · ")
-        : message.interactive_data?.kind === "quick-reply"
-          ? message.interactive_data.options.map((option) => option.text).join(" · ")
+            ? conv.connection?.logo_url
+            : message.author_avatar_url;
+        const attachment = message.media_data?.file_name
+          ? `<p class="attachment">Anexo: ${escapeHtml(message.media_data.file_name)}${message.media_data.mime_type ? ` · ${escapeHtml(message.media_data.mime_type)}` : ""}</p>`
           : "";
-      const identity = isSystem
-        ? `<strong>${escapeHtml(kind)}</strong>`
-        : `<span class="identity"><span class="identity-icon">${identityIcon}${identityAvatarUrl ? `<img src="${escapeHtml(identityAvatarUrl)}" alt="" onerror="this.remove()">` : ""}</span><strong>${escapeHtml(kind)}</strong></span>`;
-      return `<article class="message ${messageClass}"><div class="message-card"><div class="message-head">${identity}<time>${escapeHtml(fmt(message.created_at))}</time></div>${quote}<div class="message-body">${escapeHtml(message.content).replace(/\r?\n/g, "<br>")}</div>${choices ? `<p class="attachment">Opções: ${escapeHtml(choices)}</p>` : ""}${attachment}</div></article>`;
-    }).join("");
+        const quote = message.quoted?.content_preview
+          ? `<blockquote>${escapeHtml(message.quoted.content_preview)}</blockquote>`
+          : "";
+        const choices =
+          message.interactive_data?.kind === "list"
+            ? message.interactive_data.sections
+                .flatMap((section) => section.options.map((option) => option.title))
+                .join(" · ")
+            : message.interactive_data?.kind === "quick-reply"
+              ? message.interactive_data.options.map((option) => option.text).join(" · ")
+              : "";
+        const identity = isSystem
+          ? `<strong>${escapeHtml(kind)}</strong>`
+          : `<span class="identity"><span class="identity-icon">${identityIcon}${identityAvatarUrl ? `<img src="${escapeHtml(identityAvatarUrl)}" alt="" onerror="this.remove()">` : ""}</span><strong>${escapeHtml(kind)}</strong></span>`;
+        return `<article class="message ${messageClass}"><div class="message-card"><div class="message-head">${identity}<time>${escapeHtml(fmt(message.created_at))}</time></div>${quote}<div class="message-body">${escapeHtml(message.content).replace(/\r?\n/g, "<br>")}</div>${choices ? `<p class="attachment">Opções: ${escapeHtml(choices)}</p>` : ""}${attachment}</div></article>`;
+      })
+      .join("");
     const imageMessages = printableMessages.filter((message) => message.type === "image");
     const imageGallery = imageMessages.length
-      ? `<section class="image-section"><h2 class="body-title">Imagens</h2><div class="image-gallery">${imageMessages.map((message) => {
-          const name = message.media_data?.file_name || "Imagem sem nome";
-          const dataUrl = imageDataByMessageId.get(message.id);
-          return `<figure class="image-item"><figcaption><strong>${escapeHtml(name)}</strong><time>${escapeHtml(fmt(message.created_at))}</time></figcaption>${dataUrl ? `<img src="${escapeHtml(dataUrl)}" alt="${escapeHtml(name)}">` : `<div class="image-unavailable">Imagem indisponível para inclusão no relatório</div>`}</figure>`;
-        }).join("")}</div></section>`
+      ? `<section class="image-section"><h2 class="body-title">Imagens</h2><div class="image-gallery">${imageMessages
+          .map((message) => {
+            const name = message.media_data?.file_name || "Imagem sem nome";
+            const dataUrl = imageDataByMessageId.get(message.id);
+            return `<figure class="image-item"><figcaption><strong>${escapeHtml(name)}</strong><time>${escapeHtml(fmt(message.created_at))}</time></figcaption>${dataUrl ? `<img src="${escapeHtml(dataUrl)}" alt="${escapeHtml(name)}">` : `<div class="image-unavailable">Imagem indisponível para inclusão no relatório</div>`}</figure>`;
+          })
+          .join("")}</div></section>`
       : "";
     const logo = `${window.location.origin}/trixus-logo-wordmark.png`;
     const contactName = conv.contact?.nome?.trim() || conv.group_name?.trim() || "Contato";
@@ -1007,7 +1077,8 @@ export function ConversationPage({ conversationId }: { conversationId: string })
     const generatedAt = displayDateTime(new Date(), { dateStyle: "short", timeStyle: "short" });
     const footerIdSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="30" viewBox="0 0 1000 30"><text x="0" y="21" font-family="Arial, sans-serif" font-size="12.5" fill="#334155"><tspan font-weight="700">ID da Conversa:</tspan><tspan dx="4" font-weight="400">${escapeHtml(conv.id)}</tspan></text></svg>`;
     const footerIdSvgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(footerIdSvg)}`;
-    popup.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Histórico de atendimento</title><style>
+    popup.document
+      .write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Histórico de atendimento</title><style>
       @page { size: A4; margin: 18mm 15mm 20mm; @top-left { content:"${escapeHtml(generatedAt)}"; vertical-align:middle; color:#64748b; font:8pt Arial,sans-serif; } @top-center { content:""; } @top-right { content:""; } @bottom-left { content:url("${footerIdSvgUrl}"); width:75%; height:8mm; vertical-align:top; padding-top:2.5mm; background-image:linear-gradient(#cbd5e1,#cbd5e1); background-size:100% 1px; background-position:top left; background-repeat:no-repeat; } @bottom-right { content:"Página " counter(page) " de " counter(pages); width:25%; height:8mm; vertical-align:top; padding-top:2.5mm; text-align:right; color:#334155; font:8pt Arial,sans-serif; background-image:linear-gradient(#cbd5e1,#cbd5e1); background-size:100% 1px; background-position:top left; background-repeat:no-repeat; } }
       * { box-sizing:border-box; } body { margin:0; color:#172033; font:10pt Arial,sans-serif; line-height:1.45; }
       header { display:flex; align-items:center; justify-content:space-between; gap:18px; border-bottom:2px solid #dbe3ee; padding:0 0 14px; margin-bottom:16px; }
@@ -1024,7 +1095,7 @@ export function ConversationPage({ conversationId }: { conversationId: string })
       <h2 class="body-title">Mensagens e registros</h2>${entries || "<p>Nenhuma mensagem registrada.</p>"}${imageGallery}
       <script>window.onafterprint=()=>window.close();const ready=Promise.all(Array.from(document.images,image=>image.complete?Promise.resolve():new Promise(resolve=>{image.onload=resolve;image.onerror=resolve;})));Promise.race([ready,new Promise(resolve=>setTimeout(resolve,1500))]).then(()=>setTimeout(()=>window.print(),100));</script></body></html>`);
     popup.document.close();
-  }, [canPrintExportConversations, chatPrintSettings.data, chatPrintSettings.refetch, conv, orderedMessages]);
+  }, [canPrintExportConversations, chatPrintSettings, conv, orderedMessages]);
 
   const exportConversation = React.useCallback(async () => {
     if (!conv || typeof window === "undefined" || !canPrintExportConversations) return;
@@ -1034,16 +1105,24 @@ export function ConversationPage({ conversationId }: { conversationId: string })
       const seenCursors = new Set<string>();
       let cursor: string | undefined;
       for (let page = 0; page < 1000; page += 1) {
-        const result = await messageApi.list(conversationId, { limit: 100, ...(cursor ? { cursor } : {}) });
+        const result = await messageApi.list(conversationId, {
+          limit: 100,
+          ...(cursor ? { cursor } : {}),
+        });
         assertCurrent();
         allMessages.push(...result.items);
-        if (allMessages.length > 100_000) throw new Error("A conversa excede o limite seguro de mensagens para uma única exportação.");
+        if (allMessages.length > 100_000)
+          throw new Error(
+            "A conversa excede o limite seguro de mensagens para uma única exportação.",
+          );
         const next = result.nextCursor ?? undefined;
         if (!next) break;
-        if (seenCursors.has(next)) throw new Error("A paginação do histórico retornou um cursor repetido.");
+        if (seenCursors.has(next))
+          throw new Error("A paginação do histórico retornou um cursor repetido.");
         seenCursors.add(next);
         cursor = next;
-        if (page === 999) throw new Error("A conversa excede o limite seguro de páginas para exportação.");
+        if (page === 999)
+          throw new Error("A conversa excede o limite seguro de páginas para exportação.");
       }
 
       const chronological = orderConversationMessages(allMessages);
@@ -1066,7 +1145,9 @@ export function ConversationPage({ conversationId }: { conversationId: string })
           const blob = await messageApi.downloadMedia(message.conversation_id, message.id);
           assertCurrent();
           if (totalBytes + blob.size > maxExportBytes) {
-            throw new Error("A exportação ultrapassou o limite local de 256 MB. Divida a conversa antes de exportar.");
+            throw new Error(
+              "A exportação ultrapassou o limite local de 256 MB. Divida a conversa antes de exportar.",
+            );
           }
           const data = new Uint8Array(await blob.arrayBuffer()) as Uint8Array<ArrayBuffer>;
           totalBytes += data.length;
@@ -1098,20 +1179,41 @@ export function ConversationPage({ conversationId }: { conversationId: string })
         const sender = system
           ? "Registro do sistema"
           : isContact
-            ? (conv.contact?.nome?.trim() || message.participant?.name?.trim() || "Contato")
-            : (message.author_name?.trim() || conv.connection?.name?.trim() || "Atendente Trixus");
-        lines.push("", `${formatExportDate(message.created_at)} · ${sender}`, message.content || (message.deleted_for_everyone ? "Mensagem apagada" : ""));
-        if (message.quoted?.content_preview) lines.push(`Em resposta a: ${message.quoted.content_preview}`);
+            ? conv.contact?.nome?.trim() || message.participant?.name?.trim() || "Contato"
+            : message.author_name?.trim() || conv.connection?.name?.trim() || "Atendente Trixus";
+        lines.push(
+          "",
+          `${formatExportDate(message.created_at)} · ${sender}`,
+          message.content || (message.deleted_for_everyone ? "Mensagem apagada" : ""),
+        );
+        if (message.quoted?.content_preview)
+          lines.push(`Em resposta a: ${message.quoted.content_preview}`);
         if (message.interactive_data?.kind === "list") {
-          lines.push("Opções:", ...message.interactive_data.sections.flatMap((section) => section.options.map((option) => `• ${option.title}${option.description ? ` — ${option.description}` : ""}`)));
+          lines.push(
+            "Opções:",
+            ...message.interactive_data.sections.flatMap((section) =>
+              section.options.map(
+                (option) =>
+                  `• ${option.title}${option.description ? ` — ${option.description}` : ""}`,
+              ),
+            ),
+          );
         } else if (message.interactive_data?.kind === "quick-reply") {
-          lines.push("Opções:", ...message.interactive_data.options.map((option) => `• ${option.text}`));
+          lines.push(
+            "Opções:",
+            ...message.interactive_data.options.map((option) => `• ${option.text}`),
+          );
         }
         const reference = attachmentReferences.get(message.id);
         if (reference) lines.push(`Anexo: ${reference}`);
       }
       if (unavailable.length) {
-        lines.push("", "Anexos não incluídos", "===================", ...unavailable.map((name) => `• ${name}`));
+        lines.push(
+          "",
+          "Anexos não incluídos",
+          "===================",
+          ...unavailable.map((name) => `• ${name}`),
+        );
       }
       const textFile = new TextEncoder().encode(lines.join("\n")) as Uint8Array<ArrayBuffer>;
       const zip = createStoredZip([
@@ -1286,9 +1388,8 @@ export function ConversationPage({ conversationId }: { conversationId: string })
     setTicketEditorOpen(true);
   };
 
-
   return (
-      <InboxLayout onPrintConversation={printConversation} onExportConversation={exportConversation}>
+    <InboxLayout onPrintConversation={printConversation} onExportConversation={exportConversation}>
       <ConversationWorkspace key="conversation-workspace" sidebar={contactPanel}>
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface-1 px-5 py-3">

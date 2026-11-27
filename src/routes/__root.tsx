@@ -195,7 +195,9 @@ function RootComponent() {
           <SessionHydrator />
           <BrowserTitleController />
           <SessionAuthorizationBoundary queryClient={queryClient} />
-          <AuthenticatedWorkspaceWarmup><Outlet key={contextKey} /></AuthenticatedWorkspaceWarmup>
+          <AuthenticatedWorkspaceWarmup>
+            <Outlet key={contextKey} />
+          </AuthenticatedWorkspaceWarmup>
           <Toaster
             position="top-right"
             richColors
@@ -213,10 +215,17 @@ function RootComponent() {
 }
 
 function BrowserTitleController() {
-  const user = useSession(state => state.user);
+  const user = useSession((state) => state.user);
   const entitlements = useTenantEntitlements(!!user && user.roleKey !== "customer_portal");
-  const modules = tenantModules(entitlements.data?.features, !!entitlements.data && !entitlements.isError);
-  const enabled = !!user && user.roleKey !== "customer_portal" && modules.chat && !!user.permissions?.includes("conversations.read");
+  const modules = tenantModules(
+    entitlements.data?.features,
+    !!entitlements.data && !entitlements.isError,
+  );
+  const enabled =
+    !!user &&
+    user.roleKey !== "customer_portal" &&
+    modules.chat &&
+    !!user.permissions?.includes("conversations.read");
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const unread = useQuery({
     queryKey: ["trixus", "browser-title-unread", conversationAuthorizationScope(user)],
@@ -233,15 +242,24 @@ function BrowserTitleController() {
   useEffect(() => {
     if (!enabled) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const refetch = unread.refetch;
     const unsubscribe = onRealtimeEvent(() => {
       if (timer) return;
-      timer = setTimeout(() => { timer = undefined; void unread.refetch(); }, 200);
+      timer = setTimeout(() => {
+        timer = undefined;
+        void refetch();
+      }, 200);
     });
-    return () => { unsubscribe(); if (timer) clearTimeout(timer); };
+    return () => {
+      unsubscribe();
+      if (timer) clearTimeout(timer);
+    };
   }, [enabled, unread.refetch]);
-  const title = appTitleWithUnreadConversations(enabled ? unread.data?.unreadCount ?? 0 : 0);
+  const title = appTitleWithUnreadConversations(enabled ? (unread.data?.unreadCount ?? 0) : 0);
   useEffect(() => {
-    const apply = () => { if (document.title !== title) document.title = title; };
+    const apply = () => {
+      if (document.title !== title) document.title = title;
+    };
     apply();
     const observer = new MutationObserver(apply);
     observer.observe(document.head, { childList: true, subtree: true, characterData: true });

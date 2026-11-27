@@ -1,3 +1,4 @@
+import { expectSourceContains } from "@/lib/testing/source-code-contract";
 import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
@@ -17,10 +18,12 @@ describe("contacts toolbar and duplicate action styles", () => {
   });
 
   it("keeps duplicate actions gray by default and blue only on hover", () => {
-    const sharedNormal = stylesSource.slice(stylesSource.indexOf("button.record-action-button:not"));
-    expect(sharedNormal).toContain('[title^="Duplicar" i]');
-    expect(sharedNormal).toContain('background-color: var(--surface-1);');
-    expect(sharedNormal).toContain('background-image: none;');
+    const sharedNormal = stylesSource.slice(
+      stylesSource.indexOf("button.record-action-button:not"),
+    );
+    expectSourceContains(sharedNormal, '[title^="Duplicar" i]');
+    expectSourceContains(sharedNormal, "background-color: var(--surface-1);");
+    expectSourceContains(sharedNormal, "background-image: none;");
     expect(stylesSource).toMatch(
       /\.duplicate-action-button \{[\s\S]*?border-color: var\(--border\);[\s\S]*?color: var\(--foreground\);[\s\S]*?\}/,
     );
@@ -34,9 +37,9 @@ describe("contacts toolbar and duplicate action styles", () => {
     const actionsEnd = contactsSource.indexOf("function ContactGridConfiguration", actionsStart);
     const desktopActions = contactsSource.slice(actionsStart, actionsEnd);
 
-    expect(desktopActions).toContain('<RecordAction icon={<Eye />} label="Visualizar"');
-    expect(desktopActions).not.toContain('<MoreHorizontal className="h-3.5 w-3.5" />');
-    expect(contactsSource.slice(0, actionsStart)).toContain("<ContactActions");
+    expectSourceContains(desktopActions, '<RecordAction icon={<Eye />} label="Visualizar"');
+    expectSourceContains(desktopActions, '<MoreHorizontal className="h-3.5 w-3.5" />', false);
+    expectSourceContains(contactsSource.slice(0, actionsStart), "<ContactActions");
   });
 
   it("separa as ações por uma linha nos cards mobile e desktop", () => {
@@ -51,15 +54,20 @@ describe("contacts toolbar and duplicate action styles", () => {
     const desktopCards = contactsSource.slice(cardsStart, cardsEnd);
 
     for (const cardView of [mobileCards, desktopCards]) {
-      expect(cardView).toContain("<ContactListingCard");
-      expect(cardView).toContain("<ContactActions");
+      expectSourceContains(cardView, "<ContactListingCard");
+      expectSourceContains(cardView, "<ContactActions");
     }
 
-    expect(contactsSource).toContain('className="border-t border-border pt-2"');
+    expectSourceContains(contactsSource, 'className="border-t border-border pt-2"');
     const desktopTable = contactsSource.slice(listStart, cardsStart);
-    expect(desktopTable).toContain('<DataTableCell className="sticky right-0 bg-card px-2 py-3');
-    expect(desktopTable).not.toContain(
+    expectSourceContains(
+      desktopTable,
+      '<DataTableCell className="sticky right-0 bg-card px-2 py-3',
+    );
+    expectSourceContains(
+      desktopTable,
       '<div className="mx-3 flex justify-end border-t border-border py-2">',
+      false,
     );
   });
 });

@@ -40,7 +40,16 @@ function fixture(orphanDeleted: 0 | 1) {
     departments: [],
   };
   const tx = {
-    role:{findFirst:vi.fn().mockResolvedValue({id:"role-agent",tenantId:"tenant-a",key:"agent",name:"Atendente",active:true,permissions:[]})},
+    role: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: "role-agent",
+        tenantId: "tenant-a",
+        key: "agent",
+        name: "Atendente",
+        active: true,
+        permissions: [],
+      }),
+    },
     tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
     $queryRaw: vi.fn().mockResolvedValue([]),
     user: {
@@ -107,7 +116,11 @@ describe("attendant orphan account recovery", () => {
         data: expect.objectContaining({ email: "reutilizar@trixus.test" }),
       }),
     );
-    expect(tx.tenantMembership.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ presentationName: "Novo Atendente" }) }));
+    expect(tx.tenantMembership.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ presentationName: "Novo Atendente" }),
+      }),
+    );
     expect(tx.user.create.mock.calls[0][0].data).not.toHaveProperty("name");
   });
 

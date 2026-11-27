@@ -36,7 +36,10 @@ export class ContactCatalogController {
 
   @Get("contact-custom-fields")
   @RequireAnyPermission("settings.manage", "contacts.additional_fields.read")
-  async listContactCustomFields(@CurrentUser() current: AuthenticatedUser, @Query("table") table?: "CONTACTS" | "CUSTOMERS" | "ALL") {
+  async listContactCustomFields(
+    @CurrentUser() current: AuthenticatedUser,
+    @Query("table") table?: "CONTACTS" | "CUSTOMERS" | "ALL",
+  ) {
     return this.contactCatalogs.listContactCustomFields(current, table);
   }
   @Post("contact-custom-fields")

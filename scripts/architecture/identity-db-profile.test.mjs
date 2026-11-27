@@ -77,7 +77,9 @@ test("preparation never provisions roles or changes PUBLIC; credential writes st
       userUpdate.includes('"status"'),
   );
   assert.doesNotMatch(userUpdate, /"name"|"platformRole"|"createdAt"|"id"/);
-  const membershipUpdate = grants.find(line => line.startsWith("GRANT UPDATE") && line.includes('"public"."tenant_memberships"'));
+  const membershipUpdate = grants.find(
+    (line) => line.startsWith("GRANT UPDATE") && line.includes('"public"."tenant_memberships"'),
+  );
   assert.ok(membershipUpdate?.includes('"presentation_name"'));
   const messageSelect = grants.find(
     (line) => line.startsWith("GRANT SELECT") && line.includes('"public"."messages"'),
@@ -117,22 +119,48 @@ test("requires acknowledgement of credential, new identity and cross-domain auth
   );
 });
 
-test("protocol advance has only counter writes and read-only legacy baselines",()=>{
- const p=JSON.parse(readFileSync(new URL('./identity-db-profile.json',import.meta.url),'utf8'));
- const table=(model)=>p.tables.find(t=>t.model===model);
- assert.deepEqual(table('ProtocolSequenceCounter').grants.INSERT,['tenantId','module','periodKey','lastNumber','updatedAt']);
- assert.deepEqual(table('ProtocolSequenceCounter').grants.UPDATE,['lastNumber','updatedAt']);
- assert.equal(table('ProtocolSequenceCounter').grants.DELETE,undefined);
- for(const model of ['ConversationProtocolCounter','TicketProtocolCounter'])assert.deepEqual(table(model).grants,{SELECT:['tenantId','lastNumber']});
- assert.ok(table('Conversation').grants.SELECT.includes('protocol'));assert.ok(table('Ticket').grants.SELECT.includes('protocol'));assert.ok(table('Ticket').grants.SELECT.includes('number'));
+test("protocol advance has only counter writes and read-only legacy baselines", () => {
+  const p = JSON.parse(
+    readFileSync(new URL("./identity-db-profile.json", import.meta.url), "utf8"),
+  );
+  const table = (model) => p.tables.find((t) => t.model === model);
+  assert.deepEqual(table("ProtocolSequenceCounter").grants.INSERT, [
+    "tenantId",
+    "module",
+    "periodKey",
+    "lastNumber",
+    "updatedAt",
+  ]);
+  assert.deepEqual(table("ProtocolSequenceCounter").grants.UPDATE, ["lastNumber", "updatedAt"]);
+  assert.equal(table("ProtocolSequenceCounter").grants.DELETE, undefined);
+  for (const model of ["ConversationProtocolCounter", "TicketProtocolCounter"])
+    assert.deepEqual(table(model).grants, { SELECT: ["tenantId", "lastNumber"] });
+  assert.ok(table("Conversation").grants.SELECT.includes("protocol"));
+  assert.ok(table("Ticket").grants.SELECT.includes("protocol"));
+  assert.ok(table("Ticket").grants.SELECT.includes("number"));
 });
 
-test('original administrator claim is one reviewed function, never generic settings writes',()=>{
- const p=JSON.parse(readFileSync(new URL('./identity-db-profile.json',import.meta.url),'utf8'));
- assert.equal(p.originalAdministratorClaim.signature,'public.claim_original_tenant_administrator(text,text,text)');
- const settings=p.tables.find(t=>t.model==='PlatformSetting');assert.deepEqual(Object.keys(settings.grants),['SELECT']);
- const sql=identityProfileStatements({role:'trixus_identity_runtime_proof',database:'proof',acknowledgeIdentityAuthority:true}).join('\n');
- assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.claim_original_tenant_administrator\(text,text,text\)/);
- assert.match(sql,/md5\(p.prosrc\)/);assert.match(sql,/owner.rolname='postgres'/);assert.match(sql,/search_path=pg_catalog/);
- assert.match(sql,/unreviewed SECURITY DEFINER/);
+test("original administrator claim is one reviewed function, never generic settings writes", () => {
+  const p = JSON.parse(
+    readFileSync(new URL("./identity-db-profile.json", import.meta.url), "utf8"),
+  );
+  assert.equal(
+    p.originalAdministratorClaim.signature,
+    "public.claim_original_tenant_administrator(text,text,text)",
+  );
+  const settings = p.tables.find((t) => t.model === "PlatformSetting");
+  assert.deepEqual(Object.keys(settings.grants), ["SELECT"]);
+  const sql = identityProfileStatements({
+    role: "trixus_identity_runtime_proof",
+    database: "proof",
+    acknowledgeIdentityAuthority: true,
+  }).join("\n");
+  assert.match(
+    sql,
+    /GRANT EXECUTE ON FUNCTION public\.claim_original_tenant_administrator\(text,text,text\)/,
+  );
+  assert.match(sql, /md5\(p.prosrc\)/);
+  assert.match(sql, /owner.rolname='postgres'/);
+  assert.match(sql, /search_path=pg_catalog/);
+  assert.match(sql, /unreviewed SECURITY DEFINER/);
 });

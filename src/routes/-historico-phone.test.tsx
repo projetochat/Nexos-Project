@@ -131,4 +131,19 @@ it("keeps the phone hidden when the viewer lacks phone permission", async () => 
   expect(host.textContent).not.toContain("(11) 99123-4567");
 });
 
-vi.mock("@/hooks/use-chat-filter-configuration",()=>({useChatFilterConfiguration:()=>({data:{configuration:{search:true,instances:true,customers:true,private:true,groups:true,unread:true}},refetch:vi.fn()}),useChatContactFilterCatalog:()=>({data:[],refetch:vi.fn()})}));
+vi.mock("@/hooks/use-chat-filter-configuration", () => ({
+  useChatFilterConfiguration: () => ({
+    data: {
+      configuration: {
+        search: true,
+        instances: true,
+        customers: true,
+        private: true,
+        groups: true,
+        unread: true,
+      },
+    },
+    refetch: vi.fn(),
+  }),
+  useChatContactFilterCatalog: () => ({ data: [], refetch: vi.fn() }),
+}));

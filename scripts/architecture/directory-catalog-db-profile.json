@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "service": "directory-catalog",
-  "prismaSchemaSha256": "a7c8c39597eee9074ad672bcab1763896faeccf43cbda547e6b4a535d77a5557",
+  "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
   "scope": "experimental registry and 14 contact catalogue routes; not complete contacts",
   "tables": [
     {

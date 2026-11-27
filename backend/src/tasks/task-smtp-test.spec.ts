@@ -284,9 +284,21 @@ describe("save SMTP independently from connection testing", () => {
     f.smtp.verify.mockRejectedValue(new TaskSmtpFailure(false));
     f.db.$queryRaw.mockImplementation(async (sql: { strings: string[]; values: unknown[] }) =>
       sql.strings.join("").startsWith('UPDATE "task_smtp_accounts"')
-        ? [{ ...f.account, fromName: "Changed", credential: JSON.parse(String(sql.values[5])), lastVerifiedAt: null }]
-        : [f.account]);
-    const result = await f.tasks.smtpSave("smtp", { ...accountInput(), fromName: "Changed" }, actor);
+        ? [
+            {
+              ...f.account,
+              fromName: "Changed",
+              credential: JSON.parse(String(sql.values[5])),
+              lastVerifiedAt: null,
+            },
+          ]
+        : [f.account],
+    );
+    const result = await f.tasks.smtpSave(
+      "smtp",
+      { ...accountInput(), fromName: "Changed" },
+      actor,
+    );
     expect(result.validationStatus).toBe("unvalidated");
     expect(f.smtp.verify).not.toHaveBeenCalled();
     expect(f.smtp.send).not.toHaveBeenCalled();
@@ -432,7 +444,12 @@ describe("unified SMTP identity and branded test", () => {
     const { normalizeTaskSmtp } = await import("./task-input");
     expect(() => normalizeTaskSmtp({ ...accountInput(), fromName: " " })).toThrow();
     expect(() => normalizeTaskSmtp({ ...accountInput(), secure: undefined })).toThrow();
-    const input = normalizeTaskSmtp({ ...accountInput(), username: "obsolete", fromAddress: "old@example.invalid", name: "obsolete" });
+    const input = normalizeTaskSmtp({
+      ...accountInput(),
+      username: "obsolete",
+      fromAddress: "old@example.invalid",
+      name: "obsolete",
+    });
     expect(input.email).toBe("test@example.invalid");
     expect(input).not.toHaveProperty("username");
     expect(input).not.toHaveProperty("fromAddress");
@@ -440,7 +457,11 @@ describe("unified SMTP identity and branded test", () => {
   });
   it("does not call legacy timestamps validated without matching configuration proof", async () => {
     const f = fixture();
-    f.account.credential = { ciphertext: "encrypted", iv: "iv", tag: "tag" } as typeof f.account.credential;
+    f.account.credential = {
+      ciphertext: "encrypted",
+      iv: "iv",
+      tag: "tag",
+    } as typeof f.account.credential;
     const [result] = await f.tasks.smtpList(actor);
     expect(result.validationStatus).toBe("unvalidated");
     expect(result.lastValidatedAt).toBeNull();
@@ -449,9 +470,17 @@ describe("unified SMTP identity and branded test", () => {
     const { taskTestEmailHtml } = await import("./task-test-email");
     const smtp = new TaskSmtpService({ get: () => undefined } as never);
     const session = { command: vi.fn().mockResolvedValue("250 accepted"), close: vi.fn() };
-    vi.spyOn(smtp as unknown as { open: () => Promise<unknown> }, "open").mockResolvedValue(session);
+    vi.spyOn(smtp as unknown as { open: () => Promise<unknown> }, "open").mockResolvedValue(
+      session,
+    );
     const html = taskTestEmailHtml("synthetic-reference", "2030-01-01T00:00:00Z");
-    await smtp.send(accountInput(), "synthetic-secret", { to: "recipient@example.invalid", subject: "Teste Trixus", body: "Teste em texto", html, deliveryId: "synthetic" });
+    await smtp.send(accountInput(), "synthetic-secret", {
+      to: "recipient@example.invalid",
+      subject: "Teste Trixus",
+      body: "Teste em texto",
+      html,
+      deliveryId: "synthetic",
+    });
     const wire = session.command.mock.calls[3][0] as string;
     expect(wire).toContain("multipart/alternative");
     expect(wire).toContain("multipart/related");
@@ -465,8 +494,15 @@ describe("unified SMTP identity and branded test", () => {
 
 it("accepts incorrect SMTP settings as a draft but refuses an unauthorized connection when tested", async () => {
   const { normalizeTaskSmtp } = await import("./task-input");
-  const draft = normalizeTaskSmtp({ ...accountInput(), host: "not a server", port: 1234, email: "not-an-email" });
+  const draft = normalizeTaskSmtp({
+    ...accountInput(),
+    host: "not a server",
+    port: 1234,
+    email: "not-an-email",
+  });
   expect(draft).toMatchObject({ host: "not a server", port: 1234, email: "not-an-email" });
   const smtp = new TaskSmtpService({ get: () => undefined } as never);
-  await expect(smtp.verify(draft, "synthetic-password")).rejects.toThrow("Servidor SMTP não autorizado");
+  await expect(smtp.verify(draft, "synthetic-password")).rejects.toThrow(
+    "Servidor SMTP não autorizado",
+  );
 });

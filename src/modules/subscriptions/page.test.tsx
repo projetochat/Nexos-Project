@@ -468,9 +468,19 @@ describe("stage-five commercial action and state matrix", () => {
   );
   it("retries a failed financial list and preserves page navigation", async () => {
     state.user.permissions = ["subscriptions.finance.read"];
-    state.list
-      .mockRejectedValueOnce(new Error("Synthetic unavailable"))
-      .mockResolvedValue({ items: [{id:"invoice-page", name:"Fatura de teste", status:"OPEN", amountCents:100, currency:"BRL", revision:1}], total: 26 });
+    state.list.mockRejectedValueOnce(new Error("Synthetic unavailable")).mockResolvedValue({
+      items: [
+        {
+          id: "invoice-page",
+          name: "Fatura de teste",
+          status: "OPEN",
+          amountCents: 100,
+          currency: "BRL",
+          revision: 1,
+        },
+      ],
+      total: 26,
+    });
     const { host, settle } = await view();
     expect(host.textContent).toContain("Não foi possível carregar");
     await React.act(async () =>
@@ -644,17 +654,34 @@ it.each([
   },
 );
 
-it('orders the full filtered contract collection and restores default server pagination',async()=>{
- state.user.permissions=['subscriptions.contracts.read'];
- const rows=[{id:'z',code:'Z-2',status:'ACTIVE',amountCents:100,discountCents:0,currency:'BRL'},{id:'a',code:'A-1',status:'ACTIVE',amountCents:200,discountCents:0,currency:'BRL'}];
- state.list.mockImplementation(async(_kind,page,filters,pageSize=25)=>({items:pageSize===100?[rows[page-1]]:rows,total:2,page,pageSize:pageSize===100?1:25}));
- const {host,settle}=await view({section:'contracts'});
- const first=()=>host.querySelector('tbody tr td')?.textContent;
- const click=async()=>{await React.act(async()=>{(host.querySelector('button[aria-label="Ordenar por Código"]')as HTMLButtonElement).click()});await settle();await settle();};
- expect(first()).toBe('Z-2');
- await click();expect(first()).toBe('A-1');
- expect(state.list).toHaveBeenCalledWith('contracts',2,{q:'',status:''},100);
- await click();expect(first()).toBe('Z-2');
- await click();expect(first()).toBe('Z-2');
- expect(state.list).toHaveBeenCalledWith('contracts',1,{q:'',status:''});
+it("orders the full filtered contract collection and restores default server pagination", async () => {
+  state.user.permissions = ["subscriptions.contracts.read"];
+  const rows = [
+    { id: "z", code: "Z-2", status: "ACTIVE", amountCents: 100, discountCents: 0, currency: "BRL" },
+    { id: "a", code: "A-1", status: "ACTIVE", amountCents: 200, discountCents: 0, currency: "BRL" },
+  ];
+  state.list.mockImplementation(async (_kind, page, filters, pageSize = 25) => ({
+    items: pageSize === 100 ? [rows[page - 1]] : rows,
+    total: 2,
+    page,
+    pageSize: pageSize === 100 ? 1 : 25,
+  }));
+  const { host, settle } = await view({ section: "contracts" });
+  const first = () => host.querySelector("tbody tr td")?.textContent;
+  const click = async () => {
+    await React.act(async () => {
+      (host.querySelector('button[aria-label="Ordenar por Código"]') as HTMLButtonElement).click();
+    });
+    await settle();
+    await settle();
+  };
+  expect(first()).toBe("Z-2");
+  await click();
+  expect(first()).toBe("A-1");
+  expect(state.list).toHaveBeenCalledWith("contracts", 2, { q: "", status: "" }, 100);
+  await click();
+  expect(first()).toBe("Z-2");
+  await click();
+  expect(first()).toBe("Z-2");
+  expect(state.list).toHaveBeenCalledWith("contracts", 1, { q: "", status: "" });
 });

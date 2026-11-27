@@ -1,12 +1,17 @@
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
-import {ReadonlySection,ReadonlyRecordModal} from '@/components/trixus-library';
-import {matchesGroupAdmin,type GroupAdminFilter} from "@/lib/group-admin-filter";
+import { ReadonlySection, ReadonlyRecordModal } from "@/components/trixus-library";
+import { matchesGroupAdmin, type GroupAdminFilter } from "@/lib/group-admin-filter";
 import { RecordCard } from "@/components/trixus-library";
 import { RecordAction } from "@/components/trixus-library";
 import { EmptyState } from "@/components/trixus-library";
 import { FilterGrid } from "@/components/trixus-library";
-import {recordCountLabel} from "@/lib/record-count-label";
-import {RefreshButton,RefreshLoading,RefreshContent,useManualRefresh} from "@/components/trixus-library";
+import { recordCountLabel } from "@/lib/record-count-label";
+import {
+  RefreshButton,
+  RefreshLoading,
+  RefreshContent,
+  useManualRefresh,
+} from "@/components/trixus-library";
 import { usePhotoCropper } from "@/hooks/use-photo-cropper";
 import * as React from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -170,10 +175,13 @@ export function GroupsPage() {
   const [instances, setInstances] = React.useState<ApiContactInstanceOption[]>([]);
   const [query, setQuery] = React.useState("");
   const [instanceFilter, setInstanceFilter] = React.useState("");
-  const [adminFilter,setAdminFilter]=React.useState<GroupAdminFilter>("all");
-  const visibleGroups=React.useMemo(()=>groups.filter(group=>matchesGroupAdmin(group.canManageParticipants,adminFilter)),[groups,adminFilter]);
+  const [adminFilter, setAdminFilter] = React.useState<GroupAdminFilter>("all");
+  const visibleGroups = React.useMemo(
+    () => groups.filter((group) => matchesGroupAdmin(group.canManageParticipants, adminFilter)),
+    [groups, adminFilter],
+  );
   const [loading, setLoading] = React.useState(true);
-  const manualRefresh=useManualRefresh();
+  const manualRefresh = useManualRefresh();
   const [syncing, setSyncing] = React.useState(false);
   const [selectedGroup, setSelectedGroup] = React.useState<ApiWhatsappGroup | null>(null);
   const [groupDetailMode, setGroupDetailMode] = React.useState<"view" | "edit">("view");
@@ -206,12 +214,14 @@ export function GroupsPage() {
     const requestId = ++latestListRequestRef.current;
     setLoading(true);
     try {
-      const allGroups = await loadPlatformPages(({ page, pageSize }) => groupsApi.list({
-        q: debouncedQuery,
-        page,
-        pageSize,
-        connectionId: instanceFilter,
-      }));
+      const allGroups = await loadPlatformPages(({ page, pageSize }) =>
+        groupsApi.list({
+          q: debouncedQuery,
+          page,
+          pageSize,
+          connectionId: instanceFilter,
+        }),
+      );
       if (requestId !== latestListRequestRef.current) return;
       setGroups(allGroups);
     } catch (error) {
@@ -256,7 +266,7 @@ export function GroupsPage() {
     },
     [invalidateGroupDetail],
   );
-  const hasFilters = Boolean(query.trim() || instanceFilter || adminFilter!=="all");
+  const hasFilters = Boolean(query.trim() || instanceFilter || adminFilter !== "all");
   const clearFilters = React.useCallback(() => {
     invalidateGroupDetail();
     setQuery("");
@@ -316,7 +326,12 @@ export function GroupsPage() {
           actions={
             <div className="flex gap-2">
               {canUpdate && (
-                <RefreshButton refresh={manualRefresh} disabled={syncing} title="Atualizar grupos" onRefresh={syncGroups}/>
+                <RefreshButton
+                  refresh={manualRefresh}
+                  disabled={syncing}
+                  title="Atualizar grupos"
+                  onRefresh={syncGroups}
+                />
               )}
               {canCreate && (
                 <Button variant="primary" size="sm" onClick={create.show}>
@@ -328,7 +343,11 @@ export function GroupsPage() {
         />
 
         <Card className="mb-3 p-4">
-          <FilterGrid clearFilters={{active: hasFilters, onClear: clearFilters}} clearActionFromSearch className="grid grid-cols-2 gap-3">
+          <FilterGrid
+            clearFilters={{ active: hasFilters, onClear: clearFilters }}
+            clearActionFromSearch
+            className="grid grid-cols-2 gap-3"
+          >
             <div className="min-w-0">
               <Field label="Busca">
                 <SearchInput
@@ -346,41 +365,56 @@ export function GroupsPage() {
                 emptyLabel="Todas"
               />
             </Field>
-            <Field label="Admin do Grupo"><Select aria-label="Admin do Grupo" value={adminFilter} onChange={event=>{invalidateGroupDetail();setAdminFilter(event.target.value as GroupAdminFilter);}}><option value="all">Todos</option><option value="yes">Sim</option><option value="no">Não</option></Select></Field>
-            
+            <Field label="Admin do Grupo">
+              <Select
+                aria-label="Admin do Grupo"
+                value={adminFilter}
+                onChange={(event) => {
+                  invalidateGroupDetail();
+                  setAdminFilter(event.target.value as GroupAdminFilter);
+                }}
+              >
+                <option value="all">Todos</option>
+                <option value="yes">Sim</option>
+                <option value="no">Não</option>
+              </Select>
+            </Field>
           </FilterGrid>
         </Card>
 
         <RefreshContent refreshing={manualRefresh.refreshing}>
-        <div className="min-w-0 space-y-3">
-          <div className="grid min-w-0 gap-3 sm:grid-cols-2 md:grid-cols-3 2xl:grid-cols-4">
-            {loading &&
-              Array.from({ length: 6 }).map((_, index) => (
-                <div
-                  key={index}
-                  className="h-40 animate-pulse rounded-lg border border-border bg-surface-1"
-                />
-              ))}
-            {!loading &&
-              visibleGroups.map((group) => (
-                <GroupCard
-                  key={group.id}
-                  group={group}
-                  onOpenChat={canViewChat ? () => void openGroupChat(group) : undefined}
-                  onView={canView ? () => void openGroupDetail(group, "view") : undefined}
-                  onEdit={canUpdate ? () => void openGroupDetail(group, "edit") : undefined}
-                  canEdit={canUpdate}
-                  onLeave={canLeave ? () => setLeavingGroup(group) : undefined}
-                />
-              ))}
-            {!loading && visibleGroups.length === 0 && (
-              <div className="col-span-full"><EmptyState icon={<MessageSquarePlus className="h-5 w-5" />} title="Nenhum grupo encontrado" description="Ajuste os filtros para consultar os grupos disponíveis." /></div>
-            )}
+          <div className="min-w-0 space-y-3">
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2 md:grid-cols-3 2xl:grid-cols-4">
+              {loading &&
+                Array.from({ length: 6 }).map((_, index) => (
+                  <div
+                    key={index}
+                    className="h-40 animate-pulse rounded-lg border border-border bg-surface-1"
+                  />
+                ))}
+              {!loading &&
+                visibleGroups.map((group) => (
+                  <GroupCard
+                    key={group.id}
+                    group={group}
+                    onOpenChat={canViewChat ? () => void openGroupChat(group) : undefined}
+                    onView={canView ? () => void openGroupDetail(group, "view") : undefined}
+                    onEdit={canUpdate ? () => void openGroupDetail(group, "edit") : undefined}
+                    canEdit={canUpdate}
+                    onLeave={canLeave ? () => setLeavingGroup(group) : undefined}
+                  />
+                ))}
+              {!loading && visibleGroups.length === 0 && (
+                <div className="col-span-full">
+                  <EmptyState
+                    icon={<MessageSquarePlus className="h-5 w-5" />}
+                    title="Nenhum grupo encontrado"
+                    description="Ajuste os filtros para consultar os grupos disponíveis."
+                  />
+                </div>
+              )}
+            </div>
           </div>
-
-
-        </div>
-
         </RefreshContent>
         {canCreate && (
           <CreateGroupModal
@@ -424,7 +458,7 @@ export function GroupsPage() {
             }
             onDeleted={() => {
               const group = leavingGroup;
-              
+
               if (selectedGroup?.id === group?.id) setSelectedGroup(null);
               setLeavingGroup(null);
               void load();
@@ -453,7 +487,8 @@ function GroupCard({
   onLeave?: () => void;
 }) {
   return (
-    <RecordCard surface={false}
+    <RecordCard
+      surface={false}
       role="button"
       tabIndex={0}
       onDoubleClick={onView}
@@ -484,45 +519,61 @@ function GroupCard({
           </p>
         )}
       </div>
-      <div data-record-actions className="mt-3 flex min-w-0 justify-end gap-1 border-t border-border pt-3"><RecordActionGroup>
-        {onView && (
-          <RecordAction icon={<Eye/>} label="Visualizar grupo" success
-            onClick={(event) => {
-              event.stopPropagation();
-              onView();
-            }}
-            onDoubleClick={(event) => event.stopPropagation()}
-           />
-        )}
-        {onOpenChat && (
-          <RecordAction icon={<MessageSquarePlus/>} label="Abrir conversa" 
-            className="hover:!border-primary hover:!bg-primary hover:!text-primary-foreground focus-visible:!border-primary focus-visible:!bg-primary focus-visible:!text-primary-foreground"
-            onClick={(event) => {
-              event.stopPropagation();
-              onOpenChat();
-            }}
-            onDoubleClick={(event) => event.stopPropagation()}
-           />
-        )}
-        {canEdit && (
-          <RecordAction icon={<Pencil/>} label="Editar grupo" className="action-hover-warning"
-            onClick={(event) => {
-              event.stopPropagation();
-              onEdit?.();
-            }}
-            onDoubleClick={(event) => event.stopPropagation()}
-           />
-        )}
-        {onLeave && (
-          <RecordAction icon={<LogOut/>} label="Sair do grupo" danger
-            onClick={(event) => {
-              event.stopPropagation();
-              onLeave();
-            }}
-            onDoubleClick={(event) => event.stopPropagation()}
-           />
-        )}
-      </RecordActionGroup></div>
+      <div
+        data-record-actions
+        className="mt-3 flex min-w-0 justify-end gap-1 border-t border-border pt-3"
+      >
+        <RecordActionGroup>
+          {onView && (
+            <RecordAction
+              icon={<Eye />}
+              label="Visualizar grupo"
+              success
+              onClick={(event) => {
+                event.stopPropagation();
+                onView();
+              }}
+              onDoubleClick={(event) => event.stopPropagation()}
+            />
+          )}
+          {onOpenChat && (
+            <RecordAction
+              icon={<MessageSquarePlus />}
+              label="Abrir conversa"
+              className="hover:!border-primary hover:!bg-primary hover:!text-primary-foreground focus-visible:!border-primary focus-visible:!bg-primary focus-visible:!text-primary-foreground"
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenChat();
+              }}
+              onDoubleClick={(event) => event.stopPropagation()}
+            />
+          )}
+          {canEdit && (
+            <RecordAction
+              icon={<Pencil />}
+              label="Editar grupo"
+              className="action-hover-warning"
+              onClick={(event) => {
+                event.stopPropagation();
+                onEdit?.();
+              }}
+              onDoubleClick={(event) => event.stopPropagation()}
+            />
+          )}
+          {onLeave && (
+            <RecordAction
+              icon={<LogOut />}
+              label="Sair do grupo"
+              danger
+              onClick={(event) => {
+                event.stopPropagation();
+                onLeave();
+              }}
+              onDoubleClick={(event) => event.stopPropagation()}
+            />
+          )}
+        </RecordActionGroup>
+      </div>
     </RecordCard>
   );
 }
@@ -1077,11 +1128,63 @@ export function GroupDetailModal({
     });
   };
 
-  if(!canManageGroupParticipants&&group)return <ReadonlyRecordModal open={!!group} onClose={onClose} title="Visualizar Grupo" createdAt={group.createdAt} updatedAt={group.updatedAt} actions={onOpenChat?<Button variant="secondary" size="sm" onClick={()=>onOpenChat(group)}><MessageSquarePlus className="h-3.5 w-3.5"/>Abrir conversa</Button>:undefined}>
-    <ReadonlySection title="Dados gerais" rows={[["Foto",<Avatar name={group.name} src={group.imageUrl??undefined} size={80}/>],["Nome",group.name],["Instância",group.connection?.name||"-"],["Descrição",<span className="whitespace-pre-wrap">{group.description||"-"}</span>],["Participantes",String(group.participantsCount)]]}/>
-    <ReadonlySection title="Participantes" rows={group.participants.length?group.participants.map(participant=>[participant.name,<span>{participant.phone||"-"}<span className="block text-xs text-muted-foreground">{participant.isSuperAdmin?"Criador":participant.isAdmin?"Administrador":"Participante"}{participant.isCurrentInstance?" · Esta instância":""}{!participant.active?" · Inativo":""}</span></span>]):[["Participantes","Nenhum participante disponível"]]}/>
-    {!!group.warnings?.length&&<ReadonlySection title="Avisos" rows={group.warnings.map(warning=>["Informação",warning])}/>}
-  </ReadonlyRecordModal>;
+  if (!canManageGroupParticipants && group)
+    return (
+      <ReadonlyRecordModal
+        open={!!group}
+        onClose={onClose}
+        title="Visualizar Grupo"
+        createdAt={group.createdAt}
+        updatedAt={group.updatedAt}
+        actions={
+          onOpenChat ? (
+            <Button variant="secondary" size="sm" onClick={() => onOpenChat(group)}>
+              <MessageSquarePlus className="h-3.5 w-3.5" />
+              Abrir conversa
+            </Button>
+          ) : undefined
+        }
+      >
+        <ReadonlySection
+          title="Dados gerais"
+          rows={[
+            ["Foto", <Avatar name={group.name} src={group.imageUrl ?? undefined} size={80} />],
+            ["Nome", group.name],
+            ["Instância", group.connection?.name || "-"],
+            ["Descrição", <span className="whitespace-pre-wrap">{group.description || "-"}</span>],
+            ["Participantes", String(group.participantsCount)],
+          ]}
+        />
+        <ReadonlySection
+          title="Participantes"
+          rows={
+            group.participants.length
+              ? group.participants.map((participant) => [
+                  participant.name,
+                  <span>
+                    {participant.phone || "-"}
+                    <span className="block text-xs text-muted-foreground">
+                      {participant.isSuperAdmin
+                        ? "Criador"
+                        : participant.isAdmin
+                          ? "Administrador"
+                          : "Participante"}
+                      {participant.isCurrentInstance ? " · Esta instância" : ""}
+                      {!participant.active ? " · Inativo" : ""}
+                    </span>
+                  </span>,
+                ])
+              : [["Participantes", "Nenhum participante disponível"]]
+          }
+        />
+        {!!group.warnings?.length && (
+          <ReadonlySection
+            title="Avisos"
+            rows={group.warnings.map((warning) => ["Informação", warning])}
+          />
+        )}
+      </ReadonlyRecordModal>
+    );
   return (
     <Modal
       open={!!group}

@@ -10,16 +10,28 @@ export async function loadPlatformPages<T extends { id: string }>(
   let expectedTotal: number | undefined;
   for (let page = 1; page <= totalPages; page += 1) {
     const response = await request({ page, pageSize });
-    if (response.page !== page || !Number.isSafeInteger(response.totalPages) || response.totalPages < 1
-      || !Number.isSafeInteger(response.total) || response.total < 0 || !Array.isArray(response.items))
+    if (
+      response.page !== page ||
+      !Number.isSafeInteger(response.totalPages) ||
+      response.totalPages < 1 ||
+      !Number.isSafeInteger(response.total) ||
+      response.total < 0 ||
+      !Array.isArray(response.items)
+    )
       throw new Error("A consulta retornou uma página inválida. Atualize para tentar novamente.");
-    if (page === 1) { totalPages = response.totalPages; expectedTotal = response.total; }
+    if (page === 1) {
+      totalPages = response.totalPages;
+      expectedTotal = response.total;
+    }
     if (response.totalPages !== totalPages || response.total !== expectedTotal)
       throw new Error("Os registros mudaram durante a consulta. Atualize para tentar novamente.");
     let added = 0;
     for (const item of response.items) {
       if (!item?.id) throw new Error("A consulta retornou um registro inválido.");
-      if (!items.has(item.id)) { items.set(item.id, item); added += 1; }
+      if (!items.has(item.id)) {
+        items.set(item.id, item);
+        added += 1;
+      }
     }
     if ((page < totalPages && !response.items.length) || (page > 1 && !added))
       throw new Error("A consulta repetiu ou omitiu uma página. Atualize para tentar novamente.");

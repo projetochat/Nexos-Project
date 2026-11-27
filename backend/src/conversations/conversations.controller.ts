@@ -1,9 +1,18 @@
-import {BotFlowRuntime} from "../bot-flows/bot-flow-runtime.service";
-import {Optional} from "@nestjs/common";
-import { readConversationRoutingState, assertRoutingAssignmentAccess, recordManualRoutingAssignment } from "./conversation-routing-access";
-import {readChatContactFilterCatalog} from "../crm/chat-contact-filter-catalog.participant";
-import {chatContactFiltersWhere,readChatFilterConfiguration,saveChatFilterConfiguration,UpdateChatFilterConfigurationDto} from "./chat-filter-configuration";
-import {PlanEntitlementService} from "../platform/plan-entitlement.service";
+import { BotFlowRuntime } from "../bot-flows/bot-flow-runtime.service";
+import { Optional } from "@nestjs/common";
+import {
+  readConversationRoutingState,
+  assertRoutingAssignmentAccess,
+  recordManualRoutingAssignment,
+} from "./conversation-routing-access";
+import { readChatContactFilterCatalog } from "../crm/chat-contact-filter-catalog.participant";
+import {
+  chatContactFiltersWhere,
+  readChatFilterConfiguration,
+  saveChatFilterConfiguration,
+  UpdateChatFilterConfigurationDto,
+} from "./chat-filter-configuration";
+import { PlanEntitlementService } from "../platform/plan-entitlement.service";
 import { linkConversationContactConnection } from "../directory/conversation-contact.participant";
 import { assertProductConnectionUse } from "../platform/product-connection-license.service";
 import {
@@ -30,7 +39,10 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import type { AuthenticatedUser } from "../auth/auth.types";
-import { canReadContactAdditionalFields, projectContactAdditionalFields } from "../auth/contact-additional-fields-access";
+import {
+  canReadContactAdditionalFields,
+  projectContactAdditionalFields,
+} from "../auth/contact-additional-fields-access";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { RequireAnyPermission, RequirePermissions } from "../auth/permissions.decorator";
@@ -79,15 +91,24 @@ const ACTIVE_CONVERSATION_STATUSES: ConversationStatus[] = [
 
 // Keep this projection within Chat's customer read boundary; do not select unrelated CRM flags.
 const conversationCustomerSelect = {
-  id: true, tenantId: true, name: true, email: true, phone: true,
-  notes: true, responsibleContactName: true, color: true, archivedAt: true,
+  id: true,
+  tenantId: true,
+  name: true,
+  email: true,
+  phone: true,
+  notes: true,
+  responsibleContactName: true,
+  color: true,
+  archivedAt: true,
 } satisfies Prisma.CustomerSelect;
 
 const conversationInclude = {
   contact: {
     include: {
       customer: { select: conversationCustomerSelect },
-      contactProfile: {select:{id:true,tenantId:true,name:true,color:true,archivedAt:true}},
+      contactProfile: {
+        select: { id: true, tenantId: true, name: true, color: true, archivedAt: true },
+      },
       customerDepartment: {
         select: { id: true, tenantId: true, name: true, active: true, archivedAt: true },
       },
@@ -105,7 +126,7 @@ const conversationInclude = {
   department: true,
   assignedMembership: {
     include: {
-      user: { select: { id: true, email: true, } },
+      user: { select: { id: true, email: true } },
       role: { select: { key: true } },
       departments: { select: { departmentId: true } },
     },
@@ -148,8 +169,8 @@ export class ConversationsController {
     @Inject(ContactProfilePictureSyncService)
     private readonly profilePictures: ContactProfilePictureSyncService,
     @Inject(ConversationPurgeService) private readonly conversationPurge: ConversationPurgeService,
-    @Inject(PlanEntitlementService) private readonly entitlements:PlanEntitlementService,
-    @Optional() @Inject(BotFlowRuntime) private readonly botFlows?:BotFlowRuntime,
+    @Inject(PlanEntitlementService) private readonly entitlements: PlanEntitlementService,
+    @Optional() @Inject(BotFlowRuntime) private readonly botFlows?: BotFlowRuntime,
   ) {}
 
   @Get()
@@ -222,39 +243,47 @@ export class ConversationsController {
   // Shared Contacts preferences remain readable without licensing the Chat module.
   @Get("contact-list-filter-configuration")
   @RequirePermissions("contacts.read")
-  async contactsFilterConfiguration(@CurrentUser() current:AuthenticatedUser){
-    const settings=await readChatFilterConfiguration(this.prisma,current);
-    const instanceCount=await this.prisma.messagingConnection.count({where:{tenantId:current.tenantId,archivedAt:null}});
-    return {...settings,defaults:{...settings.defaults,instances:instanceCount>1,contactFields:["tags"]}};
+  async contactsFilterConfiguration(@CurrentUser() current: AuthenticatedUser) {
+    const settings = await readChatFilterConfiguration(this.prisma, current);
+    const instanceCount = await this.prisma.messagingConnection.count({
+      where: { tenantId: current.tenantId, archivedAt: null },
+    });
+    return {
+      ...settings,
+      defaults: { ...settings.defaults, instances: instanceCount > 1, contactFields: ["tags"] },
+    };
   }
 
   @Get("contact-list-filter-catalog")
   @RequirePermissions("contacts.read")
-  async contactsFilterCatalog(@CurrentUser() current:AuthenticatedUser){
-    await readChatFilterConfiguration(this.prisma,current);
-    return readChatContactFilterCatalog(this.prisma,current);
+  async contactsFilterCatalog(@CurrentUser() current: AuthenticatedUser) {
+    await readChatFilterConfiguration(this.prisma, current);
+    return readChatContactFilterCatalog(this.prisma, current);
   }
 
   @Get("filter-configuration")
-  @RequireAnyPermission("conversations.read","history.read","chat.configure")
-  async filterConfiguration(@CurrentUser() current:AuthenticatedUser){
-    await this.entitlements.assertFeature(current.tenantId,"chat");
-    return readChatFilterConfiguration(this.prisma,current);
+  @RequireAnyPermission("conversations.read", "history.read", "chat.configure")
+  async filterConfiguration(@CurrentUser() current: AuthenticatedUser) {
+    await this.entitlements.assertFeature(current.tenantId, "chat");
+    return readChatFilterConfiguration(this.prisma, current);
   }
 
   @Get("contact-filter-catalog")
-  @RequireAnyPermission("conversations.read","history.read","chat.configure")
-  async contactFilterCatalog(@CurrentUser() current:AuthenticatedUser){
-    await this.entitlements.assertFeature(current.tenantId,"chat");
-    await readChatFilterConfiguration(this.prisma,current);
-    return readChatContactFilterCatalog(this.prisma,current);
+  @RequireAnyPermission("conversations.read", "history.read", "chat.configure")
+  async contactFilterCatalog(@CurrentUser() current: AuthenticatedUser) {
+    await this.entitlements.assertFeature(current.tenantId, "chat");
+    await readChatFilterConfiguration(this.prisma, current);
+    return readChatContactFilterCatalog(this.prisma, current);
   }
 
   @Patch("filter-configuration")
   @RequirePermissions("chat.configure")
-  async updateFilterConfiguration(@Body() dto:UpdateChatFilterConfigurationDto,@CurrentUser() current:AuthenticatedUser){
-    await this.entitlements.assertFeature(current.tenantId,"chat");
-    return saveChatFilterConfiguration(this.prisma,current,dto);
+  async updateFilterConfiguration(
+    @Body() dto: UpdateChatFilterConfigurationDto,
+    @CurrentUser() current: AuthenticatedUser,
+  ) {
+    await this.entitlements.assertFeature(current.tenantId, "chat");
+    return saveChatFilterConfiguration(this.prisma, current, dto);
   }
 
   @Get(":id")
@@ -277,12 +306,17 @@ export class ConversationsController {
     await this.findVisibleConversation(id, current);
     const state = await readConversationRoutingState(this.prisma, current.tenantId, id);
     if (!state?.preferredMembershipId) return null;
-    const ids = [state.preferredMembershipId, state.substituteMembershipId].filter((value): value is string => Boolean(value));
+    const ids = [state.preferredMembershipId, state.substituteMembershipId].filter(
+      (value): value is string => Boolean(value),
+    );
     const members = await this.prisma.tenantMembership.findMany({
       where: { tenantId: current.tenantId, id: { in: ids } },
       select: { id: true, presentationName: true, user: { select: { email: true } } },
     });
-    const memberName = (membershipId: string | null) => members.find(member => member.id === membershipId)?.presentationName || members.find(member => member.id === membershipId)?.user.email || null;
+    const memberName = (membershipId: string | null) =>
+      members.find((member) => member.id === membershipId)?.presentationName ||
+      members.find((member) => member.id === membershipId)?.user.email ||
+      null;
     return {
       reason: state.reason,
       preferredMembershipId: state.preferredMembershipId,
@@ -321,7 +355,10 @@ export class ConversationsController {
     const reuseVisibility = dto.reuseExistingOpen ? await this.visibilityWhere(current) : undefined;
 
     const result = await this.prisma.$transaction(async (tx) => {
-      if(assignToSelf)await tx.$queryRaw(Prisma.sql`SELECT id FROM tenants WHERE id=${current.tenantId} FOR SHARE`);
+      if (assignToSelf)
+        await tx.$queryRaw(
+          Prisma.sql`SELECT id FROM tenants WHERE id=${current.tenantId} FOR SHARE`,
+        );
       const sourceGroup = dto.sourceGroupConversationId
         ? await tx.conversation.findFirst({
             where: {
@@ -392,8 +429,13 @@ export class ConversationsController {
       });
       if (existing && assignToSelf && !dto.reuseExistingOpen) {
         const existingId = existing.id;
-        await tx.$queryRaw(Prisma.sql`SELECT id FROM conversations WHERE "tenantId"=${current.tenantId} AND id=${existingId} FOR UPDATE`);
-        existing = await tx.conversation.findFirst({where:{tenantId:current.tenantId,id:existingId,archivedAt:null},include:conversationIncludeFor(current)});
+        await tx.$queryRaw(
+          Prisma.sql`SELECT id FROM conversations WHERE "tenantId"=${current.tenantId} AND id=${existingId} FOR UPDATE`,
+        );
+        existing = await tx.conversation.findFirst({
+          where: { tenantId: current.tenantId, id: existingId, archivedAt: null },
+          include: conversationIncludeFor(current),
+        });
       }
       if (
         existing &&
@@ -412,7 +454,12 @@ export class ConversationsController {
           existing.status !== ConversationStatus.EM_ANDAMENTO ||
           !existing.protocol;
         if (!shouldAssign) return { conversation: existing, created: false, updated: false };
-        const routingAccess = await assertRoutingAssignmentAccess(tx, existing, current.membershipId, current);
+        const routingAccess = await assertRoutingAssignmentAccess(
+          tx,
+          existing,
+          current.membershipId,
+          current,
+        );
         await this.assertAssignableMembership(
           tx,
           current.membershipId,
@@ -431,7 +478,14 @@ export class ConversationsController {
           },
           include: conversationIncludeFor(current),
         });
-        await recordManualRoutingAssignment(tx, current.tenantId, existing.id, current.membershipId, current.membershipId, routingAccess);
+        await recordManualRoutingAssignment(
+          tx,
+          current.tenantId,
+          existing.id,
+          current.membershipId,
+          current.membershipId,
+          routingAccess,
+        );
         const passive = await hasPassiveStartLog(tx, current.tenantId, existing.id);
         await this.messages.createSystemMessage(
           tx,
@@ -498,8 +552,20 @@ export class ConversationsController {
       }
       if (assignToSelf) {
         if (!sourceGroup && !dto.isGroup) {
-          const routingAccess = await assertRoutingAssignmentAccess(tx, { ...created, protocol: null, assignedMembershipId: null }, current.membershipId, current);
-          await recordManualRoutingAssignment(tx, current.tenantId, created.id, current.membershipId, current.membershipId, routingAccess);
+          const routingAccess = await assertRoutingAssignmentAccess(
+            tx,
+            { ...created, protocol: null, assignedMembershipId: null },
+            current.membershipId,
+            current,
+          );
+          await recordManualRoutingAssignment(
+            tx,
+            current.tenantId,
+            created.id,
+            current.membershipId,
+            current.membershipId,
+            routingAccess,
+          );
         }
         await this.messages.createSystemMessage(
           tx,
@@ -568,9 +634,17 @@ export class ConversationsController {
 
     const updated = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT id FROM tenants WHERE id=${current.tenantId} FOR SHARE`);
-      await tx.$queryRaw(Prisma.sql`SELECT id FROM conversations WHERE "tenantId"=${current.tenantId} AND id=${id} FOR UPDATE`);
-      conversation = await this.findVisibleConversation(id,current,tx);
-      const routingAccess = await assertRoutingAssignmentAccess(tx,conversation,targetMembershipId??null,current,dto.interventionReason);
+      await tx.$queryRaw(
+        Prisma.sql`SELECT id FROM conversations WHERE "tenantId"=${current.tenantId} AND id=${id} FOR UPDATE`,
+      );
+      conversation = await this.findVisibleConversation(id, current, tx);
+      const routingAccess = await assertRoutingAssignmentAccess(
+        tx,
+        conversation,
+        targetMembershipId ?? null,
+        current,
+        dto.interventionReason,
+      );
 
       if (targetMembershipId && conversation.connectionId) {
         await assertProductConnectionUse(tx, current.tenantId, conversation.connectionId, "chat");
@@ -581,13 +655,13 @@ export class ConversationsController {
       const departmentId = targetMembershipId
         ? dto.self
           ? authorization === "bulk"
-            ? await this.resolveDepartmentId(dto.departmentId,current,conversation.connectionId!)
+            ? await this.resolveDepartmentId(dto.departmentId, current, conversation.connectionId!)
             : await this.resolveAssignedDepartmentId(
-              dto.departmentId,
-              conversation.departmentId,
-              conversation.connectionId,
-              current,
-            )
+                dto.departmentId,
+                conversation.departmentId,
+                conversation.connectionId,
+                current,
+              )
           : await this.resolveTransferDepartmentId(
               dto.departmentId,
               conversation.departmentId,
@@ -626,8 +700,16 @@ export class ConversationsController {
         },
         include: conversationIncludeFor(current),
       });
-      await this.botFlows?.stop(tx,current.tenantId,conversation.id);
-      await recordManualRoutingAssignment(tx,current.tenantId,conversation.id,current.membershipId,targetMembershipId??null,routingAccess,dto.interventionReason);
+      await this.botFlows?.stop(tx, current.tenantId, conversation.id);
+      await recordManualRoutingAssignment(
+        tx,
+        current.tenantId,
+        conversation.id,
+        current.membershipId,
+        targetMembershipId ?? null,
+        routingAccess,
+        dto.interventionReason,
+      );
       const targetName = targetMembershipId
         ? await this.membershipDisplayName(tx, targetMembershipId, current.tenantId)
         : null;
@@ -718,9 +800,12 @@ export class ConversationsController {
     await this.assertDepartmentForConnection(dto.departmentId, conversation.connectionId, current);
     const updated = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT id FROM tenants WHERE id=${current.tenantId} FOR SHARE`);
-      await tx.$queryRaw(Prisma.sql`SELECT id FROM conversations WHERE "tenantId"=${current.tenantId} AND id=${id} FOR UPDATE`);
+      await tx.$queryRaw(
+        Prisma.sql`SELECT id FROM conversations WHERE "tenantId"=${current.tenantId} AND id=${id} FOR UPDATE`,
+      );
       conversation = await this.findVisibleConversation(id, current, tx);
-      if (!conversation.connectionId) throw new BadRequestException("Conversa sem instância vinculada.");
+      if (!conversation.connectionId)
+        throw new BadRequestException("Conversa sem instância vinculada.");
       if (
         typeof (tx.department as Partial<Prisma.TransactionClient["department"]>).findFirst ===
         "function"
@@ -998,7 +1083,8 @@ export class ConversationsController {
     const connectionIds = Array.from(
       new Set(conversations.map((conversation) => conversation.connectionId).filter(Boolean)),
     ) as string[];
-    if (connectionIds.length === 0) return { counts, departmentRequired: true, departments: [], agents: [] };
+    if (connectionIds.length === 0)
+      return { counts, departmentRequired: true, departments: [], agents: [] };
 
     const [departments, memberships] = await Promise.all([
       this.prisma.department.findMany({
@@ -1028,10 +1114,21 @@ export class ConversationsController {
         },
       }),
     ]);
-    const departmentRequired = current.roleKey === "tenant_admin" || connectionIds.some(connectionId=>{
-      const favorite=current.chatScopes?.find(scope=>scope.connectionId===connectionId)?.favoriteDepartmentId;
-      return !favorite || !departments.some(department=>department.id===favorite && department.connections.some(connection=>connection.connectionId===connectionId));
-    });
+    const departmentRequired =
+      current.roleKey === "tenant_admin" ||
+      connectionIds.some((connectionId) => {
+        const favorite = current.chatScopes?.find(
+          (scope) => scope.connectionId === connectionId,
+        )?.favoriteDepartmentId;
+        return (
+          !favorite ||
+          !departments.some(
+            (department) =>
+              department.id === favorite &&
+              department.connections.some((connection) => connection.connectionId === connectionId),
+          )
+        );
+      });
     return {
       counts,
       departmentRequired,
@@ -1296,7 +1393,9 @@ export class ConversationsController {
       await this.visibilityWhere(current),
       pendingLeadVisibilityWhere(current),
       this.searchWhere(query),
-      ...(query.contactFilters?[await chatContactFiltersWhere(this.prisma,current,query.contactFilters)]:[]),
+      ...(query.contactFilters
+        ? [await chatContactFiltersWhere(this.prisma, current, query.contactFilters)]
+        : []),
     ];
 
     if (!options.omitTab) filters.push(tabWhere(query.tab, current));
@@ -1372,7 +1471,11 @@ export class ConversationsController {
       .then(([ativas, standby, fila, leads]) => ({ ativas, standby, fila, leads }));
   }
 
-  private async findVisibleConversation(id: string, current: AuthenticatedUser, db: Pick<Prisma.TransactionClient,"conversation"> = this.prisma) {
+  private async findVisibleConversation(
+    id: string,
+    current: AuthenticatedUser,
+    db: Pick<Prisma.TransactionClient, "conversation"> = this.prisma,
+  ) {
     const where = await this.buildWhere(current, {
       page: 1,
       pageSize: 1,
@@ -1529,7 +1632,8 @@ export class ConversationsController {
     serviceEnabled: boolean;
   }) {
     if (
-      (connection.providerType!==MessagingProviderType.EVOLUTION&&connection.providerType!==MessagingProviderType.META_CLOUD) ||
+      (connection.providerType !== MessagingProviderType.EVOLUTION &&
+        connection.providerType !== MessagingProviderType.META_CLOUD) ||
       !connection.externalReference
     ) {
       throw new BadRequestException("Selecione uma instância WhatsApp válida.");
@@ -1633,9 +1737,7 @@ export class ConversationsController {
       include: { user: { select: { email: true } } },
     });
     return (
-      membership?.presentationName?.trim() ??
-      membership?.user.email ??
-      "atendente selecionado"
+      membership?.presentationName?.trim() ?? membership?.user.email ?? "atendente selecionado"
     );
   }
 
@@ -1658,13 +1760,16 @@ export class ConversationsController {
     );
   }
 
-  private async populateCustomerAdditionalFields(conversations: ConversationWithRelations[], current: AuthenticatedUser) {
+  private async populateCustomerAdditionalFields(
+    conversations: ConversationWithRelations[],
+    current: AuthenticatedUser,
+  ) {
     if (!canReadContactAdditionalFields(current)) return;
-    const customers = conversations.flatMap(item => {
+    const customers = conversations.flatMap((item) => {
       const customer = item.contact?.customer;
       return customer?.tenantId === current.tenantId && !customer.archivedAt ? [customer] : [];
     });
-    const ids = [...new Set(customers.map(customer => customer.id))];
+    const ids = [...new Set(customers.map((customer) => customer.id))];
     if (!ids.length) return;
     type FieldValue = Parameters<typeof projectContactAdditionalFields>[1][number];
     // A nested Prisma relation implicitly selects the value row's ID. Chat deliberately
@@ -1679,7 +1784,8 @@ export class ConversationsController {
         AND v."field_table" = 'CUSTOMERS'::"CustomFieldTable" AND f."archivedAt" IS NULL
     `);
     for (const customer of customers) {
-      (customer as typeof customer & { customFieldValues: FieldValue[] }).customFieldValues = rows.filter(row => row.customerId === customer.id);
+      (customer as typeof customer & { customFieldValues: FieldValue[] }).customFieldValues =
+        rows.filter((row) => row.customerId === customer.id);
     }
   }
 
@@ -1787,7 +1893,15 @@ export class ConversationsController {
                       cor: conversation.contact.contactDepartment.color,
                     }
                   : null,
-            contactProfile: conversation.contact.contactProfile?.tenantId===conversation.tenantId && !conversation.contact.contactProfile.archivedAt ? {id:conversation.contact.contactProfile.id,nome:conversation.contact.contactProfile.name,cor:conversation.contact.contactProfile.color} : null,
+            contactProfile:
+              conversation.contact.contactProfile?.tenantId === conversation.tenantId &&
+              !conversation.contact.contactProfile.archivedAt
+                ? {
+                    id: conversation.contact.contactProfile.id,
+                    nome: conversation.contact.contactProfile.name,
+                    cor: conversation.contact.contactProfile.color,
+                  }
+                : null,
             nivel_gerencia: roleLabel(conversation.contact.companyRole),
             instancia: conversation.contact.instance,
             customer:
@@ -1826,8 +1940,7 @@ export class ConversationsController {
         ? {
             id: conversation.assignedMembership.user.id,
             membershipId: conversation.assignedMembership.id,
-            nome:
-              conversation.assignedMembership.presentationName?.trim(),
+            nome: conversation.assignedMembership.presentationName?.trim(),
             email: conversation.assignedMembership.user.email,
           }
         : null,

@@ -37,9 +37,13 @@ export function fillGroupContactPicture(
   expectedAvatarUrl?: string | null,
 ) {
   return tx.contact.updateMany({
-    where: { tenantId, id: contactId, ...(expectedAvatarUrl === undefined
-      ? { OR: [{ avatarUrl: null }, { avatarUrl: "" }] }
-      : { avatarUrl: expectedAvatarUrl }) },
+    where: {
+      tenantId,
+      id: contactId,
+      ...(expectedAvatarUrl === undefined
+        ? { OR: [{ avatarUrl: null }, { avatarUrl: "" }] }
+        : { avatarUrl: expectedAvatarUrl }),
+    },
     data: { avatarUrl },
   });
 }

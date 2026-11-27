@@ -1,4 +1,16 @@
-import { Body, Controller, Get, Inject, Param, Post, Put, Query, UseGuards, StreamableFile, Header } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+  StreamableFile,
+  Header,
+} from "@nestjs/common";
 import {
   IsIn,
   IsInt,
@@ -67,47 +79,83 @@ export class TelemetryController {
     return value as ResourceKind;
   }
 
-  @Get("lookup/:kind") @RequireAnyPermission("telemetry.read", "telemetry.settings.configure") lookup(
+  @Get("lookup/:kind")
+  @RequireAnyPermission("telemetry.read", "telemetry.settings.configure")
+  lookup(
     @Param("kind") kind: string,
     @Query() q: { search?: string; page?: string; selected?: string; integrationId?: string },
     @CurrentUser() c: AuthenticatedUser,
   ) {
     return this.catalog.lookup(kind, q, c);
   }
-  @Get("references") @RequireAnyPermission("telemetry.read", "telemetry.settings.configure") references(
-    @CurrentUser() c: AuthenticatedUser,
-    @Query("search") search?: string,
-  ) {
+  @Get("references")
+  @RequireAnyPermission("telemetry.read", "telemetry.settings.configure")
+  references(@CurrentUser() c: AuthenticatedUser, @Query("search") search?: string) {
     return this.catalog.references(c, search);
   }
   private assertResourceAccess(kind: string, current: AuthenticatedUser, write = false) {
-    const permission = kind === "vehicles" ? (write ? "telemetry.configure" : "telemetry.read") : "telemetry.settings.configure";
-    if (!(current.permissions ?? []).includes(permission)) throw new ForbiddenException("Sem acesso a esta seção da Telemetria.");
+    const permission =
+      kind === "vehicles"
+        ? write
+          ? "telemetry.configure"
+          : "telemetry.read"
+        : "telemetry.settings.configure";
+    if (!(current.permissions ?? []).includes(permission))
+      throw new ForbiddenException("Sem acesso a esta seção da Telemetria.");
   }
-  @Get("resources/:kind") @Header("Cache-Control", "private, no-store") @Header("X-Content-Type-Options", "nosniff") @RequireAnyPermission("telemetry.read", "telemetry.settings.configure") resources(
+  @Get("resources/:kind")
+  @Header("Cache-Control", "private, no-store")
+  @Header("X-Content-Type-Options", "nosniff")
+  @RequireAnyPermission("telemetry.read", "telemetry.settings.configure")
+  resources(
     @Param("kind") kind: string,
-    @Query() q: { search?: string; page?: string; photo?: string; pageSize?: string; status?: string; category?: string; customerId?: string; integrationId?: string; severity?: string; sortBy?: string; sortDirection?: string },
+    @Query()
+    q: {
+      search?: string;
+      page?: string;
+      photo?: string;
+      pageSize?: string;
+      status?: string;
+      category?: string;
+      customerId?: string;
+      integrationId?: string;
+      severity?: string;
+      sortBy?: string;
+      sortDirection?: string;
+    },
     @CurrentUser() c: AuthenticatedUser,
   ) {
     this.assertResourceAccess(kind, c);
     this.assertResourceAccess(this.kind(kind), c);
-    if(q.photo!==undefined){
-      if(kind!=="vehicles"||typeof q.photo!=="string")throw new BadRequestException("Foto inválida.");
-      return this.catalog.vehiclePhoto(q.photo,c).then(bytes=>new StreamableFile(bytes,{type:"image/jpeg",length:bytes.length,disposition:"inline"}));
+    if (q.photo !== undefined) {
+      if (kind !== "vehicles" || typeof q.photo !== "string")
+        throw new BadRequestException("Foto inválida.");
+      return this.catalog.vehiclePhoto(q.photo, c).then(
+        (bytes) =>
+          new StreamableFile(bytes, {
+            type: "image/jpeg",
+            length: bytes.length,
+            disposition: "inline",
+          }),
+      );
     }
     return this.catalog.list(this.kind(kind), c, q);
   }
-  @Post("resources/:kind") @RequireAnyPermission("telemetry.configure", "telemetry.settings.configure") create(
+  @Post("resources/:kind")
+  @RequireAnyPermission("telemetry.configure", "telemetry.settings.configure")
+  create(
     @Param("kind") kind: string,
     @Body(strictDto(ResourceDto)) body: ResourceDto,
     @CurrentUser() c: AuthenticatedUser,
   ) {
     this.assertResourceAccess(kind, c, true);
     this.assertResourceAccess(this.kind(kind), c, true);
-    if(body.action)throw new BadRequestException("Ação inválida para criação.");
+    if (body.action) throw new BadRequestException("Ação inválida para criação.");
     return this.catalog.save(this.kind(kind), null, body.revision, body.data, c);
   }
-  @Put("resources/:kind/:id") @RequireAnyPermission("telemetry.configure", "telemetry.settings.configure") save(
+  @Put("resources/:kind/:id")
+  @RequireAnyPermission("telemetry.configure", "telemetry.settings.configure")
+  save(
     @Param("kind") kind: string,
     @Param("id") id: string,
     @Body(strictDto(ResourceDto)) body: ResourceDto,
@@ -115,9 +163,10 @@ export class TelemetryController {
   ) {
     this.assertResourceAccess(kind, c, true);
     this.assertResourceAccess(this.kind(kind), c, true);
-    if(body.action==='delete'){
-      if(kind!=='vehicles')throw new BadRequestException("Exclusão indisponível para este cadastro.");
-      return this.catalog.deleteVehicle(id,body.revision,c);
+    if (body.action === "delete") {
+      if (kind !== "vehicles")
+        throw new BadRequestException("Exclusão indisponível para este cadastro.");
+      return this.catalog.deleteVehicle(id, body.revision, c);
     }
     return this.catalog.save(this.kind(kind), id, body.revision, body.data, c);
   }

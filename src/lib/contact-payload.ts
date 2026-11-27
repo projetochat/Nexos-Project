@@ -38,7 +38,7 @@ export function contactPayload(data: {
   avatarUrl?: string | null;
 }) {
   return {
-    ...(data.routing ? {routing:data.routing} : {}),
+    ...(data.routing ? { routing: data.routing } : {}),
     name: data.nome,
     active: data.active ?? true,
     phone: formatPhoneForSubmit(data.telefone, data.countryCode),

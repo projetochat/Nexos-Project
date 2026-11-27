@@ -50,7 +50,9 @@ describe("Gerenciar Grupos performance contract", () => {
   it("renders all authorized group summary pages without a pagination footer", () => {
     const source = readFileSync(new URL("./grupos.tsx", import.meta.url), "utf8");
 
-    expect(source).toContain('className="grid min-w-0 gap-3 sm:grid-cols-2 md:grid-cols-3 2xl:grid-cols-4"');
+    expect(source).toContain(
+      'className="grid min-w-0 gap-3 sm:grid-cols-2 md:grid-cols-3 2xl:grid-cols-4"',
+    );
     expect(source).toContain("loadPlatformPages");
     expect(source).not.toContain("<GridPaginationFooter");
     expect(source).not.toContain('<Card padding={false} className="min-w-0 overflow-hidden">');

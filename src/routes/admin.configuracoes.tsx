@@ -1,7 +1,8 @@
-import {registrationSaveLabel} from "@/lib/registration-button";
-import {SettingsBackLink} from "@/components/settings-hub";
-import {useSearch as useRootSearch} from "@tanstack/react-router";
-import {redirect as rootScreenRedirect} from "@tanstack/react-router";
+import { settingsTabs, type SettingsTab, normalizeTab } from "@/lib/platform-settings-tab";
+import { registrationSaveLabel } from "@/lib/registration-button";
+import { SettingsBackLink } from "@/components/settings-hub";
+import { useSearch as useRootSearch } from "@tanstack/react-router";
+import { redirect as rootScreenRedirect } from "@tanstack/react-router";
 import { CentralAction } from "@/components/central-action";
 import * as React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -18,22 +19,14 @@ import { MonitoramentoSettingsContent } from "./admin.monitoramento";
 import { LogsSettingsContent } from "./admin.logs";
 import { AuditoriaSettingsContent } from "./admin.auditoria";
 
-const settingsTabs = [
-  { value: "plataforma", label: "Configuração da Plataforma" },
-  { value: "licencas", label: "Licenças" },
-  { value: "monitoramento", label: "Monitoramento" },
-  { value: "log", label: "Log" },
-  { value: "auditoria", label: "Auditoria" },
-] as const;
-
-type SettingsTab = (typeof settingsTabs)[number]["value"];
-
-export function normalizeTab(value: unknown): SettingsTab {
-  return settingsTabs.some((tab) => tab.value === value) ? (value as SettingsTab) : "plataforma";
-}
-
 export const Route = createFileRoute("/admin/configuracoes")({
- beforeLoad: ({search})=>{throw rootScreenRedirect({to:"/assinaturas/configuracoes",search:search as never,replace:true});},
+  beforeLoad: ({ search }) => {
+    throw rootScreenRedirect({
+      to: "/assinaturas/configuracoes",
+      search: search as never,
+      replace: true,
+    });
+  },
   head: () => ({ meta: [{ title: "Trixus | App" }] }),
   validateSearch: (search: Record<string, unknown>) => ({ tab: normalizeTab(search.tab) }),
   component: PlatformSettingsPage,
@@ -46,11 +39,11 @@ const fallbackSettings: PlatformSettings = {
 };
 
 export function PlatformSettingsPage() {
-  const {tab}=useRootSearch({strict:false}) as {tab:ReturnType<typeof normalizeTab>};
+  const { tab } = useRootSearch({ strict: false }) as { tab: ReturnType<typeof normalizeTab> };
 
   return (
     <AdminContainer>
-      <SettingsBackLink/>
+      <SettingsBackLink />
       {tab === "plataforma" && <PlatformSettingsContent />}
       {tab === "licencas" && <LicencasSettingsContent />}
       {tab === "monitoramento" && <MonitoramentoSettingsContent />}

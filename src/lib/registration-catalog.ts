@@ -1,4 +1,4 @@
-import {canAccessCentralRoute,hasCentralAccess} from "./central-module";
+import { canAccessCentralRoute, hasCentralAccess } from "./central-module";
 import { sharedRegistrationSourcePath } from "./registration-route-paths";
 export type RegistrationModule = "chat" | "tickets" | "subscriptions" | "telemetry";
 export type RegistrationModules = {
@@ -8,8 +8,17 @@ export type RegistrationModules = {
   subscriptions?: boolean;
   telemetry?: boolean;
 };
-export function isChatOnlyTenant(modules: RegistrationModules, permissions: readonly string[] = []) {
-  return modules.chat === true && !modules.tickets && !modules.telemetry && !modules.subscriptions && !permissions.includes("central.access");
+export function isChatOnlyTenant(
+  modules: RegistrationModules,
+  permissions: readonly string[] = [],
+) {
+  return (
+    modules.chat === true &&
+    !modules.tickets &&
+    !modules.telemetry &&
+    !modules.subscriptions &&
+    !permissions.includes("central.access")
+  );
 }
 export type RegistrationEntry = {
   title: string;
@@ -134,7 +143,15 @@ export const REGISTRATION_GROUPS: ReadonlyArray<{
     description: "Cadastros do módulo Chamados.",
     icon: "ticket",
     module: "tickets",
-    entries: [{title:"Agente de IA",description:"Configure conexões e agentes de IA para Chamados.",to:"/chamados/agente-ia",permissions:["ai_agents.read"],icon:"sparkles"}],
+    entries: [
+      {
+        title: "Agente de IA",
+        description: "Configure conexões e agentes de IA para Chamados.",
+        to: "/chamados/agente-ia",
+        permissions: ["ai_agents.read"],
+        icon: "sparkles",
+      },
+    ],
   },
   {
     id: "subscriptions",
@@ -171,20 +188,33 @@ export function registrationGroups(
   modules: RegistrationModules = {},
   query = "",
 ) {
-  const rootProducts = canAccessCentralRoute("/assinaturas/produtos",permissions);
+  const rootProducts = canAccessCentralRoute("/assinaturas/produtos", permissions);
   const granted = new Set(permissions),
     term = normalize(query);
-  return REGISTRATION_GROUPS.filter((group) => !group.module || modules[group.module] === true || (group.id === "subscriptions" && rootProducts))
+  return REGISTRATION_GROUPS.filter(
+    (group) =>
+      !group.module ||
+      modules[group.module] === true ||
+      (group.id === "subscriptions" && rootProducts),
+  )
     .map((group) => ({
       ...group,
-      entries: group.entries.filter(
-        (entry) =>
-          !(entry.to === "/cadastros/automacoes" && !hasCentralAccess(permissions)) &&
-          !(entry.to === "/cadastros/clientes" && isChatOnlyTenant(modules, permissions)) &&
-          ((entry.to === "/cadastros/assinaturas-produtos" && rootProducts) || ((!group.module || modules[group.module] === true) && entry.permissions.every((permission) => granted.has(permission)))) &&
-          (!term || normalize(`${group.title} ${entry.title} ${entry.description}`).includes(term)),
-      ).map(entry => entry.to === "/cadastros/atendentes" && isChatOnlyTenant(modules, permissions)
-        ? { ...entry, title: "Atendentes" } : entry),
+      entries: group.entries
+        .filter(
+          (entry) =>
+            !(entry.to === "/cadastros/automacoes" && !hasCentralAccess(permissions)) &&
+            !(entry.to === "/cadastros/clientes" && isChatOnlyTenant(modules, permissions)) &&
+            ((entry.to === "/cadastros/assinaturas-produtos" && rootProducts) ||
+              ((!group.module || modules[group.module] === true) &&
+                entry.permissions.every((permission) => granted.has(permission)))) &&
+            (!term ||
+              normalize(`${group.title} ${entry.title} ${entry.description}`).includes(term)),
+        )
+        .map((entry) =>
+          entry.to === "/cadastros/atendentes" && isChatOnlyTenant(modules, permissions)
+            ? { ...entry, title: "Atendentes" }
+            : entry,
+        ),
     }))
     .filter((group) => group.entries.length > 0);
 }
@@ -198,7 +228,17 @@ export function canAccessRegistrations(
 export function isIndependentRegistrationRoute(path: string) {
   const base = sharedRegistrationSourcePath(path.split("?", 1)[0]);
   return (
-    ["/configuracoes/geral","/configuracoes/chamados","/configuracoes/telemetria","/configuracoes/assinaturas","/configuracoes","/configuracoes/plataforma","/configuracoes/dicionario-elementos","/configuracoes/controle-numeracao-chat","/configuracoes/controle-numeracao-chamados"].includes(base) ||
+    [
+      "/configuracoes/geral",
+      "/configuracoes/chamados",
+      "/configuracoes/telemetria",
+      "/configuracoes/assinaturas",
+      "/configuracoes",
+      "/configuracoes/plataforma",
+      "/configuracoes/dicionario-elementos",
+      "/configuracoes/controle-numeracao-chat",
+      "/configuracoes/controle-numeracao-chamados",
+    ].includes(base) ||
     base === "/telemetria/clientes" ||
     [
       "/dashboard-chamados",
@@ -217,7 +257,13 @@ export function isIndependentRegistrationRoute(path: string) {
       "/configuracoes/empresa",
       "/configuracoes/empresas",
       "/configuracoes/empresas-financeiro",
-      ...["padrao-cadastros","campos-adicionais","menu","permissoes","dicionario-elementos"].map(context=>`/configuracoes/empresas-${context}`),
+      ...[
+        "padrao-cadastros",
+        "campos-adicionais",
+        "menu",
+        "permissoes",
+        "dicionario-elementos",
+      ].map((context) => `/configuracoes/empresas-${context}`),
       "/configuracoes/padrao-cadastros",
       "/configuracoes/campos-contato",
       "/configuracoes/integracoes-telemetria",

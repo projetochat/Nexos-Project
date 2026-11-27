@@ -1,4 +1,9 @@
-import { ColumnSortButton, nextColumnSort, sortTableRecords, type ColumnSortState } from "@/components/trixus-library/column-sort";
+import { ColumnSortButton } from "@/components/trixus-library/column-sort";
+import {
+  nextColumnSort,
+  sortTableRecords,
+  type ColumnSortState,
+} from "@/components/trixus-library/column-sort-state";
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, CreditCard } from "lucide-react";
@@ -26,23 +31,30 @@ export function FinanceiroSettings() {
     () => Array.from(new Set(payments.map((payment) => payment.referenceAt.slice(0, 7)))),
     [payments],
   );
-  const [columnSort,setColumnSort]=React.useState<ColumnSortState>(null);
+  const [columnSort, setColumnSort] = React.useState<ColumnSortState>(null);
   const records = React.useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
-    return sortTableRecords(payments.filter((record) => {
-      const matchesSearch =
-        !normalizedSearch ||
-        [
-          record.paymentId,
-          record.subscriptionId,
-          record.service,
-          formatReference(record.referenceAt),
-          invoiceStatusLabel(record.status),
-        ].some((value) => value.toLowerCase().includes(normalizedSearch));
-      const matchesPeriod = period === "all" || record.referenceAt.startsWith(period);
-      return matchesSearch && matchesPeriod;
-    }),columnSort,(record,field)=>field === "status" ? invoiceStatusLabel(record.status) : record[field as keyof ApiFinancialPayment]);
-  }, [payments, period, search,columnSort]);
+    return sortTableRecords(
+      payments.filter((record) => {
+        const matchesSearch =
+          !normalizedSearch ||
+          [
+            record.paymentId,
+            record.subscriptionId,
+            record.service,
+            formatReference(record.referenceAt),
+            invoiceStatusLabel(record.status),
+          ].some((value) => value.toLowerCase().includes(normalizedSearch));
+        const matchesPeriod = period === "all" || record.referenceAt.startsWith(period);
+        return matchesSearch && matchesPeriod;
+      }),
+      columnSort,
+      (record, field) =>
+        field === "status"
+          ? invoiceStatusLabel(record.status)
+          : record[field as keyof ApiFinancialPayment],
+    );
+  }, [payments, period, search, columnSort]);
 
   return (
     <Card className="overflow-hidden" padding={false}>
@@ -97,13 +109,132 @@ export function FinanceiroSettings() {
           <table className="w-full min-w-[920px] text-sm">
             <thead className="bg-surface-1 text-xs text-muted-foreground">
               <tr>
-                <th aria-sort={columnSort?.field === "paymentId" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3 text-left font-semibold"><ColumnSortButton label="ID do pagamento" direction={columnSort?.field === "paymentId" ? columnSort.direction : undefined} onClick={()=>setColumnSort(previous=>nextColumnSort(previous,"paymentId"))}/></th>
-                <th aria-sort={columnSort?.field === "subscriptionId" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3 text-left font-semibold"><ColumnSortButton label="ID da assinatura" direction={columnSort?.field === "subscriptionId" ? columnSort.direction : undefined} onClick={()=>setColumnSort(previous=>nextColumnSort(previous,"subscriptionId"))}/></th>
-                <th aria-sort={columnSort?.field === "service" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3 text-left font-semibold"><ColumnSortButton label="Serviço" direction={columnSort?.field === "service" ? columnSort.direction : undefined} onClick={()=>setColumnSort(previous=>nextColumnSort(previous,"service"))}/></th>
-                <th aria-sort={columnSort?.field === "referenceAt" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3 text-left font-semibold"><ColumnSortButton label="Mês de referência" direction={columnSort?.field === "referenceAt" ? columnSort.direction : undefined} onClick={()=>setColumnSort(previous=>nextColumnSort(previous,"referenceAt"))}/></th>
-                <th aria-sort={columnSort?.field === "paidAt" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3 text-left font-semibold"><ColumnSortButton label="Data de pagamento" direction={columnSort?.field === "paidAt" ? columnSort.direction : undefined} onClick={()=>setColumnSort(previous=>nextColumnSort(previous,"paidAt"))}/></th>
-                <th aria-sort={columnSort?.field === "amountCents" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3 text-right font-semibold"><ColumnSortButton label="Valor" direction={columnSort?.field === "amountCents" ? columnSort.direction : undefined} onClick={()=>setColumnSort(previous=>nextColumnSort(previous,"amountCents"))}/></th>
-                <th aria-sort={columnSort?.field === "status" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-3 text-center font-semibold"><ColumnSortButton label="Status" direction={columnSort?.field === "status" ? columnSort.direction : undefined} onClick={()=>setColumnSort(previous=>nextColumnSort(previous,"status"))}/></th>
+                <th
+                  aria-sort={
+                    columnSort?.field === "paymentId"
+                      ? columnSort.direction === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                  className="px-4 py-3 text-left font-semibold"
+                >
+                  <ColumnSortButton
+                    label="ID do pagamento"
+                    direction={columnSort?.field === "paymentId" ? columnSort.direction : undefined}
+                    onClick={() =>
+                      setColumnSort((previous) => nextColumnSort(previous, "paymentId"))
+                    }
+                  />
+                </th>
+                <th
+                  aria-sort={
+                    columnSort?.field === "subscriptionId"
+                      ? columnSort.direction === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                  className="px-4 py-3 text-left font-semibold"
+                >
+                  <ColumnSortButton
+                    label="ID da assinatura"
+                    direction={
+                      columnSort?.field === "subscriptionId" ? columnSort.direction : undefined
+                    }
+                    onClick={() =>
+                      setColumnSort((previous) => nextColumnSort(previous, "subscriptionId"))
+                    }
+                  />
+                </th>
+                <th
+                  aria-sort={
+                    columnSort?.field === "service"
+                      ? columnSort.direction === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                  className="px-4 py-3 text-left font-semibold"
+                >
+                  <ColumnSortButton
+                    label="Serviço"
+                    direction={columnSort?.field === "service" ? columnSort.direction : undefined}
+                    onClick={() => setColumnSort((previous) => nextColumnSort(previous, "service"))}
+                  />
+                </th>
+                <th
+                  aria-sort={
+                    columnSort?.field === "referenceAt"
+                      ? columnSort.direction === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                  className="px-4 py-3 text-left font-semibold"
+                >
+                  <ColumnSortButton
+                    label="Mês de referência"
+                    direction={
+                      columnSort?.field === "referenceAt" ? columnSort.direction : undefined
+                    }
+                    onClick={() =>
+                      setColumnSort((previous) => nextColumnSort(previous, "referenceAt"))
+                    }
+                  />
+                </th>
+                <th
+                  aria-sort={
+                    columnSort?.field === "paidAt"
+                      ? columnSort.direction === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                  className="px-4 py-3 text-left font-semibold"
+                >
+                  <ColumnSortButton
+                    label="Data de pagamento"
+                    direction={columnSort?.field === "paidAt" ? columnSort.direction : undefined}
+                    onClick={() => setColumnSort((previous) => nextColumnSort(previous, "paidAt"))}
+                  />
+                </th>
+                <th
+                  aria-sort={
+                    columnSort?.field === "amountCents"
+                      ? columnSort.direction === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                  className="px-4 py-3 text-right font-semibold"
+                >
+                  <ColumnSortButton
+                    label="Valor"
+                    direction={
+                      columnSort?.field === "amountCents" ? columnSort.direction : undefined
+                    }
+                    onClick={() =>
+                      setColumnSort((previous) => nextColumnSort(previous, "amountCents"))
+                    }
+                  />
+                </th>
+                <th
+                  aria-sort={
+                    columnSort?.field === "status"
+                      ? columnSort.direction === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                  className="px-4 py-3 text-center font-semibold"
+                >
+                  <ColumnSortButton
+                    label="Status"
+                    direction={columnSort?.field === "status" ? columnSort.direction : undefined}
+                    onClick={() => setColumnSort((previous) => nextColumnSort(previous, "status"))}
+                  />
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">

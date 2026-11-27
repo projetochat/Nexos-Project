@@ -112,19 +112,25 @@ export function validateResource(kind: ResourceKind, input: Record<string, unkno
     };
   }
   if (kind === "vehicles") {
-    if(input.withoutPlate!==undefined&&typeof input.withoutPlate!=="boolean")throw new BadRequestException("Informe se o veículo possui placa.");
-    const withoutPlate=input.withoutPlate===true;
-    let identification=text(input.identification,withoutPlate?191:10);
-    if(!withoutPlate){identification=identification.toUpperCase().replace(/[-\s]/g,"");if(!/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(identification))throw new BadRequestException("Informe uma placa válida.");}
-    const category=input.category??"";
-    if(!["","moto","jetski","passeio","camionete","caminhao"].includes(String(category)))throw new BadRequestException("Categoria inválida.");
+    if (input.withoutPlate !== undefined && typeof input.withoutPlate !== "boolean")
+      throw new BadRequestException("Informe se o veículo possui placa.");
+    const withoutPlate = input.withoutPlate === true;
+    let identification = text(input.identification, withoutPlate ? 191 : 10);
+    if (!withoutPlate) {
+      identification = identification.toUpperCase().replace(/[-\s]/g, "");
+      if (!/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(identification))
+        throw new BadRequestException("Informe uma placa válida.");
+    }
+    const category = input.category ?? "";
+    if (!["", "moto", "jetski", "passeio", "camionete", "caminhao"].includes(String(category)))
+      throw new BadRequestException("Categoria inválida.");
     if (input.active !== undefined && typeof input.active !== "boolean")
       throw new BadRequestException("Situação inválida.");
     return {
       identification,
       withoutPlate,
-      driver: input.driver ? text(input.driver,191) : "",
-      tracker: input.tracker ? text(input.tracker,191) : "",
+      driver: input.driver ? text(input.driver, 191) : "",
+      tracker: input.tracker ? text(input.tracker, 191) : "",
       chassis: input.chassis ? text(input.chassis, 30) : "",
       category,
       customerId: text(input.customerId),
@@ -195,7 +201,12 @@ export function validateResource(kind: ResourceKind, input: Record<string, unkno
 }
 @Injectable()
 export class TelemetryCatalog {
-  constructor(@Inject(PrismaService) private readonly db: PrismaService, @Optional() @Inject(AttachmentSecurityScanner) private readonly scanner?: Pick<AttachmentSecurityScanner,"scan">) {}
+  constructor(
+    @Inject(PrismaService) private readonly db: PrismaService,
+    @Optional()
+    @Inject(AttachmentSecurityScanner)
+    private readonly scanner?: Pick<AttachmentSecurityScanner, "scan">,
+  ) {}
   private scope(c: AuthenticatedUser) {
     try {
       assertInternal(c);
@@ -204,31 +215,96 @@ export class TelemetryCatalog {
       throw new ForbiddenException("Acesso interno obrigatório.");
     }
   }
-  async list(kind: ResourceKind, c: AuthenticatedUser, q: { search?: string; page?: string; pageSize?: string; status?: string; category?: string; customerId?: string; integrationId?: string; severity?: string; sortBy?: string; sortDirection?: string } = {}) {
+  async list(
+    kind: ResourceKind,
+    c: AuthenticatedUser,
+    q: {
+      search?: string;
+      page?: string;
+      pageSize?: string;
+      status?: string;
+      category?: string;
+      customerId?: string;
+      integrationId?: string;
+      severity?: string;
+      sortBy?: string;
+      sortDirection?: string;
+    } = {},
+  ) {
     this.scope(c);
-    if(q.search!==undefined&&typeof q.search!=="string")throw new BadRequestException("Busca inválida.");
+    if (q.search !== undefined && typeof q.search !== "string")
+      throw new BadRequestException("Busca inválida.");
     const page = integer(Number(q.page ?? 1), 1, 1000000);
-    const pageSize=integer(Number(q.pageSize??25),1,50);
-    if(q.status!==undefined&&!['','active','inactive'].includes(q.status))throw new BadRequestException("Situação inválida.");
-    if(q.category!==undefined && (typeof q.category!=="string" || q.category.length>80 || (kind==="vehicles" && !["","moto","jetski","passeio","camionete","caminhao"].includes(q.category)))) throw new BadRequestException("Categoria inválida.");
-    if(q.customerId!==undefined && (typeof q.customerId!=="string" || q.customerId.length>191)) throw new BadRequestException("Cliente inválido.");
-    if((kind!=="vehicles" && q.customerId) || (kind==="integrations" && q.category)) throw new BadRequestException("Filtro indisponível neste cadastro.");
-    if(q.integrationId!==undefined && (typeof q.integrationId!=="string" || q.integrationId.length>191)) throw new BadRequestException("Plataforma inválida.");
-    if(q.severity!==undefined && (typeof q.severity!=="string" || !["","normal","alert","urgent"].includes(q.severity))) throw new BadRequestException("Classificação inválida.");
-    if(kind!=="rules" && (q.integrationId || q.severity)) throw new BadRequestException("Filtro indisponível neste cadastro.");
-    const integration=q.integrationId?Prisma.sql`AND data->>'integrationId'=${q.integrationId}`:Prisma.empty;
-    const severity=q.severity?Prisma.sql`AND data->>'severity'=${q.severity}`:Prisma.empty;
-    const category=q.category?Prisma.sql`AND data->>'category'=${q.category}`:Prisma.empty;
-    const customer=q.customerId?Prisma.sql`AND data->>'customerId'=${q.customerId}`:Prisma.empty;
-    const visible=kind==='vehicles'?Prisma.sql`AND data->>'deletedAt' IS NULL`:Prisma.empty;
-    const status=q.status?Prisma.sql`AND data->>'active'=${q.status==='active'?'true':'false'}`:Prisma.empty;
+    const pageSize = integer(Number(q.pageSize ?? 25), 1, 50);
+    if (q.status !== undefined && !["", "active", "inactive"].includes(q.status))
+      throw new BadRequestException("Situação inválida.");
+    if (
+      q.category !== undefined &&
+      (typeof q.category !== "string" ||
+        q.category.length > 80 ||
+        (kind === "vehicles" &&
+          !["", "moto", "jetski", "passeio", "camionete", "caminhao"].includes(q.category)))
+    )
+      throw new BadRequestException("Categoria inválida.");
+    if (
+      q.customerId !== undefined &&
+      (typeof q.customerId !== "string" || q.customerId.length > 191)
+    )
+      throw new BadRequestException("Cliente inválido.");
+    if ((kind !== "vehicles" && q.customerId) || (kind === "integrations" && q.category))
+      throw new BadRequestException("Filtro indisponível neste cadastro.");
+    if (
+      q.integrationId !== undefined &&
+      (typeof q.integrationId !== "string" || q.integrationId.length > 191)
+    )
+      throw new BadRequestException("Plataforma inválida.");
+    if (
+      q.severity !== undefined &&
+      (typeof q.severity !== "string" || !["", "normal", "alert", "urgent"].includes(q.severity))
+    )
+      throw new BadRequestException("Classificação inválida.");
+    if (kind !== "rules" && (q.integrationId || q.severity))
+      throw new BadRequestException("Filtro indisponível neste cadastro.");
+    const integration = q.integrationId
+      ? Prisma.sql`AND data->>'integrationId'=${q.integrationId}`
+      : Prisma.empty;
+    const severity = q.severity ? Prisma.sql`AND data->>'severity'=${q.severity}` : Prisma.empty;
+    const category = q.category ? Prisma.sql`AND data->>'category'=${q.category}` : Prisma.empty;
+    const customer = q.customerId
+      ? Prisma.sql`AND data->>'customerId'=${q.customerId}`
+      : Prisma.empty;
+    const visible = kind === "vehicles" ? Prisma.sql`AND data->>'deletedAt' IS NULL` : Prisma.empty;
+    const status = q.status
+      ? Prisma.sql`AND data->>'active'=${q.status === "active" ? "true" : "false"}`
+      : Prisma.empty;
     const term = "%" + (q.search ?? "").replace(/[\\%_]/g, "\\$&").slice(0, 200) + "%";
-    const label=kind==="vehicles"?Prisma.sql`data->>'identification'`:Prisma.sql`data->>'name'`;
-    const sortFields = kind === "vehicles" ? ["identification","category","customerName","driver","tracker","integrationName","active"] : ["name","externalCode","category","severity","integrationName","active"];
-    if(q.sortBy !== undefined && (typeof q.sortBy !== "string" || !sortFields.includes(q.sortBy))) throw new BadRequestException("Ordenação inválida.");
-    if(q.sortDirection !== undefined && !["asc","desc"].includes(q.sortDirection)) throw new BadRequestException("Direção inválida.");
-    const sortValue=q.sortBy === "customerName" ? Prisma.sql`(SELECT c.name FROM customers c WHERE c."tenantId"=t.tenant_id AND c.id=t.data->>'customerId')` : q.sortBy === "integrationName" ? Prisma.sql`(SELECT i.data->>'name' FROM trixus_telemetry.integrations i WHERE i.tenant_id=t.tenant_id AND i.id=t.data->>'integrationId')` : q.sortBy ? Prisma.sql`data->>${q.sortBy}` : label;
-    const sortDirection=q.sortDirection === "desc" ? Prisma.sql`DESC` : Prisma.sql`ASC`;
+    const label =
+      kind === "vehicles" ? Prisma.sql`data->>'identification'` : Prisma.sql`data->>'name'`;
+    const sortFields =
+      kind === "vehicles"
+        ? [
+            "identification",
+            "category",
+            "customerName",
+            "driver",
+            "tracker",
+            "integrationName",
+            "active",
+          ]
+        : ["name", "externalCode", "category", "severity", "integrationName", "active"];
+    if (q.sortBy !== undefined && (typeof q.sortBy !== "string" || !sortFields.includes(q.sortBy)))
+      throw new BadRequestException("Ordenação inválida.");
+    if (q.sortDirection !== undefined && !["asc", "desc"].includes(q.sortDirection))
+      throw new BadRequestException("Direção inválida.");
+    const sortValue =
+      q.sortBy === "customerName"
+        ? Prisma.sql`(SELECT c.name FROM customers c WHERE c."tenantId"=t.tenant_id AND c.id=t.data->>'customerId')`
+        : q.sortBy === "integrationName"
+          ? Prisma.sql`(SELECT i.data->>'name' FROM trixus_telemetry.integrations i WHERE i.tenant_id=t.tenant_id AND i.id=t.data->>'integrationId')`
+          : q.sortBy
+            ? Prisma.sql`data->>${q.sortBy}`
+            : label;
+    const sortDirection = q.sortDirection === "desc" ? Prisma.sql`DESC` : Prisma.sql`ASC`;
 
     return this.db.$transaction(
       async (tx) => {
@@ -252,12 +328,14 @@ export class TelemetryCatalog {
   ) {
     this.scope(c);
     integer(revision, 0, 2147483646);
-    const value = validateResource(kind, input) as Record<string,unknown>;
-    const photo = kind === "vehicles" ? value.photo as Buffer | null | undefined : undefined;
+    const value = validateResource(kind, input) as Record<string, unknown>;
+    const photo = kind === "vehicles" ? (value.photo as Buffer | null | undefined) : undefined;
     delete value.photo;
-    if(photo){
-      if(!this.scanner)throw new ServiceUnavailableException("A inspeção da foto está indisponível.");
-      if(await this.scanner.scan(photo)!=="CLEAN")throw new ServiceUnavailableException("A inspeção da foto não foi concluída.");
+    if (photo) {
+      if (!this.scanner)
+        throw new ServiceUnavailableException("A inspeção da foto está indisponível.");
+      if ((await this.scanner.scan(photo)) !== "CLEAN")
+        throw new ServiceUnavailableException("A inspeção da foto não foi concluída.");
     }
     const recordId = id ?? randomUUID();
     return this.db
@@ -278,18 +356,29 @@ export class TelemetryCatalog {
           revision: revision + 1,
           updatedAt: new Date().toISOString(),
         };
-        if(kind === "vehicles"){
-          data.integrationId=input.integrationId===undefined?old?.integrationId??null:value.integrationId;
-          data.externalId=input.externalId===undefined?old?.externalId??null:value.externalId;
-          data.driver=input.driver===undefined?old?.driver??"":value.driver;
-          data.tracker=input.tracker===undefined?old?.tracker??"":value.tracker;
-          data.hasPhoto=photo===undefined ? old?.hasPhoto===true : photo!==null;
-          data.photoRevision=photo===undefined ? old?.photoRevision??0 : revision+1;
-          data.photoSha256=photo===undefined ? old?.photoSha256??null : photo ? createHash("sha256").update(photo).digest("hex") : null;
+        if (kind === "vehicles") {
+          data.integrationId =
+            input.integrationId === undefined ? (old?.integrationId ?? null) : value.integrationId;
+          data.externalId =
+            input.externalId === undefined ? (old?.externalId ?? null) : value.externalId;
+          data.driver = input.driver === undefined ? (old?.driver ?? "") : value.driver;
+          data.tracker = input.tracker === undefined ? (old?.tracker ?? "") : value.tracker;
+          data.hasPhoto = photo === undefined ? old?.hasPhoto === true : photo !== null;
+          data.photoRevision = photo === undefined ? (old?.photoRevision ?? 0) : revision + 1;
+          data.photoSha256 =
+            photo === undefined
+              ? (old?.photoSha256 ?? null)
+              : photo
+                ? createHash("sha256").update(photo).digest("hex")
+                : null;
         }
-        if(kind==="vehicles" && !old && (data.integrationId||data.externalId))throw new BadRequestException("Os dados de origem são protegidos e não podem ser definidos no cadastro manual.");
-        if(kind==="vehicles" && Boolean(data.integrationId)!==Boolean(data.externalId))throw new BadRequestException("Vínculo de origem inválido.");
-        if (kind !== "integrations" && (kind!=="vehicles" || data.integrationId)) {
+        if (kind === "vehicles" && !old && (data.integrationId || data.externalId))
+          throw new BadRequestException(
+            "Os dados de origem são protegidos e não podem ser definidos no cadastro manual.",
+          );
+        if (kind === "vehicles" && Boolean(data.integrationId) !== Boolean(data.externalId))
+          throw new BadRequestException("Vínculo de origem inválido.");
+        if (kind !== "integrations" && (kind !== "vehicles" || data.integrationId)) {
           const [integration] = await tx.$queryRaw<Array<{ id: string }>>(
             Prisma.sql`SELECT id FROM trixus_telemetry.integrations WHERE tenant_id=${c.tenantId} AND id=${String(data.integrationId)} FOR KEY SHARE`,
           );
@@ -305,7 +394,12 @@ export class TelemetryCatalog {
               "A origem e o identificador externo não podem ser alterados.",
             );
         }
-        if(kind==="vehicles" && old && (old.integrationId!==data.integrationId||old.externalId!==data.externalId))throw new BadRequestException("Os dados de origem são protegidos.");
+        if (
+          kind === "vehicles" &&
+          old &&
+          (old.integrationId !== data.integrationId || old.externalId !== data.externalId)
+        )
+          throw new BadRequestException("Os dados de origem são protegidos.");
         if (kind === "vehicles") {
           const customer = await tx.customer.findFirst({
             where: {
@@ -330,10 +424,10 @@ export class TelemetryCatalog {
         else if (kind === "vehicles")
           changed = old
             ? await tx.$executeRaw(
-                Prisma.sql`UPDATE trixus_telemetry.vehicle_bindings SET customer_id=${String(data.customerId)},data=${JSON.stringify(data)}::jsonb,photo=${photo===undefined?Prisma.sql`photo`:photo} WHERE tenant_id=${c.tenantId} AND data->>'id'=${recordId}`,
+                Prisma.sql`UPDATE trixus_telemetry.vehicle_bindings SET customer_id=${String(data.customerId)},data=${JSON.stringify(data)}::jsonb,photo=${photo === undefined ? Prisma.sql`photo` : photo} WHERE tenant_id=${c.tenantId} AND data->>'id'=${recordId}`,
               )
             : await tx.$executeRaw(
-                Prisma.sql`INSERT INTO trixus_telemetry.vehicle_bindings(tenant_id,id,integration_id,external_id,customer_id,data,photo) VALUES(${c.tenantId},${recordId},${data.integrationId===null?null:String(data.integrationId)},${data.externalId===null?null:String(data.externalId)},${String(data.customerId)},${JSON.stringify(data)}::jsonb,${photo??null}) ON CONFLICT DO NOTHING`,
+                Prisma.sql`INSERT INTO trixus_telemetry.vehicle_bindings(tenant_id,id,integration_id,external_id,customer_id,data,photo) VALUES(${c.tenantId},${recordId},${data.integrationId === null ? null : String(data.integrationId)},${data.externalId === null ? null : String(data.externalId)},${String(data.customerId)},${JSON.stringify(data)}::jsonb,${photo ?? null}) ON CONFLICT DO NOTHING`,
               );
         else
           changed = old
@@ -363,29 +457,49 @@ export class TelemetryCatalog {
         throw error;
       });
   }
-  async deleteVehicle(id:string,revision:number,c:AuthenticatedUser){
-    this.scope(c);integer(revision,1,2147483646);
-    return this.db.$transaction(async tx=>{
-      const [row]=await tx.$queryRaw<Array<{data:Record<string,unknown>}>>(Prisma.sql`SELECT data FROM trixus_telemetry.vehicle_bindings WHERE tenant_id=${c.tenantId} AND id=${text(id)} FOR UPDATE`);
-      if(!row || row.data.deletedAt)throw new NotFoundException("Veículo não encontrado.");
-      if(row.data.revision!==revision)throw new ConflictException("O registro mudou. Atualize antes de excluir.");
-      const at=new Date().toISOString();const after={...row.data,active:false,deletedAt:at,updatedAt:at,revision:revision+1};
-      await tx.$executeRaw(Prisma.sql`UPDATE trixus_telemetry.vehicle_bindings SET data=${JSON.stringify(after)}::jsonb WHERE tenant_id=${c.tenantId} AND id=${id}`);
-      await tx.$executeRaw(Prisma.sql`INSERT INTO trixus_telemetry.configuration_history(tenant_id,id,data) VALUES(${c.tenantId},${randomUUID()},${JSON.stringify({kind:'vehicles',id,revision:revision+1,action:'delete',actorMembershipId:c.membershipId,at,before:row.data,after})}::jsonb)`);
-      return {id,revision:revision+1,deleted:true};
+  async deleteVehicle(id: string, revision: number, c: AuthenticatedUser) {
+    this.scope(c);
+    integer(revision, 1, 2147483646);
+    return this.db.$transaction(async (tx) => {
+      const [row] = await tx.$queryRaw<Array<{ data: Record<string, unknown> }>>(
+        Prisma.sql`SELECT data FROM trixus_telemetry.vehicle_bindings WHERE tenant_id=${c.tenantId} AND id=${text(id)} FOR UPDATE`,
+      );
+      if (!row || row.data.deletedAt) throw new NotFoundException("Veículo não encontrado.");
+      if (row.data.revision !== revision)
+        throw new ConflictException("O registro mudou. Atualize antes de excluir.");
+      const at = new Date().toISOString();
+      const after = {
+        ...row.data,
+        active: false,
+        deletedAt: at,
+        updatedAt: at,
+        revision: revision + 1,
+      };
+      await tx.$executeRaw(
+        Prisma.sql`UPDATE trixus_telemetry.vehicle_bindings SET data=${JSON.stringify(after)}::jsonb WHERE tenant_id=${c.tenantId} AND id=${id}`,
+      );
+      await tx.$executeRaw(
+        Prisma.sql`INSERT INTO trixus_telemetry.configuration_history(tenant_id,id,data) VALUES(${c.tenantId},${randomUUID()},${JSON.stringify({ kind: "vehicles", id, revision: revision + 1, action: "delete", actorMembershipId: c.membershipId, at, before: row.data, after })}::jsonb)`,
+      );
+      return { id, revision: revision + 1, deleted: true };
     });
   }
-  async vehiclePhoto(id:string,c:AuthenticatedUser){
+  async vehiclePhoto(id: string, c: AuthenticatedUser) {
     this.scope(c);
-    const [row]=await this.db.$queryRaw<Array<{photo:Uint8Array|null;checksum:string|null}>>(Prisma.sql`SELECT photo,data->>'photoSha256' checksum FROM trixus_telemetry.vehicle_bindings WHERE tenant_id=${c.tenantId} AND data->>'id'=${text(id)} AND data->>'deletedAt' IS NULL`);
-    if(!row?.photo)throw new NotFoundException("Foto não encontrada.");
-    const bytes=Buffer.from(row.photo);
-    if(createHash("sha256").update(bytes).digest("hex")!==row.checksum)throw new ServiceUnavailableException("Não foi possível conferir a foto do veículo.");
+    const [row] = await this.db.$queryRaw<
+      Array<{ photo: Uint8Array | null; checksum: string | null }>
+    >(
+      Prisma.sql`SELECT photo,data->>'photoSha256' checksum FROM trixus_telemetry.vehicle_bindings WHERE tenant_id=${c.tenantId} AND data->>'id'=${text(id)} AND data->>'deletedAt' IS NULL`,
+    );
+    if (!row?.photo) throw new NotFoundException("Foto não encontrada.");
+    const bytes = Buffer.from(row.photo);
+    if (createHash("sha256").update(bytes).digest("hex") !== row.checksum)
+      throw new ServiceUnavailableException("Não foi possível conferir a foto do veículo.");
     return bytes;
   }
   async references(c: AuthenticatedUser, search = "") {
     this.scope(c);
-    if(typeof search!=="string")throw new BadRequestException("Busca inválida.");
+    if (typeof search !== "string") throw new BadRequestException("Busca inválida.");
     const term = search.trim().slice(0, 100);
     const [customers, operators, integrations, vehicles, rules] = await Promise.all([
       this.db.customer.findMany({
@@ -434,7 +548,9 @@ export class TelemetryCatalog {
     c: AuthenticatedUser,
   ) {
     this.scope(c);
-    for(const value of Object.values(q))if(value!==undefined&&typeof value!=="string")throw new BadRequestException("Parâmetro de pesquisa inválido.");
+    for (const value of Object.values(q))
+      if (value !== undefined && typeof value !== "string")
+        throw new BadRequestException("Parâmetro de pesquisa inválido.");
     const page = integer(Number(q.page ?? 1), 1, 1000000),
       term =
         "%" +
@@ -452,7 +568,7 @@ export class TelemetryCatalog {
     else if (kind === "operators")
       source = Prisma.sql`(SELECT m.id,coalesce(m.presentation_name,u.name) name,null::text "externalId",null::text "externalCode",0::int "vehicleCount" FROM tenant_memberships m JOIN users u ON u.id=m."userId" JOIN roles r ON r.id=m."roleId" WHERE m."tenantId"=${c.tenantId} AND m.status='ACTIVE' AND u.status='ACTIVE' AND r.active=true AND r.key<>'customer_portal') refs`;
     else if (["integrations", "vehicles", "rules"].includes(kind))
-      source = Prisma.sql`(SELECT data->>'id' id,CASE WHEN ${kind==='vehicles'} THEN data->>'identification' ELSE data->>'name' END name,data->>'externalId' "externalId",data->>'externalCode' "externalCode",0::int "vehicleCount" FROM ${table(kind as ResourceKind)} WHERE tenant_id=${c.tenantId} ${q.integrationId ? kind==='vehicles'?Prisma.sql`AND (data->>'integrationId'=${q.integrationId} OR data->>'integrationId' IS NULL)`:Prisma.sql`AND data->>'integrationId'=${q.integrationId}` : Prisma.empty} ${kind !== "integrations" ? Prisma.sql`AND data->>'active'='true'` : Prisma.empty}) refs`;
+      source = Prisma.sql`(SELECT data->>'id' id,CASE WHEN ${kind === "vehicles"} THEN data->>'identification' ELSE data->>'name' END name,data->>'externalId' "externalId",data->>'externalCode' "externalCode",0::int "vehicleCount" FROM ${table(kind as ResourceKind)} WHERE tenant_id=${c.tenantId} ${q.integrationId ? (kind === "vehicles" ? Prisma.sql`AND (data->>'integrationId'=${q.integrationId} OR data->>'integrationId' IS NULL)` : Prisma.sql`AND data->>'integrationId'=${q.integrationId}`) : Prisma.empty} ${kind !== "integrations" ? Prisma.sql`AND data->>'active'='true'` : Prisma.empty}) refs`;
     else throw new BadRequestException("Referência inválida.");
     return this.db.$transaction(
       async (tx) => {

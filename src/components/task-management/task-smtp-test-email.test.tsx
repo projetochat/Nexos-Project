@@ -197,9 +197,7 @@ it("does not retry an ambiguous delivery automatically, preserves the recipient 
   expect(dialog().textContent).toContain("Confira a caixa de entrada antes de enviar outro teste");
   expect(dialog().textContent).toContain(reference);
   expect(dialog().textContent).not.toContain("Synthetic provider body");
-  expect(dialog().querySelector<HTMLInputElement>('input[type="email"]')?.value).toBe(
-    smtp.email,
-  );
+  expect(dialog().querySelector<HTMLInputElement>('input[type="email"]')?.value).toBe(smtp.email);
   api.verifySmtp.mockResolvedValue(accepted);
   await click(dialog(), "Enviar novo e-mail de teste");
   expect(api.verifySmtp).toHaveBeenCalledTimes(2);
@@ -255,8 +253,7 @@ it("saves an active account without testing or sending mail and keeps failed edi
   const error = card.querySelector('[role="alert"]')!;
   expect(error.textContent).toContain("Não foi possível autenticar");
   expect(
-    error.compareDocumentPosition(button(card, "Salvar")) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
+    error.compareDocumentPosition(button(card, "Salvar")) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   expect(api.verifySmtp).not.toHaveBeenCalled();
 });
@@ -324,10 +321,14 @@ it("keeps the footer test disabled before save and after edits, and reveals only
   expect(button(f.host, "Testar conexão").disabled).toBe(true);
   const input = f.host.querySelector<HTMLInputElement>('input[type="password"]')!;
   await change(input, "synthetic-input-only");
-  await act(async () => f.host.querySelector<HTMLButtonElement>('[aria-label="Mostrar senha"]')!.click());
+  await act(async () =>
+    f.host.querySelector<HTMLButtonElement>('[aria-label="Mostrar senha"]')!.click(),
+  );
   expect(input.type).toBe("text");
   expect(input.value).toBe("synthetic-input-only");
-  await act(async () => f.host.querySelector<HTMLButtonElement>('[aria-label="Ocultar senha"]')!.click());
+  await act(async () =>
+    f.host.querySelector<HTMLButtonElement>('[aria-label="Ocultar senha"]')!.click(),
+  );
   expect(input.type).toBe("password");
   expect(api.verifySmtp).not.toHaveBeenCalled();
   expect(api.createSmtp).not.toHaveBeenCalled();

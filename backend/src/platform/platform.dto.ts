@@ -231,7 +231,7 @@ export class CreateTenantDto {
   name!: string;
 
   @IsString()
-  @Transform(({ value }) => typeof value === "string" ? value.toLowerCase() : value)
+  @Transform(({ value }) => (typeof value === "string" ? value.toLowerCase() : value))
   @Matches(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/)
   slug!: string;
 
@@ -346,7 +346,7 @@ export class UpdateTenantDto {
 export class TenantModulesConfigurationDto {
   @IsOptional()
   @IsBoolean()
-  telemetry?:boolean;
+  telemetry?: boolean;
   @IsOptional()
   @IsBoolean()
   chat?: boolean;
@@ -631,9 +631,13 @@ export class CreateSubscriptionDto {
 
 export class CreateCustomerSubscriptionDto extends CreateSubscriptionDto {
   @IsOptional() @IsIn(["MONTHLY", "YEARLY"]) billingPeriod?: "MONTHLY" | "YEARLY";
-  @IsOptional() @IsString() @MinLength(3) @MaxLength(63)
-  @Transform(({ value }) => typeof value === "string" ? value.toLowerCase() : value)
-  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) tenantSlug?: string;
+  @IsOptional()
+  @IsString()
+  @MinLength(3)
+  @MaxLength(63)
+  @Transform(({ value }) => (typeof value === "string" ? value.toLowerCase() : value))
+  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  tenantSlug?: string;
   @IsOptional() @IsString() @MinLength(1) @MaxLength(150) responsibleName?: string;
   @IsOptional() @IsEmail() responsibleEmail?: string;
   @IsUUID() requestId!: string;

@@ -108,7 +108,14 @@ jobs:
           bun-version: "1.3.14"
       - run: bun install --frozen-lockfile
       - name: Build six UI modules and the actual SSR host into a new review store
-        run: node scripts/architecture/build-ui-candidate.mjs 1.0.0 scripts/architecture/public-runtime-example.json .release-artifacts/ui-candidate
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [ "$GITHUB_REF" = refs/heads/codex/hml-development2-20261126 ]; then
+            node scripts/architecture/build-ui-candidate.mjs 1.1.1180 scripts/architecture/public-runtime-hml.json .release-artifacts/ui-candidate
+          else
+            node scripts/architecture/build-ui-candidate.mjs 1.0.0 scripts/architecture/public-runtime-example.json .release-artifacts/ui-candidate
+          fi
       - name: Preserve public candidate code and checksums
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

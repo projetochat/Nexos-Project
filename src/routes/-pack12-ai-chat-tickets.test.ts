@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest";
 const aiPage = readFileSync(new URL("./agente-ia.tsx", import.meta.url), "utf8");
 const inboxDetail = readFileSync(new URL("./inbox.$conversationId.tsx", import.meta.url), "utf8");
 const ticketsPage = readFileSync(new URL("./chamados.tsx", import.meta.url), "utf8");
-const requiredFields = readFileSync(new URL("../lib/ticket-required-fields.ts", import.meta.url), "utf8");
+const requiredFields = readFileSync(
+  new URL("../lib/ticket-required-fields.ts", import.meta.url),
+  "utf8",
+);
 const apiClient = readFileSync(new URL("../lib/trixus-api.ts", import.meta.url), "utf8");
 
 describe("PACK 12 — integração de IA com Chat e Chamados", () => {
@@ -125,7 +128,7 @@ describe("PACK 12 — integração de IA com Chat e Chamados", () => {
   it("mantém o título manual vazio e o substitui quando a IA gera o resumo", () => {
     expect(ticketsPage).not.toContain("Chamado aberto pelo Chat -");
     expect(ticketsPage).toContain("setTitle(draft.title)");
-    expect(requiredFields).toContain('if (!input.title.trim())');
+    expect(requiredFields).toContain("if (!input.title.trim())");
     expect(requiredFields).toContain('label: "Título"');
   });
 

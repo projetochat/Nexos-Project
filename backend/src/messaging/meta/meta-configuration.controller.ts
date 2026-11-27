@@ -157,7 +157,9 @@ export class MetaOAuthCallbackController {
     try {
       await this.connections.finishLogin(state, code);
       ok = true;
-    } catch {}
+    } catch {
+      // OAuth errors are deliberately reduced to the failed redirect; never expose provider secrets.
+    }
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Referrer-Policy", "no-referrer");
     res.redirect(303, `/cadastros/instancias?meta=${ok ? "connected" : "failed"}`);

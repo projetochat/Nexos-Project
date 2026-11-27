@@ -1,5 +1,5 @@
 import { brazilDocumentDisplay } from "@/lib/input-masks";
-import {registrationSaveLabel} from "@/lib/registration-button";
+import { registrationSaveLabel } from "@/lib/registration-button";
 import * as React from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,12 +7,21 @@ import { toast } from "sonner";
 import { Button, Card, Field, Input } from "@/components/trixus-library";
 import { TimezoneSelect } from "@/components/timezone-select";
 import { organizationApi, type ApiCompanyProfile } from "@/lib/trixus-api";
-export const Route = createFileRoute("/configuracoes/empresa")({ beforeLoad: ({location}) => {throw redirect({href:"/configuracoes/empresas" + location.searchStr, replace:true});} });
+export const Route = createFileRoute("/configuracoes/empresa")({
+  beforeLoad: ({ location }) => {
+    throw redirect({ href: "/configuracoes/empresas" + location.searchStr, replace: true });
+  },
+});
 export function EmpresaSettings() {
   const queryClient = useQueryClient();
-  const { data: company, isLoading: isLoadingCompany } = useQuery({queryKey: ["trixus", "company"], queryFn: organizationApi.getCompany});
+  const { data: company, isLoading: isLoadingCompany } = useQuery({
+    queryKey: ["trixus", "company"],
+    queryFn: organizationApi.getCompany,
+  });
   const [companyTimezone, setCompanyTimezone] = React.useState("America/Sao_Paulo");
-  React.useEffect(() => {if (company?.timezone) setCompanyTimezone(company.timezone);}, [company?.timezone]);
+  React.useEffect(() => {
+    if (company?.timezone) setCompanyTimezone(company.timezone);
+  }, [company?.timezone]);
   const updateCompany = useMutation({
     mutationFn: () => organizationApi.updateCompany({ timezone: companyTimezone }),
     onSuccess: (updated) => {
@@ -27,7 +36,8 @@ export function EmpresaSettings() {
   });
 
   const documentDisplay = brazilDocumentDisplay(company?.document);
-  return <div className="space-y-6">
+  return (
+    <div className="space-y-6">
       <Card>
         <p className="text-sm font-semibold">Perfil da empresa</p>
         <p className="text-xs text-muted-foreground">
@@ -72,6 +82,6 @@ export function EmpresaSettings() {
           </div>
         )}
       </Card>
-
-    </div>;
+    </div>
+  );
 }

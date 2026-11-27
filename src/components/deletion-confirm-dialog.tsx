@@ -1,17 +1,12 @@
+"use client";
 import { emphasizeQuotedNames } from "@/lib/quoted-name";
 import { deletionDependencyIcon } from "./trixus-library/deletion-dependency-icon";
 import { ConfirmationWarning } from "./trixus-library/confirmation-warning";
-import {completeManualRefreshFeedback} from "@/hooks/use-manual-refresh";
-import {RefreshLoading} from "@/components/refresh-button";
-"use client";
+import { completeManualRefreshFeedback } from "@/hooks/use-manual-refresh";
+import { RefreshLoading } from "@/components/refresh-button";
 
 import * as React from "react";
-import {
-  AlertCircle,
-  LoaderCircle,
-  RefreshCw,
-  X,
-} from "lucide-react";
+import { AlertCircle, LoaderCircle, RefreshCw, X } from "lucide-react";
 
 import {
   AlertDialog,
@@ -168,8 +163,8 @@ export function DeletionConfirmDialog({
 
   const requestImpact = React.useCallback(
     async (mode: "initial" | "refresh") => {
-      if(mode==="refresh"&&busyRef.current)return;
-      const started=Date.now();
+      if (mode === "refresh" && busyRef.current) return;
+      const started = Date.now();
       requestController.current?.abort();
       const controller = new AbortController();
       requestController.current = controller;
@@ -184,14 +179,14 @@ export function DeletionConfirmDialog({
         setAnnouncement(
           mode === "initial" ? "Dependências carregadas." : "Dependências atualizadas.",
         );
-        if(mode==="refresh")await completeManualRefreshFeedback(started);
-        if(controller.signal.aborted)return;
+        if (mode === "refresh") await completeManualRefreshFeedback(started);
+        if (controller.signal.aborted) return;
         setPhase("idle");
       } catch (loadError) {
         if (controller.signal.aborted) return;
         setError({ kind: "load", message: formatErrorRef.current(loadError) });
-        if(mode==="refresh")await completeManualRefreshFeedback(started);
-        if(controller.signal.aborted)return;
+        if (mode === "refresh") await completeManualRefreshFeedback(started);
+        if (controller.signal.aborted) return;
         setPhase("idle");
       } finally {
         if (!controller.signal.aborted) setBusy(false);
@@ -232,7 +227,10 @@ export function DeletionConfirmDialog({
   const dependencies = impact?.dependencies ?? [];
   const orderedDependencies = dependencyOrder
     ? [...dependencies].sort((a, b) => {
-        const rank = (id: string) => { const index = dependencyOrder.indexOf(id); return index < 0 ? dependencyOrder.length : index; };
+        const rank = (id: string) => {
+          const index = dependencyOrder.indexOf(id);
+          return index < 0 ? dependencyOrder.length : index;
+        };
         return rank(a.id) - rank(b.id);
       })
     : dependencies;
@@ -332,7 +330,10 @@ export function DeletionConfirmDialog({
   if (!open) return null;
 
   return (
-    <AlertDialog open={open && (!deferInitialOpen || impact !== null || error !== null)} onOpenChange={handleOpenChange}>
+    <AlertDialog
+      open={open && (!deferInitialOpen || impact !== null || error !== null)}
+      onOpenChange={handleOpenChange}
+    >
       <AlertDialogContent
         aria-busy={isBusy}
         overlayClassName="z-[290]"
@@ -370,7 +371,9 @@ export function DeletionConfirmDialog({
             {statusText ?? announcement}
           </div>
 
-          {phase === "refreshing" ? <RefreshLoading label="Atualizando dependências..."/> : phase === "loading" && !impact ? (
+          {phase === "refreshing" ? (
+            <RefreshLoading label="Atualizando dependências..." />
+          ) : phase === "loading" && !impact ? (
             <LoadingState compact={compact} />
           ) : error && !impact ? (
             <ErrorState
@@ -436,10 +439,7 @@ export function DeletionConfirmDialog({
                 <section className="overflow-hidden rounded-xl border border-border bg-surface-1 px-4">
                   <ul className="divide-y divide-border">
                     {orderedDependencies.map((dependency) => (
-                      <DependencyRow
-                        key={dependency.id}
-                        dependency={dependency}
-                      />
+                      <DependencyRow key={dependency.id} dependency={dependency} />
                     ))}
                   </ul>
                 </section>
@@ -452,7 +452,10 @@ export function DeletionConfirmDialog({
                 >
                   <ul className="space-y-2">
                     {impact.consequences.map((consequence) => (
-                      <li key={consequence.id} className="flex items-center gap-3 text-left text-sm">
+                      <li
+                        key={consequence.id}
+                        className="flex items-center gap-3 text-left text-sm"
+                      >
                         <ConfirmationWarning icon={AlertCircle} iconBackground={false}>
                           <span>{consequence.text}</span>
                         </ConfirmationWarning>
@@ -590,11 +593,7 @@ function StatusCard({
   );
 }
 
-function DependencyRow({
-  dependency,
-}: {
-  dependency: DeletionDependency;
-}) {
+function DependencyRow({ dependency }: { dependency: DeletionDependency }) {
   const Icon = deletionDependencyIcon(dependency.id, dependency.label);
   return (
     <li className="flex min-h-12 items-center gap-3 py-3">
@@ -604,4 +603,3 @@ function DependencyRow({
     </li>
   );
 }
-

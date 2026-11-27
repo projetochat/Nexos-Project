@@ -5,8 +5,8 @@ describe("contacts sorting controls", () => {
   const source = readFileSync(new URL("./contatos.tsx", import.meta.url), "utf8");
 
   it("offers only the real model concepts and keeps ordering in component state", () => {
-    expect(source).toContain('React.useState<ColumnSortState>(null)');
-    expect(source).toContain('nextColumnSort');
+    expect(source).toContain("React.useState<ColumnSortState>(null)");
+    expect(source).toContain("nextColumnSort");
     expect(source).toContain("sortBy: sortMode");
     expect(source).toContain(
       'const [viewMode, setViewMode] = React.useState<ContactViewMode>("list")',

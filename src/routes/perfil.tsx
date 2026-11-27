@@ -1,4 +1,4 @@
-import {settingsRestoredMessage} from "@/lib/settings-restored-message";
+import { settingsRestoredMessage } from "@/lib/settings-restored-message";
 import { useSidebarHoverPreference } from "@/lib/sidebar-hover-preference";
 import { ChoiceIndicator } from "@/components/trixus-library/choice-indicator";
 import { ColorInput } from "@/components/trixus-library/color-input";
@@ -31,7 +31,15 @@ import {
 import { toast } from "sonner";
 import { AppShell, PageContainer } from "@/components/app-shell";
 import { ConfirmDialog, Modal } from "@/components/trixus-library";
-import { SectionHeader, Card, Button, Field, Input, Avatar, Badge } from "@/components/trixus-library";
+import {
+  SectionHeader,
+  Card,
+  Button,
+  Field,
+  Input,
+  Avatar,
+  Badge,
+} from "@/components/trixus-library";
 import { organizationApi } from "@/lib/trixus-api";
 import { ROLE_META } from "@/lib/session";
 import {
@@ -69,7 +77,9 @@ import { EmpresaSettings } from "@/routes/configuracoes.empresa";
 import { FinanceiroSettings } from "@/components/company-financial-settings";
 
 export const Route = createFileRoute("/perfil")({
-  validateSearch: (search: Record<string, unknown>): { aba?: "empresa" | "financeiro" } => ({ aba: search.aba === "empresa" || search.aba === "financeiro" ? search.aba : undefined }),
+  validateSearch: (search: Record<string, unknown>): { aba?: "empresa" | "financeiro" } => ({
+    aba: search.aba === "empresa" || search.aba === "financeiro" ? search.aba : undefined,
+  }),
   component: PerfilPage,
 });
 
@@ -78,8 +88,16 @@ function PerfilPage() {
   const [sidebarHoverEnabled, setSidebarHoverEnabled] = useSidebarHoverPreference(user?.id);
   const { aba } = Route.useSearch();
   const canViewCompany = user?.roleKey === "tenant_admin";
-  const [tab, setTab] = React.useState<"appearance" | "preferences" | "empresa" | "financeiro">(canViewCompany && aba ? aba : "preferences");
-  React.useEffect(() => { if (aba && canViewCompany) setTab(aba); else if (!canViewCompany) setTab(current => current === "empresa" || current === "financeiro" ? "preferences" : current); }, [aba, canViewCompany]);
+  const [tab, setTab] = React.useState<"appearance" | "preferences" | "empresa" | "financeiro">(
+    canViewCompany && aba ? aba : "preferences",
+  );
+  React.useEffect(() => {
+    if (aba && canViewCompany) setTab(aba);
+    else if (!canViewCompany)
+      setTab((current) =>
+        current === "empresa" || current === "financeiro" ? "preferences" : current,
+      );
+  }, [aba, canViewCompany]);
   const [soundEnabled, setSoundEnabled] = React.useState(() =>
     inboxNotificationSoundEnabled(useSession.getState().user?.id),
   );
@@ -96,11 +114,22 @@ function PerfilPage() {
     tags: inboxTagNotificationSoundEnabled(useSession.getState().user?.id),
     queues: inboxNotificationQueues(useSession.getState().user?.id),
   }));
-  const notificationsDirty = soundEnabled !== savedNotifications.sound || tagSoundEnabled !== savedNotifications.tags ||
-    NOTIFICATION_QUEUES.some(({id})=>notificationQueues.includes(id)!==savedNotifications.queues.includes(id));
+  const notificationsDirty =
+    soundEnabled !== savedNotifications.sound ||
+    tagSoundEnabled !== savedNotifications.tags ||
+    NOTIFICATION_QUEUES.some(
+      ({ id }) => notificationQueues.includes(id) !== savedNotifications.queues.includes(id),
+    );
   React.useEffect(() => {
-    const saved = { sound: inboxNotificationSoundEnabled(user?.id), tags: inboxTagNotificationSoundEnabled(user?.id), queues: inboxNotificationQueues(user?.id) };
-    setSoundEnabled(saved.sound); setTagSoundEnabled(saved.tags); setNotificationQueues(saved.queues); setSavedNotifications(saved);
+    const saved = {
+      sound: inboxNotificationSoundEnabled(user?.id),
+      tags: inboxTagNotificationSoundEnabled(user?.id),
+      queues: inboxNotificationQueues(user?.id),
+    };
+    setSoundEnabled(saved.sound);
+    setTagSoundEnabled(saved.tags);
+    setNotificationQueues(saved.queues);
+    setSavedNotifications(saved);
   }, [user?.id]);
   const [photoMenuOpen, setPhotoMenuOpen] = React.useState(false);
   const [cameraOpen, setCameraOpen] = React.useState(false);
@@ -141,7 +170,7 @@ function PerfilPage() {
   const photoButtonRef = React.useRef<HTMLButtonElement>(null);
   const roleMeta = user ? ROLE_META[user.role] : null;
   const displayName = user?.nome ?? "Usuário";
-  const impersonating = useSession(state => state.impersonating);
+  const impersonating = useSession((state) => state.impersonating);
   const canEditOwnName = user?.roleKey === "tenant_admin" && !impersonating;
   const [profileName, setProfileName] = React.useState(displayName);
   const [savingName, setSavingName] = React.useState(false);
@@ -153,10 +182,15 @@ function PerfilPage() {
     setSavingName(true);
     try {
       const updated = await organizationApi.updateMyProfile({ name: profileName.trim() });
-      updateSession(state => ({user: state.user ? {...state.user, nome: updated.user.name} : state.user}));
+      updateSession((state) => ({
+        user: state.user ? { ...state.user, nome: updated.user.name } : state.user,
+      }));
       setNameModalOpen(false);
-    } catch (error) {toast.error((error as Error).message || "Não foi possível atualizar o nome.");}
-    finally {setSavingName(false);}
+    } catch (error) {
+      toast.error((error as Error).message || "Não foi possível atualizar o nome.");
+    } finally {
+      setSavingName(false);
+    }
   };
   const initialsScope = user?.empresaNome ?? roleMeta?.scope ?? "Trixus";
   const newPasswordMatchesCurrent =
@@ -235,9 +269,7 @@ function PerfilPage() {
             }
           : state.user,
       }));
-      toast.success(
-        reset ? settingsRestoredMessage("Aparência") : "Aparência do Chat atualizada.",
-      );
+      toast.success(reset ? settingsRestoredMessage("Aparência") : "Aparência do Chat atualizada.");
     } catch (error) {
       toast.error((error as Error).message || "Não foi possível salvar a aparência do Chat.");
     } finally {
@@ -253,7 +285,7 @@ function PerfilPage() {
 
   const changeSoundPreference = (enabled: boolean) => {
     if (!user) return;
-    const queues = enabled ? NOTIFICATION_QUEUES.map(({id})=>id) : [];
+    const queues = enabled ? NOTIFICATION_QUEUES.map(({ id }) => id) : [];
     setSoundEnabled(enabled);
     setTagSoundEnabled(enabled);
     setNotificationQueues(queues);
@@ -262,11 +294,12 @@ function PerfilPage() {
   const changeTagSoundPreference = (enabled: boolean) => {
     if (!user) return;
     setTagSoundEnabled(enabled);
-
   };
 
   const cancelNotifications = () => {
-    setSoundEnabled(savedNotifications.sound); setTagSoundEnabled(savedNotifications.tags); setNotificationQueues([...savedNotifications.queues]);
+    setSoundEnabled(savedNotifications.sound);
+    setTagSoundEnabled(savedNotifications.tags);
+    setNotificationQueues([...savedNotifications.queues]);
   };
   const saveNotifications = () => {
     if (!user || !notificationsDirty) return;
@@ -274,9 +307,15 @@ function PerfilPage() {
       setInboxNotificationQueues(user.id, notificationQueues);
       setInboxNotificationSoundEnabled(user.id, soundEnabled);
       setInboxTagNotificationSoundEnabled(user.id, tagSoundEnabled);
-      setSavedNotifications({sound:soundEnabled,tags:tagSoundEnabled,queues:[...notificationQueues]});
+      setSavedNotifications({
+        sound: soundEnabled,
+        tags: tagSoundEnabled,
+        queues: [...notificationQueues],
+      });
       toast.success("Preferências de notificações salvas.");
-    } catch { toast.error("Não foi possível salvar as preferências de notificações."); }
+    } catch {
+      toast.error("Não foi possível salvar as preferências de notificações.");
+    }
   };
 
   const changeSidebarPreference = async (checked: boolean) => {
@@ -333,9 +372,16 @@ function PerfilPage() {
   const closePasswordModal = () => {
     if (savingPassword) return;
     setPasswordModalOpen(false);
-    setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
-    setShowNewPassword(false); setShowConfirmPassword(false);
-    setRequiredPasswordErrors({currentPassword:false,newPassword:false,confirmPassword:false});
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setShowNewPassword(false);
+    setShowConfirmPassword(false);
+    setRequiredPasswordErrors({
+      currentPassword: false,
+      newPassword: false,
+      confirmPassword: false,
+    });
   };
 
   const savePassword = async () => {
@@ -381,7 +427,8 @@ function PerfilPage() {
         confirmPassword: false,
       });
       setPasswordModalOpen(false);
-      setShowNewPassword(false); setShowConfirmPassword(false);
+      setShowNewPassword(false);
+      setShowConfirmPassword(false);
       toast.success("Senha atualizada.");
     } catch (error) {
       toast.error((error as Error).message || "Não foi possível alterar a senha.");
@@ -466,132 +513,240 @@ function PerfilPage() {
                 onChange={(event) => saveAvatar(event.target.files?.[0])}
               />
             </div>
-            <div className="mt-3 flex justify-center"><Badge tone="success">Online</Badge></div>
-            <section className="mt-5 w-full border-t border-border pt-4 text-left" aria-label="Meu Perfil">
-                <dl className="space-y-2 text-xs">
-                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Empresa</dt><dd className="min-w-0 break-words text-right font-medium">{user?.empresaNome ?? "-"}</dd></div>
-                  <div className="flex items-center justify-between gap-3"><dt className="text-muted-foreground">Nome</dt><dd className="flex min-w-0 items-center justify-end gap-1 text-right font-medium"><span className="min-w-0 break-words">{displayName}</span>{canEditOwnName && <button type="button" title="Alterar nome" aria-label="Alterar nome" className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition hover:bg-surface-2 hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary" onClick={()=>{setProfileName(displayName);setNameModalOpen(true)}}><Pencil aria-hidden="true" className="h-3.5 w-3.5" /></button>}</dd></div>
-                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Perfil</dt><dd className="min-w-0 break-words text-right font-medium">{roleMeta?.label ?? "Usuário"}</dd></div>
-                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">E-mail</dt><dd className="min-w-0 break-all text-right">{user?.email ?? "-"}</dd></div>
-                </dl>
+            <div className="mt-3 flex justify-center">
+              <Badge tone="success">Online</Badge>
+            </div>
+            <section
+              className="mt-5 w-full border-t border-border pt-4 text-left"
+              aria-label="Meu Perfil"
+            >
+              <dl className="space-y-2 text-xs">
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Empresa</dt>
+                  <dd className="min-w-0 break-words text-right font-medium">
+                    {user?.empresaNome ?? "-"}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Nome</dt>
+                  <dd className="flex min-w-0 items-center justify-end gap-1 text-right font-medium">
+                    <span className="min-w-0 break-words">{displayName}</span>
+                    {canEditOwnName && (
+                      <button
+                        type="button"
+                        title="Alterar nome"
+                        aria-label="Alterar nome"
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition hover:bg-surface-2 hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary"
+                        onClick={() => {
+                          setProfileName(displayName);
+                          setNameModalOpen(true);
+                        }}
+                      >
+                        <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Perfil</dt>
+                  <dd className="min-w-0 break-words text-right font-medium">
+                    {roleMeta?.label ?? "Usuário"}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">E-mail</dt>
+                  <dd className="min-w-0 break-all text-right">{user?.email ?? "-"}</dd>
+                </div>
+              </dl>
               <div className="mt-3 flex justify-end gap-2">
-                <Button type="button" variant="secondary" className="hover:bg-gradient-brand hover:!text-white hover:!border-transparent hover:brightness-110" onClick={() => setPasswordModalOpen(true)}>Alterar senha</Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="hover:bg-gradient-brand hover:!text-white hover:!border-transparent hover:brightness-110"
+                  onClick={() => setPasswordModalOpen(true)}
+                >
+                  Alterar senha
+                </Button>
               </div>
-                {canEditOwnName && <div data-profile-info-alert className="mt-5 flex items-center gap-3 text-left rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200"><Info aria-hidden="true" className="!h-[25px] !w-[25px] shrink-0"/><div className="min-w-0"><p className="font-semibold">Este usuário possui acesso a todas as funcionalidades do plano contratado.</p></div></div>}
-              <p className="mt-3 border-t border-border pt-3 text-center text-[11px] font-semibold tracking-[0.16em] text-muted-foreground">V 1.0</p>
+              {canEditOwnName && (
+                <div
+                  data-profile-info-alert
+                  className="mt-5 flex items-center gap-3 text-left rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200"
+                >
+                  <Info aria-hidden="true" className="!h-[25px] !w-[25px] shrink-0" />
+                  <div className="min-w-0">
+                    <p className="font-semibold">
+                      Este usuário possui acesso a todas as funcionalidades do plano contratado.
+                    </p>
+                  </div>
+                </div>
+              )}
+              <p className="mt-3 border-t border-border pt-3 text-center text-[11px] font-semibold tracking-[0.16em] text-muted-foreground">
+                V 1.0
+              </p>
             </section>
           </Card>
 
           <Card className="h-full min-w-0 max-w-full" data-profile-preferences-panel>
             <div className="mb-3 flex w-full min-w-0 max-w-full overflow-x-auto border-b border-border text-sm">
-              <ProfileTabButton active={tab === "preferences"} onClick={() => setTab("preferences")}>
+              <ProfileTabButton
+                active={tab === "preferences"}
+                onClick={() => setTab("preferences")}
+              >
                 <SlidersHorizontal className="h-4 w-4" /> Preferências
               </ProfileTabButton>
               <ProfileTabButton active={tab === "appearance"} onClick={() => setTab("appearance")}>
                 <Palette className="h-4 w-4" /> Aparência
               </ProfileTabButton>
-              {canViewCompany && <><ProfileTabButton active={tab === "financeiro"} onClick={() => setTab("financeiro")}><CreditCard className="h-4 w-4" /> Faturas</ProfileTabButton><ProfileTabButton active={tab === "empresa"} onClick={() => setTab("empresa")}><Building2 className="h-4 w-4" /> Empresa</ProfileTabButton></>}
+              {canViewCompany && (
+                <>
+                  <ProfileTabButton
+                    active={tab === "financeiro"}
+                    onClick={() => setTab("financeiro")}
+                  >
+                    <CreditCard className="h-4 w-4" /> Faturas
+                  </ProfileTabButton>
+                  <ProfileTabButton active={tab === "empresa"} onClick={() => setTab("empresa")}>
+                    <Building2 className="h-4 w-4" /> Empresa
+                  </ProfileTabButton>
+                </>
+              )}
             </div>
             {tab === "preferences" ? (
               <section aria-label="Preferências" className="w-full min-w-0">
                 <h3 className="text-sm font-semibold">Menu Recolhido</h3>
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-1 p-3">
-                  <div>
-                    <label htmlFor="profile-keep-sidebar-collapsed" className="text-sm font-medium">
-                      Manter menu recolhido
-                    </label>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Mantém o menu lateral recolhido por padrão. Pressione F7 para ativar/desativar.
-                    </p>
-                  </div>
-                  <Switch
-                    id="profile-keep-sidebar-collapsed"
-                    checked={user?.keepSidebarCollapsed ?? false}
-                    disabled={savingSidebarPreference}
-                    onCheckedChange={(checked) => void changeSidebarPreference(checked)}
-                    aria-label="Manter menu recolhido"
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-1 p-3">
-                  <label htmlFor="profile-sidebar-hover" className="text-sm font-medium">Abrir menu ao passar o mouse</label>
-                  <Switch id="profile-sidebar-hover" aria-label="Abrir menu ao passar o mouse"
-                    checked={sidebarHoverEnabled} disabled={!user?.keepSidebarCollapsed}
-                    onCheckedChange={setSidebarHoverEnabled} />
-                </div>
-                </div>
-                <h3 className="mt-3 border-t border-border pt-3 text-sm font-semibold">Notificações</h3>
-                <div className="mt-3 w-full min-w-0 rounded-xl border border-border p-3">
-                  <div className="flex items-center justify-between gap-3 pr-3">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary">
-                      {soundEnabled ? (
-                        <Volume2 className="h-4 w-4" />
-                      ) : (
-                        <VolumeX className="h-4 w-4" />
-                      )}
-                    </span>
-                    <div className="min-w-0 break-words">
-                      <h3 className="text-sm font-medium">
-                        Aviso sonoro de novas mensagens
-                      </h3>
-                      <p className="mt-1 hidden text-xs text-muted-foreground sm:block">
-                        Reproduz um som quando uma nova mensagem é recebida no atendimento.
-                      </p>
-                    </div>
-                  </div>
-                  <label htmlFor="profile-notification-sound" className="flex shrink-0 items-center gap-2 text-sm">Todos
-                  <Switch
-                    id="profile-notification-sound"
-                    checked={soundEnabled && tagSoundEnabled && NOTIFICATION_QUEUES.every(({id})=>notificationQueues.includes(id))}
-                    onCheckedChange={changeSoundPreference}
-                    aria-label="Todos - Aviso sonoro de novas mensagens"
-                  />
-                  </label>
-                  </div>
-                <fieldset className="mt-3 border-t border-border pt-4">
-                  <legend className="text-sm font-medium">Receber avisos nas abas</legend>
-                  <NotificationQueueToggles
-                    enabled
-                    selected={notificationQueues}
-                    onChange={changeNotificationQueues}
-                  />
-                </fieldset>
-                <div className="mt-3 flex w-full min-w-0 items-center justify-between gap-3 border-t border-border pt-3 pr-3">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary">
-                      {tagSoundEnabled ? (
-                        <Volume2 className="h-4 w-4" />
-                      ) : (
-                        <VolumeX className="h-4 w-4" />
-                      )}
-                    </span>
-                    <div className="min-w-0 break-words">
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-1 p-3">
+                    <div>
                       <label
-                        htmlFor="profile-tag-notification-sound"
+                        htmlFor="profile-keep-sidebar-collapsed"
                         className="text-sm font-medium"
                       >
-                        Aviso sonoro de etiquetas
+                        Manter menu recolhido
                       </label>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Avisa sobre uma nova conversa passiva com etiqueta sonora ativa.
+                        Mantém o menu lateral recolhido por padrão. Pressione F7 para
+                        ativar/desativar.
                       </p>
                     </div>
+                    <Switch
+                      id="profile-keep-sidebar-collapsed"
+                      checked={user?.keepSidebarCollapsed ?? false}
+                      disabled={savingSidebarPreference}
+                      onCheckedChange={(checked) => void changeSidebarPreference(checked)}
+                      aria-label="Manter menu recolhido"
+                    />
                   </div>
-                  <Switch
-                    id="profile-tag-notification-sound"
-                    checked={tagSoundEnabled}
-                    onCheckedChange={changeTagSoundPreference}
-                    aria-label="Aviso sonoro de etiquetas"
-                  />
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-1 p-3">
+                    <label htmlFor="profile-sidebar-hover" className="text-sm font-medium">
+                      Abrir menu ao passar o mouse
+                    </label>
+                    <Switch
+                      id="profile-sidebar-hover"
+                      aria-label="Abrir menu ao passar o mouse"
+                      checked={sidebarHoverEnabled}
+                      disabled={!user?.keepSidebarCollapsed}
+                      onCheckedChange={setSidebarHoverEnabled}
+                    />
+                  </div>
                 </div>
+                <h3 className="mt-3 border-t border-border pt-3 text-sm font-semibold">
+                  Notificações
+                </h3>
+                <div className="mt-3 w-full min-w-0 rounded-xl border border-border p-3">
+                  <div className="flex items-center justify-between gap-3 pr-3">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary">
+                        {soundEnabled ? (
+                          <Volume2 className="h-4 w-4" />
+                        ) : (
+                          <VolumeX className="h-4 w-4" />
+                        )}
+                      </span>
+                      <div className="min-w-0 break-words">
+                        <h3 className="text-sm font-medium">Aviso sonoro de novas mensagens</h3>
+                        <p className="mt-1 hidden text-xs text-muted-foreground sm:block">
+                          Reproduz um som quando uma nova mensagem é recebida no atendimento.
+                        </p>
+                      </div>
+                    </div>
+                    <label
+                      htmlFor="profile-notification-sound"
+                      className="flex shrink-0 items-center gap-2 text-sm"
+                    >
+                      Todos
+                      <Switch
+                        id="profile-notification-sound"
+                        checked={
+                          soundEnabled &&
+                          tagSoundEnabled &&
+                          NOTIFICATION_QUEUES.every(({ id }) => notificationQueues.includes(id))
+                        }
+                        onCheckedChange={changeSoundPreference}
+                        aria-label="Todos - Aviso sonoro de novas mensagens"
+                      />
+                    </label>
+                  </div>
+                  <fieldset className="mt-3 border-t border-border pt-4">
+                    <legend className="text-sm font-medium">Receber avisos nas abas</legend>
+                    <NotificationQueueToggles
+                      enabled
+                      selected={notificationQueues}
+                      onChange={changeNotificationQueues}
+                    />
+                  </fieldset>
+                  <div className="mt-3 flex w-full min-w-0 items-center justify-between gap-3 border-t border-border pt-3 pr-3">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary">
+                        {tagSoundEnabled ? (
+                          <Volume2 className="h-4 w-4" />
+                        ) : (
+                          <VolumeX className="h-4 w-4" />
+                        )}
+                      </span>
+                      <div className="min-w-0 break-words">
+                        <label
+                          htmlFor="profile-tag-notification-sound"
+                          className="text-sm font-medium"
+                        >
+                          Aviso sonoro de etiquetas
+                        </label>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Avisa sobre uma nova conversa passiva com etiqueta sonora ativa.
+                        </p>
+                      </div>
+                    </div>
+                    <Switch
+                      id="profile-tag-notification-sound"
+                      checked={tagSoundEnabled}
+                      onCheckedChange={changeTagSoundPreference}
+                      aria-label="Aviso sonoro de etiquetas"
+                    />
+                  </div>
                 </div>
                 <div className="mt-3 flex justify-end gap-2 border-t border-border pt-3">
-                  <Button type="button" variant="secondary" onClick={cancelNotifications} disabled={!notificationsDirty}>Cancelar</Button>
-                  <Button type="button" onClick={saveNotifications} disabled={!user || !notificationsDirty}>Salvar alterações</Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={cancelNotifications}
+                    disabled={!notificationsDirty}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={saveNotifications}
+                    disabled={!user || !notificationsDirty}
+                  >
+                    Salvar alterações
+                  </Button>
                 </div>
               </section>
-            ) : tab === "empresa" ? (canViewCompany && <EmpresaSettings/>) : tab === "financeiro" ? (canViewCompany && <FinanceiroSettings/>) : (
+            ) : tab === "empresa" ? (
+              canViewCompany && <EmpresaSettings />
+            ) : tab === "financeiro" ? (
+              canViewCompany && <FinanceiroSettings />
+            ) : (
               <section aria-labelledby="chat-appearance-title">
                 <ChatAppearancePanel
                   chatBubbleColor={chatBubbleColor}
@@ -625,79 +780,136 @@ function PerfilPage() {
             )}
           </Card>
         </div>
-        <Modal open={nameModalOpen && canEditOwnName} title="Alterar nome" size="sm"
-          onClose={()=>{if(!savingName){setNameModalOpen(false);setProfileName(displayName)}}} dismissible={!savingName}
-          footer={<div className="flex justify-end gap-2"><Button type="button" variant="secondary" disabled={savingName} onClick={()=>{setNameModalOpen(false);setProfileName(displayName)}}>Cancelar</Button><Button type="button" disabled={savingName || !profileName.trim() || profileName.trim()===displayName} onClick={()=>void saveName()}>{savingName ? "Salvando..." : "Salvar alterações"}</Button></div>}>
-          <Field label="Nome"><Input value={profileName} maxLength={120} onChange={event=>setProfileName(event.target.value)} /></Field>
+        <Modal
+          open={nameModalOpen && canEditOwnName}
+          title="Alterar nome"
+          size="sm"
+          onClose={() => {
+            if (!savingName) {
+              setNameModalOpen(false);
+              setProfileName(displayName);
+            }
+          }}
+          dismissible={!savingName}
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={savingName}
+                onClick={() => {
+                  setNameModalOpen(false);
+                  setProfileName(displayName);
+                }}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                disabled={savingName || !profileName.trim() || profileName.trim() === displayName}
+                onClick={() => void saveName()}
+              >
+                {savingName ? "Salvando..." : "Salvar alterações"}
+              </Button>
+            </div>
+          }
+        >
+          <Field label="Nome">
+            <Input
+              value={profileName}
+              maxLength={120}
+              onChange={(event) => setProfileName(event.target.value)}
+            />
+          </Field>
         </Modal>
-        <Modal open={passwordModalOpen} onClose={closePasswordModal} title="Alterar senha" size="sm"
-          dismissible={!savingPassword} initialFocus='input[autocomplete="current-password"]'
-          footer={<div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={closePasswordModal} disabled={savingPassword}>Cancelar</Button><Button type="button" onClick={() => void savePassword()} disabled={savingPassword}>{savingPassword ? "Salvando..." : "Salvar alterações"}</Button></div>}>
-                  <div className="grid grid-cols-1 gap-3">
-                    <div className="col-span-1">
-                      <Field label="Senha atual *">
-                        <Input
-                          type="password"
-                          autoComplete="current-password"
-                          value={currentPassword}
-                          onChange={(event) => {
-                            setCurrentPassword(event.target.value);
-                            if (event.target.value)
-                              setRequiredPasswordErrors((current) => ({
-                                ...current,
-                                currentPassword: false,
-                              }));
-                          }}
-                          aria-invalid={requiredPasswordErrors.currentPassword}
-                          className={requiredFieldClassName(requiredPasswordErrors.currentPassword)}
-                        />
-                      </Field>
-                    </div>
-                    <Field label="Nova senha *">
-                      <PasswordInput
-                        value={newPassword}
-                        visible={showNewPassword}
-                        autoComplete="new-password"
-                        onChange={(value) => {
-                          setNewPassword(value);
-                          if (value)
-                            setRequiredPasswordErrors((current) => ({
-                              ...current,
-                              newPassword: false,
-                            }));
-                        }}
-                        onToggle={() => setShowNewPassword((value) => !value)}
-                        error={newPasswordMatchesCurrent ? passwordReuseError : undefined}
-                        invalid={requiredPasswordErrors.newPassword}
-                        errorId="profile-new-password-reuse-error"
-                      />
-                    </Field>
-                    <Field label="Confirmar senha *">
-                      <PasswordInput
-                        value={confirmPassword}
-                        visible={showConfirmPassword}
-                        autoComplete="new-password"
-                        onChange={(value) => {
-                          setConfirmPassword(value);
-                          if (value)
-                            setRequiredPasswordErrors((current) => ({
-                              ...current,
-                              confirmPassword: false,
-                            }));
-                        }}
-                        onToggle={() => setShowConfirmPassword((value) => !value)}
-                        error={
-                          passwordsDoNotMatch
-                            ? passwordConfirmationError
-                            : confirmPasswordMatchesCurrent
-                              ? passwordReuseError
-                              : undefined
-                        }
-                        errorId="profile-confirm-password-reuse-error"
-                        invalid={requiredPasswordErrors.confirmPassword}
-                      />
-                    </Field>
-                  </div>
+        <Modal
+          open={passwordModalOpen}
+          onClose={closePasswordModal}
+          title="Alterar senha"
+          size="sm"
+          dismissible={!savingPassword}
+          initialFocus='input[autocomplete="current-password"]'
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={closePasswordModal}
+                disabled={savingPassword}
+              >
+                Cancelar
+              </Button>
+              <Button type="button" onClick={() => void savePassword()} disabled={savingPassword}>
+                {savingPassword ? "Salvando..." : "Salvar alterações"}
+              </Button>
+            </div>
+          }
+        >
+          <div className="grid grid-cols-1 gap-3">
+            <div className="col-span-1">
+              <Field label="Senha atual *">
+                <Input
+                  type="password"
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(event) => {
+                    setCurrentPassword(event.target.value);
+                    if (event.target.value)
+                      setRequiredPasswordErrors((current) => ({
+                        ...current,
+                        currentPassword: false,
+                      }));
+                  }}
+                  aria-invalid={requiredPasswordErrors.currentPassword}
+                  className={requiredFieldClassName(requiredPasswordErrors.currentPassword)}
+                />
+              </Field>
+            </div>
+            <Field label="Nova senha *">
+              <PasswordInput
+                value={newPassword}
+                visible={showNewPassword}
+                autoComplete="new-password"
+                onChange={(value) => {
+                  setNewPassword(value);
+                  if (value)
+                    setRequiredPasswordErrors((current) => ({
+                      ...current,
+                      newPassword: false,
+                    }));
+                }}
+                onToggle={() => setShowNewPassword((value) => !value)}
+                error={newPasswordMatchesCurrent ? passwordReuseError : undefined}
+                invalid={requiredPasswordErrors.newPassword}
+                errorId="profile-new-password-reuse-error"
+              />
+            </Field>
+            <Field label="Confirmar senha *">
+              <PasswordInput
+                value={confirmPassword}
+                visible={showConfirmPassword}
+                autoComplete="new-password"
+                onChange={(value) => {
+                  setConfirmPassword(value);
+                  if (value)
+                    setRequiredPasswordErrors((current) => ({
+                      ...current,
+                      confirmPassword: false,
+                    }));
+                }}
+                onToggle={() => setShowConfirmPassword((value) => !value)}
+                error={
+                  passwordsDoNotMatch
+                    ? passwordConfirmationError
+                    : confirmPasswordMatchesCurrent
+                      ? passwordReuseError
+                      : undefined
+                }
+                errorId="profile-confirm-password-reuse-error"
+                invalid={requiredPasswordErrors.confirmPassword}
+              />
+            </Field>
+          </div>
         </Modal>
         {photoCrop.dialog}
         <ProfileCameraModal
@@ -786,18 +998,18 @@ function ChatAppearancePanel({
 
   const appearanceActions = (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-            <Button variant="ghost" onClick={onReset} disabled={saving}>
-              <RotateCcw className="mr-1.5 h-4 w-4" /> Restaurar padrão
-            </Button>
-            <Button
-              variant="primary"
-              className="save-action-button"
-              onClick={onSave}
-              disabled={saving || !colorsValid}
-            >
-              Salvar configuração
-            </Button>
-          </div>
+      <Button variant="ghost" onClick={onReset} disabled={saving}>
+        <RotateCcw className="mr-1.5 h-4 w-4" /> Restaurar padrão
+      </Button>
+      <Button
+        variant="primary"
+        className="save-action-button"
+        onClick={onSave}
+        disabled={saving || !colorsValid}
+      >
+        Salvar configuração
+      </Button>
+    </div>
   );
 
   return (
@@ -849,7 +1061,9 @@ function ChatAppearancePanel({
                 <span className="mx-auto flex h-[24px] w-14 items-center justify-center rounded-md border border-border bg-gradient-to-r from-blue-500 via-emerald-400 to-rose-500">
                   <Palette className="h-4 w-4 text-white" />
                 </span>
-                <span className="mt-1.5 block text-[11px] font-medium leading-tight">Personalizada</span>
+                <span className="mt-1.5 block text-[11px] font-medium leading-tight">
+                  Personalizada
+                </span>
               </button>
             </div>
           </div>
@@ -872,7 +1086,10 @@ function ChatAppearancePanel({
                     onChange={onCustomerBubbleTextColorChange}
                   />
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2" aria-label="Cores rápidas das mensagens do cliente">
+                <div
+                  className="mt-3 flex flex-wrap gap-2"
+                  aria-label="Cores rápidas das mensagens do cliente"
+                >
                   {CHAT_BUBBLE_PALETTE.map((color) => (
                     <button
                       key={color}
@@ -958,11 +1175,17 @@ function ChatAppearancePanel({
                     }`}
                   >
                     <span className="mb-2 flex items-center gap-2 text-xs font-medium">
-
                       Cor sólida
                     </span>
                     <ChoiceIndicator selected={chatBackgroundMode === "color"} />
-                    <ColorInput label="Cor do plano de fundo" value={chatBackgroundColor} onChange={value=>{onChatBackgroundColorChange(value);onChatBackgroundModeChange("color")}} />
+                    <ColorInput
+                      label="Cor do plano de fundo"
+                      value={chatBackgroundColor}
+                      onChange={(value) => {
+                        onChatBackgroundColorChange(value);
+                        onChatBackgroundModeChange("color");
+                      }}
+                    />
                   </div>
                 </div>
               </div>

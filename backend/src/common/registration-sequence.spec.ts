@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { nextCustomerRegistrationNumber, nextProductRegistrationNumber } from "./registration-sequence";
+import {
+  nextCustomerRegistrationNumber,
+  nextProductRegistrationNumber,
+} from "./registration-sequence";
 
 describe("registration sequence allocation", () => {
   it("uses a tenant-scoped atomic counter and returns the database number", async () => {
@@ -19,12 +22,16 @@ describe("registration sequence allocation", () => {
   });
   it("rejects exhaustion instead of reusing a number", async () => {
     const query = vi.fn().mockResolvedValue([]);
-    await expect(nextProductRegistrationNumber({ $queryRaw: query } as never)).rejects.toThrow("reservar");
+    await expect(nextProductRegistrationNumber({ $queryRaw: query } as never)).rejects.toThrow(
+      "reservar",
+    );
     expect(query.mock.calls[0][0].sql).toContain('"currentNumber" < 2147483647');
   });
   it("does not allocate without a tenant", async () => {
     const query = vi.fn();
-    expect(() => nextCustomerRegistrationNumber({ $queryRaw: query } as never, "")).toThrow("Empresa");
+    expect(() => nextCustomerRegistrationNumber({ $queryRaw: query } as never, "")).toThrow(
+      "Empresa",
+    );
     expect(query).not.toHaveBeenCalled();
   });
 });

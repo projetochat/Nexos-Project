@@ -1,15 +1,20 @@
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
-import {ReadonlySection,ReadonlyRecordModal} from '@/components/trixus-library';
-import { DepartmentRoutingEditor, DepartmentRoutingFields, type DepartmentRoutingConfiguration } from "./department-routing-editor";
+import { ReadonlySection, ReadonlyRecordModal } from "@/components/trixus-library";
+import {
+  DepartmentRoutingEditor,
+  DepartmentRoutingFields,
+  type DepartmentRoutingConfiguration,
+} from "./department-routing-editor";
 import { useTenantEntitlements } from "@/hooks/use-tenant-entitlements";
-import {RecordStatusFilter,matchesRecordStatus,type RecordStatusFilterValue} from "@/components/record-status-filter";
+import { RecordStatusFilter } from "@/components/record-status-filter";
+import { matchesRecordStatus, type RecordStatusFilterValue } from "@/lib/record-status-filter";
 import { ConfirmationWarning } from "@/components/trixus-library/confirmation-warning";
 import { RecordCard } from "@/components/trixus-library";
 import { RecordAction } from "@/components/trixus-library";
 import { RefreshContent, useManualRefresh } from "@/components/trixus-library";
 import { FilterGrid } from "@/components/trixus-library";
-import {recordCountLabel} from "@/lib/record-count-label";
-import {registrationSaveLabel} from "@/lib/registration-button";
+import { recordCountLabel } from "@/lib/record-count-label";
+import { registrationSaveLabel } from "@/lib/registration-button";
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -64,7 +69,10 @@ import {
 const EMPTY_PERMISSIONS: string[] = [];
 
 export type DepartamentoFormData = {
-  routing?: Pick<DepartmentRoutingConfiguration,"mode"|"onlineOnly"|"participantIds"|"version">;
+  routing?: Pick<
+    DepartmentRoutingConfiguration,
+    "mode" | "onlineOnly" | "participantIds" | "version"
+  >;
   name?: string;
   description?: string | null;
   color?: string;
@@ -128,10 +136,12 @@ export function Page() {
   } | null>(null);
   const [migrationTargets, setMigrationTargets] = React.useState<Record<string, string>>({});
   const [query, setQuery] = React.useState("");
-  const [statusFilter,setStatusFilter]=React.useState<RecordStatusFilterValue>("all");
+  const [statusFilter, setStatusFilter] = React.useState<RecordStatusFilterValue>("all");
   const [instanceFilter, setInstanceFilter] = React.useState("");
   const [inactivityFilter, setInactivityFilter] = React.useState("");
-  const hasFilters = Boolean(query.trim() || instanceFilter || inactivityFilter || statusFilter !== "all");
+  const hasFilters = Boolean(
+    query.trim() || instanceFilter || inactivityFilter || statusFilter !== "all",
+  );
   const clearFilters = () => {
     setQuery("");
     setInstanceFilter("");
@@ -241,8 +251,9 @@ export function Page() {
   };
 
   const filtered = sortByOptionLabel(departamentos, (department) => department.name).filter((d) => {
-    if (!matchesRecordStatus(d.active,statusFilter)) return false;
-    if (inactivityFilter && Boolean(d.inactivityClosureEnabled) !== (inactivityFilter === "yes")) return false;
+    if (!matchesRecordStatus(d.active, statusFilter)) return false;
+    if (inactivityFilter && Boolean(d.inactivityClosureEnabled) !== (inactivityFilter === "yes"))
+      return false;
     if (
       query &&
       !(d.name + " " + (d.description ?? "")).toLowerCase().includes(query.toLowerCase())
@@ -259,18 +270,29 @@ export function Page() {
           subtitle={recordCountLabel(departamentos.length)}
           actions={
             <div className="flex justify-end gap-2">
-              {canCreate && <Button variant="primary" size="sm" onClick={novo.show}>
-                <Plus className="h-3.5 w-3.5" /> Criar Departamento
-              </Button>}
+              {canCreate && (
+                <Button variant="primary" size="sm" onClick={novo.show}>
+                  <Plus className="h-3.5 w-3.5" /> Criar Departamento
+                </Button>
+              )}
             </div>
           }
         />
 
         <Card className="mb-3 p-4">
-          <FilterGrid clearFilters={{active: hasFilters, onClear: clearFilters}} className="grid grid-cols-2 gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-            <div className="col-span-2 md:col-span-1"><Field label="Busca">
-              <SearchInput value={query} onChange={setQuery} placeholder="Buscar departamento..." />
-            </Field></div>
+          <FilterGrid
+            clearFilters={{ active: hasFilters, onClear: clearFilters }}
+            className="grid grid-cols-2 gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+          >
+            <div className="col-span-2 md:col-span-1">
+              <Field label="Busca">
+                <SearchInput
+                  value={query}
+                  onChange={setQuery}
+                  placeholder="Buscar departamento..."
+                />
+              </Field>
+            </div>
             <Field label="Instância">
               <InstanceFilterSelect
                 value={instanceFilter}
@@ -284,89 +306,121 @@ export function Page() {
               />
             </Field>
             <Field label="Encerra por inatividade">
-              <Select value={inactivityFilter} onChange={(event) => setInactivityFilter(event.target.value)}>
+              <Select
+                value={inactivityFilter}
+                onChange={(event) => setInactivityFilter(event.target.value)}
+              >
                 <option value="">Todos</option>
                 <option value="yes">Sim</option>
                 <option value="no">Não</option>
               </Select>
             </Field>
-            <RecordStatusFilter allLabel="Todos" value={statusFilter} onChange={setStatusFilter}/>
-            
+            <RecordStatusFilter allLabel="Todos" value={statusFilter} onChange={setStatusFilter} />
           </FilterGrid>
         </Card>
 
         <RefreshContent refreshing={manualRefresh.refreshing}>
-        {isLoading ? (
-          <Card className="p-8 text-center text-sm text-muted-foreground">Carregando...</Card>
-        ) : isError ? (
-          <Card className="p-8 text-center text-sm text-destructive">
-            Não foi possível carregar departamentos.
-          </Card>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-3 2xl:grid-cols-4">
-            {filtered.map((d) => (
-              <RecordCard
-                key={d.id}
-                className="flex min-h-[148px] flex-col p-4 transition hover:border-primary/35 hover:bg-surface-1"
-              >
-                <div className="flex min-w-0 items-start gap-3">
-                  <div
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white"
-                    style={{ background: d.color }}
-                  >
-                    <DepartmentIcon icon={d.icon} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{d.name}</p>
-                    {d.description?.trim() && (
-                      <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                        {d.description.trim()}
-                      </p>
-                    )}
-                    {d.inactivityClosureEnabled && d.inactivityTimeoutMinutes && (
-                      <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Clock3 className="h-3.5 w-3.5 shrink-0 text-primary" />
-                        <span>
-                          Encerramento por inatividade: {d.inactivityTimeoutMinutes}{" "}
-                          {d.inactivityTimeoutMinutes === 1 ? "minuto" : "minutos"}
-                        </span>
-                      </p>
-                    )}
-                  </div>
-                  <div className="ml-auto shrink-0 self-start">
-                    <Badge tone={d.active ? "success" : "destructive"}>
-                      {d.active ? "Ativo" : "Inativo"}
-                    </Badge>
-                  </div>
-                </div>
-                {(canRead || canCreate || canUpdate || canDelete) && (
-                  <div data-record-actions className="mt-auto flex min-h-11 items-end justify-end border-t border-border pt-3"><RecordActionGroup>
-                    <div className="flex shrink-0 gap-1.5">
-                      {canRead && (
-                        <RecordAction label="Visualizar departamento" title="Visualizar departamento" ariaLabel={`Visualizar departamento ${d.name}`} onClick={() => setViewing(d)} icon={<Eye />} success />
+          {isLoading ? (
+            <Card className="p-8 text-center text-sm text-muted-foreground">Carregando...</Card>
+          ) : isError ? (
+            <Card className="p-8 text-center text-sm text-destructive">
+              Não foi possível carregar departamentos.
+            </Card>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-3 2xl:grid-cols-4">
+              {filtered.map((d) => (
+                <RecordCard
+                  key={d.id}
+                  className="flex min-h-[148px] flex-col p-4 transition hover:border-primary/35 hover:bg-surface-1"
+                >
+                  <div className="flex min-w-0 items-start gap-3">
+                    <div
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white"
+                      style={{ background: d.color }}
+                    >
+                      <DepartmentIcon icon={d.icon} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold">{d.name}</p>
+                      {d.description?.trim() && (
+                        <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                          {d.description.trim()}
+                        </p>
                       )}
-                      {canCreate && (
-                        <RecordAction label="Duplicar departamento" title="Duplicar departamento" ariaLabel={`Duplicar departamento ${d.name}`} onClick={() => setDuplicating(d)} icon={<Copy />} />
-                      )}
-                      {canUpdate && (
-                        <RecordAction label="Editar departamento" title="Editar departamento" ariaLabel={`Editar departamento ${d.name}`} onClick={() => setEditing(d)} icon={<Pencil />} />
-                      )}
-                      {canDelete && (
-                        <RecordAction label="Excluir departamento" title="Excluir departamento" ariaLabel={`Excluir departamento ${d.name}`} onClick={() => setDeleting(d)} icon={<Trash2 />} danger />
+                      {d.inactivityClosureEnabled && d.inactivityTimeoutMinutes && (
+                        <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Clock3 className="h-3.5 w-3.5 shrink-0 text-primary" />
+                          <span>
+                            Encerramento por inatividade: {d.inactivityTimeoutMinutes}{" "}
+                            {d.inactivityTimeoutMinutes === 1 ? "minuto" : "minutos"}
+                          </span>
+                        </p>
                       )}
                     </div>
-                  </RecordActionGroup></div>
-                )}
-              </RecordCard>
-            ))}
-            {filtered.length === 0 && (
-              <Card className="col-span-full p-8 text-center text-sm text-muted-foreground">
-                Nenhum resultado.
-              </Card>
-            )}
-          </div>
-        )}
-
+                    <div className="ml-auto shrink-0 self-start">
+                      <Badge tone={d.active ? "success" : "destructive"}>
+                        {d.active ? "Ativo" : "Inativo"}
+                      </Badge>
+                    </div>
+                  </div>
+                  {(canRead || canCreate || canUpdate || canDelete) && (
+                    <div
+                      data-record-actions
+                      className="mt-auto flex min-h-11 items-end justify-end border-t border-border pt-3"
+                    >
+                      <RecordActionGroup>
+                        <div className="flex shrink-0 gap-1.5">
+                          {canRead && (
+                            <RecordAction
+                              label="Visualizar departamento"
+                              title="Visualizar departamento"
+                              ariaLabel={`Visualizar departamento ${d.name}`}
+                              onClick={() => setViewing(d)}
+                              icon={<Eye />}
+                              success
+                            />
+                          )}
+                          {canCreate && (
+                            <RecordAction
+                              label="Duplicar departamento"
+                              title="Duplicar departamento"
+                              ariaLabel={`Duplicar departamento ${d.name}`}
+                              onClick={() => setDuplicating(d)}
+                              icon={<Copy />}
+                            />
+                          )}
+                          {canUpdate && (
+                            <RecordAction
+                              label="Editar departamento"
+                              title="Editar departamento"
+                              ariaLabel={`Editar departamento ${d.name}`}
+                              onClick={() => setEditing(d)}
+                              icon={<Pencil />}
+                            />
+                          )}
+                          {canDelete && (
+                            <RecordAction
+                              label="Excluir departamento"
+                              title="Excluir departamento"
+                              ariaLabel={`Excluir departamento ${d.name}`}
+                              onClick={() => setDeleting(d)}
+                              icon={<Trash2 />}
+                              danger
+                            />
+                          )}
+                        </div>
+                      </RecordActionGroup>
+                    </div>
+                  )}
+                </RecordCard>
+              ))}
+              {filtered.length === 0 && (
+                <Card className="col-span-full p-8 text-center text-sm text-muted-foreground">
+                  Nenhum resultado.
+                </Card>
+              )}
+            </div>
+          )}
         </RefreshContent>
         {canCreate && (
           <DepartamentoForm
@@ -446,7 +500,6 @@ export function Page() {
             return organizationApi.deleteDepartment(deleting.id, snapshotToken, signal);
           }}
           onDeleted={() => {
-            
             setDeleting(null);
             void Promise.all([
               qc.invalidateQueries({ queryKey: ["trixus", "departments"] }),
@@ -485,11 +538,32 @@ export function DepartamentoForm({
   const entitlements = useTenantEntitlements(open);
   const hasRouting = entitlements.data?.features.chat === true;
   const existingRouting = Boolean(initial && !clone);
-  const [routingDraft,setRoutingDraft] = React.useState<DepartmentRoutingConfiguration|null>(null);
-  const [routingTouched,setRoutingTouched] = React.useState(false);
-  React.useEffect(()=>{if(open){setRoutingDraft({mode:"free",onlineOnly:false,participantIds:[],version:0,cursorMembershipId:null,members:[]});setRoutingTouched(false);}},[open,initial?.id,clone]);
-  const updateRoutingDraft:React.Dispatch<React.SetStateAction<DepartmentRoutingConfiguration|null>> = value=>{setRoutingTouched(true);setRoutingDraft(value);};
-  React.useEffect(() => { if (open) setActiveTab("general"); }, [open]);
+  const [routingDraft, setRoutingDraft] = React.useState<DepartmentRoutingConfiguration | null>(
+    null,
+  );
+  const [routingTouched, setRoutingTouched] = React.useState(false);
+  React.useEffect(() => {
+    if (open) {
+      setRoutingDraft({
+        mode: "free",
+        onlineOnly: false,
+        participantIds: [],
+        version: 0,
+        cursorMembershipId: null,
+        members: [],
+      });
+      setRoutingTouched(false);
+    }
+  }, [open, initial?.id, clone]);
+  const updateRoutingDraft: React.Dispatch<
+    React.SetStateAction<DepartmentRoutingConfiguration | null>
+  > = (value) => {
+    setRoutingTouched(true);
+    setRoutingDraft(value);
+  };
+  React.useEffect(() => {
+    if (open) setActiveTab("general");
+  }, [open]);
   const [error, setError] = React.useState("");
   const [inactivityErrors, setInactivityErrors] = React.useState({
     timeout: false,
@@ -556,14 +630,68 @@ export function DepartamentoForm({
     }
     if (duplicateError) return;
     setInactivityErrors({ timeout: false, message: false });
-    onSubmit({ ...form, color: completeHexColor(form.color), ...(!existingRouting&&hasRouting&&routingTouched&&routingDraft?{routing:{mode:routingDraft.mode,onlineOnly:routingDraft.onlineOnly,participantIds:routingDraft.participantIds,version:0}}:{}) });
+    onSubmit({
+      ...form,
+      color: completeHexColor(form.color),
+      ...(!existingRouting && hasRouting && routingTouched && routingDraft
+        ? {
+            routing: {
+              mode: routingDraft.mode,
+              onlineOnly: routingDraft.onlineOnly,
+              participantIds: routingDraft.participantIds,
+              version: 0,
+            },
+          }
+        : {}),
+    });
   };
 
-  if(readOnly)return <ReadonlyRecordModal open={open} onClose={onClose} title="Visualizar Departamento" createdAt={initial?.createdAt} updatedAt={initial?.updatedAt}>
-    <ReadonlySection title="Dados gerais" rows={[["Situação",form.active!==false?"Ativo":"Inativo"],["Nome",form.name||"-"],["Cor",form.color||"-"],["Ícone",form.icon||"-"],["Instâncias",connections.filter(connection=>form.connectionIds?.includes(connection.id)).map(connection=>connection.name).join(", ")||"-"],["Nota",form.description||"-"]]}/>
-    <ReadonlySection title="Encerramento por inatividade" rows={[["Situação",form.inactivityClosureEnabled?"Ativado":"Desativado"],...(form.inactivityClosureEnabled?[["Tempo sem resposta",`${form.inactivityTimeoutMinutes??"-"} minutos`],["Mensagem",<span className="whitespace-pre-wrap">{form.inactivityClosureMessage||"-"}</span>]]:[])]}/>
-    {hasRouting&&initial&&<DepartmentRoutingEditor departmentId={initial.id} readOnly/>}
-  </ReadonlyRecordModal>;
+  if (readOnly)
+    return (
+      <ReadonlyRecordModal
+        open={open}
+        onClose={onClose}
+        title="Visualizar Departamento"
+        createdAt={initial?.createdAt}
+        updatedAt={initial?.updatedAt}
+      >
+        <ReadonlySection
+          title="Dados gerais"
+          rows={[
+            ["Situação", form.active !== false ? "Ativo" : "Inativo"],
+            ["Nome", form.name || "-"],
+            ["Cor", form.color || "-"],
+            ["Ícone", form.icon || "-"],
+            [
+              "Instâncias",
+              connections
+                .filter((connection) => form.connectionIds?.includes(connection.id))
+                .map((connection) => connection.name)
+                .join(", ") || "-",
+            ],
+            ["Nota", form.description || "-"],
+          ]}
+        />
+        <ReadonlySection
+          title="Encerramento por inatividade"
+          rows={[
+            ["Situação", form.inactivityClosureEnabled ? "Ativado" : "Desativado"],
+            ...(form.inactivityClosureEnabled
+              ? [
+                  ["Tempo sem resposta", `${form.inactivityTimeoutMinutes ?? "-"} minutos`],
+                  [
+                    "Mensagem",
+                    <span className="whitespace-pre-wrap">
+                      {form.inactivityClosureMessage || "-"}
+                    </span>,
+                  ],
+                ]
+              : []),
+          ]}
+        />
+        {hasRouting && initial && <DepartmentRoutingEditor departmentId={initial.id} readOnly />}
+      </ReadonlyRecordModal>
+    );
   return (
     <Modal
       open={open}
@@ -591,83 +719,125 @@ export function DepartamentoForm({
             </Button>
             {!readOnly && (activeTab !== "routing" || !existingRouting) && (
               <Button variant="primary" size="sm" className="save-action-button" onClick={submit}>
-                {registrationSaveLabel(Boolean(initial) && !clone)}</Button>
+                {registrationSaveLabel(Boolean(initial) && !clone)}
+              </Button>
             )}
           </div>
         </div>
       }
     >
-      {hasRouting && <div role="tablist" aria-label="Configurações do departamento" className="mb-4 flex gap-1 border-b border-border">
-        {[{id:"general",label:"Geral"},{id:"routing",label:"Distribuição"},{id:"closure",label:"Encerramento"}].map(tab => <button type="button" key={tab.id} role="tab" aria-selected={activeTab===tab.id} onClick={()=>setActiveTab(tab.id)} className={`border-b-2 px-4 py-2 text-sm ${activeTab===tab.id ? "border-primary text-primary" : "border-transparent text-text-muted"}`}>{tab.label}</button>)}
-      </div>}
-      {hasRouting && activeTab === "routing" && (existingRouting && initial ? <DepartmentRoutingEditor departmentId={initial.id} readOnly={readOnly} /> : routingDraft && <DepartmentRoutingFields form={routingDraft} setForm={updateRoutingDraft} readOnly={readOnly}/>)}
-      <fieldset hidden={hasRouting && activeTab === "routing"} disabled={readOnly} className="min-w-0 space-y-3 disabled:opacity-80">
+      {hasRouting && (
+        <div
+          role="tablist"
+          aria-label="Configurações do departamento"
+          className="mb-4 flex gap-1 border-b border-border"
+        >
+          {[
+            { id: "general", label: "Geral" },
+            { id: "routing", label: "Distribuição" },
+            { id: "closure", label: "Encerramento" },
+          ].map((tab) => (
+            <button
+              type="button"
+              key={tab.id}
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`border-b-2 px-4 py-2 text-sm ${activeTab === tab.id ? "border-primary text-primary" : "border-transparent text-text-muted"}`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {hasRouting &&
+        activeTab === "routing" &&
+        (existingRouting && initial ? (
+          <DepartmentRoutingEditor departmentId={initial.id} readOnly={readOnly} />
+        ) : (
+          routingDraft && (
+            <DepartmentRoutingFields
+              form={routingDraft}
+              setForm={updateRoutingDraft}
+              readOnly={readOnly}
+            />
+          )
+        ))}
+      <fieldset
+        hidden={hasRouting && activeTab === "routing"}
+        disabled={readOnly}
+        className="min-w-0 space-y-3 disabled:opacity-80"
+      >
         <div hidden={hasRouting && activeTab === "closure"} className="space-y-3">
-        {!clone && (
-          <div className="flex items-center gap-2">
-            <Switch
-              id="department-active"
-              checked={form.active !== false}
-              onCheckedChange={(active) => setForm((current) => ({ ...current, active }))}
-            />
-            <label htmlFor="department-active" className="cursor-pointer text-sm">
-              Ativo
-            </label>
-          </div>
-        )}
-        <div className="grid grid-cols-[minmax(7rem,1fr)_8.5rem] gap-3 sm:gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
-          <Field label="Nome *" error={error && error !== "Informe o nome." ? error : undefined}>
-            <Input
-              value={form.name ?? ""}
-              onChange={(e) => {
-                setForm({ ...form, name: e.target.value });
-                if (e.target.value.trim().length >= 2) setError(duplicateNameError(e.target.value));
-              }}
-              aria-invalid={Boolean(error)}
-              className={requiredFieldClassName(Boolean(error))}
-            />
-          </Field>
-          <Field label="Cor">
-            <div className="flex min-h-10 items-center gap-1 rounded-lg border border-border bg-surface-1 px-1.5">
-              <input
-                type="color"
-                value={completeHexColor(form.color)}
-                onChange={(e) => setForm({ ...form, color: normalizeHexColor(e.target.value) })}
-                className="h-6 w-9 shrink-0 cursor-pointer rounded border border-border bg-transparent"
+          {!clone && (
+            <div className="flex items-center gap-2">
+              <Switch
+                id="department-active"
+                checked={form.active !== false}
+                onCheckedChange={(active) => setForm((current) => ({ ...current, active }))}
               />
-              <Input
-                value={form.color ?? "#3B82F6"}
-                onChange={(e) => setForm({ ...form, color: normalizeHexColor(e.target.value) })}
-                className="min-w-0 flex-1 border-0 bg-transparent uppercase focus:border-0 max-sm:!min-h-0 max-sm:!p-0"
-              />
+              <label htmlFor="department-active" className="cursor-pointer text-sm">
+                Ativo
+              </label>
             </div>
-          </Field>
-        </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-3 sm:gap-3">
-          <Field label="Instâncias">
-            <DepartmentInstanceMultiSelect
-              connections={connections}
-              selectedIds={form.connectionIds}
-              onChange={(connectionIds) => setForm((current) => ({ ...current, connectionIds }))}
+          )}
+          <div className="grid grid-cols-[minmax(7rem,1fr)_8.5rem] gap-3 sm:gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
+            <Field label="Nome *" error={error && error !== "Informe o nome." ? error : undefined}>
+              <Input
+                value={form.name ?? ""}
+                onChange={(e) => {
+                  setForm({ ...form, name: e.target.value });
+                  if (e.target.value.trim().length >= 2)
+                    setError(duplicateNameError(e.target.value));
+                }}
+                aria-invalid={Boolean(error)}
+                className={requiredFieldClassName(Boolean(error))}
+              />
+            </Field>
+            <Field label="Cor">
+              <div className="flex min-h-10 items-center gap-1 rounded-lg border border-border bg-surface-1 px-1.5">
+                <input
+                  type="color"
+                  value={completeHexColor(form.color)}
+                  onChange={(e) => setForm({ ...form, color: normalizeHexColor(e.target.value) })}
+                  className="h-6 w-9 shrink-0 cursor-pointer rounded border border-border bg-transparent"
+                />
+                <Input
+                  value={form.color ?? "#3B82F6"}
+                  onChange={(e) => setForm({ ...form, color: normalizeHexColor(e.target.value) })}
+                  className="min-w-0 flex-1 border-0 bg-transparent uppercase focus:border-0 max-sm:!min-h-0 max-sm:!p-0"
+                />
+              </div>
+            </Field>
+          </div>
+          <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-3 sm:gap-3">
+            <Field label="Instâncias">
+              <DepartmentInstanceMultiSelect
+                connections={connections}
+                selectedIds={form.connectionIds}
+                onChange={(connectionIds) => setForm((current) => ({ ...current, connectionIds }))}
+              />
+            </Field>
+            <Field label="Ícone">
+              <DepartmentIconSelect
+                value={form.icon}
+                onChange={(icon) => setForm((current) => ({ ...current, icon }))}
+                disabled={readOnly}
+              />
+            </Field>
+          </div>
+          <Field label="Nota">
+            <Textarea
+              rows={1}
+              value={form.description ?? ""}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
             />
           </Field>
-          <Field label="Ícone">
-            <DepartmentIconSelect
-              value={form.icon}
-              onChange={(icon) => setForm((current) => ({ ...current, icon }))}
-              disabled={readOnly}
-            />
-          </Field>
         </div>
-        <Field label="Nota">
-          <Textarea
-            rows={1}
-            value={form.description ?? ""}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-          />
-        </Field>
-        </div>
-        <div hidden={hasRouting && activeTab !== "closure"} className="rounded-xl border border-border p-3">
+        <div
+          hidden={hasRouting && activeTab !== "closure"}
+          className="rounded-xl border border-border p-3"
+        >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 font-semibold text-text-primary">
               <Clock3 className="h-5 w-5 text-blue-700 dark:text-blue-300" />
@@ -740,22 +910,20 @@ export function DepartamentoForm({
                   }}
                 />
               </Field>
-
             </div>
           )}
-              <div
-                role="note"
-                data-department-inactivity-notice
-                className="mt-3 flex items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700 dark:bg-blue-950/30 dark:text-blue-300"
-              >
-                <Info className="h-4 w-4 shrink-0" />
-                <span>
-                  Aplicável somente a conversas individuais. Grupos não são encerrados por inatividade.
-                  <br />
-                  O prazo começa após a mensagem do atendente. Se o cliente responder, a contagem é
-                  interrompida.
-                </span>
-              </div>
+          <div
+            role="note"
+            data-department-inactivity-notice
+            className="mt-3 flex items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700 dark:bg-blue-950/30 dark:text-blue-300"
+          >
+            <Info className="h-4 w-4 shrink-0" />
+            <span>
+              Aplicável somente a conversas individuais. Grupos não são encerrados por inatividade.
+              <br />O prazo começa após a mensagem do atendente. Se o cliente responder, a contagem
+              é interrompida.
+            </span>
+          </div>
         </div>
       </fieldset>
     </Modal>

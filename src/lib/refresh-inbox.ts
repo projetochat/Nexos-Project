@@ -35,7 +35,9 @@ export async function refreshInboxData(
       : []),
   ]);
   if (activeId && typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent(CONVERSATION_REFRESHED_EVENT, { detail: { conversationId: activeId } }));
+    window.dispatchEvent(
+      new CustomEvent(CONVERSATION_REFRESHED_EVENT, { detail: { conversationId: activeId } }),
+    );
   }
 }
 

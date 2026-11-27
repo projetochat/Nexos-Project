@@ -1,6 +1,6 @@
-import {toast} from "sonner";
-import {settingsRestoredMessage} from "@/lib/settings-restored-message";
-import {registrationSaveLabel} from "@/lib/registration-button";
+import { toast } from "sonner";
+import { settingsRestoredMessage } from "@/lib/settings-restored-message";
+import { registrationSaveLabel } from "@/lib/registration-button";
 import * as React from "react";
 import { Settings, RotateCcw, FileText, BarChart3, TableProperties } from "lucide-react";
 import { Modal } from "./modal";
@@ -92,7 +92,10 @@ export function ModuleDashboardSettings({
           <Button
             variant="ghost"
             disabled={saving}
-            onClick={() => {setDraft(Object.fromEntries(definitions.map((item) => [item.id, true])));toast.success(settingsRestoredMessage(`Dashboard ${moduleName}`));}}
+            onClick={() => {
+              setDraft(Object.fromEntries(definitions.map((item) => [item.id, true])));
+              toast.success(settingsRestoredMessage(`Dashboard ${moduleName}`));
+            }}
           >
             <RotateCcw className="h-4 w-4" />
             Restaurar padrão

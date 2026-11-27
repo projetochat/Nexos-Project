@@ -10,12 +10,28 @@ describe("financial date basis", () => {
   });
   it("includes both day boundaries and excludes the next day", () => {
     for (const createdAt of ["2026-11-16T00:00:00", "2026-11-16T23:59:59.999"]) {
-      expect(invoiceMatchesDatePeriod({ ...invoice, createdAt }, "issued", "2026-11-16", "2026-11-16")).toBe(true);
+      expect(
+        invoiceMatchesDatePeriod({ ...invoice, createdAt }, "issued", "2026-11-16", "2026-11-16"),
+      ).toBe(true);
     }
-    expect(invoiceMatchesDatePeriod({ ...invoice, createdAt: "2026-11-17T00:00:00" }, "issued", "2026-11-16", "2026-11-16")).toBe(false);
+    expect(
+      invoiceMatchesDatePeriod(
+        { ...invoice, createdAt: "2026-11-17T00:00:00" },
+        "issued",
+        "2026-11-16",
+        "2026-11-16",
+      ),
+    ).toBe(false);
   });
   it("does not substitute maturity for an invalid issuance date", () => {
-    expect(invoiceMatchesDatePeriod({ ...invoice, createdAt: "invalid" }, "issued", "2026-11-23", "2026-11-23")).toBe(false);
+    expect(
+      invoiceMatchesDatePeriod(
+        { ...invoice, createdAt: "invalid" },
+        "issued",
+        "2026-11-23",
+        "2026-11-23",
+      ),
+    ).toBe(false);
     expect(invoiceMatchesDatePeriod(invoice, "issued", "", "")).toBe(true);
   });
 });

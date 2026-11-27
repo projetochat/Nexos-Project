@@ -10,6 +10,12 @@ import { TelemetryCatalog } from "./telemetry-catalog";
 @Module({
   imports: [AccessValidationModule, PrismaModule],
   controllers: [TelemetryController],
-  providers: [AttachmentSecurityScanner, TelemetryService, TelemetryCatalog, PlanEntitlementService, TenantFeatureGuard],
+  providers: [
+    AttachmentSecurityScanner,
+    TelemetryService,
+    TelemetryCatalog,
+    PlanEntitlementService,
+    TenantFeatureGuard,
+  ],
 })
 export class TelemetryModule {}

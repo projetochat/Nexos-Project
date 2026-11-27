@@ -869,8 +869,7 @@ export class TasksService {
       createdAt: iso(row.createdAt)!,
       taskPriority: row.snapshot.input.priority,
       taskType: row.snapshot.input.type,
-      assignedName:
-        row.snapshot.assignedNameSnapshot ?? member?.presentationName ?? null,
+      assignedName: row.snapshot.assignedNameSnapshot ?? member?.presentationName ?? null,
       deliveries: deliveries.map((delivery) => ({
         id: delivery.id,
         channel: delivery.channel,
@@ -1043,7 +1042,10 @@ export class TasksService {
     };
   }
   async settings(current: AuthenticatedUser) {
-    await this.context(current, current.permissions?.includes("chat.configure") ? "chat.configure" : "schedules.read");
+    await this.context(
+      current,
+      current.permissions?.includes("chat.configure") ? "chat.configure" : "schedules.read",
+    );
     return this.settingsFor(current.tenantId);
   }
   async settingsFor(tenantId: string, db: TaskDb = this.prisma) {
@@ -1080,9 +1082,7 @@ export class TasksService {
   private smtpPublic(row: SmtpRow): TaskSmtpAccount {
     const fingerprint = taskSmtpConfigurationFingerprint(row, row.credential);
     const validated =
-      row.active &&
-      !!row.lastVerifiedAt &&
-      row.credential.connectionFingerprint === fingerprint;
+      row.active && !!row.lastVerifiedAt && row.credential.connectionFingerprint === fingerprint;
     const tested = validated && row.credential.lastTestFingerprint === fingerprint;
     return {
       id: row.id,
@@ -1104,7 +1104,10 @@ export class TasksService {
     };
   }
   async smtpList(current: AuthenticatedUser) {
-    const actor = await this.context(current, current.permissions?.includes("chat.configure") ? "chat.configure" : "schedules.read");
+    const actor = await this.context(
+      current,
+      current.permissions?.includes("chat.configure") ? "chat.configure" : "schedules.read",
+    );
     const rows = await this.prisma.$queryRaw<SmtpRow[]>(
       Prisma.sql`SELECT * FROM "task_smtp_accounts" WHERE "tenantId"=${actor.tenantId} AND "archivedAt" IS NULL ORDER BY "fromName" ASC, "email" ASC`,
     );
@@ -1198,12 +1201,7 @@ export class TasksService {
         );
       await appendPlatformAudit(tx, {
         select: { id: true },
-        data: this.smtpAuditData(
-          actor,
-          accountId,
-          "tasks.smtp.account.saved",
-          reference,
-        ),
+        data: this.smtpAuditData(actor, accountId, "tasks.smtp.account.saved", reference),
       });
       return rows[0];
     });

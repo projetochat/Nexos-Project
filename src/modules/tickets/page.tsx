@@ -1,23 +1,34 @@
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
-import {loadSortedTablePage} from "@/components/trixus-library/sorted-table-page";
-import { ColumnSortButton, nextColumnSort, type ColumnSortState } from "@/components/trixus-library/column-sort";
+import { loadSortedTablePage } from "@/components/trixus-library/sorted-table-page";
+import { ColumnSortButton } from "@/components/trixus-library/column-sort";
+import {
+  nextColumnSort,
+  type ColumnSortState,
+} from "@/components/trixus-library/column-sort-state";
 import { RecordCard } from "@/components/trixus-library";
 import { CustomerSearchSelect } from "@/components/customer-search-select";
 import { ticketDescriptionHasContent, ticketRequiredFields } from "@/lib/ticket-required-fields";
 import { SectionStack } from "@/components/trixus-library";
 import { PresentationToggleButton } from "@/components/trixus-library";
-import { DataTable, DataTableHead, DataTableRow, DataTableHeaderCell, DataTableBody, DataTableCell } from "@/components/trixus-library";
+import {
+  DataTable,
+  DataTableHead,
+  DataTableRow,
+  DataTableHeaderCell,
+  DataTableBody,
+  DataTableCell,
+} from "@/components/trixus-library";
 import { SearchableSelect } from "@/components/searchable-select";
 import { RefreshContent, useManualRefresh } from "@/components/trixus-library";
-import {RecordActionsHeader} from "@/components/trixus-library";
-import {isZeroIndicatorValue} from "@/lib/indicator-value";
+import { RecordActionsHeader } from "@/components/trixus-library";
+import { isZeroIndicatorValue } from "@/lib/indicator-value";
 import { FilterGrid } from "@/components/trixus-library";
-import {recordCountLabel} from "@/lib/record-count-label";
-import {FilterPeriodDateFields,type FilterDateSelection} from "@/components/trixus-library";
-import {datesForOperationalPeriod} from "@/lib/operational-filters";
-import {telemetryFilterDateRange} from "@/lib/filter-date-ranges";
+import { recordCountLabel } from "@/lib/record-count-label";
+import { FilterPeriodDateFields, type FilterDateSelection } from "@/components/trixus-library";
+import { datesForOperationalPeriod } from "@/lib/operational-filters";
+import { telemetryFilterDateRange } from "@/lib/filter-date-ranges";
 import { ExportExcelButton } from "@/components/trixus-library";
-import {registrationSaveLabel} from "@/lib/registration-button";
+import { registrationSaveLabel } from "@/lib/registration-button";
 import {
   ticketIntentStorageKey,
   ticketIntentFingerprint,
@@ -177,17 +188,31 @@ function ChamadosWorkspace({
   const viewModeTouched = React.useRef(false);
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(25);
-  const [dateSelection,setDateSelection]=React.useState<FilterDateSelection>(()=>({period:"today",...datesForOperationalPeriod("today")}));
-  const range=isCustomerPortal?{from:undefined,to:undefined}:telemetryFilterDateRange(dateSelection.start,dateSelection.end);
-  const createdRange={createdFrom:range.from,createdTo:range.to?new Date(Date.parse(range.to)-1).toISOString():undefined};
-  const hasFilters = Boolean(query || status || customerId || departmentId || (!isCustomerPortal && dateSelection.period!=="today"));
+  const [dateSelection, setDateSelection] = React.useState<FilterDateSelection>(() => ({
+    period: "today",
+    ...datesForOperationalPeriod("today"),
+  }));
+  const range = isCustomerPortal
+    ? { from: undefined, to: undefined }
+    : telemetryFilterDateRange(dateSelection.start, dateSelection.end);
+  const createdRange = {
+    createdFrom: range.from,
+    createdTo: range.to ? new Date(Date.parse(range.to) - 1).toISOString() : undefined,
+  };
+  const hasFilters = Boolean(
+    query ||
+    status ||
+    customerId ||
+    departmentId ||
+    (!isCustomerPortal && dateSelection.period !== "today"),
+  );
 
   const clearFilters = () => {
     setQuery("");
     setStatus("");
     setCustomerId("");
     setDepartmentId("");
-    setDateSelection({period:"today",...datesForOperationalPeriod("today")});
+    setDateSelection({ period: "today", ...datesForOperationalPeriod("today") });
     setPage(1);
   };
 
@@ -198,8 +223,11 @@ function ChamadosWorkspace({
     }
     if (!viewModeTouched.current) setViewMode("list");
   }, [isMobile]);
-  const [columnSort,setColumnSort] = React.useState<ColumnSortState>(null);
-  const toggleColumnSort=(field:string)=>{setColumnSort(previous=>nextColumnSort(previous,field));setPage(1);};
+  const [columnSort, setColumnSort] = React.useState<ColumnSortState>(null);
+  const toggleColumnSort = (field: string) => {
+    setColumnSort((previous) => nextColumnSort(previous, field));
+    setPage(1);
+  };
   const params = {
     sort: columnSort?.field === "requester" ? undefined : columnSort?.field,
     sortDirection: columnSort?.field === "requester" ? undefined : columnSort?.direction,
@@ -213,17 +241,24 @@ function ChamadosWorkspace({
     pageSize,
   };
   const tickets = useQuery({
-    queryKey: [...listKey, mode, portalAccessId ?? "internal", params,columnSort],
-    queryFn: () => columnSort?.field === "requester"
-      ? loadSortedTablePage((page,pageSize)=>ticketApi.list({...params,page,pageSize}),page,pageSize,columnSort,ticket=>ticket.requesterContact?.name ?? ticket.createdByMembership.user.name)
-      : ticketApi.list(params),
+    queryKey: [...listKey, mode, portalAccessId ?? "internal", params, columnSort],
+    queryFn: () =>
+      columnSort?.field === "requester"
+        ? loadSortedTablePage(
+            (page, pageSize) => ticketApi.list({ ...params, page, pageSize }),
+            page,
+            pageSize,
+            columnSort,
+            (ticket) => ticket.requesterContact?.name ?? ticket.createdByMembership.user.name,
+          )
+        : ticketApi.list(params),
   });
   const ticketSummary = useQuery({
     queryKey: [...summaryKey, mode, portalAccessId ?? "internal", params],
     queryFn: () =>
       ticketApi.summary({
-        createdFrom:params.createdFrom,
-        createdTo:params.createdTo,
+        createdFrom: params.createdFrom,
+        createdTo: params.createdTo,
         search: params.search,
         status: params.status,
         customerId: params.customerId,
@@ -308,320 +343,568 @@ function ChamadosWorkspace({
           subtitle={recordCountLabel(tickets.data?.total ?? 0)}
           actions={
             <div className="flex justify-end gap-2">
-              {canCreate && <Button variant="primary" size="sm" onClick={novo.show}>
-                <Plus className="h-3.5 w-3.5" /> Novo chamado
-              </Button>}
+              {canCreate && (
+                <Button variant="primary" size="sm" onClick={novo.show}>
+                  <Plus className="h-3.5 w-3.5" /> Novo chamado
+                </Button>
+              )}
             </div>
           }
         />
 
         <SectionStack>
-        <Card className="p-4">
-          <FilterGrid
-            className={`grid grid-cols-2 gap-3 ${
-              isCustomerPortal
-                ? hasFilters
-                  ? "lg:grid-cols-[1fr_220px_auto]"
-                  : "lg:grid-cols-[1fr_220px]"
-                : hasFilters
-                  ? "lg:grid-cols-[minmax(280px,1.6fr)_minmax(150px,.7fr)_minmax(150px,.7fr)_minmax(150px,.7fr)_auto]"
-                  : "lg:grid-cols-[minmax(280px,1.6fr)_minmax(150px,.7fr)_minmax(150px,.7fr)_minmax(150px,.7fr)]"
-            }`}
-          >
-            <div className="order-1 min-w-0 lg:order-none">
-              <Field label="Busca">
-                <SearchInput
-                  value={query}
-                  onChange={setQuery}
-                  placeholder="Buscar por ID, título ou solicitante"
-                />
-              </Field>
-            </div>
-            {!isCustomerPortal && (
-              <div className="order-3 lg:order-none">
-                <Field label="Cliente">
-                  <CustomerSearchSelect value={customerId} onChange={setCustomerId} options={(options.customers).map(row=>({id:row.id,name:row.nome}))} allLabel="Todos" />
+          <Card className="p-4">
+            <FilterGrid
+              className={`grid grid-cols-2 gap-3 ${
+                isCustomerPortal
+                  ? hasFilters
+                    ? "lg:grid-cols-[1fr_220px_auto]"
+                    : "lg:grid-cols-[1fr_220px]"
+                  : hasFilters
+                    ? "lg:grid-cols-[minmax(280px,1.6fr)_minmax(150px,.7fr)_minmax(150px,.7fr)_minmax(150px,.7fr)_auto]"
+                    : "lg:grid-cols-[minmax(280px,1.6fr)_minmax(150px,.7fr)_minmax(150px,.7fr)_minmax(150px,.7fr)]"
+              }`}
+            >
+              <div className="order-1 min-w-0 lg:order-none">
+                <Field label="Busca">
+                  <SearchInput
+                    value={query}
+                    onChange={setQuery}
+                    placeholder="Buscar por ID, título ou solicitante"
+                  />
                 </Field>
               </div>
-            )}
-            {!isCustomerPortal && (
-              <div className="order-4 lg:order-none">
-                <Field label="Departamento">
+              {!isCustomerPortal && (
+                <div className="order-3 lg:order-none">
+                  <Field label="Cliente">
+                    <CustomerSearchSelect
+                      value={customerId}
+                      onChange={setCustomerId}
+                      options={options.customers.map((row) => ({ id: row.id, name: row.nome }))}
+                      allLabel="Todos"
+                    />
+                  </Field>
+                </div>
+              )}
+              {!isCustomerPortal && (
+                <div className="order-4 lg:order-none">
+                  <Field label="Departamento">
+                    <Select
+                      value={departmentId}
+                      onChange={(event) => setDepartmentId(event.target.value)}
+                    >
+                      <option value="">Todos</option>
+                      {options.departments.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+              )}
+              <div className="order-2 min-w-0 lg:order-none">
+                <Field label="Status">
                   <Select
-                    value={departmentId}
-                    onChange={(event) => setDepartmentId(event.target.value)}
+                    value={status}
+                    onChange={(event) => setStatus(event.target.value as ApiTicketStatus | "")}
                   >
                     <option value="">Todos</option>
-                    {options.departments.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
+                    {statuses.map((item) => (
+                      <option key={item} value={item}>
+                        {statusLabel(item)}
                       </option>
                     ))}
                   </Select>
                 </Field>
               </div>
-            )}
-            <div className="order-2 min-w-0 lg:order-none">
-              <Field label="Status">
-                <Select
-                  value={status}
-                  onChange={(event) => setStatus(event.target.value as ApiTicketStatus | "")}
-                >
-                  <option value="">Todos</option>
-                  {statuses.map((item) => (
-                    <option key={item} value={item}>
-                      {statusLabel(item)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            </div>
-            {!isCustomerPortal && <div className="order-3 col-span-full grid grid-cols-1 gap-3 sm:grid-cols-3"><FilterPeriodDateFields {...dateSelection} onChange={value=>{setDateSelection(value);setPage(1)}}/></div>}
-            {hasFilters && (
-              <div className="order-4 flex items-end">
-                <ClearFiltersButton onClick={clearFilters} />
-              </div>
-            )}
-          </FilterGrid>
-        </Card>
-
-        <RefreshContent refreshing={manualRefresh.refreshing}>
-        <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
-          <SummaryCard label="Novos" value={summary.new} tone="green" icon={<Ticket />} />
-          <SummaryCard
-            label="AG. APROVAÇÃO"
-            value={summary.approval}
-            tone="purple"
-            icon={<Clock3 />}
-          />
-          <SummaryCard label="Na fila" value={summary.queue} tone="green" icon={<ListChecks />} />
-          <SummaryCard label="Em execução" value={summary.running} tone="amber" icon={<Send />} />
-          <SummaryCard label="Concluída" value={summary.done} tone="blue" icon={<CheckCircle2 />} />
-          <SummaryCard
-            label="Validados"
-            value={summary.validated}
-            tone="validated"
-            icon={<CheckCircle2 />}
-          />
-          <SummaryCard label="Reprovados" value={summary.rejected} tone="red" icon={<Ban />} />
-        </div>
-
-        <div data-listing-toolbar
-          className="mb-3 hidden justify-end gap-1 md:flex"
-          aria-label="Visualização dos chamados"
-        >
-          <ExportExcelButton fileName="chamados" headers={["Protocolo","Título","Prioridade","Situação","Tipo","Cliente","Solicitante","Abertura","Conclusão"]} rows={(tickets.data?.items ?? []).map(row=>[row.protocol,row.title,priorityLabel(row.priority),statusLabel(row.status),categoryLabel(row.category),row.customer?.name ?? "Sem vínculo",row.requesterContact?.name ?? row.createdByMembership.user.name,formatDate(row.createdAt),row.closedAt ? formatDate(row.closedAt) : "—"])} disabled={tickets.isFetching || tickets.isError} />
-          <PresentationToggleButton mode="cards" data-presentation-toggle
-            type="button"
-            variant={viewMode === "cards" ? "primary" : "secondary"}
-            size="icon"
-            aria-label="Visualizar chamados em cards"
-            aria-pressed={viewMode === "cards"}
-            onClick={() => {
-              viewModeTouched.current = true;
-              setViewMode("cards");
-            }} />
-          <PresentationToggleButton mode="list" data-presentation-toggle
-            type="button"
-            variant={viewMode === "list" ? "primary" : "secondary"}
-            size="icon"
-            aria-label="Visualizar chamados em lista"
-            aria-pressed={viewMode === "list"}
-            onClick={() => {
-              viewModeTouched.current = true;
-              setViewMode("list");
-            }} />
-        </div>
-
-        {tickets.isLoading ? (
-          <Card>Carregando chamados...</Card>
-        ) : !tickets.data?.items.length ? (
-          <EmptyState
-            icon={<Ticket className="h-5 w-5" />}
-            title="Nenhum chamado"
-            description="Crie um chamado com workflow, comentários e atrixus privados."
-            action={
-              canCreate ? (
-                <Button variant="primary" size="sm" onClick={novo.show}>
-                  <Plus className="h-3.5 w-3.5" /> Criar chamado
-                </Button>
-              ) : undefined
-            }
-          />
-        ) : (
-          <>
-            <div className={viewMode === "cards" ? "block" : "hidden"}>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {tickets.data.items.map((ticket) => (
-                  <RecordCard surface={false}
-                    key={ticket.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => {
-                      setSelectedId(ticket.id);
-                      setDetailMode("manage");
+              {!isCustomerPortal && (
+                <div className="order-3 col-span-full grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <FilterPeriodDateFields
+                    {...dateSelection}
+                    onChange={(value) => {
+                      setDateSelection(value);
+                      setPage(1);
                     }}
-                    onKeyDown={(event) => {
-                      if (event.key !== "Enter") return;
-                      setSelectedId(ticket.id);
-                      setDetailMode("manage");
-                    }}
-                    className="w-full rounded-xl border border-border bg-card p-4 text-left shadow-card"
-                  >
-                    <div className="grid grid-cols-2 gap-3">
-                      <TicketDatum
-                        label="Nº do chamado"
-                        value={`#${ticket.protocol.replace(/^#/, "")}`}
-                        strong
-                      />
-                      <TicketDatum
-                        label="Status"
-                        value={statusLabel(ticket.status)}
-                        dot={statusDot(ticket.status)}
-                      />
-                      <TicketDatum label="Título" value={ticket.title} featured fullWidth />
-                      <TicketDatum label="Cliente" value={ticket.customer?.name ?? "Sem vínculo"} />
-                      <TicketDatum
-                        label="Departamento"
-                        value={ticket.department?.name ?? "Sem departamento"}
-                      />
-                      <TicketDatum
-                        label="Solicitante"
-                        value={
-                          ticket.requesterContact?.name ?? ticket.createdByMembership.user.name
-                        }
-                      />
-                      <TicketDatum
-                        label="Prioridade"
-                        value={priorityLabel(ticket.priority)}
-                        dot={priorityDot(ticket.priority)}
-                      />
-                      <TicketDatum
-                        label="Tipo"
-                        value={categoryLabel(ticket.category)}
-                        dot={ticket.category === "DEV" ? "#ef4444" : "#1687ff"}
-                      />
-                      <TicketDatum label="Dt. abertura" value={formatDate(ticket.createdAt)} icon />
-                      <TicketDatum label="Dt. aprovação" value="-" icon />
-                      <TicketDatum
-                        label="Dt. conclusão"
-                        value={ticket.closedAt ? formatDate(ticket.closedAt) : "-"}
-                        icon
-                      />
-                    </div>
-                    {canView && (
-                      <div data-record-actions className="mt-3 flex justify-end border-t border-border pt-3"><RecordActionGroup>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          title="Visualizar chamado"
-                          aria-label={`Visualizar chamado ${ticket.protocol}`}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            setSelectedId(ticket.id);
-                            setDetailMode("view");
-                          }}
-                        >
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                      </RecordActionGroup></div>
-                    )}
-                  </RecordCard>
-                ))}
-              </div>
-              <div className="mt-3 overflow-hidden rounded-xl border border-border">
-                {paginationFooter}
-              </div>
+                  />
+                </div>
+              )}
+              {hasFilters && (
+                <div className="order-4 flex items-end">
+                  <ClearFiltersButton onClick={clearFilters} />
+                </div>
+              )}
+            </FilterGrid>
+          </Card>
+
+          <RefreshContent refreshing={manualRefresh.refreshing}>
+            <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+              <SummaryCard label="Novos" value={summary.new} tone="green" icon={<Ticket />} />
+              <SummaryCard
+                label="AG. APROVAÇÃO"
+                value={summary.approval}
+                tone="purple"
+                icon={<Clock3 />}
+              />
+              <SummaryCard
+                label="Na fila"
+                value={summary.queue}
+                tone="green"
+                icon={<ListChecks />}
+              />
+              <SummaryCard
+                label="Em execução"
+                value={summary.running}
+                tone="amber"
+                icon={<Send />}
+              />
+              <SummaryCard
+                label="Concluída"
+                value={summary.done}
+                tone="blue"
+                icon={<CheckCircle2 />}
+              />
+              <SummaryCard
+                label="Validados"
+                value={summary.validated}
+                tone="validated"
+                icon={<CheckCircle2 />}
+              />
+              <SummaryCard label="Reprovados" value={summary.rejected} tone="red" icon={<Ban />} />
             </div>
-            <Card
-              className={viewMode === "list" ? "overflow-hidden p-0" : "hidden"}
-              padding={false}
+
+            <div
+              data-listing-toolbar
+              className="mb-3 hidden justify-end gap-1 md:flex"
+              aria-label="Visualização dos chamados"
             >
-              <div className="overflow-x-auto"><RecordActionGroup>
-                <DataTable className="w-full min-w-[1100px] table-fixed text-sm">
-                  <DataTableHead className="bg-surface-2">
-                    <DataTableRow className="border-b border-border text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      <DataTableHeaderCell aria-sort={columnSort?.field === "number" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="w-32 px-3 py-3"><ColumnSortButton label="ID" direction={columnSort?.field === "number" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("number")}/></DataTableHeaderCell>
-                      <DataTableHeaderCell aria-sort={columnSort?.field === "title" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="w-[260px] px-3 py-3"><ColumnSortButton label="Título" direction={columnSort?.field === "title" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("title")}/></DataTableHeaderCell>
-                      <DataTableHeaderCell aria-sort={columnSort?.field === "priority" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-3 py-3"><ColumnSortButton label="Prioridade" direction={columnSort?.field === "priority" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("priority")}/></DataTableHeaderCell>
-                      <DataTableHeaderCell aria-sort={columnSort?.field === "status" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-3 py-3"><ColumnSortButton label="Status" direction={columnSort?.field === "status" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("status")}/></DataTableHeaderCell>
-                      <DataTableHeaderCell aria-sort={columnSort?.field === "category" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-3 py-3"><ColumnSortButton label="Tipo" direction={columnSort?.field === "category" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("category")}/></DataTableHeaderCell>
-                      <DataTableHeaderCell aria-sort={columnSort?.field === "customer" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-3 py-3"><ColumnSortButton label="Cliente" direction={columnSort?.field === "customer" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("customer")}/></DataTableHeaderCell>
-                      <DataTableHeaderCell className="px-3 py-3" aria-sort={columnSort?.field === "requester" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"}><ColumnSortButton label="Solicitante" direction={columnSort?.field === "requester" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("requester")}/></DataTableHeaderCell>
-                      <DataTableHeaderCell aria-sort={columnSort?.field === "createdAt" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-3 py-3"><ColumnSortButton label="Dt. abertura" direction={columnSort?.field === "createdAt" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("createdAt")}/></DataTableHeaderCell>
-                      <DataTableHeaderCell aria-sort={columnSort?.field === "closedAt" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-3 py-3"><ColumnSortButton label="Dt. conclusão" direction={columnSort?.field === "closedAt" ? columnSort.direction : undefined} onClick={()=>toggleColumnSort("closedAt")}/></DataTableHeaderCell>
-                      <RecordActionsHeader className="w-16 px-3 py-3 text-center">Ações</RecordActionsHeader>
-                    </DataTableRow>
-                  </DataTableHead>
-                  <DataTableBody>
+              <ExportExcelButton
+                fileName="chamados"
+                headers={[
+                  "Protocolo",
+                  "Título",
+                  "Prioridade",
+                  "Situação",
+                  "Tipo",
+                  "Cliente",
+                  "Solicitante",
+                  "Abertura",
+                  "Conclusão",
+                ]}
+                rows={(tickets.data?.items ?? []).map((row) => [
+                  row.protocol,
+                  row.title,
+                  priorityLabel(row.priority),
+                  statusLabel(row.status),
+                  categoryLabel(row.category),
+                  row.customer?.name ?? "Sem vínculo",
+                  row.requesterContact?.name ?? row.createdByMembership.user.name,
+                  formatDate(row.createdAt),
+                  row.closedAt ? formatDate(row.closedAt) : "—",
+                ])}
+                disabled={tickets.isFetching || tickets.isError}
+              />
+              <PresentationToggleButton
+                mode="cards"
+                data-presentation-toggle
+                type="button"
+                variant={viewMode === "cards" ? "primary" : "secondary"}
+                size="icon"
+                aria-label="Visualizar chamados em cards"
+                aria-pressed={viewMode === "cards"}
+                onClick={() => {
+                  viewModeTouched.current = true;
+                  setViewMode("cards");
+                }}
+              />
+              <PresentationToggleButton
+                mode="list"
+                data-presentation-toggle
+                type="button"
+                variant={viewMode === "list" ? "primary" : "secondary"}
+                size="icon"
+                aria-label="Visualizar chamados em lista"
+                aria-pressed={viewMode === "list"}
+                onClick={() => {
+                  viewModeTouched.current = true;
+                  setViewMode("list");
+                }}
+              />
+            </div>
+
+            {tickets.isLoading ? (
+              <Card>Carregando chamados...</Card>
+            ) : !tickets.data?.items.length ? (
+              <EmptyState
+                icon={<Ticket className="h-5 w-5" />}
+                title="Nenhum chamado"
+                description="Crie um chamado com workflow, comentários e atrixus privados."
+                action={
+                  canCreate ? (
+                    <Button variant="primary" size="sm" onClick={novo.show}>
+                      <Plus className="h-3.5 w-3.5" /> Criar chamado
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <>
+                <div className={viewMode === "cards" ? "block" : "hidden"}>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {tickets.data.items.map((ticket) => (
-                      <DataTableRow
+                      <RecordCard
+                        surface={false}
                         key={ticket.id}
-                        className="cursor-pointer border-b border-border/60 hover:bg-surface-1"
+                        role="button"
+                        tabIndex={0}
                         onClick={() => {
                           setSelectedId(ticket.id);
                           setDetailMode("manage");
                         }}
+                        onKeyDown={(event) => {
+                          if (event.key !== "Enter") return;
+                          setSelectedId(ticket.id);
+                          setDetailMode("manage");
+                        }}
+                        className="w-full rounded-xl border border-border bg-card p-4 text-left shadow-card"
                       >
-                        <DataTableCell className="whitespace-nowrap px-3 py-3 font-mono text-xs">
-                          {ticket.protocol.replace(/^#/, "")}
-                        </DataTableCell>
-                        <DataTableCell className="max-w-[260px] truncate px-3 py-3 font-sans font-semibold text-foreground underline-offset-2 hover:underline">
-                          {ticket.title}
-                        </DataTableCell>
-                        <DataTableCell className="px-3 py-3">
-                          <StatusDot color={priorityDot(ticket.priority)} />
-                          {priorityLabel(ticket.priority)}
-                        </DataTableCell>
-                        <DataTableCell className="px-3 py-3">
-                          <StatusDot color={statusDot(ticket.status)} />
-                          {statusLabel(ticket.status)}
-                        </DataTableCell>
-                        <DataTableCell className="px-3 py-3">
-                          <span className="rounded-full border border-primary/40 px-2 py-0.5 text-xs text-primary">
-                            {categoryLabel(ticket.category)}
-                          </span>
-                        </DataTableCell>
-                        <DataTableCell className="px-3 py-3 text-xs">
-                          {ticket.customer?.name ?? "Sem vínculo"}
-                        </DataTableCell>
-                        <DataTableCell className="px-3 py-3 text-xs">
-                          {ticket.requesterContact?.name ?? ticket.createdByMembership.user.name}
-                        </DataTableCell>
-                        <DataTableCell className="px-3 py-3 text-xs">{formatDate(ticket.createdAt)}</DataTableCell>
-                        <DataTableCell className="px-3 py-3 text-xs">
-                          {ticket.closedAt ? formatDate(ticket.closedAt) : "-"}
-                        </DataTableCell>
-                        <DataTableCell className="px-3 py-3 text-center">
-                          {canView && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              title="Visualizar chamado"
-                              aria-label={`Visualizar chamado ${ticket.protocol}`}
-                              onClick={(event) => {
-                                event.stopPropagation();
+                        <div className="grid grid-cols-2 gap-3">
+                          <TicketDatum
+                            label="Nº do chamado"
+                            value={`#${ticket.protocol.replace(/^#/, "")}`}
+                            strong
+                          />
+                          <TicketDatum
+                            label="Status"
+                            value={statusLabel(ticket.status)}
+                            dot={statusDot(ticket.status)}
+                          />
+                          <TicketDatum label="Título" value={ticket.title} featured fullWidth />
+                          <TicketDatum
+                            label="Cliente"
+                            value={ticket.customer?.name ?? "Sem vínculo"}
+                          />
+                          <TicketDatum
+                            label="Departamento"
+                            value={ticket.department?.name ?? "Sem departamento"}
+                          />
+                          <TicketDatum
+                            label="Solicitante"
+                            value={
+                              ticket.requesterContact?.name ?? ticket.createdByMembership.user.name
+                            }
+                          />
+                          <TicketDatum
+                            label="Prioridade"
+                            value={priorityLabel(ticket.priority)}
+                            dot={priorityDot(ticket.priority)}
+                          />
+                          <TicketDatum
+                            label="Tipo"
+                            value={categoryLabel(ticket.category)}
+                            dot={ticket.category === "DEV" ? "#ef4444" : "#1687ff"}
+                          />
+                          <TicketDatum
+                            label="Dt. abertura"
+                            value={formatDate(ticket.createdAt)}
+                            icon
+                          />
+                          <TicketDatum label="Dt. aprovação" value="-" icon />
+                          <TicketDatum
+                            label="Dt. conclusão"
+                            value={ticket.closedAt ? formatDate(ticket.closedAt) : "-"}
+                            icon
+                          />
+                        </div>
+                        {canView && (
+                          <div
+                            data-record-actions
+                            className="mt-3 flex justify-end border-t border-border pt-3"
+                          >
+                            <RecordActionGroup>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                title="Visualizar chamado"
+                                aria-label={`Visualizar chamado ${ticket.protocol}`}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setSelectedId(ticket.id);
+                                  setDetailMode("view");
+                                }}
+                              >
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                            </RecordActionGroup>
+                          </div>
+                        )}
+                      </RecordCard>
+                    ))}
+                  </div>
+                  <div className="mt-3 overflow-hidden rounded-xl border border-border">
+                    {paginationFooter}
+                  </div>
+                </div>
+                <Card
+                  className={viewMode === "list" ? "overflow-hidden p-0" : "hidden"}
+                  padding={false}
+                >
+                  <div className="overflow-x-auto">
+                    <RecordActionGroup>
+                      <DataTable className="w-full min-w-[1100px] table-fixed text-sm">
+                        <DataTableHead className="bg-surface-2">
+                          <DataTableRow className="border-b border-border text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            <DataTableHeaderCell
+                              aria-sort={
+                                columnSort?.field === "number"
+                                  ? columnSort.direction === "asc"
+                                    ? "ascending"
+                                    : "descending"
+                                  : "none"
+                              }
+                              className="w-32 px-3 py-3"
+                            >
+                              <ColumnSortButton
+                                label="ID"
+                                direction={
+                                  columnSort?.field === "number" ? columnSort.direction : undefined
+                                }
+                                onClick={() => toggleColumnSort("number")}
+                              />
+                            </DataTableHeaderCell>
+                            <DataTableHeaderCell
+                              aria-sort={
+                                columnSort?.field === "title"
+                                  ? columnSort.direction === "asc"
+                                    ? "ascending"
+                                    : "descending"
+                                  : "none"
+                              }
+                              className="w-[260px] px-3 py-3"
+                            >
+                              <ColumnSortButton
+                                label="Título"
+                                direction={
+                                  columnSort?.field === "title" ? columnSort.direction : undefined
+                                }
+                                onClick={() => toggleColumnSort("title")}
+                              />
+                            </DataTableHeaderCell>
+                            <DataTableHeaderCell
+                              aria-sort={
+                                columnSort?.field === "priority"
+                                  ? columnSort.direction === "asc"
+                                    ? "ascending"
+                                    : "descending"
+                                  : "none"
+                              }
+                              className="px-3 py-3"
+                            >
+                              <ColumnSortButton
+                                label="Prioridade"
+                                direction={
+                                  columnSort?.field === "priority"
+                                    ? columnSort.direction
+                                    : undefined
+                                }
+                                onClick={() => toggleColumnSort("priority")}
+                              />
+                            </DataTableHeaderCell>
+                            <DataTableHeaderCell
+                              aria-sort={
+                                columnSort?.field === "status"
+                                  ? columnSort.direction === "asc"
+                                    ? "ascending"
+                                    : "descending"
+                                  : "none"
+                              }
+                              className="px-3 py-3"
+                            >
+                              <ColumnSortButton
+                                label="Status"
+                                direction={
+                                  columnSort?.field === "status" ? columnSort.direction : undefined
+                                }
+                                onClick={() => toggleColumnSort("status")}
+                              />
+                            </DataTableHeaderCell>
+                            <DataTableHeaderCell
+                              aria-sort={
+                                columnSort?.field === "category"
+                                  ? columnSort.direction === "asc"
+                                    ? "ascending"
+                                    : "descending"
+                                  : "none"
+                              }
+                              className="px-3 py-3"
+                            >
+                              <ColumnSortButton
+                                label="Tipo"
+                                direction={
+                                  columnSort?.field === "category"
+                                    ? columnSort.direction
+                                    : undefined
+                                }
+                                onClick={() => toggleColumnSort("category")}
+                              />
+                            </DataTableHeaderCell>
+                            <DataTableHeaderCell
+                              aria-sort={
+                                columnSort?.field === "customer"
+                                  ? columnSort.direction === "asc"
+                                    ? "ascending"
+                                    : "descending"
+                                  : "none"
+                              }
+                              className="px-3 py-3"
+                            >
+                              <ColumnSortButton
+                                label="Cliente"
+                                direction={
+                                  columnSort?.field === "customer"
+                                    ? columnSort.direction
+                                    : undefined
+                                }
+                                onClick={() => toggleColumnSort("customer")}
+                              />
+                            </DataTableHeaderCell>
+                            <DataTableHeaderCell
+                              className="px-3 py-3"
+                              aria-sort={
+                                columnSort?.field === "requester"
+                                  ? columnSort.direction === "asc"
+                                    ? "ascending"
+                                    : "descending"
+                                  : "none"
+                              }
+                            >
+                              <ColumnSortButton
+                                label="Solicitante"
+                                direction={
+                                  columnSort?.field === "requester"
+                                    ? columnSort.direction
+                                    : undefined
+                                }
+                                onClick={() => toggleColumnSort("requester")}
+                              />
+                            </DataTableHeaderCell>
+                            <DataTableHeaderCell
+                              aria-sort={
+                                columnSort?.field === "createdAt"
+                                  ? columnSort.direction === "asc"
+                                    ? "ascending"
+                                    : "descending"
+                                  : "none"
+                              }
+                              className="px-3 py-3"
+                            >
+                              <ColumnSortButton
+                                label="Dt. abertura"
+                                direction={
+                                  columnSort?.field === "createdAt"
+                                    ? columnSort.direction
+                                    : undefined
+                                }
+                                onClick={() => toggleColumnSort("createdAt")}
+                              />
+                            </DataTableHeaderCell>
+                            <DataTableHeaderCell
+                              aria-sort={
+                                columnSort?.field === "closedAt"
+                                  ? columnSort.direction === "asc"
+                                    ? "ascending"
+                                    : "descending"
+                                  : "none"
+                              }
+                              className="px-3 py-3"
+                            >
+                              <ColumnSortButton
+                                label="Dt. conclusão"
+                                direction={
+                                  columnSort?.field === "closedAt"
+                                    ? columnSort.direction
+                                    : undefined
+                                }
+                                onClick={() => toggleColumnSort("closedAt")}
+                              />
+                            </DataTableHeaderCell>
+                            <RecordActionsHeader className="w-16 px-3 py-3 text-center">
+                              Ações
+                            </RecordActionsHeader>
+                          </DataTableRow>
+                        </DataTableHead>
+                        <DataTableBody>
+                          {tickets.data.items.map((ticket) => (
+                            <DataTableRow
+                              key={ticket.id}
+                              className="cursor-pointer border-b border-border/60 hover:bg-surface-1"
+                              onClick={() => {
                                 setSelectedId(ticket.id);
-                                setDetailMode("view");
+                                setDetailMode("manage");
                               }}
                             >
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </DataTableCell>
-                      </DataTableRow>
-                    ))}
-                  </DataTableBody>
-                </DataTable>
-              </RecordActionGroup></div>
-              <div className="hidden md:block">{paginationFooter}</div>
-            </Card>
-          </>
-        )}
-
-        </RefreshContent>
+                              <DataTableCell className="whitespace-nowrap px-3 py-3 font-mono text-xs">
+                                {ticket.protocol.replace(/^#/, "")}
+                              </DataTableCell>
+                              <DataTableCell className="max-w-[260px] truncate px-3 py-3 font-sans font-semibold text-foreground underline-offset-2 hover:underline">
+                                {ticket.title}
+                              </DataTableCell>
+                              <DataTableCell className="px-3 py-3">
+                                <StatusDot color={priorityDot(ticket.priority)} />
+                                {priorityLabel(ticket.priority)}
+                              </DataTableCell>
+                              <DataTableCell className="px-3 py-3">
+                                <StatusDot color={statusDot(ticket.status)} />
+                                {statusLabel(ticket.status)}
+                              </DataTableCell>
+                              <DataTableCell className="px-3 py-3">
+                                <span className="rounded-full border border-primary/40 px-2 py-0.5 text-xs text-primary">
+                                  {categoryLabel(ticket.category)}
+                                </span>
+                              </DataTableCell>
+                              <DataTableCell className="px-3 py-3 text-xs">
+                                {ticket.customer?.name ?? "Sem vínculo"}
+                              </DataTableCell>
+                              <DataTableCell className="px-3 py-3 text-xs">
+                                {ticket.requesterContact?.name ??
+                                  ticket.createdByMembership.user.name}
+                              </DataTableCell>
+                              <DataTableCell className="px-3 py-3 text-xs">
+                                {formatDate(ticket.createdAt)}
+                              </DataTableCell>
+                              <DataTableCell className="px-3 py-3 text-xs">
+                                {ticket.closedAt ? formatDate(ticket.closedAt) : "-"}
+                              </DataTableCell>
+                              <DataTableCell className="px-3 py-3 text-center">
+                                {canView && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    title="Visualizar chamado"
+                                    aria-label={`Visualizar chamado ${ticket.protocol}`}
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      setSelectedId(ticket.id);
+                                      setDetailMode("view");
+                                    }}
+                                  >
+                                    <Eye className="h-4 w-4" />
+                                  </Button>
+                                )}
+                              </DataTableCell>
+                            </DataTableRow>
+                          ))}
+                        </DataTableBody>
+                      </DataTable>
+                    </RecordActionGroup>
+                  </div>
+                  <div className="hidden md:block">{paginationFooter}</div>
+                </Card>
+              </>
+            )}
+          </RefreshContent>
         </SectionStack>
         {canCreate && (
           <TicketEditor
@@ -698,7 +981,6 @@ function ChamadosWorkspace({
             return ticketApi.remove(deletingTicket.id, snapshotToken, signal);
           }}
           onDeleted={() => {
-            
             setDeletingTicket(null);
             setSelectedId(null);
             refreshTickets();
@@ -1371,17 +1653,25 @@ function TicketEditorContent({
       return;
     }
     const missingFields = ticketRequiredFields({
-      title, description, customerId,
+      title,
+      description,
+      customerId,
       requireCustomer: !customerPortal && (!initialTicket || clone),
       departmentId,
-      departmentProvidedByPortal: Boolean(customerPortal && portalCreateContext.data?.accessProfile === "FULL_ACCESS" && customerDepartmentId),
+      departmentProvidedByPortal: Boolean(
+        customerPortal &&
+        portalCreateContext.data?.accessProfile === "FULL_ACCESS" &&
+        customerDepartmentId,
+      ),
       customerDepartmentId,
-      requireCustomerDepartment: Boolean(customerPortal || (customerId && customerDepartments.data?.length)),
+      requireCustomerDepartment: Boolean(
+        customerPortal || (customerId && customerDepartments.data?.length),
+      ),
       originBranchId,
       requireOriginBranch: Boolean(!customerPortal && customerId && customerBranches.data?.length),
     });
-    const nextRequiredErrors = Object.fromEntries(missingFields.map(field => [field.key, true]));
-    const pendingFields = missingFields.map(field => field.label);
+    const nextRequiredErrors = Object.fromEntries(missingFields.map((field) => [field.key, true]));
+    const pendingFields = missingFields.map((field) => field.label);
     if (pendingFields.length) {
       setRequiredErrors(nextRequiredErrors);
       showRequiredFieldsToast(pendingFields);
@@ -1603,14 +1893,27 @@ function TicketEditorContent({
               <SearchableSelect
                 label="Cliente"
                 value={customerId}
-                selectedName={options.customers.find(item => item.id === customerId)?.nome}
+                selectedName={options.customers.find((item) => item.id === customerId)?.nome}
                 query={customerSearch}
                 onQuery={setCustomerSearch}
                 placeholder="Buscar cliente..."
                 portal
                 required={!initialTicket || clone}
                 invalid={Boolean(requiredErrors.customerId)}
-                options={options.customers.filter(item => item.nome.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR").includes(customerSearch.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR"))).map(item => ({id:item.id,name:item.nome}))}
+                options={options.customers
+                  .filter((item) =>
+                    item.nome
+                      .normalize("NFD")
+                      .replace(/\p{Diacritic}/gu, "")
+                      .toLocaleLowerCase("pt-BR")
+                      .includes(
+                        customerSearch
+                          .normalize("NFD")
+                          .replace(/\p{Diacritic}/gu, "")
+                          .toLocaleLowerCase("pt-BR"),
+                      ),
+                  )
+                  .map((item) => ({ id: item.id, name: item.nome }))}
                 onChange={(id) => {
                   dirtyFieldsRef.current.customer = true;
                   setCustomerId(id);
@@ -1750,7 +2053,6 @@ function TicketEditorContent({
               </Select>
             )}
           </Field>
-
         </div>
         <Field label="Título *">
           <Input
@@ -1802,9 +2104,7 @@ function TicketEditorContent({
         </Field>
         <div className="rounded-lg border border-dashed border-border bg-surface-1 p-3">
           <div className="mb-2 flex items-center justify-between gap-3">
-            <p className="text-sm font-medium">
-              Anexos
-            </p>
+            <p className="text-sm font-medium">Anexos</p>
             <span aria-live="polite" className="text-xs text-muted-foreground">
               {attachments.length}/{maxAttachmentCount} arquivos
             </span>
@@ -2102,7 +2402,8 @@ function TicketDetail({
                   onClick={onClose}
                   disabled={busy}
                 >
-                  {registrationSaveLabel(true)}</Button>
+                  {registrationSaveLabel(true)}
+                </Button>
               </>
             )}
           </>

@@ -209,12 +209,16 @@ const screenGroups = [
     ["Department", "DepartmentConnection", "DepartmentMembership"],
     ["cadastros_.departamentos.tsx"],
   ],
-  [["Role", "Permission", "RolePermission"], ["cadastros_.perfis.tsx"]],
+  [["Role", "Permission", "RolePermission"], ["cadastros_.perfis-acesso.tsx"]],
   [["Tag"], ["cadastros_.etiquetas.tsx"]],
   [["QuickReply"], ["cadastros_.mensagens-rapidas.tsx"]],
   [
     ["Conversation", "Message", "ConversationParticipant", "MessageReaction", "Lead"],
-    ["chat.index.tsx", "chat.historico-conversas.tsx"],
+    [
+      "chat.index.tsx",
+      "chat.historico-conversas.index.tsx",
+      "chat.historico-conversas.$conversationId.tsx",
+    ],
   ],
   [["MessagingConnection", "MessagingHistoryImport"], ["cadastros_.instancias.tsx"]],
   [
@@ -572,7 +576,12 @@ function render(catalog) {
   );
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const output = render(generateCatalog());
+  const { format, resolveConfig } = await import("prettier");
+  const outputPath = resolve(root, target);
+  const output = await format(render(generateCatalog()), {
+    ...(await resolveConfig(outputPath)),
+    filepath: outputPath,
+  });
   if (process.argv.includes("--check")) {
     if (readFileSync(resolve(root, target), "utf8") !== output)
       throw Error("TABLE_DICTIONARY_STALE: run node scripts/generate-table-dictionary.mjs");

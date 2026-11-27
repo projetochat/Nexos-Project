@@ -83,7 +83,9 @@ it("reuses the rich editor, custom variables and a saved attachment while editin
             conversationId="conversation-1"
             initialContent="Mensagem inicial"
             identifier="composer-1"
-            customFields={[{ label: "Código do cliente", variableKey: "codigo_cliente", table: "CUSTOMERS" }]}
+            customFields={[
+              { label: "Código do cliente", variableKey: "codigo_cliente", table: "CUSTOMERS" },
+            ]}
           />
         </QueryClientProvider>,
       ),
@@ -104,7 +106,9 @@ it("reuses the rich editor, custom variables and a saved attachment while editin
       (button) => button.textContent?.trim() === "Escolher data e hora",
     )!;
     await React.act(async () => chooseDate.click());
-    const scheduleInput = document.querySelector<HTMLInputElement>('[aria-label="Data do agendamento"]');
+    const scheduleInput = document.querySelector<HTMLInputElement>(
+      '[aria-label="Data do agendamento"]',
+    );
     expect(scheduleInput?.className).toContain("min-w-0");
     expect(scheduleInput?.className).toContain("max-w-full");
     expect(document.querySelector('[aria-label="Hora do agendamento"]')).not.toBeNull();
@@ -417,7 +421,9 @@ it("reveals independent custom date/time fields and rejects past or incomplete v
     expect(date.type).toBe("text");
     expect(date.inputMode).toBe("numeric");
     expect(date.placeholder).toBe("dd/mm/aaaa");
-    expect(date.parentElement?.querySelector('input[type="date"][aria-hidden="true"]')).not.toBeNull();
+    expect(
+      date.parentElement?.querySelector('input[type="date"][aria-hidden="true"]'),
+    ).not.toBeNull();
     expect(time.type).toBe("text");
     expect(time.inputMode).toBe("numeric");
     expect(time.placeholder).toBe("00:00");

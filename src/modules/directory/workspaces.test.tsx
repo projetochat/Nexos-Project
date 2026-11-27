@@ -81,9 +81,9 @@ it("mounts the actual tags workspace with the host runtime and disposes only its
     ).rejects.toThrow("DIRECTORY_ROUTE_NOT_DECLARED");
     const aborted = new AbortController();
     aborted.abort();
-    await expect(loadDirectoryWorkspace("/chat/etiquetas", runtime, aborted.signal)).rejects.toThrow(
-      "DIRECTORY_LOAD_CANCELLED",
-    );
+    await expect(
+      loadDirectoryWorkspace("/chat/etiquetas", runtime, aborted.signal),
+    ).rejects.toThrow("DIRECTORY_LOAD_CANCELLED");
   } finally {
     await React.act(async () => pilot.dispose());
     client.clear();

@@ -1,13 +1,14 @@
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
-import {ReadonlySection,ReadonlyRecordModal} from '@/components/trixus-library';
-import {RecordStatusFilter,matchesRecordStatus,type RecordStatusFilterValue} from "@/components/record-status-filter";
+import { ReadonlySection, ReadonlyRecordModal } from "@/components/trixus-library";
+import { RecordStatusFilter } from "@/components/record-status-filter";
+import { matchesRecordStatus, type RecordStatusFilterValue } from "@/lib/record-status-filter";
 import { RecordCard } from "@/components/trixus-library";
 import { RecordAction } from "@/components/trixus-library";
 import { RefreshContent, useManualRefresh } from "@/components/trixus-library";
 import { EmptyState } from "@/components/trixus-library";
 import { FilterGrid } from "@/components/trixus-library";
-import {recordCountLabel} from "@/lib/record-count-label";
-import {registrationSaveLabel} from "@/lib/registration-button";
+import { recordCountLabel } from "@/lib/record-count-label";
+import { registrationSaveLabel } from "@/lib/registration-button";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Eye, Pencil, Plus, Tag, Trash2, Volume2 } from "lucide-react";
@@ -72,9 +73,14 @@ export function Page() {
   const [duplicating, setDuplicating] = React.useState<ApiTag | null>(null);
   const [deleting, setDeleting] = React.useState<ApiTag | null>(null);
   const [query, setQuery] = React.useState("");
-  const [statusFilter,setStatusFilter]=React.useState<RecordStatusFilterValue>("all");
-  const [soundFilter,setSoundFilter]=React.useState("all");
-  const { data: etiquetas = [], isLoading, isFetching, refetch: refetchTags } = useQuery({
+  const [statusFilter, setStatusFilter] = React.useState<RecordStatusFilterValue>("all");
+  const [soundFilter, setSoundFilter] = React.useState("all");
+  const {
+    data: etiquetas = [],
+    isLoading,
+    isFetching,
+    refetch: refetchTags,
+  } = useQuery({
     queryKey: tagsQueryKey,
     queryFn: crmApi.listTagsCatalog,
     refetchOnMount: "always",
@@ -86,8 +92,17 @@ export function Page() {
     const matchingTags = q
       ? etiquetas.filter((tag) => normalizeSearch(tag.nome).includes(q))
       : etiquetas;
-    return sortByOptionLabel(matchingTags.filter(tag=>matchesRecordStatus(tag.active,statusFilter)).filter(tag=>soundFilter==="all"||Boolean(tag.notifyOnNewConversation)===(soundFilter==="enabled")), (tag) => tag.nome);
-  }, [etiquetas, query,soundFilter,statusFilter]);
+    return sortByOptionLabel(
+      matchingTags
+        .filter((tag) => matchesRecordStatus(tag.active, statusFilter))
+        .filter(
+          (tag) =>
+            soundFilter === "all" ||
+            Boolean(tag.notifyOnNewConversation) === (soundFilter === "enabled"),
+        ),
+      (tag) => tag.nome,
+    );
+  }, [etiquetas, query, soundFilter, statusFilter]);
   const refresh = () => qc.invalidateQueries({ queryKey: tagsQueryKey });
 
   return (
@@ -98,87 +113,136 @@ export function Page() {
           subtitle={recordCountLabel(etiquetas.length)}
           actions={
             <div className="flex justify-end gap-2">
-              {canCreateCatalog && <Button variant="primary" size="sm" onClick={nova.show}>
-                <Plus className="h-3.5 w-3.5" /> Nova Etiqueta
-              </Button>}
+              {canCreateCatalog && (
+                <Button variant="primary" size="sm" onClick={nova.show}>
+                  <Plus className="h-3.5 w-3.5" /> Nova Etiqueta
+                </Button>
+              )}
             </div>
           }
         />
 
         <Card className="mb-3 p-4">
-          <FilterGrid clearFilters={{active: Boolean(query.trim() || soundFilter !== "all" || statusFilter !== "all"), onClear: () => {setQuery("");setSoundFilter("all");setStatusFilter("all");}}} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <FilterGrid
+            clearFilters={{
+              active: Boolean(query.trim() || soundFilter !== "all" || statusFilter !== "all"),
+              onClear: () => {
+                setQuery("");
+                setSoundFilter("all");
+                setStatusFilter("all");
+              },
+            }}
+            className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+          >
             <Field label="Busca">
               <SearchInput value={query} onChange={setQuery} placeholder="Buscar etiqueta..." />
             </Field>
             <Field label="Aviso sonoro">
-              <Select value={soundFilter} onChange={event=>setSoundFilter(event.target.value)}>
-                <option value="all">Todos</option><option value="enabled">Habilitado</option><option value="disabled">Desabilitado</option>
+              <Select value={soundFilter} onChange={(event) => setSoundFilter(event.target.value)}>
+                <option value="all">Todos</option>
+                <option value="enabled">Habilitado</option>
+                <option value="disabled">Desabilitado</option>
               </Select>
             </Field>
-            <RecordStatusFilter value={statusFilter} onChange={setStatusFilter}/>
-            
+            <RecordStatusFilter value={statusFilter} onChange={setStatusFilter} />
           </FilterGrid>
         </Card>
 
         <RefreshContent refreshing={manualRefresh.refreshing}>
-        <div className="grid gap-3 md:grid-cols-3 2xl:grid-cols-4">
-          {filtered.map((etiqueta) => (
-            <RecordCard
-              key={etiqueta.id}
-              className="flex min-h-[148px] min-w-0 flex-col p-4 transition hover:border-primary/35 hover:bg-surface-1"
-            >
-              <div className="flex min-w-0 items-start gap-3">
-                <span
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white"
-                  style={{ background: etiqueta.cor }}
-                >
-                  <Tag className="h-4 w-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold" title={etiqueta.nome}>
-                    {etiqueta.nome}
-                  </p>
-                  <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                    {etiqueta.descricao?.trim() || "Sem descrição"}
-                  </p>
-                  <TagSoundStatus enabled={etiqueta.notifyOnNewConversation === true} />
-                </div>
-                <div className="ml-auto shrink-0 self-start">
-                  <Badge tone={etiqueta.active !== false ? "success" : "destructive"}>
-                    {etiqueta.active !== false ? "Ativo" : "Inativo"}
-                  </Badge>
-                </div>
-              </div>
-              {(canReadCatalog || canCreateCatalog || canUpdateCatalog || canDeleteCatalog) && (
-                <div data-record-actions className="mt-auto flex min-h-11 items-end justify-end border-t border-border pt-3"><RecordActionGroup>
-                  <div className="flex shrink-0 gap-1.5">
-                    {canReadCatalog && (
-                      <RecordAction label="Visualizar" title="Visualizar" ariaLabel={`Visualizar ${etiqueta.nome}`} onClick={() => setViewing(etiqueta)} icon={<Eye />} success />
-                    )}
-                    {canCreateCatalog && (
-                      <RecordAction label="Duplicar" title="Duplicar" ariaLabel={`Duplicar ${etiqueta.nome}`} onClick={() => setDuplicating(etiqueta)} icon={<Copy />} />
-                    )}
-                    {canUpdateCatalog && (
-                      <RecordAction label="Editar" title="Editar" ariaLabel={`Editar ${etiqueta.nome}`} onClick={() => setEditing(etiqueta)} icon={<Pencil />} />
-                    )}
-                    {canDeleteCatalog && (
-                      <RecordAction label="Excluir" title="Excluir" ariaLabel={`Excluir ${etiqueta.nome}`} onClick={() => setDeleting(etiqueta)} icon={<Trash2 />} danger />
-                    )}
+          <div className="grid gap-3 md:grid-cols-3 2xl:grid-cols-4">
+            {filtered.map((etiqueta) => (
+              <RecordCard
+                key={etiqueta.id}
+                className="flex min-h-[148px] min-w-0 flex-col p-4 transition hover:border-primary/35 hover:bg-surface-1"
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white"
+                    style={{ background: etiqueta.cor }}
+                  >
+                    <Tag className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold" title={etiqueta.nome}>
+                      {etiqueta.nome}
+                    </p>
+                    <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                      {etiqueta.descricao?.trim() || "Sem descrição"}
+                    </p>
+                    <TagSoundStatus enabled={etiqueta.notifyOnNewConversation === true} />
                   </div>
-                </RecordActionGroup></div>
-              )}
-            </RecordCard>
-          ))}
-          {isLoading && (
-            <div className="col-span-full rounded-lg border border-border p-8 text-center text-sm text-muted-foreground">
-              Carregando...
-            </div>
-          )}
-          {!isLoading && filtered.length === 0 && (
-            <div className="col-span-full"><EmptyState icon={<Tag className="h-5 w-5" />} title="Nenhuma etiqueta cadastrada" description="Ajuste os filtros ou cadastre uma nova etiqueta." /></div>
-          )}
-        </div>
-
+                  <div className="ml-auto shrink-0 self-start">
+                    <Badge tone={etiqueta.active !== false ? "success" : "destructive"}>
+                      {etiqueta.active !== false ? "Ativo" : "Inativo"}
+                    </Badge>
+                  </div>
+                </div>
+                {(canReadCatalog || canCreateCatalog || canUpdateCatalog || canDeleteCatalog) && (
+                  <div
+                    data-record-actions
+                    className="mt-auto flex min-h-11 items-end justify-end border-t border-border pt-3"
+                  >
+                    <RecordActionGroup>
+                      <div className="flex shrink-0 gap-1.5">
+                        {canReadCatalog && (
+                          <RecordAction
+                            label="Visualizar"
+                            title="Visualizar"
+                            ariaLabel={`Visualizar ${etiqueta.nome}`}
+                            onClick={() => setViewing(etiqueta)}
+                            icon={<Eye />}
+                            success
+                          />
+                        )}
+                        {canCreateCatalog && (
+                          <RecordAction
+                            label="Duplicar"
+                            title="Duplicar"
+                            ariaLabel={`Duplicar ${etiqueta.nome}`}
+                            onClick={() => setDuplicating(etiqueta)}
+                            icon={<Copy />}
+                          />
+                        )}
+                        {canUpdateCatalog && (
+                          <RecordAction
+                            label="Editar"
+                            title="Editar"
+                            ariaLabel={`Editar ${etiqueta.nome}`}
+                            onClick={() => setEditing(etiqueta)}
+                            icon={<Pencil />}
+                          />
+                        )}
+                        {canDeleteCatalog && (
+                          <RecordAction
+                            label="Excluir"
+                            title="Excluir"
+                            ariaLabel={`Excluir ${etiqueta.nome}`}
+                            onClick={() => setDeleting(etiqueta)}
+                            icon={<Trash2 />}
+                            danger
+                          />
+                        )}
+                      </div>
+                    </RecordActionGroup>
+                  </div>
+                )}
+              </RecordCard>
+            ))}
+            {isLoading && (
+              <div className="col-span-full rounded-lg border border-border p-8 text-center text-sm text-muted-foreground">
+                Carregando...
+              </div>
+            )}
+            {!isLoading && filtered.length === 0 && (
+              <div className="col-span-full">
+                <EmptyState
+                  icon={<Tag className="h-5 w-5" />}
+                  title="Nenhuma etiqueta cadastrada"
+                  description="Ajuste os filtros ou cadastre uma nova etiqueta."
+                />
+              </div>
+            )}
+          </div>
         </RefreshContent>
         {canCreateCatalog && (
           <EtiquetaForm
@@ -263,7 +327,6 @@ export function Page() {
             return crmApi.archiveTag(deleting.id, snapshotToken, signal);
           }}
           onDeleted={() => {
-            
             void refresh();
             setDeleting(null);
           }}
@@ -361,7 +424,37 @@ export function EtiquetaForm({
     }
   };
 
-  if(readOnly)return <ReadonlyRecordModal open={open} onClose={onClose} title="Visualizar Etiqueta" size="md" createdAt={initial?.createdAt} updatedAt={initial?.updatedAt}><ReadonlySection title="Dados gerais" rows={[["Situação",active?"Ativo":"Inativo"],["Nome",name||"-"],["Cor",<span className="inline-flex items-center gap-2"><span className="h-4 w-4 rounded border border-border" style={{backgroundColor:color}}/>{color}</span>],["Nota",description||"-"],["Aviso sonoro",notifyOnNewConversation?"Sim":"Não"]]}/></ReadonlyRecordModal>;
+  if (readOnly)
+    return (
+      <ReadonlyRecordModal
+        open={open}
+        onClose={onClose}
+        title="Visualizar Etiqueta"
+        size="md"
+        createdAt={initial?.createdAt}
+        updatedAt={initial?.updatedAt}
+      >
+        <ReadonlySection
+          title="Dados gerais"
+          rows={[
+            ["Situação", active ? "Ativo" : "Inativo"],
+            ["Nome", name || "-"],
+            [
+              "Cor",
+              <span className="inline-flex items-center gap-2">
+                <span
+                  className="h-4 w-4 rounded border border-border"
+                  style={{ backgroundColor: color }}
+                />
+                {color}
+              </span>,
+            ],
+            ["Nota", description || "-"],
+            ["Aviso sonoro", notifyOnNewConversation ? "Sim" : "Não"],
+          ]}
+        />
+      </ReadonlyRecordModal>
+    );
   return (
     <Modal
       open={open}

@@ -172,7 +172,12 @@ function BiChart({
 
 function Insight({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
   return (
-    <IndicatorCard label={label} value={num(value)} icon={icon} iconClassName="bg-info/15 text-info" />
+    <IndicatorCard
+      label={label}
+      value={num(value)}
+      icon={icon}
+      iconClassName="bg-info/15 text-info"
+    />
   );
 }
 

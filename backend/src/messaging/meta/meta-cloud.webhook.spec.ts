@@ -6,7 +6,7 @@ const binding = {
   phoneNumberId: "1234567",
   wabaId: "12345678",
 };
-const event = (messages: any[]) => ({
+const event = (messages: Record<string, unknown>[]) => ({
   object: "whatsapp_business_account",
   entry: [
     {

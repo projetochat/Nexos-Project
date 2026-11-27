@@ -1,5 +1,5 @@
-import {FinancialLedgerController} from "./financial-ledger.controller";
-import {FinancialLedgerService} from "./financial-ledger.service";
+import { FinancialLedgerController } from "./financial-ledger.controller";
+import { FinancialLedgerService } from "./financial-ledger.service";
 import { PlatformAdministrationPortsModule } from "../service-composition/platform-administration-ports.module";
 import { PlatformAdministrationController } from "../platform/platform-administration.controller";
 import { ProductCatalogController } from "../platform/product-catalog.controller";

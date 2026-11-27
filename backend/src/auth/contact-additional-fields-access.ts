@@ -31,7 +31,7 @@ export function projectContactAdditionalFields(
   ownerTenantId: string,
   values: ContactAdditionalFieldSource[],
   current: Pick<AuthenticatedUser, "roleKey" | "permissions">,
-  options?: { serializeType?: (type: string) => string; table?:"CONTACTS"|"CUSTOMERS" },
+  options?: { serializeType?: (type: string) => string; table?: "CONTACTS" | "CUSTOMERS" },
 ) {
   if (!canReadContactAdditionalFields(current)) {
     return {};
@@ -41,7 +41,7 @@ export function projectContactAdditionalFields(
     (item) =>
       item.tenantId === ownerTenantId &&
       item.field.tenantId === ownerTenantId &&
-      (item.field.table??"CONTACTS") === (options?.table??"CONTACTS") &&
+      (item.field.table ?? "CONTACTS") === (options?.table ?? "CONTACTS") &&
       item.field.archivedAt == null,
   );
   const customFieldValues = allowedValues.map((item) => ({

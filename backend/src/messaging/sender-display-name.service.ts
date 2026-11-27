@@ -36,8 +36,7 @@ export class SenderDisplayNameService {
     const presentationName = membership?.presentationName?.trim();
     const isAdministrator = current.roleKey === "tenant_admin";
     // Legacy administrators without a configured name receive a neutral label.
-    const name =
-      presentationName || (isAdministrator ? "Administrador" : null);
+    const name = presentationName || (isAdministrator ? "Administrador" : null);
     const source = presentationName
       ? "presentation_name"
       : isAdministrator

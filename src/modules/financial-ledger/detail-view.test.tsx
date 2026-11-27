@@ -3,7 +3,7 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { FinancialDetailView } from "./detail-view";
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 it("preserves the entry currency and shows all reference fields without inventing missing values or writes", async () => {
   vi.stubGlobal(
     "ResizeObserver",
@@ -25,7 +25,12 @@ it("preserves the entry currency and shows all reference fields without inventin
           onDownload={onDownload}
           value={{
             number: "LAN-1",
-            audit: { createdAt: "2026-11-13T15:20:00Z", updatedAt: "2026-11-16T23:59:00Z", createdBy: "Criador exemplo", updatedBy: "Editor exemplo" },
+            audit: {
+              createdAt: "2026-11-13T15:20:00Z",
+              updatedAt: "2026-11-16T23:59:00Z",
+              createdBy: "Criador exemplo",
+              updatedBy: "Editor exemplo",
+            },
             customer: "Example",
             nature: "EXPENSE",
             category: "Aluguel",

@@ -83,8 +83,10 @@ export class MessagingRetentionProducer {
       if (media.rawMessage && this.evolution) {
         // Migration rebinds the deferred event to the destination, but media still
         // belongs to the original provider instance. Never download it using the new number.
-        const migratedSource = (row.payload as Record<string, Prisma.JsonValue> | null)?.migrationMediaSourceId;
-        const mediaConnectionId = typeof migratedSource === "string" ? migratedSource : connection.id;
+        const migratedSource = (row.payload as Record<string, Prisma.JsonValue> | null)
+          ?.migrationMediaSourceId;
+        const mediaConnectionId =
+          typeof migratedSource === "string" ? migratedSource : connection.id;
         const current = await this.prisma.messagingConnection.findFirst({
           where: { id: mediaConnectionId, tenantId: connection.tenantId, archivedAt: null },
           select: { externalReference: true },

@@ -19,39 +19,120 @@ const allowedSqlRoots = ["backend/prisma/migrations/", "supabase/migrations/"];
 const credentialFixtureHashes = new Map([
   // Exact bytes reviewed 26/11/2026: synthetic fixtures plus one external secret-reference name.
   // Any content change invalidates the exception. No credential values are approved.
-  ["backend/src/auth/token-codec.spec.ts", "844159ad977d65e270af0115cd43b8cf41aa26f7934edb6c2760f244f90f33e8"],
-  ["backend/src/email/transactional-email.service.spec.ts", "338b4dd3eba0252b772d2acfb42df28476ec14f589020c346e9ac9a5a26484b2"],
-  ["backend/src/health/configured-dependency-probes.spec.ts", "66122f2eba776108150f704d06c81f27552f9b0e7bf811e63967f7f0dd4e9e7b"],
-  ["backend/src/login-metrics/login-metrics.spec.ts", "d95bf4dd753a772488bdf8ea307b8b236f600674d2000e3796d4b444ae7bf772"],
-  ["backend/src/messaging/meta/meta-cloud.oauth.spec.ts", "6eda6271f4b2dff28124df574df6cc6f42a4076eaf5d206e287428e81acd3243"],
-  ["backend/src/messaging/meta/meta-cloud.protocol.spec.ts", "46e9db11ed7fc3cc3afdc1f69a9180e0aa1a0e429470b14a07b8217124e4b22a"],
-  ["backend/src/messaging/meta/meta-connection.service.spec.ts", "6863382e6a8ed01bff38f3fc06e9c65f0c6de4e6c8f0e181e2f328836a8bfb5a"],
-  ["backend/src/messaging/meta/meta-oauth-exchange.spec.ts", "bd5a10f90bd30b05cc8e34ee85f17ce8af6321ae1f52ea322ffd10bc847c5a51"],
-  ["backend/src/messaging/meta/meta-webhook.controller.spec.ts", "5b2da51941188362ca9bcba3ff5b11beedd73f5ed69aa06660fa006a85235d3b"],
-  ["backend/src/processing/start-owned-processor.spec.ts", "6cc4fbf6e240a373f8911924f8879d4054d90a33affd0d41d05fb81eada71a82"],
-  ["backend/src/realtime/realtime-bridge-lifecycle.spec.ts", "835514188f5149926d875360634411e1b9afa73fdb802fd522ae6afce53ab027"],
-  ["backend/src/roles/central-delegation.spec.ts", "9dd6393583cfd38d78ef4fb957dba910304d326b87820eccdfa80521e83d1130"],
-  ["backend/src/tasks/task-smtp-test.spec.ts", "d6535a7163f1515aaf836808296a886e4024dc0aef2a4320103093f8184fe150"],
-  ["backend/src/telemetry/telemetry-catalog.spec.ts", "3ab40b72d2d5247bc36f62141804b8a3ccfed0114cefd305d9fcedadd978b067"],
-  ["backend/src/tickets/ticket-event.outbox.spec.ts", "50a378f9d8da163c7ee60dac1fcf75a70cddb4c757bf1e4bc58c62ac7ecc07ff"],
-  ["backend/src/users/users-reactivation.spec.ts", "99ce2b24335fb6a91105a2134bbe58309fb0f2d893e1e51595e44ff95fb9d7dd"],
-  ["scripts/architecture/prepare-modular-operation.mjs", "952891412fb946def67e7ef39055b24cc7182c5a54da659617cfc5c4e02a2776"],
-  ["scripts/architecture/public-runtime-contract.test.mjs", "d5167113c79ab379c73bb2f4f4e85b8a82a954c57929a9a20615587f169faf24"],
-  ["scripts/architecture/runtime-launcher.test.mjs", "5920ea64d792a4d4d9492a7b1a4630ed7751b2317e7ccfb16d850d562675f661"],
-  ["scripts/architecture/service-runtime-contract.test.mjs", "e71104e3deec79cdba28b2a231432c33310cc4438c7e96d5d26a1d79d5fbf23d"],
-  ["scripts/source-package-hygiene.test.mjs", "0fbb708408d188c1220445bae779f7be5f6827979905c5009a73ee33c4291dba"],
-  ["src/lib/media-session-race.test.ts", "1859011b50e6b5f717e3177e34b04dd906c3e2f1e6e986b86a16c3ce941acd7f"],
-  ["src/lib/session-authentication-race.test.ts", "52e4b5750b09d3e05f0fcca854143642f4996e272aacf4cbe2f94e73b8c711c2"],
-  ["src/lib/session-context-coordinator.test.ts", "5d5e07b5bdb718fb2a294e137703786c748341ad9aecedd8bc82d6eb3d8017f4"],
-  ["src/lib/session-refresh-race.test.ts", "9cf8976e65c3cc2610d8ac29976ab160c4ddbac6a396e43703956bc2ac0144c8"],
-  ["src/lib/unified-session-runtime.test.ts", "b74fc55f3470d2b5214066e3f224838851087f8f579c4222575f76f5fcae86d5"],
-  ["src/modules/chat/history-operational-session.test.tsx", "8c74bd69f30305e912e4f0f377e94cd85fa34cf1d1fd622ecf015ef469db2403"],
+  [
+    "backend/src/auth/token-codec.spec.ts",
+    "844159ad977d65e270af0115cd43b8cf41aa26f7934edb6c2760f244f90f33e8",
+  ],
+  [
+    "backend/src/email/transactional-email.service.spec.ts",
+    "4e2d6600c5a216a148eb48c5c3401ac0e915de09378ad0aa9a3c828711ee5d7f",
+  ],
+  [
+    "backend/src/health/configured-dependency-probes.spec.ts",
+    "66122f2eba776108150f704d06c81f27552f9b0e7bf811e63967f7f0dd4e9e7b",
+  ],
+  [
+    "backend/src/login-metrics/login-metrics.spec.ts",
+    "d95bf4dd753a772488bdf8ea307b8b236f600674d2000e3796d4b444ae7bf772",
+  ],
+  [
+    "backend/src/messaging/meta/meta-cloud.oauth.spec.ts",
+    "6eda6271f4b2dff28124df574df6cc6f42a4076eaf5d206e287428e81acd3243",
+  ],
+  [
+    "backend/src/messaging/meta/meta-cloud.protocol.spec.ts",
+    "46e9db11ed7fc3cc3afdc1f69a9180e0aa1a0e429470b14a07b8217124e4b22a",
+  ],
+  [
+    "backend/src/messaging/meta/meta-connection.service.spec.ts",
+    "8454e317191cc3094eeded396fe2dd033024fc731674f817725abe099d5d78de",
+  ],
+  [
+    "backend/src/messaging/meta/meta-oauth-exchange.spec.ts",
+    "bd5a10f90bd30b05cc8e34ee85f17ce8af6321ae1f52ea322ffd10bc847c5a51",
+  ],
+  [
+    "backend/src/messaging/meta/meta-webhook.controller.spec.ts",
+    "0cc9476db2d8be56739ec9444bec99d2292cb030cf9b4ed7d87927ad29bcf8a4",
+  ],
+  [
+    "backend/src/processing/start-owned-processor.spec.ts",
+    "6cc4fbf6e240a373f8911924f8879d4054d90a33affd0d41d05fb81eada71a82",
+  ],
+  [
+    "backend/src/realtime/realtime-bridge-lifecycle.spec.ts",
+    "835514188f5149926d875360634411e1b9afa73fdb802fd522ae6afce53ab027",
+  ],
+  [
+    "backend/src/roles/central-delegation.spec.ts",
+    "9dd6393583cfd38d78ef4fb957dba910304d326b87820eccdfa80521e83d1130",
+  ],
+  [
+    "backend/src/tasks/task-smtp-test.spec.ts",
+    "7b0377ee6a6baccd3c018e6d13ac6c8bd00617969783d7c9479669d0114cb699",
+  ],
+  [
+    "backend/src/telemetry/telemetry-catalog.spec.ts",
+    "fda3842cfcd2cb556754a498e6b4026c576139394ebc8df77f8d0aeaca2abe91",
+  ],
+  [
+    "backend/src/tickets/ticket-event.outbox.spec.ts",
+    "50a378f9d8da163c7ee60dac1fcf75a70cddb4c757bf1e4bc58c62ac7ecc07ff",
+  ],
+  [
+    "backend/src/users/users-reactivation.spec.ts",
+    "9be8d242a06d7345ddc0cfb69ff11b0dbfb6bfb31953bf407fa8fa8377046c0a",
+  ],
+  [
+    "scripts/architecture/prepare-modular-operation.mjs",
+    "952891412fb946def67e7ef39055b24cc7182c5a54da659617cfc5c4e02a2776",
+  ],
+  [
+    "scripts/architecture/public-runtime-contract.test.mjs",
+    "d5167113c79ab379c73bb2f4f4e85b8a82a954c57929a9a20615587f169faf24",
+  ],
+  [
+    "scripts/architecture/runtime-launcher.test.mjs",
+    "01b979b2af036ddda23fbcebc80262a26498659b17dcc3024662499fe8d582f7",
+  ],
+  [
+    "scripts/architecture/service-runtime-contract.test.mjs",
+    "e21e9473c7ed5b5bb145c4f288b3bc10b6a98c9da3e1878848111ec008bb40ae",
+  ],
+  [
+    "scripts/source-package-hygiene.test.mjs",
+    "0fbb708408d188c1220445bae779f7be5f6827979905c5009a73ee33c4291dba",
+  ],
+  [
+    "src/lib/media-session-race.test.ts",
+    "1859011b50e6b5f717e3177e34b04dd906c3e2f1e6e986b86a16c3ce941acd7f",
+  ],
+  [
+    "src/lib/session-authentication-race.test.ts",
+    "52e4b5750b09d3e05f0fcca854143642f4996e272aacf4cbe2f94e73b8c711c2",
+  ],
+  [
+    "src/lib/session-context-coordinator.test.ts",
+    "5d5e07b5bdb718fb2a294e137703786c748341ad9aecedd8bc82d6eb3d8017f4",
+  ],
+  [
+    "src/lib/session-refresh-race.test.ts",
+    "9cf8976e65c3cc2610d8ac29976ab160c4ddbac6a396e43703956bc2ac0144c8",
+  ],
+  [
+    "src/lib/unified-session-runtime.test.ts",
+    "20d01eb29b34e1f89182eb8cd6888ccd57338be44cdd6a1750497e5be93a6657",
+  ],
+  [
+    "src/modules/chat/history-operational-session.test.tsx",
+    "b8c8c94bb8dc5d26c07a77e0af5251cf1bfb4eca82c72ad0a9dc079845bba614",
+  ],
   [".env.example", "4828d15dd22d18ec5e5444c7edb0f8c2171a8dbafbd5ffaf56dfeecf07a45f2d"],
   [".env.vps.example", "70ba3fd51d575e324888f9be96b6f943db3d09d09f5fd3c61451432afeae46c0"],
   ["backend/.env.example", "5b227d84ebf13a3c1a7c2de30bf95e9fdb64a15eac36d22a49e49766fc4e31a0"],
   [
     "backend/prisma/test-fixtures.ts",
-    "052d93ff866591d9a97175fb21a42d7188a32693d98a6b0e563310e16bb08d2a",
+    "13afb792a52f12543ad56a53dc75d037df9d8b0ec1d161fbe9e0f0e8b58f32c4",
   ],
   [
     "backend/src/auth/auth-session.spec.ts",
@@ -59,7 +140,7 @@ const credentialFixtureHashes = new Map([
   ],
   [
     "backend/src/auth/auth.service.spec.ts",
-    "c5bda90b578efdb2fbabb6a16db4006045177525be9680134f02b99de06363ce",
+    "80af46d03b30edd735b2a9d98bcde2ce65965ebb5e4755c84451ed5d2e07daac",
   ],
   [
     "backend/src/config/environment.spec.ts",
@@ -71,15 +152,15 @@ const credentialFixtureHashes = new Map([
   ],
   [
     "backend/src/messaging/evolution/evolution-webhook.translator.spec.ts",
-    "60be699e0edcafc71dd911d40a61b9c92ff1dff183e5f551eea868b87bf15565",
+    "7b5398bc40f837557a966d82c404d6a5539e66f47b29ede8a50e0273fa1c4de6",
   ],
   [
     "backend/src/messaging/evolution/evolution-webhook.controller.spec.ts",
-    "98e77cb89e0fb7548b71d4725998c7559d9ad353a6d272f37abefef3c6ad1107",
+    "f42fc1c5d33e9a55fc6d25807c743bc31962ee35df6bf03791e9c02034a8d690",
   ],
   [
     "backend/src/messaging/evolution/evolution.client.spec.ts",
-    "3e867971bc7d31e2644eb3a1472d7d11ef7bf6936d7d48183c286a8866bd38d2",
+    "032c7934ddf17ec011052ffecdb54bc342763a416f77bcde37269999b77d5cab",
   ],
   [
     "backend/src/messaging/evolution/evolution.config.spec.ts",
@@ -91,7 +172,7 @@ const credentialFixtureHashes = new Map([
   ],
   [
     "backend/src/messaging/messaging-connections.service.spec.ts",
-    "033da1d3950db0e54338b05676959a36c4b2444f0bbc6dd3c2d9fa19c080186f",
+    "59d3000a6d4e86ba70b80a61a53ef8bdc976428f98dd6aa3ac7ab2d825f8a3ad",
   ],
   [
     "backend/src/prisma/platform-admin-seed.spec.ts",
@@ -107,15 +188,15 @@ const credentialFixtureHashes = new Map([
   ],
   [
     "src/lib/trixus-api.test.ts",
-    "20b23cca5f94d80871462ed6a7e82abe1ad82584287125715efabf66994534a7",
+    "1911db15a7d80867ed86465521c91ce326937d7077cab879c28e00e8ef81acf3",
   ],
   [
     "backend/src/platform/platform.service.spec.ts",
-    "e2360b17d0448d7b2f77dfc4fa470aaf2710904e36efb0163526b19604a340ca",
+    "58eb185192936173345f36f49b3749703edcd0bd4b557959575b4d8674c0e1c0",
   ],
   [
     "backend/src/users/administrator-credentials.spec.ts",
-    "659ceadddb1f94e650b7025f86065c94e764454aa59254c90fb0239b7cac38da",
+    "67bca792f2c61a9062cd81b7fe8f5127fba13429284be7ee41b5a4f13aec6a77",
   ],
   ["docker-compose.yml", "b3d1b3543f7d9fa1dafb1532931545618e73a65f0da3e022ddbb358de35eac1d"],
   ["docs/DATABASE.md", "75c2e773b07153b32f44faef2539fc25399b747d720f0e1d49d2f886cee7e5bb"],
@@ -129,7 +210,7 @@ const credentialFixtureHashes = new Map([
     "scripts/production/install.sh",
     "7a290c786aa9c8dca63fdea55f0223393d373044b406a7a53e1fbe2b725eeb01",
   ],
-  ["scripts/verify.mjs", "6a918f3fc47b0476ad52a8b7fe9c5d16864b7361a3d75e63fa0123ad1858e3b3"],
+  ["scripts/verify.mjs", "a9948e53edc40799056397be8ee0ec259baac6bc317bdda53431b4373f9c52d7"],
   [
     "sprints/rc-sprint-15-2/hotfix-outbound-worker/RELATORIO.md",
     "107325f260e4bf882e8368af0cefb295191bfd30399091482e0a7453ccbc9ea1",

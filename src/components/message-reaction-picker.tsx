@@ -44,7 +44,7 @@ export function MessageReactionPicker({
         className="z-[300] w-[352px] max-w-[calc(100vw-1rem)] p-2"
         aria-label="Escolher reação"
       >
-        <EmojiLibrary disabled={busy} onSelect={emoji=>void select(emoji)}/>
+        <EmojiLibrary disabled={busy} onSelect={(emoji) => void select(emoji)} />
         <button
           type="button"
           disabled={busy}

@@ -1,6 +1,6 @@
-import {settingsGroups} from './settings-catalog';
-import {SETTINGS_SECTIONS} from './settings-route-context';
-import {dashboardAccess,firstAllowedDashboard} from "./dashboard-access";
+import { settingsGroups } from "./settings-catalog";
+import { SETTINGS_SECTIONS } from "./settings-route-context";
+import { dashboardAccess, firstAllowedDashboard } from "./dashboard-access";
 import { groupedRoutePath } from "./grouped-route-paths";
 import { sharedRegistrationSourcePath } from "./registration-route-paths";
 import {
@@ -110,7 +110,12 @@ export const TENANT_ROUTE_PERMISSIONS: Readonly<Record<string, readonly string[]
   ],
   [CUSTOMER_PORTAL_TICKETS_PATH]: ["tickets.read"],
   [CUSTOMER_PORTAL_DASHBOARD_PATH]: ["tickets.read"],
-  "/configuracoes": ["settings.manage", "chat.configure", "tickets.configure", "telemetry.settings.configure"],
+  "/configuracoes": [
+    "settings.manage",
+    "chat.configure",
+    "tickets.configure",
+    "telemetry.settings.configure",
+  ],
   "/relatorios": ["contacts.read", "conversations.read", "campaigns.read", "tickets.read"],
 };
 
@@ -167,8 +172,8 @@ const CHAT_ONLY_ROUTES = new Set([
 ]);
 
 export function isChatOnlyTenantRoute(pathname: string): boolean {
-  if(pathname==="/cadastros/agente-ia")return true;
-  pathname=sharedRegistrationSourcePath(pathname);
+  if (pathname === "/cadastros/agente-ia") return true;
+  pathname = sharedRegistrationSourcePath(pathname);
   const route = matchingTenantRoute(pathname);
   return Boolean(route && CHAT_ONLY_ROUTES.has(route));
 }
@@ -180,23 +185,56 @@ export function canAccessTenantRoute(
     Record<"chat" | "campaigns" | "tickets" | "subscriptions" | "telemetry", boolean>
   >,
 ): boolean {
-  if(pathname==="/chamados/agente-ia"||pathname==="/agente-ia")return modules?.tickets===true&&permissions?.includes("ai_agents.read")===true;
-  if(pathname==="/cadastros/agente-ia")return modules?.chat===true&&permissions?.includes("ai_agents.read")===true;
-  if(["/cadastros/automacoes","/chat/automacoes","/automacoes"].includes(pathname)&&!hasCentralAccess(permissions))return false;
-  const settingsSection=Object.entries(SETTINGS_SECTIONS).find(([,section])=>section.path===pathname)?.[0];
-  if(settingsSection)return settingsGroups({permissions},modules).some(group=>group.id===settingsSection&&group.entries.length>0);
-  if(["/configuracoes/integracoes-telemetria","/configuracoes/eventos-telemetria"].includes(pathname))return modules?.telemetry===true&&permissions?.includes("telemetry.read")===true;
-  const operationalContextPermissions:Record<string,string>={"/cadastros/assinaturas-produtos":"subscriptions.products.read","/cadastros/assinaturas-planos":"subscriptions.plans.read","/cadastros/assinaturas-contratos":"subscriptions.contracts.read","/cadastros/assinaturas-faturas":"subscriptions.finance.read"};
-  if(pathname==="/cadastros/assinaturas-produtos" && hasCentralAccess(permissions))return canAccessCentralRoute("/assinaturas/produtos",permissions);
-  if(operationalContextPermissions[pathname])return modules?.subscriptions===true&&permissions?.includes(operationalContextPermissions[pathname])===true;
+  if (pathname === "/chamados/agente-ia" || pathname === "/agente-ia")
+    return modules?.tickets === true && permissions?.includes("ai_agents.read") === true;
+  if (pathname === "/cadastros/agente-ia")
+    return modules?.chat === true && permissions?.includes("ai_agents.read") === true;
+  if (
+    ["/cadastros/automacoes", "/chat/automacoes", "/automacoes"].includes(pathname) &&
+    !hasCentralAccess(permissions)
+  )
+    return false;
+  const settingsSection = Object.entries(SETTINGS_SECTIONS).find(
+    ([, section]) => section.path === pathname,
+  )?.[0];
+  if (settingsSection)
+    return settingsGroups({ permissions }, modules).some(
+      (group) => group.id === settingsSection && group.entries.length > 0,
+    );
+  if (
+    ["/configuracoes/integracoes-telemetria", "/configuracoes/eventos-telemetria"].includes(
+      pathname,
+    )
+  )
+    return modules?.telemetry === true && permissions?.includes("telemetry.read") === true;
+  const operationalContextPermissions: Record<string, string> = {
+    "/cadastros/assinaturas-produtos": "subscriptions.products.read",
+    "/cadastros/assinaturas-planos": "subscriptions.plans.read",
+    "/cadastros/assinaturas-contratos": "subscriptions.contracts.read",
+    "/cadastros/assinaturas-faturas": "subscriptions.finance.read",
+  };
+  if (pathname === "/cadastros/assinaturas-produtos" && hasCentralAccess(permissions))
+    return canAccessCentralRoute("/assinaturas/produtos", permissions);
+  if (operationalContextPermissions[pathname])
+    return (
+      modules?.subscriptions === true &&
+      permissions?.includes(operationalContextPermissions[pathname]) === true
+    );
   pathname = groupedRoutePath(pathname);
-  if(["/configuracoes","/configuracoes/empresas-menu"].includes(pathname)&&permissions?.includes("settings.manage"))return true;
+  if (
+    ["/configuracoes", "/configuracoes/empresas-menu"].includes(pathname) &&
+    permissions?.includes("settings.manage")
+  )
+    return true;
   if (pathname === "/dashboard-telemetria")
     return (
       modules?.telemetry === true && permissions?.includes("telemetry.dashboard.read") === true
     );
   if (pathname === "/chamados/clientes" || pathname === "/assinaturas/clientes")
-    return modules?.[pathname === "/chamados/clientes" ? "tickets" : "subscriptions"] === true && permissions?.includes("contacts.read") === true;
+    return (
+      modules?.[pathname === "/chamados/clientes" ? "tickets" : "subscriptions"] === true &&
+      permissions?.includes("contacts.read") === true
+    );
   if (pathname === "/telemetria/clientes")
     return (
       modules?.telemetry === true &&
@@ -220,7 +258,9 @@ export function canAccessTenantRoute(
       permissions?.includes("subscriptions.dashboard.read") === true
     );
   if (
-    (pathname === "/cadastros/empresa" || pathname === "/configuracoes" || pathname === "/configuracoes/plataforma") &&
+    (pathname === "/cadastros/empresa" ||
+      pathname === "/configuracoes" ||
+      pathname === "/configuracoes/plataforma") &&
     canAccessCentralRoute("/assinaturas/configuracoes", permissions)
   )
     return true;
@@ -260,8 +300,7 @@ export function canAccessTenantRoute(
   if (isChatOnlyTenantRoute(pathname) && modules?.chat === false) return false;
   if (route === "/chat/instancias" && modules?.chat === false) return false;
   if (route === "/assinaturas" && modules?.subscriptions === false) return false;
-  if (route === "/chat/campanhas" && modules?.chat === false)
-    return false;
+  if (route === "/chat/campanhas" && modules?.chat === false) return false;
   if (
     (route === "/chamados" ||
       route === CUSTOMER_PORTAL_TICKETS_PATH ||
@@ -282,7 +321,13 @@ export function tenantHomeForPermissions(
   return (
     TENANT_HOME_CANDIDATES.find(
       (route) =>
-        (route !== "/" || firstAllowedDashboard(dashboardAccess({permissions},modules??{chat:true,tickets:true,subscriptions:true,telemetry:true}))!==null) &&
+        (route !== "/" ||
+          firstAllowedDashboard(
+            dashboardAccess(
+              { permissions },
+              modules ?? { chat: true, tickets: true, subscriptions: true, telemetry: true },
+            ),
+          ) !== null) &&
         canAccessTenantRoute(route, permissions, modules),
     ) ?? "/perfil"
   );

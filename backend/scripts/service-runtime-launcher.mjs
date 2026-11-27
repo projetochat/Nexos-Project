@@ -118,7 +118,11 @@ export function runtimeEnvironment(manifest, environment, secretRoot = "/run/sec
         manifest.descriptor?.tokenRole !== "issuer"
       )
         throw Error("PRIVATE_IDENTITY_KEY_IN_NON_ISSUER");
-      if(key==='META_CREDENTIALS_ENCRYPTION_KEY'&&!['chat','evolution-ingress','chat-outbound'].includes(manifest.service))throw Error('META_CREDENTIAL_IN_UNREVIEWED_SERVICE');
+      if (
+        key === "META_CREDENTIALS_ENCRYPTION_KEY" &&
+        !["chat", "evolution-ingress", "chat-outbound"].includes(manifest.service)
+      )
+        throw Error("META_CREDENTIAL_IN_UNREVIEWED_SERVICE");
       const fd = openSync(resolve(secretRoot, name), constants.O_RDONLY | constants.O_NOFOLLOW);
       try {
         const stat = fstatSync(fd);

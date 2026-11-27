@@ -1,11 +1,39 @@
-import { History, MessagesSquare, ShieldCheck, UsersRound, Headphones, Building2, Tag, Users, Ticket, CalendarClock, Send, ListOrdered, FileText, Plug, Network, Paperclip, MessageSquare, ClipboardCheck, Braces, ListFilter, type LucideIcon } from "lucide-react";
+import {
+  History,
+  MessagesSquare,
+  ShieldCheck,
+  UsersRound,
+  Headphones,
+  Building2,
+  Tag,
+  Users,
+  Ticket,
+  CalendarClock,
+  Send,
+  ListOrdered,
+  FileText,
+  Plug,
+  Network,
+  Paperclip,
+  MessageSquare,
+  ClipboardCheck,
+  Braces,
+  ListFilter,
+  type LucideIcon,
+} from "lucide-react";
 
 /** Icons represent the affected dependency, never the record being deleted. */
 export function deletionDependencyIcon(id: string, label: string): LucideIcon {
   const exact: Record<string, LucideIcon> = {
-    department: Network, values: ListFilter, templates: Braces,
-    attachment: Paperclip, attachments: Paperclip, comments: MessageSquare,
-    approvals: ClipboardCheck, participants: UsersRound, messages: MessagesSquare,
+    department: Network,
+    values: ListFilter,
+    templates: Braces,
+    attachment: Paperclip,
+    attachments: Paperclip,
+    comments: MessageSquare,
+    approvals: ClipboardCheck,
+    participants: UsersRound,
+    messages: MessagesSquare,
   };
   if (exact[id]) return exact[id];
   const value = `${id} ${label}`.toLocaleLowerCase("pt-BR");

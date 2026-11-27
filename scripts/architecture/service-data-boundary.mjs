@@ -42,10 +42,31 @@ export function assertServiceDataBoundary(service, contract = serviceDataOwnersh
   )
     throw Error("PROFILE_TABLE_OWNER_REQUIRED");
   // Additional SQL namespaces are inventoried separately from the unchanged Prisma models.
-  for(const table of profile.sqlTables??[]){
-    const namespace=(contract.sqlNamespaces??[]).find(x=>x.schema===table.schema&&(x.logicalOwner===service||x.lifecycleConsumers?.includes(service)&&table.purpose==="existing-explicit-tenant-deletion"||x.runtimeConsumers?.includes(service)&&table.purpose==="chat-bot-runtime"||x.schema==="trixus_meta_cloud"&&x.logicalOwner==="chat"&&x.runtimeConsumers?.includes(service)&&["evolution-ingress","chat-outbound"].includes(service)&&table.purpose==="official-meta-messaging"));
-    if(!namespace||!namespace.tables.includes(table.table)||table.logicalOwner!==namespace.logicalOwner)throw Error("SQL_NAMESPACE_OWNER_REQUIRED");
-    if(!/^backend\/prisma\/migrations\/[a-z0-9_]+\/migration\.sql$/.test(namespace.migration.file)||sha(readFileSync(resolve(root,namespace.migration.file)))!==namespace.migration.sha256)throw Error("SQL_NAMESPACE_MIGRATION_REVIEW_REQUIRED");
+  for (const table of profile.sqlTables ?? []) {
+    const namespace = (contract.sqlNamespaces ?? []).find(
+      (x) =>
+        x.schema === table.schema &&
+        (x.logicalOwner === service ||
+          (x.lifecycleConsumers?.includes(service) &&
+            table.purpose === "existing-explicit-tenant-deletion") ||
+          (x.runtimeConsumers?.includes(service) && table.purpose === "chat-bot-runtime") ||
+          (x.schema === "trixus_meta_cloud" &&
+            x.logicalOwner === "chat" &&
+            x.runtimeConsumers?.includes(service) &&
+            ["evolution-ingress", "chat-outbound"].includes(service) &&
+            table.purpose === "official-meta-messaging")),
+    );
+    if (
+      !namespace ||
+      !namespace.tables.includes(table.table) ||
+      table.logicalOwner !== namespace.logicalOwner
+    )
+      throw Error("SQL_NAMESPACE_OWNER_REQUIRED");
+    if (
+      !/^backend\/prisma\/migrations\/[a-z0-9_]+\/migration\.sql$/.test(namespace.migration.file) ||
+      sha(readFileSync(resolve(root, namespace.migration.file))) !== namespace.migration.sha256
+    )
+      throw Error("SQL_NAMESPACE_MIGRATION_REVIEW_REQUIRED");
   }
   if (sha(JSON.stringify(profile)) !== entry.sha256)
     throw Error("DATA_PROFILE_CAPABILITY_REVIEW_REQUIRED");

@@ -1,3 +1,4 @@
+import { expectSourceContains } from "@/lib/testing/source-code-contract";
 import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
@@ -16,26 +17,29 @@ describe("visualização protegida do perfil Administrador", () => {
       profilesSource.indexOf("function duplicateRoleDraft"),
     );
 
-    expect(administratorScopes).toContain('connection.status === "connected"');
-    expect(administratorScopes).toContain('connection.status === "disconnected"');
-    expect(administratorScopes).toContain(
+    expectSourceContains(administratorScopes, 'connection.status === "connected"');
+    expectSourceContains(administratorScopes, 'connection.status === "disconnected"');
+    expectSourceContains(
+      administratorScopes,
       "connection.departments.map((department) => department.id)",
     );
-    expect(profilesSource).toContain("initial && !clone && isAdministratorRole(initial)");
-    expect(profilesSource).toContain("permissionGroups.flatMap((group)");
-    expect(profilesSource).toContain("chatScopes: visibleChatScopes");
-    expect(profilesSource).toContain("active: isAdministrator || clone ? true");
+    expectSourceContains(profilesSource, "initial && !clone && isAdministratorRole(initial)");
+    expectSourceContains(profilesSource, "permissionGroups.flatMap((group)");
+    expectSourceContains(profilesSource, "chatScopes: visibleChatScopes");
+    expectSourceContains(profilesSource, "active: isAdministrator || clone ? true");
   });
 });
 
 describe("encerramento por inatividade do Departamento", () => {
   it("usa o editor de mensagens, sinaliza a obrigatoriedade na borda e simplifica o texto", () => {
-    expect(departmentsSource).toContain("<GreetingMessageEditor");
-    expect(departmentsSource).toContain("showAttachment={false}");
-    expect(departmentsSource).toContain("showEmoji");
-    expect(departmentsSource).toContain("maxLength={4000}");
-    expect(departmentsSource).not.toContain(
+    expectSourceContains(departmentsSource, "<GreetingMessageEditor");
+    expectSourceContains(departmentsSource, "showAttachment={false}");
+    expectSourceContains(departmentsSource, "showEmoji");
+    expectSourceContains(departmentsSource, "maxLength={4000}");
+    expectSourceContains(
+      departmentsSource,
       "Encerra o atendimento quando o cliente não responde ao atendente.",
+      false,
     );
 
     const editorPosition = departmentsSource.indexOf("<GreetingMessageEditor");
@@ -44,37 +48,40 @@ describe("encerramento por inatividade do Departamento", () => {
       editorPosition,
     );
     expect(invalidPosition).toBeGreaterThan(editorPosition);
-    expect(departmentsSource).not.toContain('role="alert"');
+    expectSourceContains(departmentsSource, 'role="alert"', false);
   });
 
   it("mantém o relógio em azul escuro e o editor configurável sem alterar o padrão existente", () => {
-    expect(departmentsSource).toContain(
+    expectSourceContains(
+      departmentsSource,
       '<Clock3 className="h-5 w-5 text-blue-700 dark:text-blue-300" />',
     );
-    expect(messageEditorSource).toContain("maxLength = 1000");
-    expect(messageEditorSource).toContain("rows = 6");
-    expect(messageEditorSource).toContain("maxLength={maxLength}");
-    expect(messageEditorSource).toContain("rows={rows}");
+    expectSourceContains(messageEditorSource, "maxLength = 1000");
+    expectSourceContains(messageEditorSource, "rows = 6");
+    expectSourceContains(messageEditorSource, "maxLength={maxLength}");
+    expectSourceContains(messageEditorSource, "rows={rows}");
   });
 
   it("marca os campos condicionais como obrigatórios e mantém o aviso azul do prazo", () => {
-    expect(departmentsSource).toContain('<Field label="Tempo sem resposta do cliente *">');
-    expect(departmentsSource).toContain('className="w-full"');
-    expect(departmentsSource).toContain('<Field label="Mensagem *">');
-    expect(departmentsSource).toContain("data-department-inactivity-notice");
-    expect(departmentsSource).toContain(
+    expectSourceContains(departmentsSource, '<Field label="Tempo sem resposta do cliente *">');
+    expectSourceContains(departmentsSource, 'className="w-full"');
+    expectSourceContains(departmentsSource, '<Field label="Mensagem *">');
+    expectSourceContains(departmentsSource, "data-department-inactivity-notice");
+    expectSourceContains(
+      departmentsSource,
       "O prazo começa após a mensagem do atendente. Se o cliente responder, a contagem é",
     );
-    expect(departmentsSource).toContain("bg-blue-50");
-    expect(departmentsSource).toContain("px-3 py-2 text-xs text-blue-700");
+    expectSourceContains(departmentsSource, "bg-blue-50");
+    expectSourceContains(departmentsSource, "px-3 py-2 text-xs text-blue-700");
   });
 });
 
 describe("padding dos cards", () => {
   it("usa 16px nos quatro lados e mantém as ações do Departamento acima do rodapé", () => {
-    expect(uiKitSource).toContain('${padding ? "p-4" : ""}');
-    expect(uiKitSource).not.toContain('padding ? "p-4 sm:p-6"');
-    expect(departmentsSource).toContain(
+    expectSourceContains(uiKitSource, '${padding ? "p-4" : ""}');
+    expectSourceContains(uiKitSource, 'padding ? "p-4 sm:p-6"', false);
+    expectSourceContains(
+      departmentsSource,
       'className="mt-auto flex min-h-11 items-end justify-end border-t border-border pt-3"',
     );
   });

@@ -128,7 +128,7 @@ describe("Meta configuration authorization", () => {
     Object.assign(f.tx.messagingConnection, { updateMany, update: vi.fn().mockResolvedValue({}) });
     f.tx.$executeRaw.mockResolvedValue(1);
     await expect(
-      (f.service as any).commit(
+      (f.service as unknown as { commit: MetaConnectionService["commit"] }).commit(
         c,
         "conn",
         { id: "app", revision: 1 },

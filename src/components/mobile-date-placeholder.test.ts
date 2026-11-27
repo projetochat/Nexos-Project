@@ -1,3 +1,4 @@
+import { expectSourceContains } from "@/lib/testing/source-code-contract";
 import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
@@ -9,9 +10,9 @@ describe("placeholder mobile dos campos de data", () => {
     const filters = source("./trixus-library/date-input.tsx");
     const uiKit = source("./ui-kit.tsx");
 
-    expect(filters).toContain('mobilePlaceholder = "dd/mm/aaaa"');
-    expect(uiKit).toContain('type === "date" ? "dd/mm/aaaa"');
-    expect(uiKit).toContain('type === "datetime-local" ? "dd/mm/aaaa hh:mm"');
+    expectSourceContains(filters, 'mobilePlaceholder = "dd/mm/aaaa"');
+    expectSourceContains(uiKit, 'type === "date" ? "dd/mm/aaaa"');
+    expectSourceContains(uiKit, 'type === "datetime-local" ? "dd/mm/aaaa hh:mm"');
   });
 
   it("usa o padrão minúsculo em campos adicionais e importação", () => {
@@ -19,15 +20,21 @@ describe("placeholder mobile dos campos de data", () => {
     const instances = source("../routes/instancias.tsx");
 
     // Both consumers delegate the mask/placeholder to Input's shared date control.
-    expect(contacts).toContain('type={variant === "datetime" ? "datetime-local" : "date"}');
-    expect(contacts).toContain("nativeDateInputValue(value,variant)");
-    expect(instances).toContain('<Input type="date"');
+    expectSourceContains(contacts, 'type={variant === "datetime" ? "datetime-local" : "date"}');
+    expectSourceContains(contacts, "nativeDateInputValue(value,variant)");
+    expectSourceContains(instances, '<Input type="date"');
     const uiKit = source("./ui-kit.tsx");
-    expect(uiKit).toContain('const isNativeDate = type === "date" || type === "datetime-local"');
-    expect(uiKit).toContain("if (isNativeDate) return <MaskedDateControl");
+    expectSourceContains(
+      uiKit,
+      'const isNativeDate = type === "date" || type === "datetime-local"',
+    );
+    expectSourceContains(uiKit, "if (isNativeDate) return (<MaskedDateControl");
     const control = source("./masked-date-control.tsx");
-    expect(control).toContain('placeholder={placeholder??(withTime?"dd/mm/aaaa hh:mm":"dd/mm/aaaa")}');
-    expect(control).toContain('const withTime=type==="datetime-local"');
+    expectSourceContains(
+      control,
+      'placeholder={placeholder??(withTime?"dd/mm/aaaa hh:mm":"dd/mm/aaaa")}',
+    );
+    expectSourceContains(control, 'const withTime=type==="datetime-local"');
   });
 
   it("não mantém o padrão visual de data em maiúsculas no código da aplicação", () => {

@@ -1,10 +1,28 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from "vitest";
-import { defaultFinancialFilters, financialFilterKey, readFinancialFilters, writeFinancialFilters } from "./filter-memory";
-beforeEach(() => { localStorage.clear(); vi.useRealTimers(); });
+import {
+  defaultFinancialFilters,
+  financialFilterKey,
+  readFinancialFilters,
+  writeFinancialFilters,
+} from "./filter-memory";
+beforeEach(() => {
+  localStorage.clear();
+  vi.useRealTimers();
+});
 it("restores filters after reopening and isolates users and tenants", () => {
   const key = financialFilterKey("user1", "tenant1");
-  const filters = { ...defaultFinancialFilters(), q: "Documento 123", nature: "EXPENSE", status: "OPEN", category: "Aluguel", payment: "PIX", basis: "due", period: "custom" as const, dates: { start: "2026-10-01", end: "2026-10-31" } };
+  const filters = {
+    ...defaultFinancialFilters(),
+    q: "Documento 123",
+    nature: "EXPENSE",
+    status: "OPEN",
+    category: "Aluguel",
+    payment: "PIX",
+    basis: "due",
+    period: "custom" as const,
+    dates: { start: "2026-10-01", end: "2026-10-31" },
+  };
   writeFinancialFilters(key, filters);
   expect(readFinancialFilters(key)).toEqual(filters);
   expect(readFinancialFilters(financialFilterKey("user2", "tenant1")).q).toBe("");

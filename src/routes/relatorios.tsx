@@ -1,6 +1,23 @@
-import { ColumnSortButton, nextColumnSort, sortTableRecords, type ColumnSortState } from "@/components/trixus-library/column-sort";
-import { DataTable, DataTableHead, DataTableRow, DataTableHeaderCell, DataTableBody, DataTableCell } from "@/components/trixus-library";
-import {RefreshButton,RefreshLoading,RefreshContent,useManualRefresh} from "@/components/trixus-library";
+import { ColumnSortButton } from "@/components/trixus-library/column-sort";
+import {
+  nextColumnSort,
+  sortTableRecords,
+  type ColumnSortState,
+} from "@/components/trixus-library/column-sort-state";
+import {
+  DataTable,
+  DataTableHead,
+  DataTableRow,
+  DataTableHeaderCell,
+  DataTableBody,
+  DataTableCell,
+} from "@/components/trixus-library";
+import {
+  RefreshButton,
+  RefreshLoading,
+  RefreshContent,
+  useManualRefresh,
+} from "@/components/trixus-library";
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,7 +53,7 @@ const COLORS = ["#2563eb", "#0f766e", "#9333ea", "#d97706", "#16a34a", "#dc2626"
 
 function Page() {
   const queryClient = useQueryClient();
-  const manualRefresh=useManualRefresh();
+  const manualRefresh = useManualRefresh();
   const [filters, setFilters] = React.useState<OperationalReportFilters>(
     DEFAULT_OPERATIONAL_FILTERS,
   );
@@ -55,8 +72,10 @@ function Page() {
     [queryClient],
   );
   const kpis = data?.kpis ?? {};
-  const [columnSort,setColumnSort]=React.useState<ColumnSortState>(null);
-  const byAgent = sortTableRecords(data?.charts.byAgent ?? [],columnSort,(agent,field)=>field === "total" ? agent.total : agent.nome);
+  const [columnSort, setColumnSort] = React.useState<ColumnSortState>(null);
+  const byAgent = sortTableRecords(data?.charts.byAgent ?? [], columnSort, (agent, field) =>
+    field === "total" ? agent.total : agent.nome,
+  );
 
   const exportFile = async (format: "csv" | "xlsx" | "pdf") => {
     try {
@@ -81,7 +100,11 @@ function Page() {
           subtitle="Indicadores de atendimento consolidados a partir do banco Trixus."
           actions={
             <div className="flex flex-wrap gap-2">
-              <RefreshButton refresh={manualRefresh} fetching={query.isFetching} onRefresh={()=>query.refetch({throwOnError:true})}/>
+              <RefreshButton
+                refresh={manualRefresh}
+                fetching={query.isFetching}
+                onRefresh={() => query.refetch({ throwOnError: true })}
+              />
               <Button variant="secondary" size="sm" onClick={() => exportFile("csv")}>
                 <Download className="h-3.5 w-3.5" /> CSV
               </Button>
@@ -101,73 +124,117 @@ function Page() {
         />
 
         <RefreshContent refreshing={manualRefresh.refreshing}>
-        <div data-card-grid className="mb-3 grid gap-3 md:grid-cols-3 xl:grid-cols-5">
-          <KPI label="Abertas" value={num(numberKpi(kpis.conversasAbertas))} tone="info" />
-          <KPI
-            label="Em atendimento"
-            value={num(numberKpi(kpis.conversasEmAtendimento))}
-            tone="info"
-          />
-          <KPI label="Aguardando" value={num(numberKpi(kpis.conversasAguardando))} tone="warning" />
-          <KPI label="Novos leads" value={num(numberKpi(kpis.novosLeads))} tone="info" />
-          <KPI label="Encerradas" value={num(numberKpi(kpis.conversasEncerradas))} tone="success" />
-        </div>
-
-        <div className="mb-3 grid gap-3 lg:grid-cols-2">
-          <ReportChart title="Conversas por departamento" data={data?.charts.byDepartment ?? []} />
-          <ReportChart title="Conversas por atendente" data={byAgent} />
-        </div>
-
-        <div className="mb-3 grid gap-3 lg:grid-cols-3">
-          <ReportChart title="Conversas por cliente" data={data?.charts.byCustomer ?? []} />
-          <ReportChart title="Conversas por instancia" data={data?.charts.byConnection ?? []} />
-          <Card>
-            <p className="mb-3 text-sm font-semibold">Resumo do periodo</p>
-            <ul className="space-y-3 text-sm">
-              <Summary label="Mensagens recebidas" value={numberKpi(kpis.mensagensRecebidas)} />
-              <Summary label="Mensagens enviadas" value={numberKpi(kpis.mensagensEnviadas)} />
-              <Summary label="Chamados criados" value={numberKpi(kpis.chamadosCriados)} />
-              <Summary label="Chamados resolvidos" value={numberKpi(kpis.chamadosResolvidos)} />
-            </ul>
-          </Card>
-        </div>
-
-        <Card className="p-0">
-          <div className="border-b border-border px-5 py-4">
-            <p className="text-sm font-semibold">Detalhamento por atendente</p>
-            <p className="text-xs text-muted-foreground">
-              Conversas agrupadas pela atribuicao operacional atual.
-            </p>
+          <div data-card-grid className="mb-3 grid gap-3 md:grid-cols-3 xl:grid-cols-5">
+            <KPI label="Abertas" value={num(numberKpi(kpis.conversasAbertas))} tone="info" />
+            <KPI
+              label="Em atendimento"
+              value={num(numberKpi(kpis.conversasEmAtendimento))}
+              tone="info"
+            />
+            <KPI
+              label="Aguardando"
+              value={num(numberKpi(kpis.conversasAguardando))}
+              tone="warning"
+            />
+            <KPI label="Novos leads" value={num(numberKpi(kpis.novosLeads))} tone="info" />
+            <KPI
+              label="Encerradas"
+              value={num(numberKpi(kpis.conversasEncerradas))}
+              tone="success"
+            />
           </div>
-          <DataTable className="w-full table-fixed text-sm">
-            <DataTableHead className="bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground">
-              <DataTableRow>
-                <DataTableHeaderCell aria-sort={columnSort?.field === "name" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-2 font-medium"><ColumnSortButton label="Atendente" direction={columnSort?.field === "name" ? columnSort.direction : undefined} onClick={()=>setColumnSort(previous=>nextColumnSort(previous,"name"))}/></DataTableHeaderCell>
-                <DataTableHeaderCell aria-sort={columnSort?.field === "total" ? columnSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-4 py-2 font-medium"><ColumnSortButton label="Conversas" direction={columnSort?.field === "total" ? columnSort.direction : undefined} onClick={()=>setColumnSort(previous=>nextColumnSort(previous,"total"))}/></DataTableHeaderCell>
-              </DataTableRow>
-            </DataTableHead>
-            <DataTableBody className="divide-y divide-border">
-              {byAgent.map((agent) => (
-                <DataTableRow key={agent.nome}>
-                  <DataTableCell className="px-4 py-2">
-                    <div className="flex items-center gap-2">
-                      <Avatar name={agent.nome} size={22} />
-                      <span>{agent.nome}</span>
-                    </div>
-                  </DataTableCell>
-                  <DataTableCell className="px-4 py-2 font-mono">{agent.total}</DataTableCell>
-                </DataTableRow>
-              ))}
-              {!isLoading && byAgent.length === 0 && (
+
+          <div className="mb-3 grid gap-3 lg:grid-cols-2">
+            <ReportChart
+              title="Conversas por departamento"
+              data={data?.charts.byDepartment ?? []}
+            />
+            <ReportChart title="Conversas por atendente" data={byAgent} />
+          </div>
+
+          <div className="mb-3 grid gap-3 lg:grid-cols-3">
+            <ReportChart title="Conversas por cliente" data={data?.charts.byCustomer ?? []} />
+            <ReportChart title="Conversas por instancia" data={data?.charts.byConnection ?? []} />
+            <Card>
+              <p className="mb-3 text-sm font-semibold">Resumo do periodo</p>
+              <ul className="space-y-3 text-sm">
+                <Summary label="Mensagens recebidas" value={numberKpi(kpis.mensagensRecebidas)} />
+                <Summary label="Mensagens enviadas" value={numberKpi(kpis.mensagensEnviadas)} />
+                <Summary label="Chamados criados" value={numberKpi(kpis.chamadosCriados)} />
+                <Summary label="Chamados resolvidos" value={numberKpi(kpis.chamadosResolvidos)} />
+              </ul>
+            </Card>
+          </div>
+
+          <Card className="p-0">
+            <div className="border-b border-border px-5 py-4">
+              <p className="text-sm font-semibold">Detalhamento por atendente</p>
+              <p className="text-xs text-muted-foreground">
+                Conversas agrupadas pela atribuicao operacional atual.
+              </p>
+            </div>
+            <DataTable className="w-full table-fixed text-sm">
+              <DataTableHead className="bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground">
                 <DataTableRow>
-                  <DataTableCell colSpan={2} className="px-4 py-6 text-center text-xs text-muted-foreground">
-                    Nenhum atendimento encontrado para o filtro atual.
-                  </DataTableCell>
+                  <DataTableHeaderCell
+                    aria-sort={
+                      columnSort?.field === "name"
+                        ? columnSort.direction === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                    }
+                    className="px-4 py-2 font-medium"
+                  >
+                    <ColumnSortButton
+                      label="Atendente"
+                      direction={columnSort?.field === "name" ? columnSort.direction : undefined}
+                      onClick={() => setColumnSort((previous) => nextColumnSort(previous, "name"))}
+                    />
+                  </DataTableHeaderCell>
+                  <DataTableHeaderCell
+                    aria-sort={
+                      columnSort?.field === "total"
+                        ? columnSort.direction === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                    }
+                    className="px-4 py-2 font-medium"
+                  >
+                    <ColumnSortButton
+                      label="Conversas"
+                      direction={columnSort?.field === "total" ? columnSort.direction : undefined}
+                      onClick={() => setColumnSort((previous) => nextColumnSort(previous, "total"))}
+                    />
+                  </DataTableHeaderCell>
                 </DataTableRow>
-              )}
-            </DataTableBody>
-          </DataTable>
-        </Card>
+              </DataTableHead>
+              <DataTableBody className="divide-y divide-border">
+                {byAgent.map((agent) => (
+                  <DataTableRow key={agent.nome}>
+                    <DataTableCell className="px-4 py-2">
+                      <div className="flex items-center gap-2">
+                        <Avatar name={agent.nome} size={22} />
+                        <span>{agent.nome}</span>
+                      </div>
+                    </DataTableCell>
+                    <DataTableCell className="px-4 py-2 font-mono">{agent.total}</DataTableCell>
+                  </DataTableRow>
+                ))}
+                {!isLoading && byAgent.length === 0 && (
+                  <DataTableRow>
+                    <DataTableCell
+                      colSpan={2}
+                      className="px-4 py-6 text-center text-xs text-muted-foreground"
+                    >
+                      Nenhum atendimento encontrado para o filtro atual.
+                    </DataTableCell>
+                  </DataTableRow>
+                )}
+              </DataTableBody>
+            </DataTable>
+          </Card>
         </RefreshContent>
       </PageContainer>
     </AppShell>

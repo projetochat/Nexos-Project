@@ -1,11 +1,24 @@
 import { loadPlatformPages } from "@/lib/load-platform-pages";
-import { ColumnSortButton, columnSortAria, nextColumnSort, sortTableRecords, type ColumnSortState } from "@/components/trixus-library/column-sort";
+import { ColumnSortButton } from "@/components/trixus-library/column-sort";
+import {
+  columnSortAria,
+  nextColumnSort,
+  sortTableRecords,
+  type ColumnSortState,
+} from "@/components/trixus-library/column-sort-state";
 import { WizardScope } from "@/components/wizard-library";
 import { RecordCard } from "@/components/trixus-library";
-import { DataTable, DataTableHead, DataTableRow, DataTableHeaderCell, DataTableBody, DataTableCell } from "@/components/trixus-library";
+import {
+  DataTable,
+  DataTableHead,
+  DataTableRow,
+  DataTableHeaderCell,
+  DataTableBody,
+  DataTableCell,
+} from "@/components/trixus-library";
 import { recordCountLabel } from "@/lib/record-count-label";
 import { FilterGrid } from "@/components/trixus-library";
-import {RefreshLoading,RefreshContent,useManualRefresh} from "@/components/trixus-library";
+import { RefreshLoading, RefreshContent, useManualRefresh } from "@/components/trixus-library";
 import { IndicatorCard } from "@/components/trixus-library";
 import { selectableConnections } from "@/lib/connection-options";
 import * as React from "react";
@@ -148,7 +161,7 @@ const campaignSteps = [
 
 export function Page() {
   const queryClient = useQueryClient();
-  const manualRefresh=useManualRefresh();
+  const manualRefresh = useManualRefresh();
   const permissions = useSession((state) => state.user?.permissions) ?? EMPTY_PERMISSIONS;
   const canUpdate = permissions.includes("campaigns.update");
   const canCreate = permissions.includes("campaigns.create");
@@ -160,12 +173,12 @@ export function Page() {
   const canReadRecipients = permissions.includes("campaigns.read");
   const createModal = useDisclosure();
   const [duplicateDraft, setDuplicateDraft] = React.useState<ApiCampaign | null>(null);
-  const [draftGeneration,setDraftGeneration] = React.useState(0);
+  const [draftGeneration, setDraftGeneration] = React.useState(0);
   const [filters, setFilters] = React.useState<CampaignFilters>(DEFAULT_CAMPAIGN_FILTERS);
   const hasFilters = Boolean(
     filters.search.trim() || filters.status !== "ALL" || filters.connectionId,
   );
-  const [recipientSort,setRecipientSort]=React.useState<ColumnSortState>(null);
+  const [recipientSort, setRecipientSort] = React.useState<ColumnSortState>(null);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [detailMode, setDetailMode] = React.useState<"view" | "manage">("manage");
   const [confirming, setConfirming] = React.useState<null | {
@@ -220,11 +233,19 @@ export function Page() {
         : false,
   });
   const recipientsQuery = useQuery({
-    queryKey: [...queryKeys.recipients(selectedCampaign?.id ?? null),recipientSort],
+    queryKey: [...queryKeys.recipients(selectedCampaign?.id ?? null), recipientSort],
     queryFn: async () => {
-      if (!recipientSort) return campaignApi.recipients(selectedCampaign!.id,{pageSize:25});
-      const items=await loadPlatformPages(params=>campaignApi.recipients(selectedCampaign!.id,params));
-      return {items,total:items.length,page:1,pageSize:25,totalPages:Math.max(1,Math.ceil(items.length/25))};
+      if (!recipientSort) return campaignApi.recipients(selectedCampaign!.id, { pageSize: 25 });
+      const items = await loadPlatformPages((params) =>
+        campaignApi.recipients(selectedCampaign!.id, params),
+      );
+      return {
+        items,
+        total: items.length,
+        page: 1,
+        pageSize: 25,
+        totalPages: Math.max(1, Math.ceil(items.length / 25)),
+      };
     },
     enabled: !!selectedCampaign && canReadRecipients,
     refetchInterval:
@@ -270,15 +291,28 @@ export function Page() {
 
   const campaigns = listQuery.data?.items ?? [];
   const detail = detailQuery.data ?? selectedCampaign;
-  const recipients = sortTableRecords(recipientsQuery.data?.items ?? [],recipientSort,(row,field)=> {
-    switch(field) {
-      case "Contato": return row.contactName;
-      case "Telefone": return row.phoneMasked;
-      case "Situação": return recipientStatusLabel[row.status] ?? "Não informado";
-      case "Erro": return row.skipReason ? (recipientReasonLabel[row.skipReason] ?? "Não enviado") : row.lastErrorCode ? "Falha no envio" : "—";
-      default: return "";
-    }
-  }).slice(0,25);
+  const recipients = sortTableRecords(
+    recipientsQuery.data?.items ?? [],
+    recipientSort,
+    (row, field) => {
+      switch (field) {
+        case "Contato":
+          return row.contactName;
+        case "Telefone":
+          return row.phoneMasked;
+        case "Situação":
+          return recipientStatusLabel[row.status] ?? "Não informado";
+        case "Erro":
+          return row.skipReason
+            ? (recipientReasonLabel[row.skipReason] ?? "Não enviado")
+            : row.lastErrorCode
+              ? "Falha no envio"
+              : "—";
+        default:
+          return "";
+      }
+    },
+  ).slice(0, 25);
 
   return (
     <AppShell>
@@ -289,7 +323,15 @@ export function Page() {
           actions={
             <>
               {canCreate && (
-                <Button variant="primary" size="sm" onClick={() => {setDuplicateDraft(null);setDraftGeneration(value=>value+1);createModal.show();}}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    setDuplicateDraft(null);
+                    setDraftGeneration((value) => value + 1);
+                    createModal.show();
+                  }}
+                >
                   <Plus className="h-3.5 w-3.5" /> Nova campanha
                 </Button>
               )}
@@ -347,80 +389,91 @@ export function Page() {
         </Card>
 
         <RefreshContent refreshing={manualRefresh.refreshing}>
-        <div className="grid gap-3 xl:grid-cols-1">
-          <div className="space-y-3">
-            {listQuery.isLoading ? (
-              <Card>Carregando campanhas...</Card>
-            ) : listQuery.isError ? (
-              <Alert tone="destructive" title="Não foi possível carregar as campanhas">
-                {(listQuery.error as Error).message}
-                <Button variant="outline" size="sm" onClick={() => void listQuery.refetch()}>
-                  Tentar novamente
-                </Button>
-              </Alert>
-            ) : campaigns.length === 0 ? (
-              <EmptyState
-                icon={<Megaphone className="h-5 w-5" />}
-                title="Nenhuma campanha encontrada"
-                description="Ajuste os filtros ou crie uma nova campanha."
-                action={
-                  canCreate ? (
-                    <Button size="sm" onClick={() => {setDuplicateDraft(null);setDraftGeneration(value=>value+1);createModal.show();}}>
-                      Criar campanha
-                    </Button>
-                  ) : undefined
-                }
-              />
-            ) : (
-              <>
-                {listQuery.isFetching && (
-                  <p className="px-1 text-xs text-muted-foreground">Atualizando campanhas...</p>
-                )}
-                <div className="grid gap-3 lg:grid-cols-4">
-                {campaigns.map((campaign) => (
-                  <CampaignRow
-                    key={campaign.id}
-                    campaign={campaign}
-                    selected={campaign.id === detail?.id}
-                    canView={canReadRecipients}
-                    onSelect={() => {
-                      setSelectedId(campaign.id);
-                      setDetailMode("manage");
-                    }}
-                    onView={() => {
-                      setSelectedId(campaign.id);
-                      setDetailMode("view");
-                    }}
-                  />
-                ))}
-                </div>
-              </>
-            )}
+          <div className="grid gap-3 xl:grid-cols-1">
+            <div className="space-y-3">
+              {listQuery.isLoading ? (
+                <Card>Carregando campanhas...</Card>
+              ) : listQuery.isError ? (
+                <Alert tone="destructive" title="Não foi possível carregar as campanhas">
+                  {(listQuery.error as Error).message}
+                  <Button variant="outline" size="sm" onClick={() => void listQuery.refetch()}>
+                    Tentar novamente
+                  </Button>
+                </Alert>
+              ) : campaigns.length === 0 ? (
+                <EmptyState
+                  icon={<Megaphone className="h-5 w-5" />}
+                  title="Nenhuma campanha encontrada"
+                  description="Ajuste os filtros ou crie uma nova campanha."
+                  action={
+                    canCreate ? (
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setDuplicateDraft(null);
+                          setDraftGeneration((value) => value + 1);
+                          createModal.show();
+                        }}
+                      >
+                        Criar campanha
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              ) : (
+                <>
+                  {listQuery.isFetching && (
+                    <p className="px-1 text-xs text-muted-foreground">Atualizando campanhas...</p>
+                  )}
+                  <div className="grid gap-3 lg:grid-cols-4">
+                    {campaigns.map((campaign) => (
+                      <CampaignRow
+                        key={campaign.id}
+                        campaign={campaign}
+                        selected={campaign.id === detail?.id}
+                        canView={canReadRecipients}
+                        onSelect={() => {
+                          setSelectedId(campaign.id);
+                          setDetailMode("manage");
+                        }}
+                        onView={() => {
+                          setSelectedId(campaign.id);
+                          setDetailMode("view");
+                        }}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+
+            <CampaignDetail
+              campaign={detail}
+              recipients={recipients}
+              recipientSort={recipientSort}
+              onRecipientSort={(field) =>
+                setRecipientSort((previous) => nextColumnSort(previous, field))
+              }
+              recipientsError={recipientsQuery.isError}
+              loading={detailQuery.isLoading || recipientsQuery.isLoading}
+              canStartAction={detailMode === "manage" && canStart}
+              canPauseAction={detailMode === "manage" && canPause}
+              canCancelAction={detailMode === "manage" && canCancel}
+              canDuplicateAction={detailMode === "manage" && canDuplicate}
+              canReadRecipients={canReadRecipients}
+              canDelete={detailMode === "manage" && canDelete}
+              readOnly={detailMode === "view"}
+              onAction={(action, campaign) => {
+                if (action === "start" || action === "cancel") setConfirming({ action, campaign });
+                else if (action === "remove") setRemovingCampaign(campaign);
+                else if (action === "duplicate") {
+                  setDuplicateDraft(campaign);
+                  setDraftGeneration((value) => value + 1);
+                  createModal.show();
+                } else actionMutation.mutate({ action, campaign });
+              }}
+            />
           </div>
-
-          <CampaignDetail
-            campaign={detail}
-            recipients={recipients}
-            recipientSort={recipientSort}
-            onRecipientSort={field=>setRecipientSort(previous=>nextColumnSort(previous,field))}
-            recipientsError={recipientsQuery.isError}
-            loading={detailQuery.isLoading || recipientsQuery.isLoading}
-            canStartAction={detailMode === "manage" && canStart}
-            canPauseAction={detailMode === "manage" && canPause}
-            canCancelAction={detailMode === "manage" && canCancel}
-            canDuplicateAction={detailMode === "manage" && canDuplicate}
-            canReadRecipients={canReadRecipients}
-            canDelete={detailMode === "manage" && canDelete}
-            readOnly={detailMode === "view"}
-            onAction={(action, campaign) => {
-              if (action === "start" || action === "cancel") setConfirming({ action, campaign });
-              else if (action === "remove") setRemovingCampaign(campaign);
-              else if (action === "duplicate") {setDuplicateDraft(campaign);setDraftGeneration(value=>value+1);createModal.show();}
-              else actionMutation.mutate({ action, campaign });
-            }}
-          />
-        </div>
-
         </RefreshContent>
         {(canCreate || canDuplicate) && (
           <CampaignEditor
@@ -465,7 +518,6 @@ export function Page() {
             if (selectedId === removedId) setSelectedId(null);
             setRemovingCampaign(null);
             invalidateCampaigns();
-            
           }}
           formatError={(error) =>
             error instanceof Error ? error.message : "Não foi possível excluir a campanha."
@@ -498,7 +550,8 @@ function CampaignRow({
       )
     : 0;
   return (
-    <RecordCard surface={false}
+    <RecordCard
+      surface={false}
       role="button"
       tabIndex={0}
       onDoubleClick={onSelect}
@@ -553,7 +606,9 @@ function CampaignRow({
 }
 
 function CampaignDetail({
-  recipientSort, onRecipientSort, recipientsError,
+  recipientSort,
+  onRecipientSort,
+  recipientsError,
   campaign,
   recipients,
   loading,
@@ -567,7 +622,7 @@ function CampaignDetail({
   onAction,
 }: {
   recipientSort: ColumnSortState;
-  onRecipientSort: (field:string)=>void;
+  onRecipientSort: (field: string) => void;
   recipientsError: boolean;
   campaign: ApiCampaign | null;
   recipients: Array<{
@@ -702,16 +757,69 @@ function CampaignDetail({
             <DataTable className="w-full table-fixed text-sm">
               <DataTableHead className="bg-surface-1 text-xs uppercase text-muted-foreground">
                 <DataTableRow>
-                  <DataTableHeaderCell className="px-3 py-2 text-left" aria-sort={columnSortAria(recipientSort,"Contato")}><ColumnSortButton label="Contato" direction={recipientSort?.field === "Contato" ? recipientSort.direction : undefined} onClick={()=>onRecipientSort("Contato")} /></DataTableHeaderCell>
-                  <DataTableHeaderCell className="px-3 py-2 text-left" aria-sort={columnSortAria(recipientSort,"Telefone")}><ColumnSortButton label="Telefone" direction={recipientSort?.field === "Telefone" ? recipientSort.direction : undefined} onClick={()=>onRecipientSort("Telefone")} /></DataTableHeaderCell>
-                  <DataTableHeaderCell className="px-3 py-2 text-left" aria-sort={columnSortAria(recipientSort,"Situação")}><ColumnSortButton label="Situação" direction={recipientSort?.field === "Situação" ? recipientSort.direction : undefined} onClick={()=>onRecipientSort("Situação")} /></DataTableHeaderCell>
-                  <DataTableHeaderCell className="px-3 py-2 text-left" aria-sort={columnSortAria(recipientSort,"Erro")}><ColumnSortButton label="Erro" direction={recipientSort?.field === "Erro" ? recipientSort.direction : undefined} onClick={()=>onRecipientSort("Erro")} /></DataTableHeaderCell>
+                  <DataTableHeaderCell
+                    className="px-3 py-2 text-left"
+                    aria-sort={columnSortAria(recipientSort, "Contato")}
+                  >
+                    <ColumnSortButton
+                      label="Contato"
+                      direction={
+                        recipientSort?.field === "Contato" ? recipientSort.direction : undefined
+                      }
+                      onClick={() => onRecipientSort("Contato")}
+                    />
+                  </DataTableHeaderCell>
+                  <DataTableHeaderCell
+                    className="px-3 py-2 text-left"
+                    aria-sort={columnSortAria(recipientSort, "Telefone")}
+                  >
+                    <ColumnSortButton
+                      label="Telefone"
+                      direction={
+                        recipientSort?.field === "Telefone" ? recipientSort.direction : undefined
+                      }
+                      onClick={() => onRecipientSort("Telefone")}
+                    />
+                  </DataTableHeaderCell>
+                  <DataTableHeaderCell
+                    className="px-3 py-2 text-left"
+                    aria-sort={columnSortAria(recipientSort, "Situação")}
+                  >
+                    <ColumnSortButton
+                      label="Situação"
+                      direction={
+                        recipientSort?.field === "Situação" ? recipientSort.direction : undefined
+                      }
+                      onClick={() => onRecipientSort("Situação")}
+                    />
+                  </DataTableHeaderCell>
+                  <DataTableHeaderCell
+                    className="px-3 py-2 text-left"
+                    aria-sort={columnSortAria(recipientSort, "Erro")}
+                  >
+                    <ColumnSortButton
+                      label="Erro"
+                      direction={
+                        recipientSort?.field === "Erro" ? recipientSort.direction : undefined
+                      }
+                      onClick={() => onRecipientSort("Erro")}
+                    />
+                  </DataTableHeaderCell>
                 </DataTableRow>
               </DataTableHead>
               <DataTableBody>
-                {recipientsError ? <DataTableRow><DataTableCell colSpan={4} className="px-3 py-5" role="alert">Não foi possível consultar os destinatários. Tente novamente.</DataTableCell></DataTableRow> : recipients.length === 0 ? (
+                {recipientsError ? (
                   <DataTableRow>
-                    <DataTableCell className="px-3 py-5 text-center text-muted-foreground" colSpan={4}>
+                    <DataTableCell colSpan={4} className="px-3 py-5" role="alert">
+                      Não foi possível consultar os destinatários. Tente novamente.
+                    </DataTableCell>
+                  </DataTableRow>
+                ) : recipients.length === 0 ? (
+                  <DataTableRow>
+                    <DataTableCell
+                      className="px-3 py-5 text-center text-muted-foreground"
+                      colSpan={4}
+                    >
                       Os destinatários serão registrados ao iniciar ou agendar a campanha.
                     </DataTableCell>
                   </DataTableRow>
@@ -724,7 +832,9 @@ function CampaignDetail({
                           {recipient.customerName ?? "Sem cliente"}
                         </p>
                       </DataTableCell>
-                      <DataTableCell className="px-3 py-2 font-mono text-xs">{recipient.phoneMasked}</DataTableCell>
+                      <DataTableCell className="px-3 py-2 font-mono text-xs">
+                        {recipient.phoneMasked}
+                      </DataTableCell>
                       <DataTableCell className="px-3 py-2">
                         {recipientStatusLabel[recipient.status] ?? "Não informado"}
                       </DataTableCell>
@@ -765,13 +875,13 @@ function CampaignEditor({
     description: initial?.description ?? "",
     messageText: initial?.messageText ?? "Olá, {{contact.name}}.",
     connectionId: initial?.connectionId ?? "",
-    audienceType: initial?.audience.type ?? "ALL" as ApiCampaignAudience["type"],
-    tagMatchMode: initial?.audience.tagMatchMode ?? "ANY" as "ANY" | "ALL",
+    audienceType: initial?.audience.type ?? ("ALL" as ApiCampaignAudience["type"]),
+    tagMatchMode: initial?.audience.tagMatchMode ?? ("ANY" as "ANY" | "ALL"),
     tagIds: [...(initial?.audience.tagIds ?? [])],
     customerIds: [...(initial?.audience.customerIds ?? [])],
     contactIds: [...(initial?.audience.contactIds ?? [])],
     scheduledAt: "",
-    attachment: initial?.attachment ?? null as QuickReplyAttachment | null,
+    attachment: initial?.attachment ?? (null as QuickReplyAttachment | null),
   });
   const [preview, setPreview] = React.useState<ApiCampaignPreview | null>(null);
   const [scheduleValid, setScheduleValid] = React.useState(true);
@@ -995,361 +1105,380 @@ function CampaignEditor({
 
   return (
     <WizardScope>
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Nova campanha"
-      size="xl"
-      footer={
-        <>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onClose}
-            disabled={previewMutation.isPending || createMutation.isPending || attachmentBusy}
-          >
-            Cancelar
-          </Button>
-          {step > 1 && (
+      <Modal
+        open={open}
+        onClose={onClose}
+        title="Nova campanha"
+        size="xl"
+        footer={
+          <>
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
-              onClick={() => setStep(step - 1)}
+              onClick={onClose}
               disabled={previewMutation.isPending || createMutation.isPending || attachmentBusy}
             >
-              Voltar
+              Cancelar
             </Button>
-          )}
-          {step < 3 && (
-            <Button size="sm" onClick={advance} disabled={attachmentBusy}>
-              Continuar
-            </Button>
-          )}
-          {step === 3 && (
-            <Button
-              size="sm"
-              onClick={previewCampaign}
-              disabled={previewMutation.isPending || attachmentBusy || !scheduleValid}
-            >
-              <Eye className="h-3.5 w-3.5" /> Revisar campanha
-            </Button>
-          )}
-          {step === 4 && (
-            <Button
-              size="sm"
-              onClick={() => createMutation.mutate()}
-              disabled={
-                !preview || preview.eligibleCount < 1 || createMutation.isPending || attachmentBusy
-              }
-            >
-              {createMutation.isPending
-                ? "Salvando…"
-                : form.scheduledAt
-                  ? "Agendar campanha"
-                  : "Criar rascunho"}
-            </Button>
-          )}
-        </>
-      }
-    >
-      <nav aria-label="Etapas da campanha" className="mb-5">
-        <p className="mb-2 text-sm font-semibold" aria-live="polite">
-          Etapa {step} de {campaignSteps.length} · {campaignSteps[step - 1].title}
-        </p>
-        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-          {campaignSteps.map((item, index) => {
-            const number = index + 1;
-            const active = step === number;
-            const valid =
-              number === 1
-                ? form.name.trim().length >= 3 &&
-                  Boolean(form.messageText.trim() || form.attachment)
-                : number === 2
-                  ? audienceComplete(audience)
-                  : number === 3
-                    ? Boolean(form.connectionId)
-                    : Boolean(preview);
-            const completed = completedSteps.includes(number) && valid;
-            return (
-              <li key={item.title} className="min-w-0">
-                <button
-                  type="button"
-                  aria-current={active ? "step" : undefined}
-                  aria-label={`${item.title}${completed ? " — configurado" : active ? " — etapa atual" : " — pendente"}`}
-                  disabled={
-                    (!completed && !active) || previewMutation.isPending || createMutation.isPending
-                  }
-                  onClick={() => setStep(number)}
-                  className={`flex h-full w-full items-center gap-2 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-default ${active ? "border-primary bg-primary/5 text-primary shadow-sm" : completed ? "border-primary/25 bg-card text-foreground hover:bg-surface-1" : "border-border text-muted-foreground"}`}
-                >
-                  <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${active || completed ? "bg-gradient-to-r from-indigo-600 to-cyan-500 text-white" : "bg-surface-2"}`}
-                  >
-                    {completed ? <Check className="h-4 w-4" aria-hidden="true" /> : number}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-xs font-semibold">{item.title}</span>
-                    <span className="mt-0.5 block text-[10px] text-muted-foreground">
-                      {active ? "Em edição" : completed ? "Configurado" : "Pendente"}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-        <p className="mt-3 text-sm text-muted-foreground">{campaignSteps[step - 1].description}</p>
-      </nav>
-
-      {step === 1 && (
-        <div className="grid gap-3">
-          <Field label="Nome *">
-            <Input
-              value={form.name}
-              onChange={(event) => setForm({ ...form, name: event.target.value })}
-              aria-invalid={Boolean(requiredErrors.name)}
-            />
-          </Field>
-          <Field label="Descrição">
-            <Textarea
-              rows={3}
-              value={form.description}
-              onChange={(event) => setForm({ ...form, description: event.target.value })}
-            />
-          </Field>
-          <Field
-            label="Texto WhatsApp"
-            hint="Variáveis disponíveis: {{contact.name}} e {{customer.name}}."
-          >
-            <div
-              className={`overflow-hidden rounded-xl border bg-card focus-within:border-primary/50 ${requiredErrors.messageText ? "border-destructive" : "border-border"}`}
-            >
-              <textarea
-                ref={messageInput}
-                rows={5}
-                maxLength={4000}
-                value={form.messageText}
-                disabled={createMutation.isPending || previewMutation.isPending}
-                onChange={(event) => setForm({ ...form, messageText: event.target.value })}
-                aria-label="Texto WhatsApp"
-                aria-required={!form.attachment}
-                aria-invalid={Boolean(requiredErrors.messageText)}
-                className="block min-h-24 w-full resize-y border-0 bg-transparent px-3 py-3 text-sm outline-none"
-                placeholder="Escreva a mensagem da campanha"
-              />
-              <div className="flex flex-wrap items-center gap-1.5 overflow-visible rounded-b-lg border-t border-border bg-surface-1 px-2 py-1.5">
-                <MessageEmojiPicker
-                  disabled={createMutation.isPending || previewMutation.isPending}
-                  onSelect={insertMessageText}
-                />
-                <MessageVariablesMenu
-                  disabled={createMutation.isPending || previewMutation.isPending}
-                  variables={[
-                    { token: "{{contact.name}}", description: "Nome do contato" },
-                    { token: "{{customer.name}}", description: "Nome do cliente" },
-                  ]}
-                  onSelect={insertMessageText}
-                />
-                <MessageAttachmentMenu
-                  variant="segmented"
-                  attachment={form.attachment}
-                  disabled={
-                    !attachmentsEnabled || createMutation.isPending || previewMutation.isPending
-                  }
-                  fileInputLabel="Anexar arquivo à campanha"
-                  onLoadingChange={setAttachmentBusy}
-                  onAttachment={(attachment) => setForm((current) => ({ ...current, attachment }))}
-                  onRemove={() => setForm((current) => ({ ...current, attachment: null }))}
-                />
-              </div>
-            </div>
-          </Field>
-          {!attachmentsEnabled && (
-            <p className="text-xs text-muted-foreground">
-              {capabilitiesQuery.isError
-                ? "Não foi possível verificar a disponibilidade dos anexos."
-                : "O envio de anexos ainda não está habilitado neste ambiente."}
-            </p>
-          )}
-          <p className="text-xs text-muted-foreground">
-            {num(form.messageText.length)} / 4000 caracteres. Escreva uma mensagem ou inclua um
-            anexo.
+            {step > 1 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setStep(step - 1)}
+                disabled={previewMutation.isPending || createMutation.isPending || attachmentBusy}
+              >
+                Voltar
+              </Button>
+            )}
+            {step < 3 && (
+              <Button size="sm" onClick={advance} disabled={attachmentBusy}>
+                Continuar
+              </Button>
+            )}
+            {step === 3 && (
+              <Button
+                size="sm"
+                onClick={previewCampaign}
+                disabled={previewMutation.isPending || attachmentBusy || !scheduleValid}
+              >
+                <Eye className="h-3.5 w-3.5" /> Revisar campanha
+              </Button>
+            )}
+            {step === 4 && (
+              <Button
+                size="sm"
+                onClick={() => createMutation.mutate()}
+                disabled={
+                  !preview ||
+                  preview.eligibleCount < 1 ||
+                  createMutation.isPending ||
+                  attachmentBusy
+                }
+              >
+                {createMutation.isPending
+                  ? "Salvando…"
+                  : form.scheduledAt
+                    ? "Agendar campanha"
+                    : "Criar rascunho"}
+              </Button>
+            )}
+          </>
+        }
+      >
+        <nav aria-label="Etapas da campanha" className="mb-5">
+          <p className="mb-2 text-sm font-semibold" aria-live="polite">
+            Etapa {step} de {campaignSteps.length} · {campaignSteps[step - 1].title}
           </p>
-        </div>
-      )}
-      {step === 2 && (
-        <div className="grid gap-3">
-          <fieldset>
-            <legend className="mb-2 text-sm font-medium">Tipo de público</legend>
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-              {(
-                [
-                  ["ALL", "Todos os contatos", "Contatos aptos para receber mensagens."],
-                  ["TAGS", "Por etiquetas", "Contatos com as etiquetas escolhidas."],
-                  ["CUSTOMERS", "Por clientes", "Contatos dos clientes escolhidos."],
-                  ["CONTACTS", "Selecionar contatos", "Escolha os contatos individualmente."],
-                ] as const
-              ).map(([value, label, description]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={form.audienceType === value}
-                  onClick={() => setForm((current) => ({ ...current, audienceType: value }))}
-                  className={`rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${form.audienceType === value ? "border-primary bg-primary/5 text-primary" : "border-border hover:bg-surface-1"}`}
-                >
-                  <span className="block text-sm font-semibold">{label}</span>
-                  <span className="mt-1 block text-xs text-muted-foreground">{description}</span>
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          {form.audienceType === "TAGS" && (
-            <div
-              className={`rounded-lg border p-1 ${requiredErrors.audience ? "border-destructive" : "border-transparent"}`}
-            >
-              <Selector
-                title="Etiquetas"
-                mode={form.tagMatchMode}
-                onMode={(tagMatchMode) => setForm({ ...form, tagMatchMode })}
-                items={sortedTags}
-                search={tagSearch}
-                onSearch={setTagSearch}
-                selected={form.tagIds}
-                onChange={(tagIds) => setForm({ ...form, tagIds })}
+          <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+            {campaignSteps.map((item, index) => {
+              const number = index + 1;
+              const active = step === number;
+              const valid =
+                number === 1
+                  ? form.name.trim().length >= 3 &&
+                    Boolean(form.messageText.trim() || form.attachment)
+                  : number === 2
+                    ? audienceComplete(audience)
+                    : number === 3
+                      ? Boolean(form.connectionId)
+                      : Boolean(preview);
+              const completed = completedSteps.includes(number) && valid;
+              return (
+                <li key={item.title} className="min-w-0">
+                  <button
+                    type="button"
+                    aria-current={active ? "step" : undefined}
+                    aria-label={`${item.title}${completed ? " — configurado" : active ? " — etapa atual" : " — pendente"}`}
+                    disabled={
+                      (!completed && !active) ||
+                      previewMutation.isPending ||
+                      createMutation.isPending
+                    }
+                    onClick={() => setStep(number)}
+                    className={`flex h-full w-full items-center gap-2 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-default ${active ? "border-primary bg-primary/5 text-primary shadow-sm" : completed ? "border-primary/25 bg-card text-foreground hover:bg-surface-1" : "border-border text-muted-foreground"}`}
+                  >
+                    <span
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${active || completed ? "bg-gradient-to-r from-indigo-600 to-cyan-500 text-white" : "bg-surface-2"}`}
+                    >
+                      {completed ? <Check className="h-4 w-4" aria-hidden="true" /> : number}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-xs font-semibold">{item.title}</span>
+                      <span className="mt-0.5 block text-[10px] text-muted-foreground">
+                        {active ? "Em edição" : completed ? "Configurado" : "Pendente"}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="mt-3 text-sm text-muted-foreground">
+            {campaignSteps[step - 1].description}
+          </p>
+        </nav>
+
+        {step === 1 && (
+          <div className="grid gap-3">
+            <Field label="Nome *">
+              <Input
+                value={form.name}
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
+                aria-invalid={Boolean(requiredErrors.name)}
               />
-            </div>
-          )}
-          {form.audienceType === "CUSTOMERS" && (
-            <div
-              className={`rounded-lg border p-1 ${requiredErrors.audience ? "border-destructive" : "border-transparent"}`}
-            >
-              <CustomerSelector
-                items={sortedCustomers}
-                search={customerSearch}
-                onSearch={setCustomerSearch}
-                selected={form.customerIds}
-                onChange={(customerIds) => setForm({ ...form, customerIds })}
+            </Field>
+            <Field label="Descrição">
+              <Textarea
+                rows={3}
+                value={form.description}
+                onChange={(event) => setForm({ ...form, description: event.target.value })}
               />
-            </div>
-          )}
-          {form.audienceType === "CONTACTS" && (
-            <div
-              className={`rounded-lg border p-1 ${requiredErrors.audience ? "border-destructive" : "border-transparent"}`}
+            </Field>
+            <Field
+              label="Texto WhatsApp"
+              hint="Variáveis disponíveis: {{contact.name}} e {{customer.name}}."
             >
-              <ContactSelector
-                items={sortedContacts}
-                search={contactSearch}
-                onSearch={setContactSearch}
-                selected={form.contactIds}
-                onChange={(contactIds) => setForm({ ...form, contactIds })}
-              />
-            </div>
-          )}
-        </div>
-      )}
-      {step === 3 && (
-        <div className="grid gap-3">
-          <Field label="Instância de envio *">
-            <Select
-              value={form.connectionId}
-              onChange={(event) => setForm({ ...form, connectionId: event.target.value })}
-              aria-invalid={Boolean(requiredErrors.connectionId)}
-            >
-              <option value="">Selecione uma instância</option>
-              {selectableConnections(connections).map((connection) => (
-                <option key={connection.id} value={connection.id}>
-                  {connection.name} ·{" "}
-                  {
-                    {
-                      connected: "Conectada",
-                      disconnected: "Desconectada",
-                      connecting: "Conectando",
-                      error: "Com erro",
-                      removed: "Removida",
-                    }[connection.status]
-                  }
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <CampaignSchedulePicker
-            value={form.scheduledAt}
-            onChange={(scheduledAt) => setForm((current) => ({ ...current, scheduledAt }))}
-            onValidityChange={setScheduleValid}
-            disabled={previewMutation.isPending || createMutation.isPending}
-          />
-          <Alert tone="warning" title="Confirmação obrigatória">
-            Sem uma data, a campanha será salva como rascunho. Para enviar, clique em Iniciar nos
-            detalhes. Com uma data, o envio será agendado após a revisão.
-          </Alert>
-        </div>
-      )}
-      {step === 4 && preview && (
-        <div className="grid gap-3">
-          <div className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-2">
-            <Info label="Campanha" value={form.name} />
-            <Info label="Público" value={audienceLabel(audience)} />
-            <Info
-              label="Instância"
-              value={
-                connections.find((item) => item.id === form.connectionId)?.name ?? "Indisponível"
-              }
-            />
-            <Info
-              label="Envio"
-              value={
-                form.scheduledAt
-                  ? fmtDate(Date.parse(form.scheduledAt))
-                  : "Rascunho — envio manual após salvar"
-              }
-            />
-          </div>
-          <div className="rounded-lg border border-border bg-surface-1 p-3">
-            <p className="mb-2 text-sm font-semibold">Mensagem que será enviada</p>
-            <p className="max-h-48 overflow-auto whitespace-pre-wrap break-words text-sm">
-              {form.messageText}
-            </p>
-            {form.attachment && (
-              <p className="mt-2 break-all text-sm">
-                Anexo: {form.attachment.fileName} · {num(form.attachment.size)} bytes
+              <div
+                className={`overflow-hidden rounded-xl border bg-card focus-within:border-primary/50 ${requiredErrors.messageText ? "border-destructive" : "border-border"}`}
+              >
+                <textarea
+                  ref={messageInput}
+                  rows={5}
+                  maxLength={4000}
+                  value={form.messageText}
+                  disabled={createMutation.isPending || previewMutation.isPending}
+                  onChange={(event) => setForm({ ...form, messageText: event.target.value })}
+                  aria-label="Texto WhatsApp"
+                  aria-required={!form.attachment}
+                  aria-invalid={Boolean(requiredErrors.messageText)}
+                  className="block min-h-24 w-full resize-y border-0 bg-transparent px-3 py-3 text-sm outline-none"
+                  placeholder="Escreva a mensagem da campanha"
+                />
+                <div className="flex flex-wrap items-center gap-1.5 overflow-visible rounded-b-lg border-t border-border bg-surface-1 px-2 py-1.5">
+                  <MessageEmojiPicker
+                    disabled={createMutation.isPending || previewMutation.isPending}
+                    onSelect={insertMessageText}
+                  />
+                  <MessageVariablesMenu
+                    disabled={createMutation.isPending || previewMutation.isPending}
+                    variables={[
+                      { token: "{{contact.name}}", description: "Nome do contato" },
+                      { token: "{{customer.name}}", description: "Nome do cliente" },
+                    ]}
+                    onSelect={insertMessageText}
+                  />
+                  <MessageAttachmentMenu
+                    variant="segmented"
+                    attachment={form.attachment}
+                    disabled={
+                      !attachmentsEnabled || createMutation.isPending || previewMutation.isPending
+                    }
+                    fileInputLabel="Anexar arquivo à campanha"
+                    onLoadingChange={setAttachmentBusy}
+                    onAttachment={(attachment) =>
+                      setForm((current) => ({ ...current, attachment }))
+                    }
+                    onRemove={() => setForm((current) => ({ ...current, attachment: null }))}
+                  />
+                </div>
+              </div>
+            </Field>
+            {!attachmentsEnabled && (
+              <p className="text-xs text-muted-foreground">
+                {capabilitiesQuery.isError
+                  ? "Não foi possível verificar a disponibilidade dos anexos."
+                  : "O envio de anexos ainda não está habilitado neste ambiente."}
               </p>
             )}
+            <p className="text-xs text-muted-foreground">
+              {num(form.messageText.length)} / 4000 caracteres. Escreva uma mensagem ou inclua um
+              anexo.
+            </p>
           </div>
-          {preview.eligibleCount < 1 && (
-            <Alert tone="warning" title="Nenhum contato apto para envio">
-              Volte à etapa Público e ajuste a seleção antes de salvar.
-            </Alert>
-          )}
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            <MetricCard label="Elegíveis" value={preview.eligibleCount} />
-            <MetricCard label="Telefones inválidos" value={preview.invalidPhoneCount} />
-            <MetricCard label="Não autorizam mensagens" value={preview.optedOutCount} />
-            <MetricCard label="Duplicados" value={preview.duplicateCount} />
-            <MetricCard label="Bloqueados" value={preview.blockedCount} />
-          </div>
-          <div className="rounded-lg border border-border">
-            <DataTable className="w-full table-fixed text-sm">
-              <DataTableHead className="bg-surface-1 text-xs uppercase text-muted-foreground">
-                <DataTableRow>
-                  <DataTableHeaderCell className="px-3 py-2 text-left">Amostra</DataTableHeaderCell>
-                  <DataTableHeaderCell className="px-3 py-2 text-left">Telefone</DataTableHeaderCell>
-                  <DataTableHeaderCell className="px-3 py-2 text-left">Mensagem</DataTableHeaderCell>
-                </DataTableRow>
-              </DataTableHead>
-              <DataTableBody>
-                {preview.sample.map((item) => (
-                  <DataTableRow key={item.contactId} className="border-t border-border">
-                    <DataTableCell className="px-3 py-2">{item.contactName}</DataTableCell>
-                    <DataTableCell className="px-3 py-2 font-mono text-xs">{item.phoneMasked}</DataTableCell>
-                    <DataTableCell className="px-3 py-2 text-xs">{item.renderedMessage}</DataTableCell>
-                  </DataTableRow>
+        )}
+        {step === 2 && (
+          <div className="grid gap-3">
+            <fieldset>
+              <legend className="mb-2 text-sm font-medium">Tipo de público</legend>
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                {(
+                  [
+                    ["ALL", "Todos os contatos", "Contatos aptos para receber mensagens."],
+                    ["TAGS", "Por etiquetas", "Contatos com as etiquetas escolhidas."],
+                    ["CUSTOMERS", "Por clientes", "Contatos dos clientes escolhidos."],
+                    ["CONTACTS", "Selecionar contatos", "Escolha os contatos individualmente."],
+                  ] as const
+                ).map(([value, label, description]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={form.audienceType === value}
+                    onClick={() => setForm((current) => ({ ...current, audienceType: value }))}
+                    className={`rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${form.audienceType === value ? "border-primary bg-primary/5 text-primary" : "border-border hover:bg-surface-1"}`}
+                  >
+                    <span className="block text-sm font-semibold">{label}</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">{description}</span>
+                  </button>
                 ))}
-              </DataTableBody>
-            </DataTable>
+              </div>
+            </fieldset>
+            {form.audienceType === "TAGS" && (
+              <div
+                className={`rounded-lg border p-1 ${requiredErrors.audience ? "border-destructive" : "border-transparent"}`}
+              >
+                <Selector
+                  title="Etiquetas"
+                  mode={form.tagMatchMode}
+                  onMode={(tagMatchMode) => setForm({ ...form, tagMatchMode })}
+                  items={sortedTags}
+                  search={tagSearch}
+                  onSearch={setTagSearch}
+                  selected={form.tagIds}
+                  onChange={(tagIds) => setForm({ ...form, tagIds })}
+                />
+              </div>
+            )}
+            {form.audienceType === "CUSTOMERS" && (
+              <div
+                className={`rounded-lg border p-1 ${requiredErrors.audience ? "border-destructive" : "border-transparent"}`}
+              >
+                <CustomerSelector
+                  items={sortedCustomers}
+                  search={customerSearch}
+                  onSearch={setCustomerSearch}
+                  selected={form.customerIds}
+                  onChange={(customerIds) => setForm({ ...form, customerIds })}
+                />
+              </div>
+            )}
+            {form.audienceType === "CONTACTS" && (
+              <div
+                className={`rounded-lg border p-1 ${requiredErrors.audience ? "border-destructive" : "border-transparent"}`}
+              >
+                <ContactSelector
+                  items={sortedContacts}
+                  search={contactSearch}
+                  onSearch={setContactSearch}
+                  selected={form.contactIds}
+                  onChange={(contactIds) => setForm({ ...form, contactIds })}
+                />
+              </div>
+            )}
           </div>
-        </div>
-      )}
-    </Modal>
+        )}
+        {step === 3 && (
+          <div className="grid gap-3">
+            <Field label="Instância de envio *">
+              <Select
+                value={form.connectionId}
+                onChange={(event) => setForm({ ...form, connectionId: event.target.value })}
+                aria-invalid={Boolean(requiredErrors.connectionId)}
+              >
+                <option value="">Selecione uma instância</option>
+                {selectableConnections(connections).map((connection) => (
+                  <option key={connection.id} value={connection.id}>
+                    {connection.name} ·{" "}
+                    {
+                      {
+                        connected: "Conectada",
+                        disconnected: "Desconectada",
+                        connecting: "Conectando",
+                        error: "Com erro",
+                        removed: "Removida",
+                      }[connection.status]
+                    }
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <CampaignSchedulePicker
+              value={form.scheduledAt}
+              onChange={(scheduledAt) => setForm((current) => ({ ...current, scheduledAt }))}
+              onValidityChange={setScheduleValid}
+              disabled={previewMutation.isPending || createMutation.isPending}
+            />
+            <Alert tone="warning" title="Confirmação obrigatória">
+              Sem uma data, a campanha será salva como rascunho. Para enviar, clique em Iniciar nos
+              detalhes. Com uma data, o envio será agendado após a revisão.
+            </Alert>
+          </div>
+        )}
+        {step === 4 && preview && (
+          <div className="grid gap-3">
+            <div className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-2">
+              <Info label="Campanha" value={form.name} />
+              <Info label="Público" value={audienceLabel(audience)} />
+              <Info
+                label="Instância"
+                value={
+                  connections.find((item) => item.id === form.connectionId)?.name ?? "Indisponível"
+                }
+              />
+              <Info
+                label="Envio"
+                value={
+                  form.scheduledAt
+                    ? fmtDate(Date.parse(form.scheduledAt))
+                    : "Rascunho — envio manual após salvar"
+                }
+              />
+            </div>
+            <div className="rounded-lg border border-border bg-surface-1 p-3">
+              <p className="mb-2 text-sm font-semibold">Mensagem que será enviada</p>
+              <p className="max-h-48 overflow-auto whitespace-pre-wrap break-words text-sm">
+                {form.messageText}
+              </p>
+              {form.attachment && (
+                <p className="mt-2 break-all text-sm">
+                  Anexo: {form.attachment.fileName} · {num(form.attachment.size)} bytes
+                </p>
+              )}
+            </div>
+            {preview.eligibleCount < 1 && (
+              <Alert tone="warning" title="Nenhum contato apto para envio">
+                Volte à etapa Público e ajuste a seleção antes de salvar.
+              </Alert>
+            )}
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+              <MetricCard label="Elegíveis" value={preview.eligibleCount} />
+              <MetricCard label="Telefones inválidos" value={preview.invalidPhoneCount} />
+              <MetricCard label="Não autorizam mensagens" value={preview.optedOutCount} />
+              <MetricCard label="Duplicados" value={preview.duplicateCount} />
+              <MetricCard label="Bloqueados" value={preview.blockedCount} />
+            </div>
+            <div className="rounded-lg border border-border">
+              <DataTable className="w-full table-fixed text-sm">
+                <DataTableHead className="bg-surface-1 text-xs uppercase text-muted-foreground">
+                  <DataTableRow>
+                    <DataTableHeaderCell className="px-3 py-2 text-left">
+                      Amostra
+                    </DataTableHeaderCell>
+                    <DataTableHeaderCell className="px-3 py-2 text-left">
+                      Telefone
+                    </DataTableHeaderCell>
+                    <DataTableHeaderCell className="px-3 py-2 text-left">
+                      Mensagem
+                    </DataTableHeaderCell>
+                  </DataTableRow>
+                </DataTableHead>
+                <DataTableBody>
+                  {preview.sample.map((item) => (
+                    <DataTableRow key={item.contactId} className="border-t border-border">
+                      <DataTableCell className="px-3 py-2">{item.contactName}</DataTableCell>
+                      <DataTableCell className="px-3 py-2 font-mono text-xs">
+                        {item.phoneMasked}
+                      </DataTableCell>
+                      <DataTableCell className="px-3 py-2 text-xs">
+                        {item.renderedMessage}
+                      </DataTableCell>
+                    </DataTableRow>
+                  ))}
+                </DataTableBody>
+              </DataTable>
+            </div>
+          </div>
+        )}
+      </Modal>
     </WizardScope>
   );
 }
@@ -1506,9 +1635,7 @@ function Metric({ label, value }: { label: string; value: number }) {
 }
 
 function MetricCard({ label, value }: { label: string; value: number }) {
-  return (
-    <IndicatorCard label={label} value={num(value)} />
-  );
+  return <IndicatorCard label={label} value={num(value)} />;
 }
 
 function Info({ label, value }: { label: string; value: string }) {

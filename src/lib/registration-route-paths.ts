@@ -18,7 +18,7 @@ export const SHARED_REGISTRATION_PATHS = {
   "/agente-ia": "/cadastros/agente-ia",
 } as const;
 export function sharedRegistrationSourcePath(path: string) {
-  if(path === "/cadastros/perfis") return "/perfis";
+  if (path === "/cadastros/perfis") return "/perfis";
   return (
     Object.entries(SHARED_REGISTRATION_PATHS).find(([, canonical]) => canonical === path)?.[0] ??
     path

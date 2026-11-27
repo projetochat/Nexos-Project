@@ -9,7 +9,13 @@ export function emphasizeQuotedNames(text: React.ReactNode): React.ReactNode {
   for (const match of text.matchAll(pattern)) {
     const index = match.index!;
     parts.push(text.slice(previous, index));
-    parts.push(<React.Fragment key={index}>{match[0][0]}<strong>{match[1] ?? match[2]}</strong>{match[0].at(-1)}</React.Fragment>);
+    parts.push(
+      <React.Fragment key={index}>
+        {match[0][0]}
+        <strong>{match[1] ?? match[2]}</strong>
+        {match[0].at(-1)}
+      </React.Fragment>,
+    );
     previous = index + match[0].length;
   }
   return parts.length ? [...parts, text.slice(previous)] : text;

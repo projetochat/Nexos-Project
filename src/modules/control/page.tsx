@@ -1,14 +1,9 @@
-import {registrationSaveLabel} from "@/lib/registration-button";
+import { registrationSaveLabel } from "@/lib/registration-button";
 import { Switch } from "@/components/ui/switch";
 import { Navigate } from "@tanstack/react-router";
 import * as React from "react";
 import { Button, Field, Input, Textarea } from "@/components/trixus-library";
-import {
-  CONTROL_FEATURES,
-  CONTROL_LIMITS,
-  type ControlPolicy,
-  type ControlTenant,
-} from "./api";
+import { CONTROL_FEATURES, CONTROL_LIMITS, type ControlPolicy, type ControlTenant } from "./api";
 const featureLabels: Record<string, string> = {
   chat: "Chat",
   campaigns: "Campanhas do Chat",
@@ -84,8 +79,11 @@ function EntitlementFields({
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        {CONTROL_FEATURES.filter(key=>key!=="campaigns").map((key) => (
-          <div key={key} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-1 px-4 py-3">
+        {CONTROL_FEATURES.filter((key) => key !== "campaigns").map((key) => (
+          <div
+            key={key}
+            className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-1 px-4 py-3"
+          >
             <span className="text-sm">{featureLabels[key]}</span>
             <Switch
               aria-label={featureLabels[key]}

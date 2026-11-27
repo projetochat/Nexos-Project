@@ -1266,7 +1266,7 @@
       "profile": "processing:chat-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/chat",
-      "sha256": "83209d58dad1b51988a668490590994c747fae5a8e798e1185b15c6890352435"
+      "sha256": "22606f58033c7206df4c4a690fe68dc112d3666c63eb2e235962d0f5c7a371ea"
     },
     "campaigns": {
       "profile": "processing:campaigns-experimental",

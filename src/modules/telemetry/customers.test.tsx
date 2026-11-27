@@ -56,10 +56,20 @@ it.each(["pending", "telemetry", "customers"])(
 it("requires the shared customer permission and the licensed Telemetry module in navigation", () => {
   const both = ["contacts.read", "telemetry.read"];
   expect(canAccessTenantRoute("/telemetria/clientes", both, { telemetry: true })).toBe(true);
-  expect(canAccessTenantRoute("/telemetria/clientes", ["telemetry.read"], { telemetry: true })).toBe(false);
-  expect(canAccessTenantRoute("/telemetria/clientes", ["contacts.read"], { telemetry: true })).toBe(false);
+  expect(
+    canAccessTenantRoute("/telemetria/clientes", ["telemetry.read"], { telemetry: true }),
+  ).toBe(false);
+  expect(canAccessTenantRoute("/telemetria/clientes", ["contacts.read"], { telemetry: true })).toBe(
+    false,
+  );
   expect(canAccessTenantRoute("/telemetria/clientes", both, { telemetry: false })).toBe(false);
-  expect(canAccessTenantRoute("/cadastros/clientes", ["contacts.read"], { telemetry: false })).toBe(true);
+  expect(canAccessTenantRoute("/cadastros/clientes", ["contacts.read"], { telemetry: false })).toBe(
+    true,
+  );
 });
 
-it("keeps only the shared customer screen independent of the Chat wizard",()=>{expect(isIndependentRegistrationRoute("/telemetria/clientes?customerId=selected")).toBe(true);expect(isIndependentRegistrationRoute("/telemetria/integracoes")).toBe(false);expect(isIndependentRegistrationRoute("/telemetria/clientes-extra")).toBe(false);});
+it("keeps only the shared customer screen independent of the Chat wizard", () => {
+  expect(isIndependentRegistrationRoute("/telemetria/clientes?customerId=selected")).toBe(true);
+  expect(isIndependentRegistrationRoute("/telemetria/integracoes")).toBe(false);
+  expect(isIndependentRegistrationRoute("/telemetria/clientes-extra")).toBe(false);
+});

@@ -48,7 +48,7 @@ export class PostgresTelemetryStore implements TelemetryStore {
           WHERE tenant_id=${tenantId} AND integration_id=${integrationId} AND external_code=${code}`);
           return rows[0]?.data ?? null;
         },
-        findVehicle: async (tenantId, integrationId, externalId,canonical=false) => {
+        findVehicle: async (tenantId, integrationId, externalId, canonical = false) => {
           const rows = await db.$queryRaw<
             Array<{ data: VehicleBinding }>
           >(Prisma.sql`SELECT v.data FROM trixus_telemetry.vehicle_bindings v JOIN customers c ON c.id=v.customer_id AND c."tenantId"=v.tenant_id

@@ -115,8 +115,12 @@ describe("MessageMediaRecoveryService", () => {
 
   it("revalidates visibility after locking before reading storage or provider", async () => {
     const f = fixture();
-    f.prisma.conversation.findFirst.mockResolvedValueOnce(f.conversation).mockResolvedValueOnce(null);
-    await expect(f.service.recover("conv", "msg", f.current as never)).rejects.toMatchObject({ status: 404 });
+    f.prisma.conversation.findFirst
+      .mockResolvedValueOnce(f.conversation)
+      .mockResolvedValueOnce(null);
+    await expect(f.service.recover("conv", "msg", f.current as never)).rejects.toMatchObject({
+      status: 404,
+    });
     expect(f.evolution.findMessages).not.toHaveBeenCalled();
     expect(f.storage.readObject).not.toHaveBeenCalled();
     expect(f.storage.storeDownloaded).not.toHaveBeenCalled();

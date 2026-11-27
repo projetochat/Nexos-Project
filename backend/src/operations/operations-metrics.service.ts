@@ -353,7 +353,9 @@ export class OperationsMetricsService {
       }),
       // Customer and tag groupings share the same authorized conversation universe.
       this.prisma.conversation.groupBy({
-        by: ["contactId"], where: conversationRange, _count: { _all: true },
+        by: ["contactId"],
+        where: conversationRange,
+        _count: { _all: true },
       }),
       this.prisma.message.findMany({
         where: {
@@ -378,7 +380,7 @@ export class OperationsMetricsService {
       }),
       this.prisma.tenantMembership.findMany({
         where: { tenantId },
-        select: { id: true, presentationName: true, user: { select: { id: true, } } },
+        select: { id: true, presentationName: true, user: { select: { id: true } } },
       }),
       this.prisma.messagingConnection.findMany({
         where: { tenantId, archivedAt: null },
@@ -402,7 +404,10 @@ export class OperationsMetricsService {
     const membershipById = new Map(memberships.map((item) => [item.id, item]));
     const connectionById = new Map(connections.map((item) => [item.id, item]));
     const contactById = new Map(contacts.map((item) => [item.id, item]));
-    const customerCounts = new Map<string, { id: string; nome: string; cor: string; total: number }>();
+    const customerCounts = new Map<
+      string,
+      { id: string; nome: string; cor: string; total: number }
+    >();
     const tagCounts = new Map<string, { id: string; nome: string; cor: string; total: number }>();
     let taggedConversationTotal = 0;
     for (const row of byContact) {

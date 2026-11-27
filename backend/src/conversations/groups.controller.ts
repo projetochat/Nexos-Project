@@ -146,11 +146,21 @@ const groupSummaryInclude = {
       externalReference: true,
       status: true,
       color: true,
-      ownerExternalId:true,
-      ownerPhoneNormalized:true,
+      ownerExternalId: true,
+      ownerPhoneNormalized: true,
     },
   },
-  participants:{where:{active:true,OR:[{isAdmin:true},{isSuperAdmin:true}]},select:{active:true,externalParticipantId:true,lid:true,phone:true,isAdmin:true,isSuperAdmin:true}},
+  participants: {
+    where: { active: true, OR: [{ isAdmin: true }, { isSuperAdmin: true }] },
+    select: {
+      active: true,
+      externalParticipantId: true,
+      lid: true,
+      phone: true,
+      isAdmin: true,
+      isSuperAdmin: true,
+    },
+  },
   _count: {
     select: {
       participants: { where: { active: true } },
@@ -875,9 +885,18 @@ function assertCanManageGroupParticipants(group: GroupConversation) {
   );
 }
 
-type ParticipantIdentity=Pick<GroupConversation["participants"][number],"active"|"externalParticipantId"|"lid"|"phone"|"isAdmin"|"isSuperAdmin">;
-type ConnectionIdentity=Pick<NonNullable<GroupConversation["connection"]>,"ownerExternalId"|"ownerPhoneNormalized">|null;
-function groupCanManageParticipants(group: {participants:ParticipantIdentity[];connection:ConnectionIdentity}) {
+type ParticipantIdentity = Pick<
+  GroupConversation["participants"][number],
+  "active" | "externalParticipantId" | "lid" | "phone" | "isAdmin" | "isSuperAdmin"
+>;
+type ConnectionIdentity = Pick<
+  NonNullable<GroupConversation["connection"]>,
+  "ownerExternalId" | "ownerPhoneNormalized"
+> | null;
+function groupCanManageParticipants(group: {
+  participants: ParticipantIdentity[];
+  connection: ConnectionIdentity;
+}) {
   return group.participants.some(
     (participant) =>
       participant.active &&
@@ -955,7 +974,7 @@ function serializeGroupSummary(group: GroupConversationSummary) {
     createdAt: groupCreatedAt(group),
     updatedAt: group.updatedAt,
     participantsCount: group._count.participants,
-    canManageParticipants:groupCanManageParticipants(group),
+    canManageParticipants: groupCanManageParticipants(group),
     connection: group.connection
       ? {
           id: group.connection.id,

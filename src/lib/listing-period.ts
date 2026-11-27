@@ -1,7 +1,10 @@
 import { DASHBOARD_PERIOD_OPTIONS, datesForOperationalPeriod } from "./operational-filters";
 import type { OperationalPeriod } from "./trixus-api";
 export type ListingPeriod = OperationalPeriod | "all";
-export const LISTING_PERIOD_OPTIONS = [{ value: "all" as const, label: "Selecione" }, ...DASHBOARD_PERIOD_OPTIONS];
+export const LISTING_PERIOD_OPTIONS = [
+  { value: "all" as const, label: "Selecione" },
+  ...DASHBOARD_PERIOD_OPTIONS,
+];
 export function datesForListingPeriod(period: ListingPeriod) {
   return period === "all" ? { start: "", end: "" } : datesForOperationalPeriod(period);
 }

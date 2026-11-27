@@ -80,7 +80,9 @@ it("selects active products once, updates calculated references and removes the 
   expect(selected?.disabled).toBe(false);
   await click("Adicionado");
   expect(latest).toHaveLength(0);
-  expect([...document.querySelectorAll("button")].some(b => b.textContent?.trim() === "Adicionado")).toBe(false);
+  expect(
+    [...document.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Adicionado"),
+  ).toBe(false);
   await click("Selecionar");
   await click("Adicionar selecionados");
   expect(latest).toHaveLength(1);
@@ -129,9 +131,15 @@ it("preserves a contracted product snapshot absent from the current active catal
 
 it("cancels selected products without changing the plan draft", async () => {
   await React.act(async () => root.render(<Harness />));
-  await click("Produto"); await click("Selecionar");
-  expect(latest).toHaveLength(0);
-  await click("Cancelar"); expect(latest).toHaveLength(0);
   await click("Produto");
-  expect([...document.querySelectorAll("button")].find(button=>button.textContent?.trim()==="Selecionar")?.disabled).toBe(false);
+  await click("Selecionar");
+  expect(latest).toHaveLength(0);
+  await click("Cancelar");
+  expect(latest).toHaveLength(0);
+  await click("Produto");
+  expect(
+    [...document.querySelectorAll("button")].find(
+      (button) => button.textContent?.trim() === "Selecionar",
+    )?.disabled,
+  ).toBe(false);
 });

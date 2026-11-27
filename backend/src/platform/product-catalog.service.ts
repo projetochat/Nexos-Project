@@ -16,7 +16,10 @@ export function normalizeCatalogProduct(dto: SaveCatalogProductDto) {
   const name = dto.name.trim();
   const description = dto.description.trim();
   if (!name || !description) throw new BadRequestException("Informe nome e descrição do produto.");
-  if (commercialModuleKey(dto.moduleKey) !== "chat" && dto.items.some(item => item.kind === "CONNECTIONS" && !item.id))
+  if (
+    commercialModuleKey(dto.moduleKey) !== "chat" &&
+    dto.items.some((item) => item.kind === "CONNECTIONS" && !item.id)
+  )
     throw new BadRequestException("Usuário + Instância está disponível somente para Chat.");
   const names = new Set<string>();
   const ids = new Set<string>();

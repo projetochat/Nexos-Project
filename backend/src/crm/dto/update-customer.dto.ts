@@ -24,7 +24,7 @@ export class UpdateCustomerDto {
 
   @IsOptional()
   @IsObject()
-  customFields?: Record<string,string|number|boolean|null>;
+  customFields?: Record<string, string | number | boolean | null>;
 
   @IsOptional()
   @IsUUID()

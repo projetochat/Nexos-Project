@@ -1,8 +1,5 @@
 import { it, expect } from "vitest";
-import {
-  permissionModuleTabs,
-  unifiedGeneralChatPermissionGroups,
-} from "./permission-module-tabs";
+import { permissionModuleTabs, unifiedGeneralChatPermissionGroups } from "./permission-module-tabs";
 import { modulePermissionGroups } from "@/hooks/use-tenant-entitlements";
 const groups = [
   {
@@ -121,12 +118,31 @@ it("prioriza Dashboard em todas as subabas preservando a ordem dos demais grupos
   expect(JSON.stringify(catalog)).toBe(before);
 });
 
-it('orders access groups by default sidebar screens and leaves grants untouched',()=>{
- const entries=[['Perfis','roles.read'],['Atendentes','users.read'],['Configurações','settings.manage'],['Departamentos','departments.read'],['Contatos','contacts.read'],['Instâncias','connections.read'],['Bot','bot_flows.read'],['Agendamentos','schedules.read'],['Campanhas','campaigns.read'],['Chat','conversations.read']].map(([title,id])=>({title,tab:'chat',items:[{id}]}));
- const result=permissionModuleTabs(entries);
- expect(result.find(module=>module.id==='geral')?.groups.map(group=>group.title)).toEqual(['Contatos','Departamentos','Atendentes','Perfis','Configurações']);
- expect(result.find(module=>module.id==='chat')?.groups.map(group=>group.title)).toEqual(['Chat','Campanhas','Agendamentos','Bot','Instâncias']);
- expect(result.flatMap(module=>module.groups.flatMap(group=>group.items.map(item=>item.id))).sort()).toEqual(entries.map(group=>group.items[0].id).sort());
+it("orders access groups by default sidebar screens and leaves grants untouched", () => {
+  const entries = [
+    ["Perfis", "roles.read"],
+    ["Atendentes", "users.read"],
+    ["Configurações", "settings.manage"],
+    ["Departamentos", "departments.read"],
+    ["Contatos", "contacts.read"],
+    ["Instâncias", "connections.read"],
+    ["Bot", "bot_flows.read"],
+    ["Agendamentos", "schedules.read"],
+    ["Campanhas", "campaigns.read"],
+    ["Chat", "conversations.read"],
+  ].map(([title, id]) => ({ title, tab: "chat", items: [{ id }] }));
+  const result = permissionModuleTabs(entries);
+  expect(
+    result.find((module) => module.id === "geral")?.groups.map((group) => group.title),
+  ).toEqual(["Contatos", "Departamentos", "Atendentes", "Perfis", "Configurações"]);
+  expect(result.find((module) => module.id === "chat")?.groups.map((group) => group.title)).toEqual(
+    ["Chat", "Campanhas", "Agendamentos", "Bot", "Instâncias"],
+  );
+  expect(
+    result
+      .flatMap((module) => module.groups.flatMap((group) => group.items.map((item) => item.id)))
+      .sort(),
+  ).toEqual(entries.map((group) => group.items[0].id).sort());
 });
 
 it("unifies Geral and Chat sections in sidebar order without losing shared grants", () => {
@@ -151,10 +167,9 @@ it("unifies Geral and Chat sections in sidebar order without losing shared grant
     "Grupo compartilhado",
     "Instâncias",
   ]);
-  expect(unified.find(({ title }) => title === "Grupo compartilhado")?.items.map(({ id }) => id)).toEqual([
-    "contacts.update",
-    "connections.read",
-  ]);
+  expect(
+    unified.find(({ title }) => title === "Grupo compartilhado")?.items.map(({ id }) => id),
+  ).toEqual(["contacts.update", "connections.read"]);
   expect(unified.flatMap(({ items }) => items.map(({ id }) => id)).sort()).toEqual(
     catalog.flatMap(({ items }) => items.map(({ id }) => id)).sort(),
   );
@@ -196,6 +211,9 @@ it("matches the Chat-only sidebar order and keeps history inside Chat", () => {
     "Agente de IA",
     "Configurações",
   ]);
-  expect(unifiedGeneralChatPermissionGroups(catalog).flatMap(({ items }) => items.map(({ id }) => id)).sort())
-    .toEqual(catalog.flatMap(({ items }) => items.map(({ id }) => id)).sort());
+  expect(
+    unifiedGeneralChatPermissionGroups(catalog)
+      .flatMap(({ items }) => items.map(({ id }) => id))
+      .sort(),
+  ).toEqual(catalog.flatMap(({ items }) => items.map(({ id }) => id)).sort());
 });

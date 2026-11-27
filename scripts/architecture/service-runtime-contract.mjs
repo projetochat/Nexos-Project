@@ -157,9 +157,17 @@ export function serviceRuntimeContract(service, manifest, input, ports) {
   }
   if (service === "chat")
     requireSecret("AI_CREDENTIALS_ENCRYPTION_KEY", input.secretRefs?.aiEncryption);
-  if(input.metaCloud?.enabled===true&&['chat','evolution-ingress','chat-outbound'].includes(service)){
-    requireSecret('META_CREDENTIALS_ENCRYPTION_KEY',input.secretRefs?.metaEncryption);
-    if(input.metaCloud.publicBaseUrl){const base=new URL(endpoint(input.metaCloud.publicBaseUrl,true));if(base.pathname!=='/'||['localhost','127.0.0.1','[::1]'].includes(base.hostname))throw Error('META_PUBLIC_HTTPS_ORIGIN_REQUIRED');environment.META_PUBLIC_BASE_URL=base.origin;}
+  if (
+    input.metaCloud?.enabled === true &&
+    ["chat", "evolution-ingress", "chat-outbound"].includes(service)
+  ) {
+    requireSecret("META_CREDENTIALS_ENCRYPTION_KEY", input.secretRefs?.metaEncryption);
+    if (input.metaCloud.publicBaseUrl) {
+      const base = new URL(endpoint(input.metaCloud.publicBaseUrl, true));
+      if (base.pathname !== "/" || ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname))
+        throw Error("META_PUBLIC_HTTPS_ORIGIN_REQUIRED");
+      environment.META_PUBLIC_BASE_URL = base.origin;
+    }
   }
   if (typeof input.evolution?.enabled !== "boolean")
     throw Error("RUNTIME_EVOLUTION_DECISION_REQUIRED");

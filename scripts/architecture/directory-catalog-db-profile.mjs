@@ -43,7 +43,11 @@ export function directoryCatalogProfileStatements({
     for (const privilege of entry.tableGrants ?? []) {
       if (
         privilege !== "DELETE" ||
-        !["contact_custom_fields", "contact_custom_field_values", "customer_custom_field_values"].includes(entry.table)
+        ![
+          "contact_custom_fields",
+          "contact_custom_field_values",
+          "customer_custom_field_values",
+        ].includes(entry.table)
       )
         throw new Error("Unreviewed table privilege in provisioning manifest.");
       allowedRelations.push({ schema_name: schema, table_name: entry.table, privilege });

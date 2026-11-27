@@ -114,8 +114,18 @@ describe("contractual connection allocation", () => {
   });
 });
 
-it('uses the Chat connection allocation for Campaigns without requiring a legacy Campaign product link',async()=>{
- const db=fixture([product(1),product(1,'campaigns','legacy-campaign')]);
- await expect(assertProductConnectionUse(db as never,'tenant','connection','campaigns')).resolves.toBeUndefined();
- expect(db.productConnectionAccess.findFirst).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({tenantId:'tenant',connectionId:'connection',productId:{in:['product']}})}));
+it("uses the Chat connection allocation for Campaigns without requiring a legacy Campaign product link", async () => {
+  const db = fixture([product(1), product(1, "campaigns", "legacy-campaign")]);
+  await expect(
+    assertProductConnectionUse(db as never, "tenant", "connection", "campaigns"),
+  ).resolves.toBeUndefined();
+  expect(db.productConnectionAccess.findFirst).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: expect.objectContaining({
+        tenantId: "tenant",
+        connectionId: "connection",
+        productId: { in: ["product"] },
+      }),
+    }),
+  );
 });

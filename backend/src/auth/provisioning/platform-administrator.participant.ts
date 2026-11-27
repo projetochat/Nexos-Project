@@ -137,7 +137,12 @@ export async function provisionLegacyAdministrator(
     },
   });
   return await tx.tenantMembership.create({
-    data: { tenantId: tenantId, userId: user.id, roleId: roleId, presentationName: administratorName },
+    data: {
+      tenantId: tenantId,
+      userId: user.id,
+      roleId: roleId,
+      presentationName: administratorName,
+    },
   });
 }
 

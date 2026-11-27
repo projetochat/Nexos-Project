@@ -1,6 +1,11 @@
 // Reviewed tenant-owned schema inventory; no global credentials or geography tables.
 export const RECONCILIATION_TABLES = [
-  {model:"TenantChatFilterConfiguration",table:"tenant_chat_filter_configurations",owner:"tenantId",keys:["tenantId"]},
+  {
+    model: "TenantChatFilterConfiguration",
+    table: "tenant_chat_filter_configurations",
+    owner: "tenantId",
+    keys: ["tenantId"],
+  },
   {
     model: "LoginMetricBinding",
     table: "login_metric_bindings",
@@ -211,7 +216,12 @@ export const RECONCILIATION_TABLES = [
     owner: "tenantId",
     keys: ["id"],
   },
-  {model:"CustomerCustomFieldValue",table:"customer_custom_field_values",owner:"tenantId",keys:["id"]},
+  {
+    model: "CustomerCustomFieldValue",
+    table: "customer_custom_field_values",
+    owner: "tenantId",
+    keys: ["id"],
+  },
   {
     model: "ContactCustomFieldValue",
     table: "contact_custom_field_values",

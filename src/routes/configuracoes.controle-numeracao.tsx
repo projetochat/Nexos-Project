@@ -1,14 +1,29 @@
-import {settingsRestoredMessage} from "@/lib/settings-restored-message";
+import { settingsRestoredMessage } from "@/lib/settings-restored-message";
 import { protocolFormatUsesYear } from "@/lib/protocol-format-year";
-import type {ManualRefreshController} from "@/hooks/use-manual-refresh";
-import {RefreshButton,RefreshLoading,RefreshContent,useManualRefresh} from "@/components/trixus-library";
-import {registrationSaveLabel} from "@/lib/registration-button";
-import {useTenantEntitlements,tenantModules} from "@/hooks/use-tenant-entitlements";
+import type { ManualRefreshController } from "@/hooks/use-manual-refresh";
+import {
+  RefreshButton,
+  RefreshLoading,
+  RefreshContent,
+  useManualRefresh,
+} from "@/components/trixus-library";
+import { registrationSaveLabel } from "@/lib/registration-button";
+import { useTenantEntitlements, tenantModules } from "@/hooks/use-tenant-entitlements";
 import * as React from "react";
-import { createFileRoute,redirect } from "@tanstack/react-router";
-import { AlertTriangle, MessageCircle, MessagesSquare, RotateCcw, Save, Ticket } from "lucide-react";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import {
+  AlertTriangle,
+  MessageCircle,
+  MessagesSquare,
+  RotateCcw,
+  Save,
+  Ticket,
+} from "lucide-react";
 import { toast } from "sonner";
-import {captureUnifiedSessionRequestGuard,usePresentedSession} from "@/lib/unified-session-runtime";
+import {
+  captureUnifiedSessionRequestGuard,
+  usePresentedSession,
+} from "@/lib/unified-session-runtime";
 import { ConfirmDialog } from "@/components/trixus-library";
 import { Button, Card, Field, Input, Select } from "@/components/trixus-library";
 import { organizationApi, type ApiProtocolSettings } from "@/lib/trixus-api";
@@ -17,9 +32,24 @@ export const Route = createFileRoute("/configuracoes/controle-numeracao")({
   validateSearch: (search) => ({
     module: search.module === "CHAT" || search.module === "TICKET" ? search.module : undefined,
   }),
-  beforeLoad:({search})=>{throw redirect({to:search.module==="CHAT"?"/configuracoes/controle-numeracao-chat":search.module==="TICKET"?"/configuracoes/controle-numeracao-chamados":"/configuracoes",replace:true})},
-  component:()=> <ControleNumeracaoPage module={Route.useSearch().module as "CHAT"|"TICKET"|undefined}/>,
+  beforeLoad: ({ search }) => {
+    throw redirect({
+      to:
+        search.module === "CHAT"
+          ? "/configuracoes/controle-numeracao-chat"
+          : search.module === "TICKET"
+            ? "/configuracoes/controle-numeracao-chamados"
+            : "/configuracoes",
+      replace: true,
+    });
+  },
+  component: NumberingRoute,
 });
+
+function NumberingRoute() {
+  const search = Route.useSearch();
+  return <ControleNumeracaoPage module={search.module as "CHAT" | "TICKET" | undefined} />;
+}
 
 const FORMAT_OPTIONS: Array<{
   value: ApiProtocolSettings["format"];
@@ -50,27 +80,35 @@ const FORMAT_OPTIONS: Array<{
 type PendingConfirmation = {
   current: ApiProtocolSettings;
   remaining: ApiProtocolSettings[];
-  restoring?:boolean;
+  restoring?: boolean;
 };
 
-export function ControleNumeracaoPage({module:selectedModule}:{module?:"CHAT"|"TICKET"}={}) {
-  const user=usePresentedSession(state=>state.user);
-  const tenantKey=`${user?.empresaId??""}:${user?.id??""}`;
-  const entitlements=useTenantEntitlements();
-  const modules=tenantModules(entitlements.data?.features,Boolean(entitlements.data)&&!entitlements.isError);
-  const moduleEnabled=(module:ApiProtocolSettings["module"])=>module==="CHAT"?modules.chat:modules.tickets;
-  const manualRefresh=useManualRefresh(null);
+export function ControleNumeracaoPage({
+  module: selectedModule,
+}: { module?: "CHAT" | "TICKET" } = {}) {
+  const user = usePresentedSession((state) => state.user);
+  const tenantKey = `${user?.empresaId ?? ""}:${user?.id ?? ""}`;
+  const entitlements = useTenantEntitlements();
+  const modules = tenantModules(
+    entitlements.data?.features,
+    Boolean(entitlements.data) && !entitlements.isError,
+  );
+  const moduleEnabled = (module: ApiProtocolSettings["module"]) =>
+    module === "CHAT" ? modules.chat : modules.tickets;
+  const manualRefresh = useManualRefresh(null);
   const [settings, setSettings] = React.useState<ApiProtocolSettings[]>([]);
   const [original, setOriginal] = React.useState<ApiProtocolSettings[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
-  const [advancing,setAdvancing]=React.useState(false);
+  const [advancing, setAdvancing] = React.useState(false);
   const [pending, setPending] = React.useState<PendingConfirmation | null>(null);
 
   const reload = React.useCallback(async () => {
     setLoading(true);
-    setSettings([]);setOriginal([]);setPending(null);
-    const assertCurrent=captureUnifiedSessionRequestGuard();
+    setSettings([]);
+    setOriginal([]);
+    setPending(null);
+    const assertCurrent = captureUnifiedSessionRequestGuard();
     try {
       const result = await organizationApi.protocolSettings();
       assertCurrent();
@@ -83,9 +121,9 @@ export function ControleNumeracaoPage({module:selectedModule}:{module?:"CHAT"|"T
     } finally {
       setLoading(false);
     }
-  }, [tenantKey]);
+  }, []);
 
-  React.useEffect(() => void reload(), [reload]);
+  React.useEffect(() => void reload(), [reload, tenantKey]);
 
   const update = (module: ApiProtocolSettings["module"], patch: Partial<ApiProtocolSettings>) => {
     setSettings((current) =>
@@ -94,7 +132,8 @@ export function ControleNumeracaoPage({module:selectedModule}:{module?:"CHAT"|"T
   };
 
   const dirtySettings = settings.filter((item) => {
-    if (!moduleEnabled(item.module)||(selectedModule && item.module !== selectedModule)) return false;
+    if (!moduleEnabled(item.module) || (selectedModule && item.module !== selectedModule))
+      return false;
     const previous = original.find((candidate) => candidate.module === item.module);
     return !previous || protocolSignature(previous) !== protocolSignature(item);
   });
@@ -131,7 +170,17 @@ export function ControleNumeracaoPage({module:selectedModule}:{module?:"CHAT"|"T
         );
       }
       setPending(null);
-      toast.success(restoring?settingsRestoredMessage(selectedModule==='CHAT'?'Numeração do Chat':selectedModule==='TICKET'?'Numeração de Chamados':'Numeração de Chat e Chamados'):"Controle de numeração atualizado.");
+      toast.success(
+        restoring
+          ? settingsRestoredMessage(
+              selectedModule === "CHAT"
+                ? "Numeração do Chat"
+                : selectedModule === "TICKET"
+                  ? "Numeração de Chamados"
+                  : "Numeração de Chat e Chamados",
+            )
+          : "Controle de numeração atualizado.",
+      );
       await reload();
       return true;
     } catch (error) {
@@ -147,12 +196,24 @@ export function ControleNumeracaoPage({module:selectedModule}:{module?:"CHAT"|"T
       <Card padding={false}>
         <div className="flex items-start gap-3 border-b border-border p-3 sm:p-4">
           <div className="rounded-lg bg-primary/10 p-2 text-primary">
-            {selectedModule==='CHAT'?<MessagesSquare className="h-5 w-5"/>:<Save className="h-5 w-5" />}
+            {selectedModule === "CHAT" ? (
+              <MessagesSquare className="h-5 w-5" />
+            ) : (
+              <Save className="h-5 w-5" />
+            )}
           </div>
           <div>
-            <h2 className="text-base font-semibold">{selectedModule==='CHAT'?'Protocolo do Chat':selectedModule==='TICKET'?'Protocolo de Chamados':'Controle de Numeração'}</h2>
+            <h2 className="text-base font-semibold">
+              {selectedModule === "CHAT"
+                ? "Protocolo do Chat"
+                : selectedModule === "TICKET"
+                  ? "Protocolo de Chamados"
+                  : "Controle de Numeração"}
+            </h2>
             <p className="text-xs text-muted-foreground">
-              {selectedModule ? `Defina o padrão dos protocolos do módulo ${selectedModule==='CHAT'?'Chat':'Chamados'}` : 'Defina os padrões dos protocolos de Chat e Chamados.'}
+              {selectedModule
+                ? `Defina o padrão dos protocolos do módulo ${selectedModule === "CHAT" ? "Chat" : "Chamados"}`
+                : "Defina os padrões dos protocolos de Chat e Chamados."}
             </p>
           </div>
         </div>
@@ -164,16 +225,38 @@ export function ControleNumeracaoPage({module:selectedModule}:{module?:"CHAT"|"T
         ) : (
           <div className="space-y-3 p-3 sm:p-4">
             {settings
-              .filter((item) => moduleEnabled(item.module)&&(!selectedModule || item.module === selectedModule))
+              .filter(
+                (item) =>
+                  moduleEnabled(item.module) && (!selectedModule || item.module === selectedModule),
+              )
               .map((item) => (
-                <React.Fragment key={`${tenantKey}:${item.module}`}><fieldset disabled={saving||advancing}><ProtocolModuleCard item={item} onChange={update} showHeading={!selectedModule} /></fieldset>{item.module!=='CHAT'&&<SequenceAdvance refresh={manualRefresh} item={item} disabled={saving||advancing||!!pending||dirtySettings.length>0} onBusy={setAdvancing} onReload={reload}/>}</React.Fragment>
+                <React.Fragment key={`${tenantKey}:${item.module}`}>
+                  <fieldset disabled={saving || advancing}>
+                    <ProtocolModuleCard
+                      item={item}
+                      onChange={update}
+                      showHeading={!selectedModule}
+                    />
+                  </fieldset>
+                  {item.module !== "CHAT" && (
+                    <SequenceAdvance
+                      refresh={manualRefresh}
+                      item={item}
+                      disabled={saving || advancing || !!pending || dirtySettings.length > 0}
+                      onBusy={setAdvancing}
+                      onReload={reload}
+                    />
+                  )}
+                </React.Fragment>
               ))}
 
             <div className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2.5">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
               <div className="text-xs">
                 <p className="font-semibold">Importante</p>
-                <p className="text-muted-foreground">A sequência continua ao ultrapassar o limite de dígitos definido.</p>
+                <p className="text-muted-foreground">
+                  A sequência continua ao ultrapassar o limite de dígitos definido.
+                </p>
                 <p className="text-muted-foreground">
                   As novas configurações valem somente para os próximos protocolos. Os números já
                   gerados não serão alterados.
@@ -182,7 +265,33 @@ export function ControleNumeracaoPage({module:selectedModule}:{module?:"CHAT"|"T
             </div>
 
             <div className="flex justify-between gap-2 border-t border-border pt-4">
-              <Button variant="secondary" disabled={saving||advancing||!!pending} onClick={()=>void persist(settings.filter(item=>moduleEnabled(item.module)&&(!selectedModule||item.module===selectedModule)).map(item=>({...item,format:item.module==='CHAT'?'YEAR_SEQUENCE':'SEQUENCE',digits:3,yearDigits:4,reset:item.module==='CHAT'?'YEARLY':'NEVER',customPattern:null})),undefined,true)}><RotateCcw className="h-4 w-4"/>Restaurar padrão</Button>
+              <Button
+                variant="secondary"
+                disabled={saving || advancing || !!pending}
+                onClick={() =>
+                  void persist(
+                    settings
+                      .filter(
+                        (item) =>
+                          moduleEnabled(item.module) &&
+                          (!selectedModule || item.module === selectedModule),
+                      )
+                      .map((item) => ({
+                        ...item,
+                        format: item.module === "CHAT" ? "YEAR_SEQUENCE" : "SEQUENCE",
+                        digits: 3,
+                        yearDigits: 4,
+                        reset: item.module === "CHAT" ? "YEARLY" : "NEVER",
+                        customPattern: null,
+                      })),
+                    undefined,
+                    true,
+                  )
+                }
+              >
+                <RotateCcw className="h-4 w-4" />
+                Restaurar padrão
+              </Button>
               <Button
                 variant="primary"
                 className="save-action-button"
@@ -190,7 +299,8 @@ export function ControleNumeracaoPage({module:selectedModule}:{module?:"CHAT"|"T
                 onClick={() => void persist(dirtySettings)}
               >
                 <Save className="mr-1.5 h-4 w-4" />
-                {registrationSaveLabel(true)}</Button>
+                {registrationSaveLabel(true)}
+              </Button>
             </div>
           </div>
         )}
@@ -209,7 +319,11 @@ export function ControleNumeracaoPage({module:selectedModule}:{module?:"CHAT"|"T
           if (!pending) return;
           const confirmation = pending;
           setPending(null);
-          await persist(confirmation.remaining, confirmation.current.module, confirmation.restoring);
+          await persist(
+            confirmation.remaining,
+            confirmation.current.module,
+            confirmation.restoring,
+          );
         }}
       />
     </div>
@@ -219,9 +333,9 @@ export function ControleNumeracaoPage({module:selectedModule}:{module?:"CHAT"|"T
 function ProtocolModuleCard({
   item,
   onChange,
-  showHeading=true,
+  showHeading = true,
 }: {
-  showHeading?:boolean;
+  showHeading?: boolean;
   item: ApiProtocolSettings;
   onChange: (module: ApiProtocolSettings["module"], patch: Partial<ApiProtocolSettings>) => void;
 }) {
@@ -229,25 +343,36 @@ function ProtocolModuleCard({
   const isChat = item.module === "CHAT";
   const Icon = isChat ? MessageCircle : Ticket;
   return (
-    <section className={!showHeading||isChat?"min-w-0":"overflow-hidden rounded-xl border border-border"}>
-      {showHeading&&(<div
-        className={`flex items-center gap-3 px-3 py-3 sm:px-4 ${isChat?"":"border-b border-border"}`}
-        style={{
-          backgroundColor: isChat?undefined:"color-mix(in srgb, var(--surface-1) 98%, var(--foreground) 2%)",
-        }}
-      >
-        <div className="rounded-lg bg-surface-2 p-2 text-foreground">
-          <Icon className="h-4 w-4" />
+    <section
+      className={
+        !showHeading || isChat ? "min-w-0" : "overflow-hidden rounded-xl border border-border"
+      }
+    >
+      {showHeading && (
+        <div
+          className={`flex items-center gap-3 px-3 py-3 sm:px-4 ${isChat ? "" : "border-b border-border"}`}
+          style={{
+            backgroundColor: isChat
+              ? undefined
+              : "color-mix(in srgb, var(--surface-1) 98%, var(--foreground) 2%)",
+          }}
+        >
+          <div className="rounded-lg bg-surface-2 p-2 text-foreground">
+            <Icon className="h-4 w-4" />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold">
+              {"Protocolo "}
+              {isChat ? "do Chat" : "de Chamados"}
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Defina o padrão dos protocolos {isChat ? "das novas conversas" : "dos chamados"}.
+            </p>
+          </div>
         </div>
-        <div>
-          <h3 className="text-sm font-semibold">Protocolo {isChat ? "do Chat" : "de Chamados"}</h3>
-          <p className="text-xs text-muted-foreground">
-            Defina o padrão dos protocolos {isChat ? "das novas conversas" : "dos chamados"}.
-          </p>
-        </div>
-      </div>)}
+      )}
 
-      <div className={!showHeading||isChat?"min-w-0":"p-3 sm:p-4"}>
+      <div className={!showHeading || isChat ? "min-w-0" : "p-3 sm:p-4"}>
         <fieldset>
           <legend className="text-xs font-semibold">Formato de numeração</legend>
           <div className="mt-2 grid grid-cols-2 gap-2 xl:grid-cols-5">
@@ -291,13 +416,31 @@ function ProtocolModuleCard({
 
         <div
           className={`mt-3 grid grid-cols-2 gap-3 ${
-            item.format === "CUSTOM" ? (usesYear ? "md:grid-cols-2 xl:grid-cols-5" : "md:grid-cols-2 xl:grid-cols-4") : (usesYear ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3")
+            item.format === "CUSTOM"
+              ? usesYear
+                ? "md:grid-cols-2 xl:grid-cols-5"
+                : "md:grid-cols-2 xl:grid-cols-4"
+              : usesYear
+                ? "md:grid-cols-2 xl:grid-cols-4"
+                : "md:grid-cols-3"
           }`}
         >
-          {usesYear && <Field label="Dígitos do ano"><Select aria-label={`Dígitos do ano ${item.module}`} value={item.yearDigits??4} disabled={item.format==='SEQUENCE'} onChange={event=>onChange(item.module,{yearDigits:Number(event.target.value) as 2|4})}><option value="4">4 dígitos</option><option value="2">2 dígitos</option></Select></Field>}
-          <Field
-            label="Qtd. de dígitos do sequencial"
-          >
+          {usesYear && (
+            <Field label="Dígitos do ano">
+              <Select
+                aria-label={`Dígitos do ano ${item.module}`}
+                value={item.yearDigits ?? 4}
+                disabled={item.format === "SEQUENCE"}
+                onChange={(event) =>
+                  onChange(item.module, { yearDigits: Number(event.target.value) as 2 | 4 })
+                }
+              >
+                <option value="4">4 dígitos</option>
+                <option value="2">2 dígitos</option>
+              </Select>
+            </Field>
+          )}
+          <Field label="Qtd. de dígitos do sequencial">
             <Select
               value={String(item.digits)}
               onChange={(event) => onChange(item.module, { digits: Number(event.target.value) })}
@@ -334,7 +477,13 @@ function ProtocolModuleCard({
                   placeholder={isChat ? "CHAT.{YEAR}.{SEQ}" : "CH.{YEAR}.{SEQ}"}
                 />
                 <p className="mt-1 text-[10px] text-muted-foreground">
-                  Variáveis: {"{YEAR}"}, {"{MONTH}"}, {"{DATE}"} e {"{SEQ}"}.
+                  Variáveis: {"{YEAR}"}
+                  {", "}
+                  {"{MONTH}"}
+                  {", "}
+                  {"{DATE}"}
+                  {" e "}
+                  {"{SEQ}"}.
                 </p>
               </div>
             </Field>
@@ -370,15 +519,14 @@ function defaultResetForFormat(
 
 function protocolPreview(item: ApiProtocolSettings) {
   const now = new Date();
-  const year = String(now.getUTCFullYear()).slice(item.yearDigits===2?-2:0);
+  const year = String(now.getUTCFullYear()).slice(item.yearDigits === 2 ? -2 : 0);
   const month = String(now.getUTCMonth() + 1).padStart(2, "0");
   const day = String(now.getUTCDate()).padStart(2, "0");
   const lastDigits = item.preview.match(/(\d+)$/)?.[1];
   const seq = String(lastDigits ? Number(lastDigits) : 1).padStart(item.digits, "0");
   if (item.format === "YEAR_SEQUENCE") return `${year}.${seq}`;
   if (item.format === "YEAR_MONTH_SEQUENCE") return `${year}.${month}.${seq}`;
-  if (item.format === "DATE_SEQUENCE")
-    return `${year}${month}${day}.${seq}`;
+  if (item.format === "DATE_SEQUENCE") return `${year}${month}${day}.${seq}`;
   if (item.format === "CUSTOM") {
     return (
       item.customPattern || (item.module === "CHAT" ? "CHAT.{YEAR}.{SEQ}" : "CH.{YEAR}.{SEQ}")
@@ -391,10 +539,173 @@ function protocolPreview(item: ApiProtocolSettings) {
   return seq;
 }
 
-function SequenceAdvance({item,disabled,onReload,onBusy,refresh}:{refresh:ManualRefreshController;item:ApiProtocolSettings;disabled:boolean;onBusy:(busy:boolean)=>void;onReload:()=>Promise<boolean>}){
- const [open,setOpen]=React.useState(false),[value,setValue]=React.useState(''),[confirm,setConfirm]=React.useState(false),[busy,setBusy]=React.useState(false),[error,setError]=React.useState('');
- const current=item.nextSequence;const target=Number(value);const snapshot=typeof current==='number'&&!!item.sequencePeriodKey&&!!item.sequenceState;
- const valid=/^\d+$/.test(value)&&Number.isSafeInteger(target)&&target<=2147483647&&target>(current??Infinity);
- const advance=async()=>{if(!valid||!confirm||disabled||busy||!snapshot)return;const assertCurrent=captureUnifiedSessionRequestGuard();setBusy(true);onBusy(true);setError('');try{const result=await organizationApi.updateProtocolSettings({module:item.module,format:item.format,digits:item.digits,yearDigits:item.yearDigits??4,reset:item.reset,customPattern:item.customPattern,nextSequence:target,confirmSequenceAdvance:true,expectedPeriodKey:item.sequencePeriodKey,expectedSequenceState:item.sequenceState});assertCurrent();if(result.confirmationRequired)throw Error(result.message||'O avanço não foi confirmado. Atualize os dados.');const refreshed=await onReload();assertCurrent();if(!refreshed)throw Error("O resultado não pôde ser atualizado. Consulte os dados antes de tentar novamente.");setOpen(false);toast.success('Sequência avançada.');}catch(cause){try{assertCurrent();setError((cause as Error).message||'Não foi possível avançar. Atualize os dados antes de tentar novamente.');}catch{/* Context switched: never display a result in another tenant. */}}finally{setBusy(false);onBusy(false)}};
- return <div className="rounded-xl border border-border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm">Próximo sequencial: <strong>{current??'Indisponível'}</strong></p><Button variant="secondary" disabled={disabled||busy||!snapshot||current!>=2147483647} onClick={()=>{setOpen(!open);setValue('');setConfirm(false);setError('')}}>Avançar sequência</Button></div>{disabled&&<p className="mt-2 text-xs text-muted-foreground">Salve as configurações antes de avançar a sequência.</p>}{!snapshot&&<p className="mt-2 text-xs text-muted-foreground">{item.sequenceAdvanceUnavailableReason||"Atualize os dados para consultar o estado da sequência."}</p>}{open&&<div className="mt-3 space-y-3 border-t border-border pt-3"><p className="text-sm text-warning">Esta ação é irreversível: os números pulados não serão utilizados. Protocolos emitidos permanecem inalterados.</p><Field label="Próximo número sequencial"><Input aria-label={`Próximo número sequencial ${item.module}`} inputMode="numeric" value={value} disabled={busy} onChange={e=>{setValue(e.target.value);setConfirm(false)}}/></Field>{valid&&<p className="text-sm">Próximo protocolo: <strong>{protocolPreview({...item,preview:String(target)})}</strong></p>}{value&&!valid&&<p role="alert" className="text-sm text-destructive">Informe um inteiro maior que {current} e até 2147483647.</p>}<label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirm} disabled={busy||!valid} onChange={e=>setConfirm(e.target.checked)}/>Confirmo o avanço irreversível para o sequencial {valid?target:'informado'}.</label>{error&&<p role="alert" className="text-sm text-destructive">{error}</p>}<div className="flex flex-wrap gap-2"><Button disabled={!valid||!confirm||disabled||busy} onClick={()=>void advance()}>{busy?'Avançando...':'Confirmar avanço'}</Button><RefreshButton refresh={refresh} disabled={busy} label="Atualizar dados" onRefresh={onReload}/><Button variant="secondary" disabled={busy} onClick={()=>setOpen(false)}>Cancelar</Button></div></div>}</div>
+function SequenceAdvance({
+  item,
+  disabled,
+  onReload,
+  onBusy,
+  refresh,
+}: {
+  refresh: ManualRefreshController;
+  item: ApiProtocolSettings;
+  disabled: boolean;
+  onBusy: (busy: boolean) => void;
+  onReload: () => Promise<boolean>;
+}) {
+  const [open, setOpen] = React.useState(false),
+    [value, setValue] = React.useState(""),
+    [confirm, setConfirm] = React.useState(false),
+    [busy, setBusy] = React.useState(false),
+    [error, setError] = React.useState("");
+  const current = item.nextSequence;
+  const target = Number(value);
+  const snapshot = typeof current === "number" && !!item.sequencePeriodKey && !!item.sequenceState;
+  const valid =
+    /^\d+$/.test(value) &&
+    Number.isSafeInteger(target) &&
+    target <= 2147483647 &&
+    target > (current ?? Infinity);
+  const advance = async () => {
+    if (!valid || !confirm || disabled || busy || !snapshot) return;
+    const assertCurrent = captureUnifiedSessionRequestGuard();
+    setBusy(true);
+    onBusy(true);
+    setError("");
+    try {
+      const result = await organizationApi.updateProtocolSettings({
+        module: item.module,
+        format: item.format,
+        digits: item.digits,
+        yearDigits: item.yearDigits ?? 4,
+        reset: item.reset,
+        customPattern: item.customPattern,
+        nextSequence: target,
+        confirmSequenceAdvance: true,
+        expectedPeriodKey: item.sequencePeriodKey,
+        expectedSequenceState: item.sequenceState,
+      });
+      assertCurrent();
+      if (result.confirmationRequired)
+        throw Error(result.message || "O avanço não foi confirmado. Atualize os dados.");
+      const refreshed = await onReload();
+      assertCurrent();
+      if (!refreshed)
+        throw Error(
+          "O resultado não pôde ser atualizado. Consulte os dados antes de tentar novamente.",
+        );
+      setOpen(false);
+      toast.success("Sequência avançada.");
+    } catch (cause) {
+      try {
+        assertCurrent();
+        setError(
+          (cause as Error).message ||
+            "Não foi possível avançar. Atualize os dados antes de tentar novamente.",
+        );
+      } catch {
+        /* Context switched: never display a result in another tenant. */
+      }
+    } finally {
+      setBusy(false);
+      onBusy(false);
+    }
+  };
+  return (
+    <div className="rounded-xl border border-border p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm">
+          {"Próximo sequencial: "}
+          <strong>{current ?? "Indisponível"}</strong>
+        </p>
+        <Button
+          variant="secondary"
+          disabled={disabled || busy || !snapshot || current! >= 2147483647}
+          onClick={() => {
+            setOpen(!open);
+            setValue("");
+            setConfirm(false);
+            setError("");
+          }}
+        >
+          Avançar sequência
+        </Button>
+      </div>
+      {disabled && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Salve as configurações antes de avançar a sequência.
+        </p>
+      )}
+      {!snapshot && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {item.sequenceAdvanceUnavailableReason ||
+            "Atualize os dados para consultar o estado da sequência."}
+        </p>
+      )}
+      {open && (
+        <div className="mt-3 space-y-3 border-t border-border pt-3">
+          <p className="text-sm text-warning">
+            Esta ação é irreversível: os números pulados não serão utilizados. Protocolos emitidos
+            permanecem inalterados.
+          </p>
+          <Field label="Próximo número sequencial">
+            <Input
+              aria-label={`Próximo número sequencial ${item.module}`}
+              inputMode="numeric"
+              value={value}
+              disabled={busy}
+              onChange={(e) => {
+                setValue(e.target.value);
+                setConfirm(false);
+              }}
+            />
+          </Field>
+          {valid && (
+            <p className="text-sm">
+              {"Próximo protocolo: "}
+              <strong>{protocolPreview({ ...item, preview: String(target) })}</strong>
+            </p>
+          )}
+          {value && !valid && (
+            <p role="alert" className="text-sm text-destructive">
+              {"Informe um inteiro maior que "}
+              {current}
+              {" e até 2147483647."}
+            </p>
+          )}
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={confirm}
+              disabled={busy || !valid}
+              onChange={(e) => setConfirm(e.target.checked)}
+            />
+            {"Confirmo o avanço irreversível para o sequencial "}
+            {valid ? target : "informado"}.
+          </label>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={!valid || !confirm || disabled || busy}
+              onClick={() => void advance()}
+            >
+              {busy ? "Avançando..." : "Confirmar avanço"}
+            </Button>
+            <RefreshButton
+              refresh={refresh}
+              disabled={busy}
+              label="Atualizar dados"
+              onRefresh={onReload}
+            />
+            <Button variant="secondary" disabled={busy} onClick={() => setOpen(false)}>
+              Cancelar
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

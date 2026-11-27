@@ -107,9 +107,15 @@ export async function moduleAwarePermissions(
       );
     if (permission.startsWith("subscriptions.")) return features.subscriptions === true;
     if (licenses.legacy || role.key === "customer_portal") return true;
-    if (permission.startsWith("tickets.") || (features.tickets && permission.startsWith("ai_agents."))) return licensedModules.has("tickets");
+    if (
+      permission.startsWith("tickets.") ||
+      (features.tickets && permission.startsWith("ai_agents."))
+    )
+      return licensedModules.has("tickets");
     if (permission.startsWith("campaigns."))
-      return licensedModules.has("chat") && licensedModules.has(campaignLicenseModule(licenses.products));
+      return (
+        licensedModules.has("chat") && licensedModules.has(campaignLicenseModule(licenses.products))
+      );
     if (permission.startsWith("connections.")) return licensedModules.has("chat");
     return chatModulePermissionAllowed(permission, {
       ...features,

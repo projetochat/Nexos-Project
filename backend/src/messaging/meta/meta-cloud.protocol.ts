@@ -1,6 +1,28 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { BadRequestException, UnauthorizedException } from "@nestjs/common";
 import { MessagingErrorCode, MessagingProviderError } from "../messaging.contracts";
+type MetaGraphResponse = {
+  error?: { code?: unknown };
+  messages?: Array<{ id?: unknown }>;
+  paging?: { next?: unknown; cursors?: { after?: unknown } };
+  success?: unknown;
+  url?: string;
+  mime_type?: unknown;
+};
+type MetaPhone = { id?: unknown; display_phone_number?: unknown; verified_name?: unknown };
+type MetaPhoneResponse = MetaGraphResponse & { data?: MetaPhone[] };
+type MetaInspectionResponse = MetaGraphResponse & {
+  data?: {
+    is_valid?: unknown;
+    app_id?: unknown;
+    scopes?: unknown;
+    expires_at?: unknown;
+    data_access_expires_at?: unknown;
+  };
+};
+export type AcceptedMetaMessage = MetaGraphResponse & {
+  messages: [{ id: string }, ...Array<{ id?: unknown }>];
+};
 export type MetaCloudCredentials = {
   appId: string;
   appSecret: string;
@@ -44,7 +66,7 @@ export class MetaCloudClient {
   ) {
     validateMetaConfiguration(credentials);
   }
-  async request(
+  async request<T extends MetaGraphResponse = MetaGraphResponse>(
     path: string,
     method: "GET" | "POST",
     body?: unknown,
@@ -125,7 +147,7 @@ export class MetaCloudClient {
         );
       }
     }
-    let payload: any;
+    let payload: unknown;
     try {
       payload = JSON.parse(Buffer.concat(chunks).toString("utf8"));
     } catch {
@@ -151,22 +173,23 @@ export class MetaCloudClient {
         method,
         method === "POST",
       );
-    if (!response.ok || payload.error)
+    const result = payload as T;
+    if (!response.ok || result.error)
       throw new MessagingProviderError(
-        response.status === 401 || payload.error?.code === 190
+        response.status === 401 || result.error?.code === 190
           ? MessagingErrorCode.AUTHENTICATION_FAILURE
           : MessagingErrorCode.PROVIDER_VALIDATION_ERROR,
         "A Meta não aceitou a operação. Confira a conexão, as permissões e as regras do WhatsApp.",
         (response.status === 429 || response.status >= 500) && method === "GET",
         response.status,
-        typeof payload.error?.code === "number" ? String(payload.error.code) : null,
+        typeof result.error?.code === "number" ? String(result.error.code) : null,
         null,
         method,
         method === "POST" && response.status >= 500,
       );
-    return payload;
+    return result;
   }
-  private accepted(payload: any) {
+  private accepted(payload: MetaGraphResponse) {
     if (
       !Array.isArray(payload.messages) ||
       typeof payload.messages[0]?.id !== "string" ||
@@ -183,7 +206,7 @@ export class MetaCloudClient {
         "POST",
         true,
       );
-    return payload;
+    return payload as AcceptedMetaMessage;
   }
   async sendText(to: string, text: string, quotedId?: string) {
     if (!/^\d{7,15}$/.test(to) || !text.trim() || text.length > 4096)
@@ -231,16 +254,22 @@ export class MetaCloudClient {
       },
       this.transport,
     );
-    const inspection = await inspector.request("debug_token", "GET", undefined, {
-      input_token: this.credentials.accessToken,
-    });
+    const inspection = await inspector.request<MetaInspectionResponse>(
+      "debug_token",
+      "GET",
+      undefined,
+      {
+        input_token: this.credentials.accessToken,
+      },
+    );
     const data = inspection.data;
+    const scopes = data?.scopes;
     if (
       !data?.is_valid ||
       String(data.app_id) !== this.credentials.appId ||
-      !Array.isArray(data.scopes) ||
+      !Array.isArray(scopes) ||
       !["whatsapp_business_messaging", "whatsapp_business_management"].every((scope) =>
-        data.scopes.includes(scope),
+        scopes.includes(scope),
       ) ||
       (Number(data.expires_at) > 0 && Number(data.expires_at) * 1000 <= Date.now()) ||
       (Number(data.data_access_expires_at) > 0 &&
@@ -250,9 +279,9 @@ export class MetaCloudClient {
         "O token não pertence ao aplicativo, expirou ou não possui as permissões do WhatsApp.",
       );
     let after: string | undefined;
-    let phone: any;
+    let phone: MetaPhone | undefined;
     for (let page = 0; page < 10; page++) {
-      const result = await this.request(
+      const result = await this.request<MetaPhoneResponse>(
         `${this.credentials.wabaId}/phone_numbers`,
         "GET",
         undefined,
@@ -264,7 +293,7 @@ export class MetaCloudClient {
       );
       if (!Array.isArray(result.data))
         throw new BadRequestException("A Meta não confirmou os números da WABA.");
-      phone = result.data.find((item: any) => String(item.id) === this.credentials.phoneNumberId);
+      phone = result.data.find((item) => String(item.id) === this.credentials.phoneNumberId);
       if (phone) break;
       after =
         typeof result.paging?.cursors?.after === "string" && result.paging.next
@@ -282,7 +311,7 @@ export class MetaCloudClient {
       );
     return {
       phone: normalized,
-      name: typeof phone.verified_name === "string" ? phone.verified_name.slice(0, 200) : null,
+      name: typeof phone?.verified_name === "string" ? phone.verified_name.slice(0, 200) : null,
     };
   }
   async subscribe() {
@@ -314,7 +343,7 @@ export class MetaCloudClient {
     const info = await this.request(id, "GET");
     let url: URL;
     try {
-      url = new URL(info.url);
+      url = new URL(info.url as string);
     } catch {
       throw new BadRequestException("A Meta não informou o arquivo.");
     }

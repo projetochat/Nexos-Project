@@ -1,6 +1,6 @@
 import { readConversationRoutingResponse } from "./conversation-routing-response";
-import type {DashboardComponentConfig} from "./dashboard-components";
-import type {MenuLayout} from "./menu-layout";
+import type { DashboardComponentConfig } from "./dashboard-components";
+import type { MenuLayout } from "./menu-layout";
 import { publicSetting } from "@/lib/public-runtime-config";
 import { adoptLocalSessionStorage, assertTabSessionStorage } from "./cross-tab-session-boundary";
 import { assertSessionResultOwner, recordSessionResultOwner } from "./session-result-ownership";
@@ -254,12 +254,26 @@ export type ApiRole = {
 };
 
 export type ApiVacationDraft = {
-  enabled: boolean; startsAt: string | null; endsAt: string | null; substituteMembershipId: string | null;
-  redirectNewConversations: boolean; preservePreferredSignature: boolean; version: number;
+  enabled: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+  substituteMembershipId: string | null;
+  redirectNewConversations: boolean;
+  preservePreferredSignature: boolean;
+  version: number;
 };
-export type ApiVacationConfiguration = ApiVacationDraft & {timezone:string;members:Array<{id:string;name:string}>};
-export type ApiContactRoutingDraft = {preferredMembershipId:string|null;allowVacationSubstitution:boolean;version:number};
-export type ApiContactRoutingConfiguration = ApiContactRoutingDraft & {members:Array<{id:string;name:string}>};
+export type ApiVacationConfiguration = ApiVacationDraft & {
+  timezone: string;
+  members: Array<{ id: string; name: string }>;
+};
+export type ApiContactRoutingDraft = {
+  preferredMembershipId: string | null;
+  allowVacationSubstitution: boolean;
+  version: number;
+};
+export type ApiContactRoutingConfiguration = ApiContactRoutingDraft & {
+  members: Array<{ id: string; name: string }>;
+};
 
 export type ApiUserMembership = {
   vacationEnabled?: boolean;
@@ -484,7 +498,10 @@ export type ApiContact = {
   nivel_gerencia: "Colaborador" | "Supervisor" | "Gerente" | "Diretoria" | null;
   instancia: string | null;
   instanceIds: string[];
-  customer: (Pick<ApiCustomer, "id" | "nome" | "cor"> & Pick<ApiContact,"customFields"|"customFieldValues">) | null;
+  customer:
+    | (Pick<ApiCustomer, "id" | "nome" | "cor"> &
+        Pick<ApiContact, "customFields" | "customFieldValues">)
+    | null;
   tags: ApiTag[];
   customFields?: Record<string, string>;
   customFieldValues?: Array<{
@@ -661,10 +678,7 @@ export type ApiWhatsappGroup = {
   warnings?: string[];
 };
 
-export type ApiWhatsappGroupSummary = Omit<
-  ApiWhatsappGroup,
-  "participants"
->;
+export type ApiWhatsappGroupSummary = Omit<ApiWhatsappGroup, "participants">;
 
 export type QuickReplyAttachment = {
   fileName: string;
@@ -709,17 +723,20 @@ export type ApiMessage = {
   author_avatar_url?: string | null;
   outbound_origin?: "trixus" | "external" | "unknown" | null;
   content: string;
-  interactive_data?: {
-    kind: "list";
-    buttonText: string;
-    sections: Array<{
-      title?: string | null;
-      options: Array<{ title: string; description?: string | null }>;
-    }>;
-  } | {
-    kind: "quick-reply";
-    options: Array<{ text: string }>;
-  } | null;
+  interactive_data?:
+    | {
+        kind: "list";
+        buttonText: string;
+        sections: Array<{
+          title?: string | null;
+          options: Array<{ title: string; description?: string | null }>;
+        }>;
+      }
+    | {
+        kind: "quick-reply";
+        options: Array<{ text: string }>;
+      }
+    | null;
   forwarded?: boolean;
   sticker?: boolean;
   link_preview?: {
@@ -1030,7 +1047,7 @@ export type ApiTicketSummary = {
 };
 
 export type ApiTicketDashboardConfiguration = {
-  components?:DashboardComponentConfig[]|null;
+  components?: DashboardComponentConfig[] | null;
   revision: number;
   widgets: Record<string, boolean>;
   canConfigure: boolean;
@@ -1424,8 +1441,8 @@ type ListCustomersParams = ListParams & {
 };
 
 type ListContactsParams = ListParams & {
-  status?:"all"|"active"|"inactive";
-  contactFilters?:string;
+  status?: "all" | "active" | "inactive";
+  contactFilters?: string;
   linked?: "all" | "linked" | "unlinked";
   instance?: string;
   priorityInstance?: string;
@@ -1433,7 +1450,16 @@ type ListContactsParams = ListParams & {
   customerDepartmentId?: string;
   customerId?: string;
   tagId?: string;
-  sortBy?: "name" | "customer" | "instance" | "phone" | "email" | "profile" | "active" | "createdAt" | "updatedAt";
+  sortBy?:
+    | "name"
+    | "customer"
+    | "instance"
+    | "phone"
+    | "email"
+    | "profile"
+    | "active"
+    | "createdAt"
+    | "updatedAt";
   sortDirection?: "asc" | "desc";
 };
 
@@ -1911,7 +1937,12 @@ async function fetchTrixus(
     });
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") throw error;
-    if (error instanceof Error && error.name === "TimeoutError") throw new TrixusApiError("A conexão demorou mais que o esperado. Tente novamente em instantes.", 0, "TIMEOUT");
+    if (error instanceof Error && error.name === "TimeoutError")
+      throw new TrixusApiError(
+        "A conexão demorou mais que o esperado. Tente novamente em instantes.",
+        0,
+        "TIMEOUT",
+      );
     throw new TrixusApiError(
       "Não foi possível conectar ao sistema. Verifique sua internet e tente novamente.",
       0,
@@ -1930,11 +1961,25 @@ export async function healthCheck() {
   }
 }
 
-export type ApiTenantMenu={revision:number;configuration:MenuLayout|null;canConfigure:boolean};
+export type ApiTenantMenu = {
+  revision: number;
+  configuration: MenuLayout | null;
+  canConfigure: boolean;
+};
 export const organizationApi = {
-  userCapabilities: () => apiRequest<{capabilities:{canAssignAdministratorProfile?:boolean;canEditAdministratorEmail?:boolean}}>("/me"),
-  menu:()=>apiRequest<ApiTenantMenu>("/company/menu"),
-  updateMenu:(configuration:MenuLayout|null,expectedRevision:number)=>apiRequest<ApiTenantMenu>("/company/menu",{method:"PATCH",body:JSON.stringify({configuration,expectedRevision})}),
+  userCapabilities: () =>
+    apiRequest<{
+      capabilities: {
+        canAssignAdministratorProfile?: boolean;
+        canEditAdministratorEmail?: boolean;
+      };
+    }>("/me"),
+  menu: () => apiRequest<ApiTenantMenu>("/company/menu"),
+  updateMenu: (configuration: MenuLayout | null, expectedRevision: number) =>
+    apiRequest<ApiTenantMenu>("/company/menu", {
+      method: "PATCH",
+      body: JSON.stringify({ configuration, expectedRevision }),
+    }),
   entitlements: () => apiRequest<TenantEntitlements>("/tenant/entitlements"),
   getCompany: () => apiRequest<ApiCompanyProfile>("/company"),
   updateCompany: (data: { timezone: string }) =>
@@ -1959,15 +2004,28 @@ export const organizationApi = {
     params: { connectionId?: string; status?: "active" | "inactive" | "all" } = {},
   ) => apiRequest<ApiDepartment[]>(`/departments${queryString(params)}`),
   listChatDepartments: () => apiRequest<ApiDepartment[]>("/departments/chat-scope"),
-  departmentRouting: (id: string) => apiRequest<{
-    mode: "free" | "sequential" | "availability" | "manual";
-    onlineOnly: boolean; participantIds: string[]; version: number;
-    cursorMembershipId: string | null; members: Array<{ id: string; name: string }>;
-  }>(`/departments/${id}/routing`),
-  updateDepartmentRouting: (id: string, data: {
-    mode: "free" | "sequential" | "availability" | "manual";
-    onlineOnly: boolean; participantIds: string[]; version: number;
-  }) => apiRequest<{ version: number }>(`/departments/${id}/routing`, { method: "PATCH", body: JSON.stringify(data) }),
+  departmentRouting: (id: string) =>
+    apiRequest<{
+      mode: "free" | "sequential" | "availability" | "manual";
+      onlineOnly: boolean;
+      participantIds: string[];
+      version: number;
+      cursorMembershipId: string | null;
+      members: Array<{ id: string; name: string }>;
+    }>(`/departments/${id}/routing`),
+  updateDepartmentRouting: (
+    id: string,
+    data: {
+      mode: "free" | "sequential" | "availability" | "manual";
+      onlineOnly: boolean;
+      participantIds: string[];
+      version: number;
+    },
+  ) =>
+    apiRequest<{ version: number }>(`/departments/${id}/routing`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
   departmentConnectionOptions: () =>
     apiRequest<
       Array<
@@ -1978,7 +2036,12 @@ export const organizationApi = {
       >
     >("/departments/connection-options"),
   createDepartment: (data: {
-    routing?: {mode:"free"|"sequential"|"availability"|"manual";onlineOnly:boolean;participantIds:string[];version:number};
+    routing?: {
+      mode: "free" | "sequential" | "availability" | "manual";
+      onlineOnly: boolean;
+      participantIds: string[];
+      version: number;
+    };
     name: string;
     description?: string | null;
     color?: string;
@@ -2077,7 +2140,7 @@ export const organizationApi = {
     }),
 
   listUsers: () => apiRequest<ApiUserMembership[]>("/users"),
-  userVacation: (id:string) => apiRequest<ApiVacationConfiguration>(`/users/${id}/vacation`),
+  userVacation: (id: string) => apiRequest<ApiVacationConfiguration>(`/users/${id}/vacation`),
   createUser: (data: {
     email: string;
     name: string;
@@ -2135,7 +2198,16 @@ export const organizationApi = {
     }),
   protocolSettings: () => apiRequest<ApiProtocolSettings[]>("/company/protocols"),
   updateProtocolSettings: (
-    data: Omit<ApiProtocolSettings, "preview" | "confirmationRequired" | "message" | "nextSequence" | "sequencePeriodKey" | "sequenceState" | "sequenceAdvanceUnavailableReason"> & {
+    data: Omit<
+      ApiProtocolSettings,
+      | "preview"
+      | "confirmationRequired"
+      | "message"
+      | "nextSequence"
+      | "sequencePeriodKey"
+      | "sequenceState"
+      | "sequenceAdvanceUnavailableReason"
+    > & {
       nextSequence?: number;
       confirmSequenceAdvance?: boolean;
       expectedPeriodKey?: string;
@@ -2147,7 +2219,6 @@ export const organizationApi = {
       method: "PATCH",
       body: JSON.stringify(data),
     }),
-
 };
 
 export const onboardingApi = {
@@ -2186,7 +2257,8 @@ export const locationApi = {
 };
 
 export const crmApi = {
-  contactRouting: (id:string) => apiRequest<ApiContactRoutingConfiguration>(`/crm/contacts/${id}/routing`),
+  contactRouting: (id: string) =>
+    apiRequest<ApiContactRoutingConfiguration>(`/crm/contacts/${id}/routing`),
   listCustomers: (params: ListCustomersParams = {}) =>
     apiRequest<PaginatedResponse<ApiCustomer>>(`/crm/customers${queryString(params)}`),
   getCustomer: (id: string) => apiRequest<ApiCustomer>(`/crm/customers/${id}`),
@@ -2398,8 +2470,14 @@ export const crmApi = {
     }),
   deleteContactProfile: (id: string) =>
     apiRequest<ApiContactCatalog>(`/crm/contact-profiles/${id}`, { method: "DELETE" }),
-  customFieldCreationAccess: () => apiRequest<{ customerFieldsAllowed: boolean }>("/crm/contact-custom-fields/creation-access"),
-  listContactCustomFields: (table?: ApiCustomFieldTable | "ALL" | { queryKey: readonly unknown[] }) => apiRequest<ApiContactCustomField[]>(`/crm/contact-custom-fields${typeof table === "string" ? `?table=${encodeURIComponent(table)}` : ""}`),
+  customFieldCreationAccess: () =>
+    apiRequest<{ customerFieldsAllowed: boolean }>("/crm/contact-custom-fields/creation-access"),
+  listContactCustomFields: (
+    table?: ApiCustomFieldTable | "ALL" | { queryKey: readonly unknown[] },
+  ) =>
+    apiRequest<ApiContactCustomField[]>(
+      `/crm/contact-custom-fields${typeof table === "string" ? `?table=${encodeURIComponent(table)}` : ""}`,
+    ),
   createContactCustomField: (data: {
     table?: ApiCustomFieldTable;
     label: string;
@@ -2594,7 +2672,12 @@ export type ApiConversationRouting = {
   coverageEndsAt: string | null;
 };
 export const conversationApi = {
-  routing: (id: string) => contextualResponse<ApiConversationRouting | null>(`/conversations/${id}/routing`, {}, readConversationRoutingResponse),
+  routing: (id: string) =>
+    contextualResponse<ApiConversationRouting | null>(
+      `/conversations/${id}/routing`,
+      {},
+      readConversationRoutingResponse,
+    ),
   unreadTotal: () => apiRequest<{ unreadCount: number }>("/conversations/unread-total"),
   bulkClose: (selection: BulkConversationSelection) =>
     apiRequest<BulkConversationResult & { closed: number }>("/conversations/bulk-close", {
@@ -2609,7 +2692,7 @@ export const conversationApi = {
   bulkOptions: (selection: BulkConversationSelection) =>
     apiRequest<{
       counts: ConversationCounts;
-      departmentRequired?:boolean;
+      departmentRequired?: boolean;
       departments: Array<{ id: string; name: string }>;
       agents: Array<{ id: string; name: string }>;
     }>("/conversations/bulk-options", {
@@ -2827,8 +2910,12 @@ export const operationsApi = {
     apiRequest<ApiDashboardComponentData>(
       `/operations/dashboard/component-data${queryString(params)}`,
     ),
-  dashboardDrillDown: (params: Partial<OperationalFilters> & { groupBy: string; segment: string; page?: number }) =>
-    apiRequest<PaginatedResponse<ApiConversation>>(`/operations/dashboard/component-data${queryString(params)}`),
+  dashboardDrillDown: (
+    params: Partial<OperationalFilters> & { groupBy: string; segment: string; page?: number },
+  ) =>
+    apiRequest<PaginatedResponse<ApiConversation>>(
+      `/operations/dashboard/component-data${queryString(params)}`,
+    ),
   dashboardConfiguration: () =>
     apiRequest<ApiDashboardConfiguration>("/operations/dashboard/configuration"),
   updateDashboardConfiguration: (configuration: unknown) =>
@@ -2836,7 +2923,13 @@ export const operationsApi = {
       method: "PUT",
       body: JSON.stringify({ configuration }),
     }),
-  history: (params: Partial<OperationalFilters> & { page?: number; pageSize?: number;contactFilters?:string } = {}) =>
+  history: (
+    params: Partial<OperationalFilters> & {
+      page?: number;
+      pageSize?: number;
+      contactFilters?: string;
+    } = {},
+  ) =>
     apiRequest<
       PaginatedResponse<ApiConversation> & {
         closedByOptions: Array<{ membershipId: string; name: string }>;
@@ -2861,14 +2954,35 @@ export const operationsApi = {
     apiRequest<{ items: ApiOperationalQueue[] }>(`/operations/queues${queryString(params)}`),
 };
 
-export type ConnectionMigrationPreview = {token:string;expiresAt:string;sourceName:string;destinationName:string;counts:Record<string,number>;blockedReasons:string[]};
-export type ConnectionMigrationResult = {migrated:true;counts:Record<string,number>;sourceDeleted?:boolean;sourceDeletionError?:string};
+export type ConnectionMigrationPreview = {
+  token: string;
+  expiresAt: string;
+  sourceName: string;
+  destinationName: string;
+  counts: Record<string, number>;
+  blockedReasons: string[];
+};
+export type ConnectionMigrationResult = {
+  migrated: true;
+  counts: Record<string, number>;
+  sourceDeleted?: boolean;
+  sourceDeletionError?: string;
+};
 export const connectionsApi = {
-  previewMigration:(id:string,destinationId:string)=>apiRequest<ConnectionMigrationPreview>(`/messaging/connections/${id}/migration/preview`,{method:"POST",body:JSON.stringify({destinationId})}),
-  migrate:(id:string,token:string,options:{deleteSource?:boolean}={})=>apiRequest<ConnectionMigrationResult>(`/messaging/connections/${id}/migration`,{method:"POST",body:JSON.stringify({token,...options})}),
+  previewMigration: (id: string, destinationId: string) =>
+    apiRequest<ConnectionMigrationPreview>(`/messaging/connections/${id}/migration/preview`, {
+      method: "POST",
+      body: JSON.stringify({ destinationId }),
+    }),
+  migrate: (id: string, token: string, options: { deleteSource?: boolean } = {}) =>
+    apiRequest<ConnectionMigrationResult>(`/messaging/connections/${id}/migration`, {
+      method: "POST",
+      body: JSON.stringify({ token, ...options }),
+    }),
   list: () => apiRequest<ApiMessagingConnection[]>("/messaging/connections"),
   listChatScope: () => apiRequest<ApiMessagingConnection[]>("/messaging/connections/chat-scope"),
-  listHistoricalScope: () => apiRequest<ApiMessagingConnection[]>("/messaging/connections/chat-scope?historical=true"),
+  listHistoricalScope: () =>
+    apiRequest<ApiMessagingConnection[]>("/messaging/connections/chat-scope?historical=true"),
   createEvolution: (data: {
     name: string;
     idempotencyKey?: string;
@@ -3047,17 +3161,45 @@ export const aiApi = {
 };
 
 export const ticketApi = {
-  dashboardDetails: (params: {createdFrom?: string; createdTo?: string; category?: ApiTicketCategory; customerId?: string; originBranchId?: string; departmentId?: string; drillGroup: string; drillSegment: string; page?: number}) =>
-    apiRequest<{items: ApiTicket[]; total: number; page: number; pageSize: number; hasNext: boolean}>(`/tickets/dashboard${queryString(params)}`),
+  dashboardDetails: (params: {
+    createdFrom?: string;
+    createdTo?: string;
+    category?: ApiTicketCategory;
+    customerId?: string;
+    originBranchId?: string;
+    departmentId?: string;
+    drillGroup: string;
+    drillSegment: string;
+    page?: number;
+  }) =>
+    apiRequest<{
+      items: ApiTicket[];
+      total: number;
+      page: number;
+      pageSize: number;
+      hasNext: boolean;
+    }>(`/tickets/dashboard${queryString(params)}`),
 
-  dashboard: (params: { createdFrom?: string; createdTo?: string; category?: ApiTicketCategory; customerId?: string; originBranchId?: string; departmentId?: string } = {}) =>
-    apiRequest<ApiTicketDashboard>(`/tickets/dashboard${queryString(params)}`),
+  dashboard: (
+    params: {
+      createdFrom?: string;
+      createdTo?: string;
+      category?: ApiTicketCategory;
+      customerId?: string;
+      originBranchId?: string;
+      departmentId?: string;
+    } = {},
+  ) => apiRequest<ApiTicketDashboard>(`/tickets/dashboard${queryString(params)}`),
   dashboardConfiguration: () =>
     apiRequest<ApiTicketDashboardConfiguration>("/tickets/dashboard/configuration"),
-  saveDashboardConfiguration: (widgets: Record<string, boolean>, expectedRevision: number, components?:DashboardComponentConfig[]) =>
+  saveDashboardConfiguration: (
+    widgets: Record<string, boolean>,
+    expectedRevision: number,
+    components?: DashboardComponentConfig[],
+  ) =>
     apiRequest<ApiTicketDashboardConfiguration>("/tickets/dashboard/configuration", {
       method: "PUT",
-      body: JSON.stringify({ widgets, expectedRevision, ...(components?{components}:{}) }),
+      body: JSON.stringify({ widgets, expectedRevision, ...(components ? { components } : {}) }),
     }),
 
   createCommandResult: (key: string) =>
@@ -3349,7 +3491,12 @@ export const ticketApi = {
 };
 
 export const telemetryMediaApi = {
-  vehiclePhoto:(id:string,signal?:AbortSignal)=>contextualResponse(`/telemetry/resources/vehicles?photo=${encodeURIComponent(id)}`,{signal},response=>response.blob()),
+  vehiclePhoto: (id: string, signal?: AbortSignal) =>
+    contextualResponse(
+      `/telemetry/resources/vehicles?photo=${encodeURIComponent(id)}`,
+      { signal },
+      (response) => response.blob(),
+    ),
 };
 
 export const campaignApi = {
@@ -3487,11 +3634,11 @@ export type TenantEntitlements = {
 
 export type PlatformTenantConfiguration = {
   tenantId: string;
-  modules: { chat: boolean; campaigns: boolean; tickets: boolean;telemetry?:boolean };
+  modules: { chat: boolean; campaigns: boolean; tickets: boolean; telemetry?: boolean };
   lockedModules: Array<"chat" | "campaigns" | "tickets">;
   limits: Record<string, number>;
   overrides: {
-    modules: Partial<{ chat: boolean; campaigns: boolean; tickets: boolean;telemetry:boolean }>;
+    modules: Partial<{ chat: boolean; campaigns: boolean; tickets: boolean; telemetry: boolean }>;
     limits: Record<string, number | null>;
   };
 };
@@ -3508,7 +3655,13 @@ export type PlatformClientOperationalLink = {
   options: Array<{ id: string; name: string; document: string | null; personType: string }>;
 };
 export type PlatformRootCustomerOption = {
-  commercialProfile?: {id:string;customerTenantId:string;status:string;responsibleName:string;responsibleEmail:string} | null;
+  commercialProfile?: {
+    id: string;
+    customerTenantId: string;
+    status: string;
+    responsibleName: string;
+    responsibleEmail: string;
+  } | null;
   id: string;
   name: string;
   document: string | null;
@@ -3566,9 +3719,11 @@ export type PlatformTenantDetail = PlatformTenant & {
     terminatedAt: string | null;
     suspensionReason: string | null;
     subscriptions: PlatformSubscription[];
-    users: Array<Omit<ApiUserMembership, "user"> & {
-      user: Omit<ApiUserMembership["user"], "name">;
-    }>;
+    users: Array<
+      Omit<ApiUserMembership, "user"> & {
+        user: Omit<ApiUserMembership["user"], "name">;
+      }
+    >;
     departments: ApiDepartment[];
     messagingConnections: ApiMessagingConnection[];
     invoices: PlatformInvoice[];
@@ -3757,7 +3912,12 @@ export type PlatformInvoice = {
   createdAt: string;
   updatedAt?: string;
   history?: Array<{ id: string; action: string; createdAt: string; actorName?: string | null }>;
-  audit?: { createdAt: string; updatedAt?: string; createdBy?: string | null; updatedBy?: string | null };
+  audit?: {
+    createdAt: string;
+    updatedAt?: string;
+    createdBy?: string | null;
+    updatedBy?: string | null;
+  };
   tenant: {
     id: string;
     name: string;
@@ -3905,13 +4065,47 @@ export const platformApi = {
       body: JSON.stringify(data),
     }),
   clients: (params: ListParams & { status?: string; city?: string; state?: string } = {}) =>
-    apiRequest<PaginatedResponse<PlatformClient>>(`/platform/customers/commercial-profiles${queryString(params)}`),
-  subscriptionCustomerOptions: (params: {q?:string;page?:number;pageSize?:number}={}) =>
-    apiRequest<PaginatedResponse<PlatformRootCustomerOption>>(`/platform/customers/options${queryString(params)}`),
-  deleteSubscription: (id:string) => apiRequest<{id:string;deleted:true}>(`/platform/subscriptions/${id}`, {method:"DELETE"}),
-  createCustomerSubscription: (customerId:string,data:{responsibleName?:string;responsibleEmail?:string;requestId:string;planId:string;billingPeriod?:"MONTHLY"|"YEARLY";tenantSlug?:string;startsAt?:string;currentPeriodEnd?:string;indefinite?:boolean;monthlyValueCents?:number;discountCents?:number;notes?:string}) =>
-    apiRequest<PlatformSubscription>(`/platform/customers/${encodeURIComponent(customerId)}/subscriptions`,{method:"POST",body:JSON.stringify(data)}),
-  settingsLicenses:(params:ListParams={})=>apiRequest<PaginatedResponse<Pick<PlatformTenant,"id"|"name"|"slug"|"status"|"subscriptionStatus"|"connections">&{plan:{name:string}|null}>>(`/platform/settings/licenses${queryString(params)}`),
+    apiRequest<PaginatedResponse<PlatformClient>>(
+      `/platform/customers/commercial-profiles${queryString(params)}`,
+    ),
+  subscriptionCustomerOptions: (params: { q?: string; page?: number; pageSize?: number } = {}) =>
+    apiRequest<PaginatedResponse<PlatformRootCustomerOption>>(
+      `/platform/customers/options${queryString(params)}`,
+    ),
+  deleteSubscription: (id: string) =>
+    apiRequest<{ id: string; deleted: true }>(`/platform/subscriptions/${id}`, {
+      method: "DELETE",
+    }),
+  createCustomerSubscription: (
+    customerId: string,
+    data: {
+      responsibleName?: string;
+      responsibleEmail?: string;
+      requestId: string;
+      planId: string;
+      billingPeriod?: "MONTHLY" | "YEARLY";
+      tenantSlug?: string;
+      startsAt?: string;
+      currentPeriodEnd?: string;
+      indefinite?: boolean;
+      monthlyValueCents?: number;
+      discountCents?: number;
+      notes?: string;
+    },
+  ) =>
+    apiRequest<PlatformSubscription>(
+      `/platform/customers/${encodeURIComponent(customerId)}/subscriptions`,
+      { method: "POST", body: JSON.stringify(data) },
+    ),
+  settingsLicenses: (params: ListParams = {}) =>
+    apiRequest<
+      PaginatedResponse<
+        Pick<
+          PlatformTenant,
+          "id" | "name" | "slug" | "status" | "subscriptionStatus" | "connections"
+        > & { plan: { name: string } | null }
+      >
+    >(`/platform/settings/licenses${queryString(params)}`),
   tenants: (
     params: ListParams & {
       status?: string;
@@ -3927,7 +4121,7 @@ export const platformApi = {
   updateTenantConfiguration: (
     id: string,
     data: {
-      modules?: { chat?: boolean; campaigns?: boolean; tickets?: boolean;telemetry?:boolean };
+      modules?: { chat?: boolean; campaigns?: boolean; tickets?: boolean; telemetry?: boolean };
       limits?: Record<string, number | null>;
     },
   ) =>
@@ -4048,7 +4242,7 @@ export const platformApi = {
     apiRequest<PlatformPlan>(`/platform/plans/${id}/activate`, { method: "POST" }),
   deletePlan: (id: string) =>
     apiRequest<{ id: string; deleted: true }>(`/platform/plans/${id}`, { method: "DELETE" }),
-  subscriptions: (params: ListParams & {tenantId?:string;planId?:string} = {}) =>
+  subscriptions: (params: ListParams & { tenantId?: string; planId?: string } = {}) =>
     apiRequest<PaginatedResponse<PlatformSubscription>>(
       `/platform/subscriptions${queryString(params)}`,
     ),
@@ -4410,15 +4604,32 @@ export function apiErrorMessageWithRequestId(error: unknown) {
     : message;
 }
 
-async function authErrorFromResponse(response: Response, context: "credentials"|"session"|"invitation" = "credentials") {
- let data: {code?:string;message?:string|string[]} = {};
- try { const parsed = await response.json(); if(parsed && typeof parsed === "object" && !Array.isArray(parsed)) data = parsed; } catch { /* Status still identifies the failure. */ }
- const candidate=Array.isArray(data.message)?data.message.join(", "):data.message;
- const expired=response.status===401&&context!=="credentials";
- const code=expired?(context==="invitation"?"INVITATION_INVALID":"AUTH_SESSION_EXPIRED"):(data.code??(response.status===401?"INVALID_CREDENTIALS":undefined));
- const message=expired?(context==="invitation"?"Este convite é inválido ou expirou. Solicite um novo convite.":"Sua solicitação de acesso expirou. Inicie novamente."):
-   authMessageFromStatus(response.status,data.code)??(isHelpfulApiMessage(candidate)?candidate:null)??"Não foi possível concluir a autenticação. Tente novamente em alguns instantes.";
- return new TrixusApiError(message,response.status,code);
+async function authErrorFromResponse(
+  response: Response,
+  context: "credentials" | "session" | "invitation" = "credentials",
+) {
+  let data: { code?: string; message?: string | string[] } = {};
+  try {
+    const parsed = await response.json();
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) data = parsed;
+  } catch {
+    /* Status still identifies the failure. */
+  }
+  const candidate = Array.isArray(data.message) ? data.message.join(", ") : data.message;
+  const expired = response.status === 401 && context !== "credentials";
+  const code = expired
+    ? context === "invitation"
+      ? "INVITATION_INVALID"
+      : "AUTH_SESSION_EXPIRED"
+    : (data.code ?? (response.status === 401 ? "INVALID_CREDENTIALS" : undefined));
+  const message = expired
+    ? context === "invitation"
+      ? "Este convite é inválido ou expirou. Solicite um novo convite."
+      : "Sua solicitação de acesso expirou. Inicie novamente."
+    : (authMessageFromStatus(response.status, data.code) ??
+      (isHelpfulApiMessage(candidate) ? candidate : null) ??
+      "Não foi possível concluir a autenticação. Tente novamente em alguns instantes.");
+  return new TrixusApiError(message, response.status, code);
 }
 
 function trixusMessageFromCode(code?: string) {
@@ -4667,5 +4878,9 @@ async function guardIdentityResponse<T extends object>(work: () => Promise<T>): 
 
 /** Authenticated download retaining the active tenant/session owner. */
 export function downloadFinancialAttachment(entryId: string, attachmentId: string) {
- return contextualResponse(`/platform/financial-ledger/entries/${encodeURIComponent(entryId)}/attachments/${encodeURIComponent(attachmentId)}`,{},response=>response.blob());
+  return contextualResponse(
+    `/platform/financial-ledger/entries/${encodeURIComponent(entryId)}/attachments/${encodeURIComponent(attachmentId)}`,
+    {},
+    (response) => response.blob(),
+  );
 }

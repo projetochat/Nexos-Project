@@ -14,11 +14,19 @@ export function ticketDashboardMonthRange(month: string) {
   };
 }
 /** Ticket createdTo is inclusive; visible dates cover whole local civil days. */
-export function ticketDashboardDateRange(start:string,end:string) {
-  const from=new Date(start+"T00:00:00"), next=new Date(end+"T00:00:00");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||!Number.isFinite(from.getTime())||!Number.isFinite(next.getTime())||start>end) return undefined;
-  next.setDate(next.getDate()+1);
-  return {createdFrom:from.toISOString(),createdTo:new Date(next.getTime()-1).toISOString()};
+export function ticketDashboardDateRange(start: string, end: string) {
+  const from = new Date(start + "T00:00:00"),
+    next = new Date(end + "T00:00:00");
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(start) ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(end) ||
+    !Number.isFinite(from.getTime()) ||
+    !Number.isFinite(next.getTime()) ||
+    start > end
+  )
+    return undefined;
+  next.setDate(next.getDate() + 1);
+  return { createdFrom: from.toISOString(), createdTo: new Date(next.getTime() - 1).toISOString() };
 }
 export function ticketDashboardMetrics(summary: ApiTicketSummary, dev: ApiTicketSummary) {
   const sum = (...keys: (keyof ApiTicketSummary["counts"])[]) =>

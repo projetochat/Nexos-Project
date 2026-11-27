@@ -29,21 +29,30 @@ test("upstream filename serialization failure returns 502 and keeps proxy alive"
       if (bytes.toString().startsWith("GET /api/bad-file ")) {
         // Node's content-disposition serialization with content-length can
         // reinterpret these accepted wire bytes as a non-Latin-1 character.
-        socket.end(Buffer.concat([
-          Buffer.from("HTTP/1.1 200 OK\r\nContent-Length: 8\r\nContent-Disposition: attachment; filename=\""),
-          Buffer.from("📄.pdf", "utf8"),
-          Buffer.from("\"\r\nConnection: close\r\n\r\nSENTINEL"),
-        ]));
+        socket.end(
+          Buffer.concat([
+            Buffer.from(
+              'HTTP/1.1 200 OK\r\nContent-Length: 8\r\nContent-Disposition: attachment; filename="',
+            ),
+            Buffer.from("📄.pdf", "utf8"),
+            Buffer.from('"\r\nConnection: close\r\n\r\nSENTINEL'),
+          ]),
+        );
       } else socket.end("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
     });
   });
   const address = await listen(backend);
   const proxy = createModularProxy({
-    schemaVersion: 1, activationApproved: false,
-    upstreamTimeoutMs: 500, drainTimeoutMs: 80,
-    backends: { chat: address, realtime: address }, realtimeService: "realtime",
-    routes: [{ method: "GET", path: "/api/bad-file", service: "chat" },
-      { method: "GET", path: "/api/good", service: "chat" }],
+    schemaVersion: 1,
+    activationApproved: false,
+    upstreamTimeoutMs: 500,
+    drainTimeoutMs: 80,
+    backends: { chat: address, realtime: address },
+    realtimeService: "realtime",
+    routes: [
+      { method: "GET", path: "/api/bad-file", service: "chat" },
+      { method: "GET", path: "/api/good", service: "chat" },
+    ],
   });
   const url = await listen(proxy.server);
   try {

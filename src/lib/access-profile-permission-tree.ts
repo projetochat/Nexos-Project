@@ -17,7 +17,10 @@ function groupParentId(group: PermissionTreeGroup) {
 
 /** Existing Ver dependency shared by every permission control, regardless of its position. */
 export function permissionControlDisabled({
-  group, permissionId, selectedIds, grantablePermissionIds,
+  group,
+  permissionId,
+  selectedIds,
+  grantablePermissionIds,
 }: {
   group: PermissionTreeGroup;
   permissionId: string;
@@ -26,8 +29,11 @@ export function permissionControlDisabled({
 }) {
   if (!grantablePermissionIds.includes(permissionId)) return true;
   const parentId = groupParentId(group);
-  return !group.independent && permissionId !== parentId &&
-    (!parentId || !selectedIds.includes(parentId));
+  return (
+    !group.independent &&
+    permissionId !== parentId &&
+    (!parentId || !selectedIds.includes(parentId))
+  );
 }
 
 function blockedByAuthority(group: PermissionTreeGroup) {

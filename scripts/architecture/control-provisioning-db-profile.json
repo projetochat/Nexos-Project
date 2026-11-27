@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "service": "control-provisioning",
   "scope": "ControlTenantsService.create and local provisioning participants only; not a runnable ControlModule profile",
-  "prismaSchemaSha256": "a7c8c39597eee9074ad672bcab1763896faeccf43cbda547e6b4a535d77a5557",
+  "prismaSchemaSha256": "e95cd0dcadddae9b36199ff30cfcbb168e7b8f13e9ca299b88ec57d19da37e03",
   "activationApproved": false,
   "requiresProvisioningAuthorityAcknowledgement": true,
   "tables": [

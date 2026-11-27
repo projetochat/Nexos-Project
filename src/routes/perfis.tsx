@@ -1,12 +1,20 @@
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
-import {RecordStatusFilter,matchesRecordStatus,type RecordStatusFilterValue} from "@/components/record-status-filter";
+import { RecordStatusFilter } from "@/components/record-status-filter";
+import { matchesRecordStatus, type RecordStatusFilterValue } from "@/lib/record-status-filter";
 import { RecordCard } from "@/components/trixus-library";
 import { RecordAction } from "@/components/trixus-library";
-import { DataTable, DataTableHead, DataTableRow, DataTableHeaderCell, DataTableBody, DataTableCell } from "@/components/trixus-library";
+import {
+  DataTable,
+  DataTableHead,
+  DataTableRow,
+  DataTableHeaderCell,
+  DataTableBody,
+  DataTableCell,
+} from "@/components/trixus-library";
 import { RefreshContent, useManualRefresh } from "@/components/trixus-library";
 import { FilterGrid } from "@/components/trixus-library";
-import {recordCountLabel} from "@/lib/record-count-label";
-import {registrationSaveLabel} from "@/lib/registration-button";
+import { recordCountLabel } from "@/lib/record-count-label";
+import { registrationSaveLabel } from "@/lib/registration-button";
 import {
   permissionModuleTabs,
   unifiedGeneralChatPermissionGroups,
@@ -80,7 +88,11 @@ import {
 
 export const Route = createFileRoute("/perfis")({
   beforeLoad: ({ search }) => {
-    throw registrationRedirect({ to: "/cadastros/perfis-acesso", search: search as never, replace: true });
+    throw registrationRedirect({
+      to: "/cadastros/perfis-acesso",
+      search: search as never,
+      replace: true,
+    });
   },
   validateSearch: (search) => ({
     edit: typeof search.edit === "string" ? search.edit : undefined,
@@ -349,9 +361,22 @@ const PERMISSION_GROUPS: Array<{
         label: "Configurações Gerais",
         description: "Permite acesso às configurações gerais da empresa.",
       },
-      { id: "chat.configure", label: "Configuração do módulo Chat", description: "Permite configurar a seção do módulo Chat." },
-      { id: "tickets.configure", label: "Configuração do módulo Chamados", description: "Permite configurar a seção do módulo Chamados." },
-      { id: "telemetry.settings.configure", label: "Configuração do módulo Telemetria", description: "Permite configurar a seção do módulo Telemetria, sem liberar cadastros operacionais." },
+      {
+        id: "chat.configure",
+        label: "Configuração do módulo Chat",
+        description: "Permite configurar a seção do módulo Chat.",
+      },
+      {
+        id: "tickets.configure",
+        label: "Configuração do módulo Chamados",
+        description: "Permite configurar a seção do módulo Chamados.",
+      },
+      {
+        id: "telemetry.settings.configure",
+        label: "Configuração do módulo Telemetria",
+        description:
+          "Permite configurar a seção do módulo Telemetria, sem liberar cadastros operacionais.",
+      },
     ],
   },
   {
@@ -411,7 +436,8 @@ const PERMISSION_GROUPS: Array<{
       {
         id: "telemetry.communicate",
         label: "Comunicação (reservada)",
-        description: "Permissão legada preservada. O envio de comunicações não está disponível nesta entrega.",
+        description:
+          "Permissão legada preservada. O envio de comunicações não está disponível nesta entrega.",
       },
     ],
   },
@@ -807,7 +833,13 @@ export function Page() {
   const canUpdateRoles = grantedPermissions.includes("roles.update");
   const canDeleteRoles = grantedPermissions.includes("roles.delete");
   const canViewRoles = grantedPermissions.includes("roles.read");
-  const { data: items = [], isLoading, isFetching: rolesFetching, isError: rolesLoadError, refetch: reloadRoles } = useQuery({
+  const {
+    data: items = [],
+    isLoading,
+    isFetching: rolesFetching,
+    isError: rolesLoadError,
+    refetch: reloadRoles,
+  } = useQuery({
     queryKey: ["trixus", "roles"],
     queryFn: organizationApi.listRoles,
   });
@@ -839,7 +871,7 @@ export function Page() {
   const [duplicating, setDuplicating] = React.useState<ApiRole | null>(null);
   const [deleting, setDeleting] = React.useState<ApiRole | null>(null);
   const [query, setQuery] = React.useState("");
-  const [statusFilter,setStatusFilter]=React.useState<RecordStatusFilterValue>("all");
+  const [statusFilter, setStatusFilter] = React.useState<RecordStatusFilterValue>("all");
   const novo = useDisclosure();
   const memberCountByRoleId = React.useMemo(() => countRoleMembers(memberships), [memberships]);
 
@@ -858,7 +890,7 @@ export function Page() {
   }, [canUpdateRoles, items, search.edit]);
 
   const filtered = sortByOptionLabel(items, (perfil) => perfil.name).filter((p) => {
-    if (!matchesRecordStatus(p.active,statusFilter)) return false;
+    if (!matchesRecordStatus(p.active, statusFilter)) return false;
     if (
       query &&
       !(p.name + " " + (p.description ?? "")).toLowerCase().includes(query.toLowerCase())
@@ -927,120 +959,171 @@ export function Page() {
         <SectionHeader
           title="Perfil de Acesso"
           subtitle={recordCountLabel(items.length)}
-          actions={<>
-            {
-            canCreateRoles ? (
-              <Button variant="primary" size="sm" onClick={novo.show}>
-                <Plus className="h-3.5 w-3.5" /> Novo Perfil de Acesso
-              </Button>
-            ) : undefined}</>
+          actions={
+            <>
+              {canCreateRoles ? (
+                <Button variant="primary" size="sm" onClick={novo.show}>
+                  <Plus className="h-3.5 w-3.5" /> Novo Perfil de Acesso
+                </Button>
+              ) : undefined}
+            </>
           }
         />
 
         <Card className="mb-3 p-4">
-          <FilterGrid clearFilters={{active: Boolean(query.trim() || statusFilter !== "all"), onClear: () => {setQuery("");setStatusFilter("all");}}} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <FilterGrid
+            clearFilters={{
+              active: Boolean(query.trim() || statusFilter !== "all"),
+              onClear: () => {
+                setQuery("");
+                setStatusFilter("all");
+              },
+            }}
+            className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+          >
             <Field label="Busca">
               <SearchInput value={query} onChange={setQuery} placeholder="Buscar perfil..." />
             </Field>
-            <RecordStatusFilter allLabel="Todos" value={statusFilter} onChange={setStatusFilter}/>
-            
+            <RecordStatusFilter allLabel="Todos" value={statusFilter} onChange={setStatusFilter} />
           </FilterGrid>
         </Card>
 
         <RefreshContent refreshing={manualRefresh.refreshing}>
-        {isLoading ? (
-          <Card className="p-8 text-center text-sm text-muted-foreground">Carregando...</Card>
-        ) : rolesLoadError ? (
-          <Card><div role="alert"><p>Não foi possível carregar os perfis.</p><Button variant="secondary" onClick={() => void reloadRoles()}>Tentar novamente</Button></div></Card>
-        ) : filtered.length === 0 ? (
-          <EmptyState icon={<ShieldCheck className="h-5 w-5" />} title="Nenhum perfil encontrado" description="Ajuste a busca ou cadastre um novo perfil de acesso." />
-        ) : (
-          <div className="grid gap-3 md:grid-cols-3 2xl:grid-cols-4">
-            {filtered.map((p) => {
-              const color = roleColor(p);
-              const isAdministrator = isAdministratorRole(p);
-              const scopeCounts = roleScopeCounts(p);
-              const connectionCount = isAdministrator
-                ? connections.length
-                : scopeCounts.connections;
-              const totalPermissions = permissionCatalogSize(permissionGroups);
-              const permissionCount = isAdministrator
-                ? totalPermissions
-                : p.permissionIds.filter((id) =>
-                    permissionGroups.some((group) =>
-                      group.items.some((permission) => permission.id === id),
-                    ),
-                  ).length;
+          {isLoading ? (
+            <Card className="p-8 text-center text-sm text-muted-foreground">Carregando...</Card>
+          ) : rolesLoadError ? (
+            <Card>
+              <div role="alert">
+                <p>Não foi possível carregar os perfis.</p>
+                <Button variant="secondary" onClick={() => void reloadRoles()}>
+                  Tentar novamente
+                </Button>
+              </div>
+            </Card>
+          ) : filtered.length === 0 ? (
+            <EmptyState
+              icon={<ShieldCheck className="h-5 w-5" />}
+              title="Nenhum perfil encontrado"
+              description="Ajuste a busca ou cadastre um novo perfil de acesso."
+            />
+          ) : (
+            <div className="grid gap-3 md:grid-cols-3 2xl:grid-cols-4">
+              {filtered.map((p) => {
+                const color = roleColor(p);
+                const isAdministrator = isAdministratorRole(p);
+                const scopeCounts = roleScopeCounts(p);
+                const connectionCount = isAdministrator
+                  ? connections.length
+                  : scopeCounts.connections;
+                const totalPermissions = permissionCatalogSize(permissionGroups);
+                const permissionCount = isAdministrator
+                  ? totalPermissions
+                  : p.permissionIds.filter((id) =>
+                      permissionGroups.some((group) =>
+                        group.items.some((permission) => permission.id === id),
+                      ),
+                    ).length;
 
-              return (
-                <RecordCard
-                  key={p.id}
-                  className="flex min-h-[166px] flex-col p-4 transition hover:border-primary/35 hover:bg-surface-1"
-                >
-                  <div className="flex min-w-0 items-start gap-3">
-                    <div
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
-                      style={{ backgroundColor: `${color}24`, color }}
-                    >
-                      <ShieldCheck className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">{p.name}</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {p.description?.trim() || formatMemberCount(memberCountByRoleId[p.id] ?? 0)}
-                      </p>
-                    </div>
-                    <div className="ml-auto shrink-0 self-start">
-                      <Badge tone={p.active !== false ? "success" : "destructive"}>
-                        {p.active !== false ? "Ativo" : "Inativo"}
-                      </Badge>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 grid grid-cols-3 gap-2 border-y border-border py-3">
-                    <RoleMetric
-                      icon={KeyRound}
-                      value={`${num(permissionCount)}/${num(totalPermissions)}`}
-                      label="permissões"
-                    />
-                    <RoleMetric
-                      icon={Wifi}
-                      value={num(connectionCount)}
-                      label={connectionCount === 1 ? "instância" : "instâncias"}
-                    />
-                    <RoleMetric
-                      icon={Network}
-                      value={num(scopeCounts.departments)}
-                      label={scopeCounts.departments === 1 ? "departamento" : "departamentos"}
-                    />
-                  </div>
-
-                  <div data-record-actions className="mt-auto flex min-h-11 items-end justify-end pt-3"><RecordActionGroup>
-                    {(canViewRoles ||
-                      (!isAdministrator &&
-                        (canCreateRoles || canUpdateRoles || canDeleteRoles))) && (
-                      <div className="flex shrink-0 gap-1.5">
-                        {canViewRoles && (
-                          <RecordAction icon={<Eye />} label="Visualizar perfil" ariaLabel={`Visualizar perfil ${p.name}`} onClick={() => setViewing(p)} success />
-                        )}
-                        {!isAdministrator && canCreateRoles && (
-                          <RecordAction icon={<Copy />} label="Duplicar Perfil de Acesso" ariaLabel={`Duplicar Perfil de Acesso ${p.name}`} onClick={() => setDuplicating(duplicateRoleDraft(p, items))} />
-                        )}
-                        {!isAdministrator && canUpdateRoles && (
-                          <RecordAction icon={<Pencil />} label="Editar perfil" ariaLabel={`Editar perfil ${p.name}`} onClick={() => setEditing(p)} className="action-hover-warning" />
-                        )}
-                        {((isAdministrator && canViewRoles) || canDeleteRoles) && (
-                          <RecordAction icon={<Trash2 />} label="Excluir perfil" ariaLabel={`Excluir perfil ${p.name}`} disabled={isAdministrator} onClick={() => { if (!isAdministrator) setDeleting(p); }} danger />
-                        )}
+                return (
+                  <RecordCard
+                    key={p.id}
+                    className="flex min-h-[166px] flex-col p-4 transition hover:border-primary/35 hover:bg-surface-1"
+                  >
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
+                        style={{ backgroundColor: `${color}24`, color }}
+                      >
+                        <ShieldCheck className="h-5 w-5" />
                       </div>
-                    )}
-                  </RecordActionGroup></div>
-                </RecordCard>
-              );
-            })}
-          </div>
-        )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold">{p.name}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {p.description?.trim() ||
+                            formatMemberCount(memberCountByRoleId[p.id] ?? 0)}
+                        </p>
+                      </div>
+                      <div className="ml-auto shrink-0 self-start">
+                        <Badge tone={p.active !== false ? "success" : "destructive"}>
+                          {p.active !== false ? "Ativo" : "Inativo"}
+                        </Badge>
+                      </div>
+                    </div>
 
+                    <div className="mt-3 grid grid-cols-3 gap-2 border-y border-border py-3">
+                      <RoleMetric
+                        icon={KeyRound}
+                        value={`${num(permissionCount)}/${num(totalPermissions)}`}
+                        label="permissões"
+                      />
+                      <RoleMetric
+                        icon={Wifi}
+                        value={num(connectionCount)}
+                        label={connectionCount === 1 ? "instância" : "instâncias"}
+                      />
+                      <RoleMetric
+                        icon={Network}
+                        value={num(scopeCounts.departments)}
+                        label={scopeCounts.departments === 1 ? "departamento" : "departamentos"}
+                      />
+                    </div>
+
+                    <div
+                      data-record-actions
+                      className="mt-auto flex min-h-11 items-end justify-end pt-3"
+                    >
+                      <RecordActionGroup>
+                        {(canViewRoles ||
+                          (!isAdministrator &&
+                            (canCreateRoles || canUpdateRoles || canDeleteRoles))) && (
+                          <div className="flex shrink-0 gap-1.5">
+                            {canViewRoles && (
+                              <RecordAction
+                                icon={<Eye />}
+                                label="Visualizar perfil"
+                                ariaLabel={`Visualizar perfil ${p.name}`}
+                                onClick={() => setViewing(p)}
+                                success
+                              />
+                            )}
+                            {!isAdministrator && canCreateRoles && (
+                              <RecordAction
+                                icon={<Copy />}
+                                label="Duplicar Perfil de Acesso"
+                                ariaLabel={`Duplicar Perfil de Acesso ${p.name}`}
+                                onClick={() => setDuplicating(duplicateRoleDraft(p, items))}
+                              />
+                            )}
+                            {!isAdministrator && canUpdateRoles && (
+                              <RecordAction
+                                icon={<Pencil />}
+                                label="Editar perfil"
+                                ariaLabel={`Editar perfil ${p.name}`}
+                                onClick={() => setEditing(p)}
+                                className="action-hover-warning"
+                              />
+                            )}
+                            {((isAdministrator && canViewRoles) || canDeleteRoles) && (
+                              <RecordAction
+                                icon={<Trash2 />}
+                                label="Excluir perfil"
+                                ariaLabel={`Excluir perfil ${p.name}`}
+                                disabled={isAdministrator}
+                                onClick={() => {
+                                  if (!isAdministrator) setDeleting(p);
+                                }}
+                                danger
+                              />
+                            )}
+                          </div>
+                        )}
+                      </RecordActionGroup>
+                    </div>
+                  </RecordCard>
+                );
+              })}
+            </div>
+          )}
         </RefreshContent>
         <PerfilForm
           open={novo.open}
@@ -1108,7 +1191,7 @@ export function Page() {
           }}
           onDeleted={() => {
             void qc.invalidateQueries({ queryKey: ["trixus", "roles"] });
-            
+
             setDeleting(null);
           }}
           formatError={(error) => (error as Error).message}
@@ -1364,7 +1447,8 @@ export function PerfilForm({
             </Button>
             {!readOnly && (
               <Button variant="primary" size="sm" className="save-action-button" onClick={submit}>
-                {registrationSaveLabel(Boolean(initial) && !clone)}</Button>
+                {registrationSaveLabel(Boolean(initial) && !clone)}
+              </Button>
             )}
           </div>
         </div>
@@ -1463,7 +1547,11 @@ function PerfilTabs({
   ];
 
   return (
-    <div className="profile-editor-tabs flex w-full min-w-0 max-w-full flex-nowrap overflow-x-auto border-b border-border" role="tablist" aria-label="Seções do Perfil de Acesso">
+    <div
+      className="profile-editor-tabs flex w-full min-w-0 max-w-full flex-nowrap overflow-x-auto border-b border-border"
+      role="tablist"
+      aria-label="Seções do Perfil de Acesso"
+    >
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -1789,18 +1877,18 @@ function PermissionSettings({
             className="mb-5 flex gap-1 overflow-x-auto border-b border-border"
           >
             {accessModules.map((module) => (
-            <button
-              key={module.id}
-              type="button"
-              role="tab"
-              id={`access-module-${module.id}`}
-              aria-controls={`access-module-panel-${module.id}`}
-              aria-selected={activeModule?.id === module.id}
-              onClick={() => setSelectedModule(module.id)}
-              className="-mb-px shrink-0 border-b-2 border-transparent px-4 py-2.5 text-sm text-muted-foreground transition hover:text-foreground aria-selected:border-primary aria-selected:text-primary"
-            >
-              {module.label}
-            </button>
+              <button
+                key={module.id}
+                type="button"
+                role="tab"
+                id={`access-module-${module.id}`}
+                aria-controls={`access-module-panel-${module.id}`}
+                aria-selected={activeModule?.id === module.id}
+                onClick={() => setSelectedModule(module.id)}
+                className="-mb-px shrink-0 border-b-2 border-transparent px-4 py-2.5 text-sm text-muted-foreground transition hover:text-foreground aria-selected:border-primary aria-selected:text-primary"
+              >
+                {module.label}
+              </button>
             ))}
           </div>
         )}
@@ -1810,7 +1898,9 @@ function PermissionSettings({
         <div
           role="tabpanel"
           id={`access-module-panel-${activeModule?.id ?? "empty"}`}
-          aria-labelledby={showModuleTabs && activeModule ? `access-module-${activeModule.id}` : undefined}
+          aria-labelledby={
+            showModuleTabs && activeModule ? `access-module-${activeModule.id}` : undefined
+          }
           className="space-y-3"
         >
           {activeModule?.groups.map((group) => (
@@ -1905,7 +1995,11 @@ function PermissionGroupBlock({
       (!!parentId && (grantablePermissionIds.includes(parentId) || parentSelected)));
 
   return (
-    <div role="group" aria-label={group.title} className="overflow-hidden rounded-xl border border-border bg-surface-1">
+    <div
+      role="group"
+      aria-label={group.title}
+      className="overflow-hidden rounded-xl border border-border bg-surface-1"
+    >
       <div className="flex items-center justify-between gap-3 bg-primary/[0.06] px-4 py-2.5">
         <p className="text-xs font-semibold uppercase tracking-wide text-foreground">
           {group.title}
@@ -1933,8 +2027,12 @@ function PermissionGroupBlock({
                 label={permission.label}
                 description={permission.description}
                 checked={selectedIds.includes(permission.id)}
-                disabled={permissionControlDisabled({ group, permissionId: permission.id,
-                  selectedIds, grantablePermissionIds })}
+                disabled={permissionControlDisabled({
+                  group,
+                  permissionId: permission.id,
+                  selectedIds,
+                  grantablePermissionIds,
+                })}
                 onChange={(checked) => togglePermission(group, permission.id, checked)}
               />
             </div>
@@ -2107,9 +2205,16 @@ export function WorkScheduleEditor({
                 <span className="sm:hidden">Dia</span>
                 <span className="hidden sm:inline">Dia da semana</span>
               </DataTableHeaderCell>
-              <DataTableHeaderCell className="!px-0 py-2 text-center font-semibold sm:!px-2 sm:py-3">Início</DataTableHeaderCell>
-              <DataTableHeaderCell className="!px-0 py-2 text-center font-semibold sm:!px-2 sm:py-3">Fim</DataTableHeaderCell>
-              <DataTableHeaderCell className="!pl-0 !pr-2 py-2 text-center sm:!px-2 sm:py-3" aria-label="Ações" />
+              <DataTableHeaderCell className="!px-0 py-2 text-center font-semibold sm:!px-2 sm:py-3">
+                Início
+              </DataTableHeaderCell>
+              <DataTableHeaderCell className="!px-0 py-2 text-center font-semibold sm:!px-2 sm:py-3">
+                Fim
+              </DataTableHeaderCell>
+              <DataTableHeaderCell
+                className="!pl-0 !pr-2 py-2 text-center sm:!px-2 sm:py-3"
+                aria-label="Ações"
+              />
             </DataTableRow>
           </DataTableHead>
           <DataTableBody>
@@ -2131,7 +2236,9 @@ export function WorkScheduleEditor({
               const firstActiveDay = WEEK_DAYS.find((candidate) => value.days[candidate].active);
               return (
                 <React.Fragment key={day}>
-                  <DataTableRow className={`transition hover:bg-surface-1/60 ${dayError ? "" : dayBorder}`}>
+                  <DataTableRow
+                    className={`transition hover:bg-surface-1/60 ${dayError ? "" : dayBorder}`}
+                  >
                     <DataTableCell className="py-3 pl-1 pr-0.5 align-top text-xs sm:px-3 sm:text-sm">
                       <div className="flex items-center gap-1 sm:gap-2">
                         <input
@@ -2235,49 +2342,51 @@ export function WorkScheduleEditor({
                             key={period.id}
                             data-record-actions
                             className="flex h-9 items-center justify-center gap-1"
-                          ><RecordActionGroup>
-                            {enabled && selectedDay === day && item.active && (
-                              <>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => removePeriod(day, period.id)}
-                                  title="Excluir horário"
-                                  aria-label={`Excluir período ${periodIndex + 1} de ${day}`}
-                                  className="record-action-button trash-action"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                                {periodIndex === 0 && (
-                                  <>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() => copyDayToAll(day)}
-                                      className="record-action-button duplicate-action-button"
-                                      title="Copiar para todos"
-                                      aria-label={`Copiar horários de ${day} para todos os dias ativos`}
-                                    >
-                                      <Copy className="h-3.5 w-3.5" />
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() => addPeriod(day)}
-                                      title="Incluir novo horário"
-                                      aria-label={`Incluir horário em ${day}`}
-                                      className="record-action-button new-hour-action group"
-                                    >
-                                      <Plus className="h-3.5 w-3.5 transition-colors" />
-                                    </Button>
-                                  </>
-                                )}
-                              </>
-                            )}
-                          </RecordActionGroup></div>
+                          >
+                            <RecordActionGroup>
+                              {enabled && selectedDay === day && item.active && (
+                                <>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => removePeriod(day, period.id)}
+                                    title="Excluir horário"
+                                    aria-label={`Excluir período ${periodIndex + 1} de ${day}`}
+                                    className="record-action-button trash-action"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                  {periodIndex === 0 && (
+                                    <>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => copyDayToAll(day)}
+                                        className="record-action-button duplicate-action-button"
+                                        title="Copiar para todos"
+                                        aria-label={`Copiar horários de ${day} para todos os dias ativos`}
+                                      >
+                                        <Copy className="h-3.5 w-3.5" />
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => addPeriod(day)}
+                                        title="Incluir novo horário"
+                                        aria-label={`Incluir horário em ${day}`}
+                                        className="record-action-button new-hour-action group"
+                                      >
+                                        <Plus className="h-3.5 w-3.5 transition-colors" />
+                                      </Button>
+                                    </>
+                                  )}
+                                </>
+                              )}
+                            </RecordActionGroup>
+                          </div>
                         ))}
                       </div>
                     </DataTableCell>

@@ -156,33 +156,58 @@ export class DirectoryDepartmentsService {
   async routingConfiguration(id: string, current: AuthenticatedUser) {
     await this.entitlements.assertFeature(current.tenantId, "chat");
     await this.findDepartmentOrThrow(id, current.tenantId);
-    return this.prisma.$transaction(async tx => {
+    return this.prisma.$transaction(async (tx) => {
       // A shared lock keeps the ordered participant snapshot consistent with its version.
-      const locked = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`SELECT id FROM departments WHERE "tenantId"=${current.tenantId} AND id=${id} FOR SHARE`);
+      const locked = await tx.$queryRaw<Array<{ id: string }>>(
+        Prisma.sql`SELECT id FROM departments WHERE "tenantId"=${current.tenantId} AND id=${id} FOR SHARE`,
+      );
       if (!locked.length) throw new NotFoundException("Departamento não encontrado.");
-      const [policy] = await tx.$queryRaw<Array<{ mode: string; onlineOnly: boolean; version: number; cursorMembershipId: string | null }>>(
+      const [policy] = await tx.$queryRaw<
+        Array<{
+          mode: string;
+          onlineOnly: boolean;
+          version: number;
+          cursorMembershipId: string | null;
+        }>
+      >(
         Prisma.sql`SELECT mode,"onlineOnly",version,"cursorMembershipId" FROM department_routing_policies WHERE "tenantId"=${current.tenantId} AND "departmentId"=${id}`,
       );
       const participants = await tx.$queryRaw<Array<{ membershipId: string }>>(
         Prisma.sql`SELECT "membershipId" FROM department_routing_participants WHERE "tenantId"=${current.tenantId} AND "departmentId"=${id} ORDER BY position`,
       );
       const members = await tx.tenantMembership.findMany({
-        where: { tenantId: current.tenantId, status: "ACTIVE", user: { status: "ACTIVE" }, departments: { some: { tenantId: current.tenantId, departmentId: id } } },
+        where: {
+          tenantId: current.tenantId,
+          status: "ACTIVE",
+          user: { status: "ACTIVE" },
+          departments: { some: { tenantId: current.tenantId, departmentId: id } },
+        },
         select: { id: true, presentationName: true, user: { select: { email: true } } },
         orderBy: { presentationName: "asc" },
       });
       return {
-        mode: policy?.mode ?? "free", onlineOnly: policy?.onlineOnly ?? false,
-        version: policy?.version ?? 0, cursorMembershipId: policy?.cursorMembershipId ?? null,
-        participantIds: participants.map(item => item.membershipId),
-        members: members.map(member => ({ id: member.id, name: member.presentationName || member.user.email })),
+        mode: policy?.mode ?? "free",
+        onlineOnly: policy?.onlineOnly ?? false,
+        version: policy?.version ?? 0,
+        cursorMembershipId: policy?.cursorMembershipId ?? null,
+        participantIds: participants.map((item) => item.membershipId),
+        members: members.map((member) => ({
+          id: member.id,
+          name: member.presentationName || member.user.email,
+        })),
       };
     });
   }
 
-  async updateRoutingConfiguration(id: string, dto: UpdateDepartmentRoutingDto, current: AuthenticatedUser) {
+  async updateRoutingConfiguration(
+    id: string,
+    dto: UpdateDepartmentRoutingDto,
+    current: AuthenticatedUser,
+  ) {
     await this.entitlements.assertFeature(current.tenantId, "chat");
-    return this.prisma.$transaction(tx => saveDepartmentRoutingConfiguration(tx, current.tenantId, id, current.membershipId, dto));
+    return this.prisma.$transaction((tx) =>
+      saveDepartmentRoutingConfiguration(tx, current.tenantId, id, current.membershipId, dto),
+    );
   }
 
   async deactivationPreview(id: string, current: AuthenticatedUser) {
@@ -242,9 +267,10 @@ export class DirectoryDepartmentsService {
     );
     const inactivity = this.resolveInactivitySettings(dto);
     await this.entitlements.assertTenantOperational(current.tenantId);
-    if(dto.routing){
-      await this.entitlements.assertFeature(current.tenantId,"chat");
-      if(dto.routing.version!==0)throw new BadRequestException("A distribuição inicial deve usar a versão zero.");
+    if (dto.routing) {
+      await this.entitlements.assertFeature(current.tenantId, "chat");
+      if (dto.routing.version !== 0)
+        throw new BadRequestException("A distribuição inicial deve usar a versão zero.");
     }
     const department = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw(
@@ -252,10 +278,18 @@ export class DirectoryDepartmentsService {
       );
       await this.assertConnections(tx, current.tenantId, dto.connectionIds ?? []);
       const withRouting = async (created: Awaited<ReturnType<typeof tx.department.create>>) => {
-        if(dto.routing){
+        if (dto.routing) {
           // Creation can reactivate an existing name; preserve its history and use its locked revision.
-          const [previous]=await tx.$queryRaw<Array<{version:number}>>(Prisma.sql`SELECT version FROM department_routing_policies WHERE "tenantId"=${current.tenantId} AND "departmentId"=${created.id}`);
-          await saveDepartmentRoutingConfiguration(tx,current.tenantId,created.id,current.membershipId,{...dto.routing,version:previous?.version??0});
+          const [previous] = await tx.$queryRaw<Array<{ version: number }>>(
+            Prisma.sql`SELECT version FROM department_routing_policies WHERE "tenantId"=${current.tenantId} AND "departmentId"=${created.id}`,
+          );
+          await saveDepartmentRoutingConfiguration(
+            tx,
+            current.tenantId,
+            created.id,
+            current.membershipId,
+            { ...dto.routing, version: previous?.version ?? 0 },
+          );
         }
         return created;
       };
@@ -269,41 +303,45 @@ export class DirectoryDepartmentsService {
         await tx.departmentConnection.deleteMany({
           where: { tenantId: current.tenantId, departmentId: inactiveMatch.id },
         });
-        return withRouting(await tx.department.update({
-          where: { id: inactiveMatch.id },
+        return withRouting(
+          await tx.department.update({
+            where: { id: inactiveMatch.id },
+            data: {
+              name: nameMatches.length === 1 ? name : inactiveMatch.name,
+              description: dto.description?.trim() || null,
+              color: dto.color ?? "#3B82F6",
+              icon: dto.icon ?? "department",
+              active: dto.active ?? true,
+              ...inactivity,
+              connections: {
+                create: dto.connectionIds.map((connectionId) => ({
+                  connectionId,
+                })),
+              },
+            },
+            include: { connections: { select: { connectionId: true } } },
+          }),
+        );
+      }
+      return withRouting(
+        await tx.department.create({
           data: {
-            name: nameMatches.length === 1 ? name : inactiveMatch.name,
+            tenantId: current.tenantId,
+            name,
             description: dto.description?.trim() || null,
             color: dto.color ?? "#3B82F6",
             icon: dto.icon ?? "department",
             active: dto.active ?? true,
             ...inactivity,
             connections: {
-              create: dto.connectionIds.map((connectionId) => ({
+              create: (dto.connectionIds ?? []).map((connectionId) => ({
                 connectionId,
               })),
             },
           },
           include: { connections: { select: { connectionId: true } } },
-        }));
-      }
-      return withRouting(await tx.department.create({
-        data: {
-          tenantId: current.tenantId,
-          name,
-          description: dto.description?.trim() || null,
-          color: dto.color ?? "#3B82F6",
-          icon: dto.icon ?? "department",
-          active: dto.active ?? true,
-          ...inactivity,
-          connections: {
-            create: (dto.connectionIds ?? []).map((connectionId) => ({
-              connectionId,
-            })),
-          },
-        },
-        include: { connections: { select: { connectionId: true } } },
-      }));
+        }),
+      );
     });
     return this.serialize(department);
   }
@@ -537,9 +575,7 @@ export class DirectoryDepartmentsService {
         "Atendentes vinculados",
         state.memberships.map((item) => ({
           id: item.membership.id,
-          label:
-            item.membership.presentationName ||
-            item.membership.user.email,
+          label: item.membership.presentationName || item.membership.user.email,
           description: item.membership.user.email,
         })),
         "Os vínculos com o departamento serão removidos; os atendentes serão preservados.",
@@ -729,7 +765,9 @@ export class DirectoryDepartmentsService {
 
     const result = await this.prisma.$transaction(async (tx) => {
       // Serialize department migration before any department/conversation row lock.
-      await tx.$queryRaw(Prisma.sql`SELECT id FROM tenants WHERE id=${current.tenantId} FOR UPDATE`);
+      await tx.$queryRaw(
+        Prisma.sql`SELECT id FROM tenants WHERE id=${current.tenantId} FOR UPDATE`,
+      );
       await tx.$queryRaw(
         Prisma.sql`SELECT id FROM "departments" WHERE id = ${id} AND "tenantId" = ${current.tenantId} FOR UPDATE`,
       );

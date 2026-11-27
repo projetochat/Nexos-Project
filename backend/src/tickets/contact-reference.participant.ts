@@ -41,12 +41,8 @@ export async function detachTicketReferencesForMessagingRemoval(
   },
 ) {
   const conditions = [
-    ...(input.conversationIds.length
-      ? [{ conversationId: { in: input.conversationIds } }]
-      : []),
-    ...(input.aiExecutionIds.length
-      ? [{ aiExecutionId: { in: input.aiExecutionIds } }]
-      : []),
+    ...(input.conversationIds.length ? [{ conversationId: { in: input.conversationIds } }] : []),
+    ...(input.aiExecutionIds.length ? [{ aiExecutionId: { in: input.aiExecutionIds } }] : []),
   ];
   if (!conditions.length) return 0;
 

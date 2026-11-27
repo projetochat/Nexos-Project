@@ -145,7 +145,24 @@ function setup(
 describe("MessagingOutboundService scheduled messages", () => {
   it("renders current conversation variables and atomically creates Message, Outbox and schedule link", async () => {
     const { service, prisma, tx, dispatcher } = setup();
-    prisma.customerCustomFieldValue.findMany.mockResolvedValue([{ tenantId: "tenant-a", customerId: "customer-a", fieldId: "field-a", fieldTable: "CUSTOMERS", value: "Corporativo", field: { tenantId: "tenant-a", table: "CUSTOMERS", archivedAt: null, label: "Plano", variableKey: "plano", type: "TEXT", mask: null } }]);
+    prisma.customerCustomFieldValue.findMany.mockResolvedValue([
+      {
+        tenantId: "tenant-a",
+        customerId: "customer-a",
+        fieldId: "field-a",
+        fieldTable: "CUSTOMERS",
+        value: "Corporativo",
+        field: {
+          tenantId: "tenant-a",
+          table: "CUSTOMERS",
+          archivedAt: null,
+          label: "Plano",
+          variableKey: "plano",
+          type: "TEXT",
+          mask: null,
+        },
+      },
+    ]);
 
     await expect(
       service.queueScheduledMessage({
@@ -155,7 +172,8 @@ describe("MessagingOutboundService scheduled messages", () => {
         occurrenceAt,
         conversationId: "conversation-a",
         createdByMembershipId: "membership-a",
-        content: "Olá, {{nome}} da {{cliente}} / {{empresa}} — plano {{plano}} / {{departamento}} / {{cliente.plano}}",
+        content:
+          "Olá, {{nome}} da {{cliente}} / {{empresa}} — plano {{plano}} / {{departamento}} / {{cliente.plano}}",
       }),
     ).resolves.toMatchObject({ created: true });
 
@@ -169,7 +187,8 @@ describe("MessagingOutboundService scheduled messages", () => {
       expect.objectContaining({
         data: expect.objectContaining({
           clientMessageId: "schedule:schedule-a:2026-09-27T14:00:00.000Z",
-          content: "Olá, Maria da Cliente XPTO / Cliente XPTO — plano Premium / Financeiro / Corporativo",
+          content:
+            "Olá, Maria da Cliente XPTO / Cliente XPTO — plano Premium / Financeiro / Corporativo",
           authorMembershipId: "membership-a",
           status: "QUEUED",
         }),

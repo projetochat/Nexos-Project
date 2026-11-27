@@ -22,11 +22,38 @@ describe("Central inside Root navigation", () => {
     expect(canAccessCentralRoute("/admin/tenants", ["platform.tenants.read"])).toBe(false);
   });
   it("keeps legacy invoice readers and admits explicitly granted ledger readers without expanding other Central routes", () => {
-    expect(canAccessCentralRoute("/assinaturas/financeiro", ["central.access", "platform.subscriptions.read"])).toBe(true);
-    expect(canAccessCentralRoute("/assinaturas/financeiro", ["central.access", "platform.finance.read"])).toBe(true);
+    expect(
+      canAccessCentralRoute("/assinaturas/financeiro", [
+        "central.access",
+        "platform.subscriptions.read",
+      ]),
+    ).toBe(true);
+    expect(
+      canAccessCentralRoute("/assinaturas/financeiro", ["central.access", "platform.finance.read"]),
+    ).toBe(true);
     expect(canAccessCentralRoute("/assinaturas/financeiro", ["platform.finance.read"])).toBe(false);
-    expect(canAccessCentralRoute("/assinaturas", ["central.access", "platform.finance.read"])).toBe(false);
+    expect(canAccessCentralRoute("/assinaturas", ["central.access", "platform.finance.read"])).toBe(
+      false,
+    );
   });
 });
 
-it("uses the section control for both current and legacy configuration links",()=>{for(const path of ["/configuracoes/plataforma","/assinaturas/configuracoes","/admin/configuracoes"]){expect(canAccessCentralRoute(path,["central.access","platform.settings.update"])).toBe(true);expect(canAccessCentralRoute(path,["central.access","platform.settings.read","platform.audit.read"])).toBe(false);}expect(canAccessCentralRoute("/assinaturas/tenants",["central.access","platform.settings.update"])).toBe(false);});
+it("uses the section control for both current and legacy configuration links", () => {
+  for (const path of [
+    "/configuracoes/plataforma",
+    "/assinaturas/configuracoes",
+    "/admin/configuracoes",
+  ]) {
+    expect(canAccessCentralRoute(path, ["central.access", "platform.settings.update"])).toBe(true);
+    expect(
+      canAccessCentralRoute(path, [
+        "central.access",
+        "platform.settings.read",
+        "platform.audit.read",
+      ]),
+    ).toBe(false);
+  }
+  expect(
+    canAccessCentralRoute("/assinaturas/tenants", ["central.access", "platform.settings.update"]),
+  ).toBe(false);
+});

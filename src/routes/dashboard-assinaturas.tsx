@@ -7,5 +7,10 @@ export const Route = createFileRoute("/dashboard-assinaturas")({
   component: DashboardRoute,
 });
 function DashboardRoute() {
-  return <DashboardHubView fixedDashboard="subscriptions" search={{ ...Route.useSearch(), dashboard: "subscriptions" }} />;
+  return (
+    <DashboardHubView
+      fixedDashboard="subscriptions"
+      search={{ ...Route.useSearch(), dashboard: "subscriptions" }}
+    />
+  );
 }

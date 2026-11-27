@@ -23,8 +23,10 @@ export const GROUPED_ROUTE_PATHS = {
   "/suporte": "/assinaturas/suporte",
 } as const;
 export function groupedRoutePath(path: string): string {
- for (const [before, after] of Object.entries(GROUPED_ROUTE_PATHS).sort((a,b)=>b[0].length-a[0].length)) {
-  if(path===before || path.startsWith(before+"/")) return after+path.slice(before.length);
- }
- return path;
+  for (const [before, after] of Object.entries(GROUPED_ROUTE_PATHS).sort(
+    (a, b) => b[0].length - a[0].length,
+  )) {
+    if (path === before || path.startsWith(before + "/")) return after + path.slice(before.length);
+  }
+  return path;
 }

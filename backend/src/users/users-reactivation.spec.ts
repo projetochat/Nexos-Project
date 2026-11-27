@@ -68,7 +68,14 @@ function setup(
     return draft;
   });
   const tx = {
-    role:{findFirst:vi.fn().mockResolvedValue({id:"role-b",tenantId:"tenant-a",key:"agent",permissions:[{permissionId:"contacts.read"}]})},
+    role: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: "role-b",
+        tenantId: "tenant-a",
+        key: "agent",
+        permissions: [{ permissionId: "contacts.read" }],
+      }),
+    },
     $queryRaw: vi.fn(),
     user: { update: userUpdate },
     authSession: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
@@ -283,17 +290,20 @@ describe("atendente reactivation without password", () => {
   });
 });
 
-
 describe("credential session revocation", () => {
- it("revokes all identity sessions when only the password changes", async () => {
-  const test=setup({status:"ACTIVE"});
-  await test.controller.update("membership-a",{password:"NewPassword123"},current);
-  expect(test.tx.authSession.updateMany).toHaveBeenCalledWith(expect.objectContaining({where:{userId:"user-a",revokedAt:null}}));
-  expect(await compare("NewPassword123",test.state().user.passwordHash)).toBe(true);
- });
- it("revokes all identity sessions when only the login email changes", async () => {
-  const test=setup({status:"ACTIVE"});
-  await test.controller.update("membership-a",{email:"changed@example.invalid"},current);
-  expect(test.tx.authSession.updateMany).toHaveBeenCalledWith(expect.objectContaining({where:{userId:"user-a",revokedAt:null}}));
- });
+  it("revokes all identity sessions when only the password changes", async () => {
+    const test = setup({ status: "ACTIVE" });
+    await test.controller.update("membership-a", { password: "NewPassword123" }, current);
+    expect(test.tx.authSession.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "user-a", revokedAt: null } }),
+    );
+    expect(await compare("NewPassword123", test.state().user.passwordHash)).toBe(true);
+  });
+  it("revokes all identity sessions when only the login email changes", async () => {
+    const test = setup({ status: "ACTIVE" });
+    await test.controller.update("membership-a", { email: "changed@example.invalid" }, current);
+    expect(test.tx.authSession.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "user-a", revokedAt: null } }),
+    );
+  });
 });

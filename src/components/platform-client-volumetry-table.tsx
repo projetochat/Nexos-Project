@@ -1,12 +1,5 @@
 import * as React from "react";
-import {
-  ArrowUp,
-  ArrowDown,
-  Database,
-  LogIn,
-  Users,
-  Wifi,
-} from "lucide-react";
+import { ArrowUp, ArrowDown, Database, LogIn, Users, Wifi } from "lucide-react";
 import { Card } from "@/components/ui-kit";
 import type {
   PlatformClientVolumetryCounts,
@@ -70,8 +63,14 @@ export function PlatformClientVolumetryTable({
   const aggregationStatus = loginAggregation?.status ?? "disabled";
   const loginsUnavailable =
     aggregationStatus === "unavailable" || aggregationStatus === "ambiguous";
-  const [selectedSort, setSort] = React.useState<{ key: SortKey; direction: "asc" | "desc" } | null>(null);
-  const sort = selectedSort ?? {key:"clientName" as const,direction:"asc" as const};
+  const [selectedSort, setSort] = React.useState<{
+    key: SortKey;
+    direction: "asc" | "desc";
+  } | null>(null);
+  const sort = React.useMemo(
+    () => selectedSort ?? { key: "clientName" as const, direction: "asc" as const },
+    [selectedSort],
+  );
   const sortedRows = React.useMemo(
     () =>
       [...rows].sort((left, right) => {
@@ -95,25 +94,39 @@ export function PlatformClientVolumetryTable({
       }),
     [rows, sort, loginsUnavailable],
   );
-  const toggleSort = (key: SortKey) => setSort(current => current?.key !== key ? {key,direction:"asc"} : current.direction === "asc" ? {key,direction:"desc"} : null);
+  const toggleSort = (key: SortKey) =>
+    setSort((current) =>
+      current?.key !== key
+        ? { key, direction: "asc" }
+        : current.direction === "asc"
+          ? { key, direction: "desc" }
+          : null,
+    );
 
   return (
     <Card className="platform-client-volumetry h-full min-w-0 overflow-hidden !p-3" padding={false}>
       <div>
         <p className="mb-3 text-xs uppercase tracking-widest text-muted-foreground">{title}</p>
       </div>
-      {(aggregationStatus === "unavailable" || aggregationStatus === "ambiguous") && <p className="pb-3 text-xs text-muted-foreground">
-        {aggregationStatus === "unavailable"
-          ? "Contagem de logins indisponível: não foi possível consultar todos os ambientes. Os demais indicadores permanecem disponíveis."
-          : "Contagem de logins indisponível: há divergência na identificação dos clientes entre os ambientes. Os demais indicadores permanecem disponíveis."}
-      </p>}
-      <div className="min-w-0 overflow-hidden rounded-lg border border-border" aria-label={`${title}: dados por cliente`}>
+      {(aggregationStatus === "unavailable" || aggregationStatus === "ambiguous") && (
+        <p className="pb-3 text-xs text-muted-foreground">
+          {aggregationStatus === "unavailable"
+            ? "Contagem de logins indisponível: não foi possível consultar todos os ambientes. Os demais indicadores permanecem disponíveis."
+            : "Contagem de logins indisponível: há divergência na identificação dos clientes entre os ambientes. Os demais indicadores permanecem disponíveis."}
+        </p>
+      )}
+      <div
+        className="min-w-0 overflow-hidden rounded-lg border border-border"
+        aria-label={`${title}: dados por cliente`}
+      >
         <table className="w-full table-fixed border-collapse text-xs">
           <thead className="bg-surface-2 text-muted-foreground">
             <tr>
               <SortableHeader
                 label={entityLabel}
-                sortDirection={selectedSort?.key === "clientName" ? selectedSort.direction : undefined}
+                sortDirection={
+                  selectedSort?.key === "clientName" ? selectedSort.direction : undefined
+                }
                 onClick={() => toggleSort("clientName")}
               />
               {columns.map(({ key, label, labelLines, iconClassName, icon: Icon }) => (
@@ -133,11 +146,50 @@ export function PlatformClientVolumetryTable({
           <tbody>
             {sortedRows.map((row) => (
               <tr key={row.clientId ?? "without-client"} className="border-t border-border">
-                <td className="break-words pl-3 pr-2 py-2 font-medium [overflow-wrap:anywhere]">{row.clientName}</td>
+                <td className="break-words pl-3 pr-2 py-2 font-medium [overflow-wrap:anywhere]">
+                  {row.clientName}
+                </td>
                 {columns.map(({ key, label }) => {
-                  const enabled=!!onMetricSelect && (row[key] ?? 0)>0 && !(key === "logins" && loginsUnavailable);
-                  const content=key === "logins" ? <LoginCount value={row.logins} environments={row.loginEnvironments} status={aggregationStatus} focusable={!enabled}/> : (row[key] ?? 0).toLocaleString("pt-BR");
-                  return <td key={key} className="break-all px-1 py-2 text-center font-mono tabular-nums">{enabled ? <button type="button" className="hover:text-primary focus-visible:outline focus-visible:outline-primary" onClick={()=>onMetricSelect!(row,key,label)}><span className="sr-only">Detalhar {label} de {row.clientName}: </span>{content}</button> : content}</td>;
+                  const enabled =
+                    !!onMetricSelect &&
+                    (row[key] ?? 0) > 0 &&
+                    !(key === "logins" && loginsUnavailable);
+                  const content =
+                    key === "logins" ? (
+                      <LoginCount
+                        value={row.logins}
+                        environments={row.loginEnvironments}
+                        status={aggregationStatus}
+                        focusable={!enabled}
+                      />
+                    ) : (
+                      (row[key] ?? 0).toLocaleString("pt-BR")
+                    );
+                  return (
+                    <td
+                      key={key}
+                      className="break-all px-1 py-2 text-center font-mono tabular-nums"
+                    >
+                      {enabled ? (
+                        <button
+                          type="button"
+                          className="hover:text-primary focus-visible:outline focus-visible:outline-primary"
+                          onClick={() => onMetricSelect!(row, key, label)}
+                        >
+                          <span className="sr-only">
+                            {"Detalhar "}
+                            {label}
+                            {" de "}
+                            {row.clientName}
+                            {": "}
+                          </span>
+                          {content}
+                        </button>
+                      ) : (
+                        content
+                      )}
+                    </td>
+                  );
                 })}
               </tr>
             ))}
@@ -197,7 +249,11 @@ function LoginCount({
         ? "Detalhamento por ambiente indisponível."
         : "Logins registrados somente neste ambiente.";
   return (
-    <span title={detail} aria-label={`Logins: ${number}. ${detail}`} tabIndex={focusable ? 0 : undefined}>
+    <span
+      title={detail}
+      aria-label={`Logins: ${number}. ${detail}`}
+      tabIndex={focusable ? 0 : undefined}
+    >
       {number}
     </span>
   );
@@ -246,7 +302,18 @@ function SortableHeader({
         ) : (
           <span data-header-label>{label}</span>
         )}
-        {sortDirection && <span aria-hidden="true" className="absolute left-full top-1/2 ml-0.5 h-3 w-3 -translate-y-1/2">{sortDirection === "asc" ? <ArrowUp className="h-3 w-3"/> : <ArrowDown className="h-3 w-3"/>}</span>}
+        {sortDirection && (
+          <span
+            aria-hidden="true"
+            className="absolute left-full top-1/2 ml-0.5 h-3 w-3 -translate-y-1/2"
+          >
+            {sortDirection === "asc" ? (
+              <ArrowUp className="h-3 w-3" />
+            ) : (
+              <ArrowDown className="h-3 w-3" />
+            )}
+          </span>
+        )}
       </button>
     </th>
   );

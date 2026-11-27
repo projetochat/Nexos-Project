@@ -1,6 +1,6 @@
-import {registrationSaveLabel} from "@/lib/registration-button";
-import {dashboardAccess,firstAllowedDashboard} from "@/lib/dashboard-access";
-import {useTenantEntitlements,tenantModules} from "@/hooks/use-tenant-entitlements";
+import { registrationSaveLabel } from "@/lib/registration-button";
+import { dashboardAccess, firstAllowedDashboard } from "@/lib/dashboard-access";
+import { useTenantEntitlements, tenantModules } from "@/hooks/use-tenant-entitlements";
 import { hasCentralAccess, isCentralRoute, canAccessCentralRoute } from "@/lib/central-module";
 import { isIndependentRegistrationRoute } from "@/lib/registration-catalog";
 import { useRouterState } from "@tanstack/react-router";
@@ -105,7 +105,9 @@ const OfficialProfileForm = React.lazy(() =>
   import("@/routes/perfis").then((module) => ({ default: module.OnboardingPerfilForm })),
 );
 const OfficialQuickReplyEditor = React.lazy(() =>
-  import("@/routes/chat.mensagens-rapidas").then((module) => ({ default: module.QuickReplyEditor })),
+  import("@/routes/chat.mensagens-rapidas").then((module) => ({
+    default: module.QuickReplyEditor,
+  })),
 );
 const OfficialTagForm = React.lazy(() =>
   import("@/routes/chat.etiquetas").then((module) => ({ default: module.EtiquetaForm })),
@@ -157,13 +159,17 @@ function hasOnboardingDefaults(metadata: unknown) {
 
 export function TenantOnboardingBoundary({ children }: { children: React.ReactNode }) {
   const user = useSession((state) => state.user);
-  const dashboardEntitlements=useTenantEntitlements();
-  const dashboardModules=tenantModules(dashboardEntitlements.data?.features,Boolean(dashboardEntitlements.data)&&!dashboardEntitlements.isError);
-  const rootDashboard=firstAllowedDashboard(dashboardAccess(user,dashboardModules));
+  const dashboardEntitlements = useTenantEntitlements();
+  const dashboardModules = tenantModules(
+    dashboardEntitlements.data?.features,
+    Boolean(dashboardEntitlements.data) && !dashboardEntitlements.isError,
+  );
+  const rootDashboard = firstAllowedDashboard(dashboardAccess(user, dashboardModules));
   const centralPath = useRouterState({
     select: (s) =>
       isCentralRoute(s.location.pathname) ||
-      (s.location.pathname === "/assinaturas" && canAccessCentralRoute("/assinaturas",user?.permissions,user?.roleKey)) ||
+      (s.location.pathname === "/assinaturas" &&
+        canAccessCentralRoute("/assinaturas", user?.permissions, user?.roleKey)) ||
       (s.location.pathname === "/" &&
         ((s.location.search as { dashboard?: string }).dashboard === "admin" ||
           ((s.location.search as { dashboard?: string }).dashboard !== "tickets" &&
@@ -171,7 +177,9 @@ export function TenantOnboardingBoundary({ children }: { children: React.ReactNo
         canAccessCentralRoute("/admin", user?.permissions, user?.roleKey)),
   });
   const independentPath = useRouterState({
-    select: (s) => isIndependentRegistrationRoute(s.location.pathname) || (s.location.pathname === "/" && rootDashboard !== "chat"),
+    select: (s) =>
+      isIndependentRegistrationRoute(s.location.pathname) ||
+      (s.location.pathname === "/" && rootDashboard !== "chat"),
   });
   const statusKey = React.useMemo(
     () =>
@@ -289,7 +297,10 @@ function PendingForCommonUser({ message }: { message: string | null }) {
             <ShieldCheck className="h-7 w-7" />
           </div>
           <h1 className="text-2xl font-semibold">Configuração inicial em andamento</h1>
-          <p data-screen-subtitle="description" className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">
+          <p
+            data-screen-subtitle="description"
+            className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground"
+          >
             {message ||
               "A configuração inicial da organização ainda não foi concluída pelo administrador."}
           </p>
@@ -929,7 +940,10 @@ const InstanceStep = React.forwardRef<
                 </div>
               ) : (
                 <div className="text-[#4564a8]">
-                  <div aria-hidden="true" className="relative mx-auto flex h-40 w-40 items-center justify-center">
+                  <div
+                    aria-hidden="true"
+                    className="relative mx-auto flex h-40 w-40 items-center justify-center"
+                  >
                     <QrCode className="h-28 w-28 opacity-30" strokeWidth={1.5} />
                     <span className="absolute left-0 top-0 h-8 w-8 rounded-tl-lg border-l-4 border-t-4 border-blue-300" />
                     <span className="absolute right-0 top-0 h-8 w-8 rounded-tr-lg border-r-4 border-t-4 border-blue-300" />
@@ -1301,7 +1315,6 @@ function DepartmentsStep({
               return organizationApi.deleteDepartment(deleting.id, snapshotToken, signal);
             }}
             onDeleted={() => {
-              
               setDeleting(null);
               void (async () => {
                 await departments.refetch();
@@ -1615,7 +1628,6 @@ function RolesStep({
               return organizationApi.deleteRole(deleting.id, snapshotToken, signal);
             }}
             onDeleted={() => {
-              
               setDeleting(null);
               void (async () => {
                 await roles.refetch();
@@ -2099,7 +2111,6 @@ function QuickRepliesStep({
               return quickReplyApi.archive(deleting.id, snapshotToken, signal);
             }}
             onDeleted={() => {
-              
               setDeleting(null);
               void replies.refetch();
             }}
@@ -2233,7 +2244,6 @@ function TagsStep({
               return crmApi.archiveTag(deleting.id, snapshotToken, signal);
             }}
             onDeleted={() => {
-              
               setDeleting(null);
               void tags.refetch();
             }}
@@ -2452,7 +2462,8 @@ function CatalogEditDialog({
             onClick={() => void save()}
             disabled={busy}
           >
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />} {registrationSaveLabel(true)}</Button>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />} {registrationSaveLabel(true)}
+          </Button>
         </>
       }
     >

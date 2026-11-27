@@ -9,13 +9,19 @@ export function useMobileVisualViewport(enabled: boolean) {
     const viewport = window.visualViewport;
     const mobile = window.matchMedia("(max-width: 767px)");
     const properties = ["height", "min-height", "position", "top", "left", "right"];
-    const original = properties.map(key => [key, element.style.getPropertyValue(key)] as const);
-    const restore = () => original.forEach(([key, value]) => value ? element.style.setProperty(key, value) : element.style.removeProperty(key));
+    const original = properties.map((key) => [key, element.style.getPropertyValue(key)] as const);
+    const restore = () =>
+      original.forEach(([key, value]) =>
+        value ? element.style.setProperty(key, value) : element.style.removeProperty(key),
+      );
     let frame: number | undefined;
     const update = () => {
       frame = undefined;
       // Let native pinch zoom retain its own panning and magnification behavior.
-      if (!mobile.matches || (viewport && viewport.scale !== 1)) { restore(); return; }
+      if (!mobile.matches || (viewport && viewport.scale !== 1)) {
+        restore();
+        return;
+      }
       const height = viewport?.height ?? window.innerHeight;
       if (height <= 0) return;
       element.style.height = `${height}px`;
@@ -25,7 +31,9 @@ export function useMobileVisualViewport(enabled: boolean) {
       element.style.left = "0";
       element.style.right = "0";
     };
-    const schedule = () => { if (frame === undefined) frame = requestAnimationFrame(update); };
+    const schedule = () => {
+      if (frame === undefined) frame = requestAnimationFrame(update);
+    };
     update();
     viewport?.addEventListener("resize", schedule);
     viewport?.addEventListener("scroll", schedule);

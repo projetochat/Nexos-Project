@@ -1,14 +1,11 @@
+import { useRegistrationGroupsWithMenuFallback } from "@/hooks/use-app-shell-navigation";
 import { hubGroupIconColor } from "@/lib/hub-group-style";
-import {navigationOriginState} from "@/lib/page-navigation-origin";
+import { navigationOriginState } from "@/lib/page-navigation-origin";
 import * as React from "react";
 import { Link } from "@tanstack/react-router";
 import { Database, Search, ChevronRight } from "lucide-react";
 import { registrationIcons as icons } from "./registration-icons";
-import {
-  AppShell,
-  PageContainer,
-  useRegistrationGroupsWithMenuFallback,
-} from "@/components/app-shell";
+import { AppShell, PageContainer } from "@/components/app-shell";
 import { useTenantEntitlements } from "@/hooks/use-tenant-entitlements";
 import { SearchInput } from "@/components/ui-kit";
 
@@ -59,7 +56,12 @@ export function RegistrationsPage() {
                   >
                     {group.title}
                   </h2>
-                  <p data-screen-subtitle="description" className="col-start-2 text-xs text-muted-foreground">{group.description}</p>
+                  <p
+                    data-screen-subtitle="description"
+                    className="col-start-2 text-xs text-muted-foreground"
+                  >
+                    {group.description}
+                  </p>
                 </div>
                 <div className="grid gap-2 md:grid-cols-3 2xl:grid-cols-4">
                   {group.entries.map((entry) => {

@@ -20,8 +20,22 @@ export function conversationVisibilityWhere(
 ): Prisma.ConversationWhereInput {
   const chatScope = conversationChatScopeAccess(current);
   const coverage: Prisma.ConversationWhereInput[] = [
-    { status: { not: "FECHADA" }, routingState: { is: { reason: "substitution", substituteMembershipId: current.membershipId } } },
-    { status: { not: "FECHADA" }, routingState: { is: { reason: "substitution", preferredMembershipId: current.membershipId, coverageEndsAt: { lt: new Date() } } } },
+    {
+      status: { not: "FECHADA" },
+      routingState: {
+        is: { reason: "substitution", substituteMembershipId: current.membershipId },
+      },
+    },
+    {
+      status: { not: "FECHADA" },
+      routingState: {
+        is: {
+          reason: "substitution",
+          preferredMembershipId: current.membershipId,
+          coverageEndsAt: { lt: new Date() },
+        },
+      },
+    },
   ];
   if (current.permissions?.includes("chat.conversations.view_all_active")) {
     return chatScope;
@@ -34,7 +48,11 @@ export function conversationVisibilityWhere(
           ? []
           : [{ departmentId: { in: current.chatDepartmentIds ?? [] } }]),
         {
-          OR: [{ assignedMembershipId: current.membershipId }, { assignedMembershipId: null }, ...coverage],
+          OR: [
+            { assignedMembershipId: current.membershipId },
+            { assignedMembershipId: null },
+            ...coverage,
+          ],
         },
       ],
     };
@@ -43,7 +61,11 @@ export function conversationVisibilityWhere(
     AND: [
       chatScope,
       {
-        OR: [{ assignedMembershipId: current.membershipId }, { assignedMembershipId: null }, ...coverage],
+        OR: [
+          { assignedMembershipId: current.membershipId },
+          { assignedMembershipId: null },
+          ...coverage,
+        ],
       },
     ],
   };

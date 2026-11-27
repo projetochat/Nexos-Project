@@ -14,7 +14,7 @@ describe("Dashboard recent conversation destination", () => {
     ["aberta", false, "fila"],
     ["aberta", true, "leads"],
   ])("locates %s lead=%s in %s", (status, is_lead, tab) => {
-    expect(recentConversationTab({id:"synthetic-conversation",status,is_lead})).toBe(tab);
+    expect(recentConversationTab({ id: "synthetic-conversation", status, is_lead })).toBe(tab);
     expect(
       recentConversationDestination({ id: "synthetic-conversation", status, is_lead }),
     ).toEqual({

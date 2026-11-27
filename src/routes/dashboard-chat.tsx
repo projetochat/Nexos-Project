@@ -7,5 +7,7 @@ export const Route = createFileRoute("/dashboard-chat")({
   component: DashboardRoute,
 });
 function DashboardRoute() {
-  return <DashboardHubView fixedDashboard="chat" search={{ ...Route.useSearch(), dashboard: "chat" }} />;
+  return (
+    <DashboardHubView fixedDashboard="chat" search={{ ...Route.useSearch(), dashboard: "chat" }} />
+  );
 }

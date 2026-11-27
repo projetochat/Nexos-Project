@@ -24,8 +24,12 @@ function dashboardPrisma(messages: Array<Record<string, unknown>> = []) {
     platformSetting: { findUnique: query(null) },
     customerCommercialProfile: {
       findMany: query([
-        { id: "client-a", customer:{id:"customer-a",name:"Cliente A"}, tenantId: "tenant-a" },
-        { id: "client-silent", customer:{id:"customer-silent",name:"Cliente silencioso"}, tenantId: null },
+        { id: "client-a", customer: { id: "customer-a", name: "Cliente A" }, tenantId: "tenant-a" },
+        {
+          id: "client-silent",
+          customer: { id: "customer-silent", name: "Cliente silencioso" },
+          tenantId: null,
+        },
       ]),
     },
     tenant: {
@@ -34,9 +38,17 @@ function dashboardPrisma(messages: Array<Record<string, unknown>> = []) {
           id: "tenant-a",
           name: "Tenant A",
           subscriptions: [],
-          customerCommercialProfile: { id: "client-a", customer:{id:"customer-a",name:"Cliente A"} },
+          customerCommercialProfile: {
+            id: "client-a",
+            customer: { id: "customer-a", name: "Cliente A" },
+          },
         },
-        { id: "tenant-orphan", name: "Tenant órfã", subscriptions: [], customerCommercialProfile: null },
+        {
+          id: "tenant-orphan",
+          name: "Tenant órfã",
+          subscriptions: [],
+          customerCommercialProfile: null,
+        },
       ]),
       count: query(1),
     },
@@ -67,19 +79,35 @@ describe("Platform Dashboard", () => {
   it("excludes the registered root from volumetry and tenant filter without relying on its name", async () => {
     const prisma = dashboardPrisma();
     const rootId = "11111111-1111-4111-8111-111111111111";
-    prisma.platformSetting.findUnique.mockResolvedValue({value:{tenantId:rootId}} as never);
+    prisma.platformSetting.findUnique.mockResolvedValue({ value: { tenantId: rootId } } as never);
     prisma.tenant.findMany.mockResolvedValue([
-      {id:rootId,name:"Nome diferente da raiz",subscriptions:[],customerCommercialProfile:null},
-      {id:"tenant-a",name:"Trixus",subscriptions:[],customerCommercialProfile:{id:"client-a",customer:{id:"customer-a",name:"Cliente A"}}},
+      {
+        id: rootId,
+        name: "Nome diferente da raiz",
+        subscriptions: [],
+        customerCommercialProfile: null,
+      },
+      {
+        id: "tenant-a",
+        name: "Trixus",
+        subscriptions: [],
+        customerCommercialProfile: {
+          id: "client-a",
+          customer: { id: "customer-a", name: "Cliente A" },
+        },
+      },
     ] as never);
     prisma.messagingConnection.groupBy.mockResolvedValue([
-      {tenantId:rootId,_count:{_all:100}}, {tenantId:"tenant-a",_count:{_all:3}},
+      { tenantId: rootId, _count: { _all: 100 } },
+      { tenantId: "tenant-a", _count: { _all: 3 } },
     ] as never);
-    const result = await createService(prisma).dashboard({period:"today"});
-    expect(result.filters.tenants.map(row=>row.id)).toEqual(["tenant-a"]);
+    const result = await createService(prisma).dashboard({ period: "today" });
+    expect(result.filters.tenants.map((row) => row.id)).toEqual(["tenant-a"]);
     expect(result.clientVolumetry.totals.instances).toBe(3);
-    expect(result.clientVolumetry.rows.some(row=>row.clientId===null)).toBe(false);
-    expect(prisma.messagingConnection.groupBy.mock.calls[0][0].where.tenantId).toEqual({not:rootId});
+    expect(result.clientVolumetry.rows.some((row) => row.clientId === null)).toBe(false);
+    expect(prisma.messagingConnection.groupBy.mock.calls[0][0].where.tenantId).toEqual({
+      not: rootId,
+    });
   });
 
   it("excludes root from all metric queries and keeps ordinary tenants even when named Trixus", async () => {
@@ -87,47 +115,138 @@ describe("Platform Dashboard", () => {
     const rootId = "11111111-1111-4111-8111-111111111111";
     prisma.platformSetting.findUnique.mockResolvedValue({ value: { tenantId: rootId } } as never);
     prisma.tenant.findMany.mockResolvedValue([
-      { id: rootId, name: "Root with any name", subscriptions: [], customerCommercialProfile: null },
-      { id: "tenant-a", name: "Trixus", subscriptions: [], customerCommercialProfile: { id: "client-a", customer: { id: "customer-a", name: "Cliente A" } } },
+      {
+        id: rootId,
+        name: "Root with any name",
+        subscriptions: [],
+        customerCommercialProfile: null,
+      },
+      {
+        id: "tenant-a",
+        name: "Trixus",
+        subscriptions: [],
+        customerCommercialProfile: {
+          id: "client-a",
+          customer: { id: "customer-a", name: "Cliente A" },
+        },
+      },
     ] as never);
     prisma.customerCommercialProfile.findMany.mockResolvedValue([
-      { id: "root-client", tenantId: rootId, customerTenantId: rootId, customer: { id: "root-customer", name: "Raiz" } },
-      { id: "client-a", tenantId: "tenant-a", customerTenantId: rootId, customer: { id: "customer-a", name: "Cliente A" } },
-      { id: "client-silent", tenantId: null, customerTenantId: rootId, customer: { id: "customer-silent", name: "Cliente silencioso" } },
+      {
+        id: "root-client",
+        tenantId: rootId,
+        customerTenantId: rootId,
+        customer: { id: "root-customer", name: "Raiz" },
+      },
+      {
+        id: "client-a",
+        tenantId: "tenant-a",
+        customerTenantId: rootId,
+        customer: { id: "customer-a", name: "Cliente A" },
+      },
+      {
+        id: "client-silent",
+        tenantId: null,
+        customerTenantId: rootId,
+        customer: { id: "customer-silent", name: "Cliente silencioso" },
+      },
     ] as never);
     const result = await createService(prisma).dashboard({ period: "today" });
-    expect(prisma.tenant.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { not: rootId } } }));
+    expect(prisma.tenant.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { not: rootId } } }),
+    );
     expect(prisma.tenant.count.mock.calls).toHaveLength(3);
-    for (const [args] of prisma.tenant.count.mock.calls) expect(args.where.id).toEqual({ not: rootId });
-    for (const model of [prisma.tenantMembership, prisma.messagingConnection, prisma.message, prisma.campaign, prisma.ticket]) {
-      for (const [args] of model.count.mock.calls) expect(args.where.tenantId).toEqual({ not: rootId });
+    for (const [args] of prisma.tenant.count.mock.calls)
+      expect(args.where.id).toEqual({ not: rootId });
+    for (const model of [
+      prisma.tenantMembership,
+      prisma.messagingConnection,
+      prisma.message,
+      prisma.campaign,
+      prisma.ticket,
+    ]) {
+      for (const [args] of model.count.mock.calls)
+        expect(args.where.tenantId).toEqual({ not: rootId });
     }
-    for (const [args] of prisma.invoice.count.mock.calls) expect(args.where.OR).toEqual([{ tenantId: null }, { tenantId: { not: rootId } }]);
-    expect(prisma.message.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ tenantId: { not: rootId } }) }));
-    expect(prisma.plan.findMany).toHaveBeenCalledWith(expect.objectContaining({ select: expect.objectContaining({ _count: { select: { subscriptions: { where: { OR: [{ tenantId: null }, { tenantId: { not: rootId } }] } } } } }) }));
-    expect(prisma.platformAuditLog.groupBy).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ tenantId: { in: ["tenant-a"] } }) }));
+    for (const [args] of prisma.invoice.count.mock.calls)
+      expect(args.where.OR).toEqual([{ tenantId: null }, { tenantId: { not: rootId } }]);
+    expect(prisma.message.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ tenantId: { not: rootId } }) }),
+    );
+    expect(prisma.plan.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          _count: {
+            select: {
+              subscriptions: { where: { OR: [{ tenantId: null }, { tenantId: { not: rootId } }] } },
+            },
+          },
+        }),
+      }),
+    );
+    expect(prisma.platformAuditLog.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenantId: { in: ["tenant-a"] } }),
+      }),
+    );
     expect(result.scope.tenantIds).toEqual(["tenant-a"]);
-    expect(result.filters.clients.map(row => row.id)).toEqual(["client-a", "client-silent"]);
-    expect(result.filters.tenants.map(row => row.name)).toEqual(["Trixus"]);
-    expect(result.charts.messageVolumeByClient.map(row => row.clientId)).toEqual(["client-a", "client-silent"]);
-    expect(result.clientVolumetry.rows.map(row => row.clientId)).toEqual(["client-a", "client-silent"]);
+    expect(result.filters.clients.map((row) => row.id)).toEqual(["client-a", "client-silent"]);
+    expect(result.filters.tenants.map((row) => row.name)).toEqual(["Trixus"]);
+    expect(result.charts.messageVolumeByClient.map((row) => row.clientId)).toEqual([
+      "client-a",
+      "client-silent",
+    ]);
+    expect(result.clientVolumetry.rows.map((row) => row.clientId)).toEqual([
+      "client-a",
+      "client-silent",
+    ]);
   });
 
   it("preserves a client's non-root tenant contribution when its commercial profile also points to root", async () => {
     const prisma = dashboardPrisma();
     const rootId = "11111111-1111-4111-8111-111111111111";
     prisma.platformSetting.findUnique.mockResolvedValue({ value: { tenantId: rootId } } as never);
-    prisma.customerCommercialProfile.findMany.mockResolvedValue([{ id: "shared-client", tenantId: rootId, customer: { id: "shared-customer", name: "Cliente compartilhado" } }] as never);
+    prisma.customerCommercialProfile.findMany.mockResolvedValue([
+      {
+        id: "shared-client",
+        tenantId: rootId,
+        customer: { id: "shared-customer", name: "Cliente compartilhado" },
+      },
+    ] as never);
     prisma.tenant.findMany.mockResolvedValue([
       { id: rootId, name: "Root", subscriptions: [], customerCommercialProfile: null },
-      { id: "tenant-a", name: "Tenant A", subscriptions: [{ client: { id: "shared-client", customer: { id: "shared-customer", name: "Cliente compartilhado" } } }], customerCommercialProfile: null },
+      {
+        id: "tenant-a",
+        name: "Tenant A",
+        subscriptions: [
+          {
+            client: {
+              id: "shared-client",
+              customer: { id: "shared-customer", name: "Cliente compartilhado" },
+            },
+          },
+        ],
+        customerCommercialProfile: null,
+      },
     ] as never);
-    prisma.messagingConnection.groupBy.mockResolvedValue([{ tenantId: rootId, _count: { _all: 100 } }, { tenantId: "tenant-a", _count: { _all: 3 } }] as never);
-    const result = await createService(prisma).dashboard({ clientId: "shared-client", period: "today" });
+    prisma.messagingConnection.groupBy.mockResolvedValue([
+      { tenantId: rootId, _count: { _all: 100 } },
+      { tenantId: "tenant-a", _count: { _all: 3 } },
+    ] as never);
+    const result = await createService(prisma).dashboard({
+      clientId: "shared-client",
+      period: "today",
+    });
     expect(result.scope.tenantIds).toEqual(["tenant-a"]);
-    expect(result.filters.clients.map(row => row.id)).toEqual(["shared-client"]);
-    expect(result.clientVolumetry.rows).toEqual([expect.objectContaining({ clientId: "shared-client", instances: 3 })]);
-    expect(prisma.messagingConnection.count).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ tenantId: { in: ["tenant-a"] } }) }));
+    expect(result.filters.clients.map((row) => row.id)).toEqual(["shared-client"]);
+    expect(result.clientVolumetry.rows).toEqual([
+      expect.objectContaining({ clientId: "shared-client", instances: 3 }),
+    ]);
+    expect(prisma.messagingConnection.count).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenantId: { in: ["tenant-a"] } }),
+      }),
+    );
   });
 
   it("rejects explicit root tenant or root client selection before querying metrics", async () => {
@@ -135,8 +254,12 @@ describe("Platform Dashboard", () => {
     for (const query of [{ tenantId: rootId }, { clientId: "root-client" }]) {
       const prisma = dashboardPrisma();
       prisma.platformSetting.findUnique.mockResolvedValue({ value: { tenantId: rootId } } as never);
-      prisma.tenant.findMany.mockResolvedValue([{ id: rootId, name: "Root", subscriptions: [], customerCommercialProfile: null }] as never);
-      prisma.customerCommercialProfile.findMany.mockResolvedValue([{ id: "root-client", tenantId: rootId, customer: { id: "root-customer", name: "Root" } }] as never);
+      prisma.tenant.findMany.mockResolvedValue([
+        { id: rootId, name: "Root", subscriptions: [], customerCommercialProfile: null },
+      ] as never);
+      prisma.customerCommercialProfile.findMany.mockResolvedValue([
+        { id: "root-client", tenantId: rootId, customer: { id: "root-customer", name: "Root" } },
+      ] as never);
       await expect(createService(prisma).dashboard(query)).rejects.toThrow(/dashboard inválid/);
       expect(prisma.$transaction).not.toHaveBeenCalled();
     }
@@ -234,19 +357,30 @@ describe("Platform Dashboard", () => {
       {
         id: "tenant-a",
         name: "Tenant A",
-        subscriptions: [{ client: { id: "client-a", customer:{id:"customer-a",name:"Cliente A"} } }],
+        subscriptions: [
+          { client: { id: "client-a", customer: { id: "customer-a", name: "Cliente A" } } },
+        ],
         customerCommercialProfile: null,
       },
       {
         id: "tenant-b",
         name: "Tenant B",
-        subscriptions: [{ client: { id: "client-a", customer:{id:"customer-a",name:"Cliente A"} } }],
+        subscriptions: [
+          { client: { id: "client-a", customer: { id: "customer-a", name: "Cliente A" } } },
+        ],
         customerCommercialProfile: null,
       },
       {
         id: "tenant-c",
         name: "Tenant C",
-        subscriptions: [{ client: { id: "client-silent", customer:{id:"customer-silent",name:"Cliente silencioso"} } }],
+        subscriptions: [
+          {
+            client: {
+              id: "client-silent",
+              customer: { id: "customer-silent", name: "Cliente silencioso" },
+            },
+          },
+        ],
         customerCommercialProfile: null,
       },
     ]);
@@ -615,21 +749,60 @@ describe("Platform unified login integration", () => {
   });
 });
 
-describe("Central aggregate drill-down",()=>{
-  it("returns tenant breakdowns only on explicit request and keeps the registered root excluded",async()=>{
-    const prisma=dashboardPrisma([{tenantId:"tenant-a",createdAt:new Date("2026-11-18T12:00:00Z"),direction:"INBOUND",type:"TEXT",conversation:{id:"conversation-a",contactId:"contact-a"}}]);
-    const rootId="11111111-1111-4111-8111-111111111111";
-    prisma.platformSetting.findUnique.mockResolvedValue({value:{tenantId:rootId}} as never);
-    prisma.tenant.findMany.mockResolvedValue([{id:rootId,name:"Root",subscriptions:[],customerCommercialProfile:null},{id:"tenant-a",name:"Tenant A",subscriptions:[],customerCommercialProfile:{id:"client-a",customer:{id:"customer-a",name:"Cliente A"}}}] as never);
-    prisma.messagingConnection.groupBy.mockResolvedValue([{tenantId:"tenant-a",_count:{_all:3}}] as never);
-    const groupBy=vi.fn().mockResolvedValue([{tenantId:"tenant-a",planId:"plan-a",_count:{_all:1}}]);
-    const service=createService({...prisma,tenantSubscription:{groupBy}});
-    const aggregate=await service.dashboard({period:"today"});
-    expect(aggregate.drillDown).toBeUndefined();expect(groupBy).not.toHaveBeenCalled();
-    const detail=await service.dashboard({period:"today",includeDrillDown:"true"});
-    expect(detail.drillDown?.messagesByTenant).toEqual([{tenantId:"tenant-a",tenantName:"Tenant A",clientId:"client-a",total:1}]);
-    expect(detail.drillDown?.volumetryByTenant).toEqual([expect.objectContaining({tenantId:"tenant-a",clientId:"client-a",counts:expect.objectContaining({instances:3})})]);
-    expect(groupBy.mock.calls[0][0].where).toMatchObject({AND:[{OR:[{tenantId:null},{tenantId:{not:rootId}}]},{plan:{status:{not:"ARCHIVED"}}}]});
-    expect(detail.drillDown?.subscriptionsByTenant).toEqual([{tenantId:"tenant-a",tenantName:"Tenant A",planId:"plan-a",total:1}]);
+describe("Central aggregate drill-down", () => {
+  it("returns tenant breakdowns only on explicit request and keeps the registered root excluded", async () => {
+    const prisma = dashboardPrisma([
+      {
+        tenantId: "tenant-a",
+        createdAt: new Date("2026-11-18T12:00:00Z"),
+        direction: "INBOUND",
+        type: "TEXT",
+        conversation: { id: "conversation-a", contactId: "contact-a" },
+      },
+    ]);
+    const rootId = "11111111-1111-4111-8111-111111111111";
+    prisma.platformSetting.findUnique.mockResolvedValue({ value: { tenantId: rootId } } as never);
+    prisma.tenant.findMany.mockResolvedValue([
+      { id: rootId, name: "Root", subscriptions: [], customerCommercialProfile: null },
+      {
+        id: "tenant-a",
+        name: "Tenant A",
+        subscriptions: [],
+        customerCommercialProfile: {
+          id: "client-a",
+          customer: { id: "customer-a", name: "Cliente A" },
+        },
+      },
+    ] as never);
+    prisma.messagingConnection.groupBy.mockResolvedValue([
+      { tenantId: "tenant-a", _count: { _all: 3 } },
+    ] as never);
+    const groupBy = vi
+      .fn()
+      .mockResolvedValue([{ tenantId: "tenant-a", planId: "plan-a", _count: { _all: 1 } }]);
+    const service = createService({ ...prisma, tenantSubscription: { groupBy } });
+    const aggregate = await service.dashboard({ period: "today" });
+    expect(aggregate.drillDown).toBeUndefined();
+    expect(groupBy).not.toHaveBeenCalled();
+    const detail = await service.dashboard({ period: "today", includeDrillDown: "true" });
+    expect(detail.drillDown?.messagesByTenant).toEqual([
+      { tenantId: "tenant-a", tenantName: "Tenant A", clientId: "client-a", total: 1 },
+    ]);
+    expect(detail.drillDown?.volumetryByTenant).toEqual([
+      expect.objectContaining({
+        tenantId: "tenant-a",
+        clientId: "client-a",
+        counts: expect.objectContaining({ instances: 3 }),
+      }),
+    ]);
+    expect(groupBy.mock.calls[0][0].where).toMatchObject({
+      AND: [
+        { OR: [{ tenantId: null }, { tenantId: { not: rootId } }] },
+        { plan: { status: { not: "ARCHIVED" } } },
+      ],
+    });
+    expect(detail.drillDown?.subscriptionsByTenant).toEqual([
+      { tenantId: "tenant-a", tenantName: "Tenant A", planId: "plan-a", total: 1 },
+    ]);
   });
 });

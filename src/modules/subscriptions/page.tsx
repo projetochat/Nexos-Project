@@ -1,13 +1,26 @@
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { loadPlatformPages } from "@/lib/load-platform-pages";
-import { ColumnSortButton, columnSortAria, nextColumnSort, sortTableRecords, type ColumnSortState } from "@/components/trixus-library/column-sort";
+import { ColumnSortButton } from "@/components/trixus-library/column-sort";
+import {
+  columnSortAria,
+  nextColumnSort,
+  sortTableRecords,
+  type ColumnSortState,
+} from "@/components/trixus-library/column-sort-state";
 import { RecordCard } from "@/components/trixus-library";
 import { CustomerSearchSelect } from "@/components/customer-search-select";
-import { DataTable, DataTableHead, DataTableRow, DataTableHeaderCell, DataTableBody, DataTableCell } from "@/components/trixus-library";
+import {
+  DataTable,
+  DataTableHead,
+  DataTableRow,
+  DataTableHeaderCell,
+  DataTableBody,
+  DataTableCell,
+} from "@/components/trixus-library";
 import { RefreshContent, useManualRefresh } from "@/components/trixus-library";
-import {RecordActionsHeader} from "@/components/trixus-library";
+import { RecordActionsHeader } from "@/components/trixus-library";
 import { FilterGrid } from "@/components/trixus-library";
-import {registrationSaveLabel} from "@/lib/registration-button";
+import { registrationSaveLabel } from "@/lib/registration-button";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -127,7 +140,7 @@ function SubscriptionsWorkspace({
     setDetail(null);
     setAction(null);
   }, [section]);
-  const manualRefresh=useManualRefresh();
+  const manualRefresh = useManualRefresh();
   const client = useQueryClient();
   const scope = ["subscriptions", user?.empresaId, user?.id];
   const enabled =
@@ -135,25 +148,39 @@ function SubscriptionsWorkspace({
   const query = useQuery({
     queryKey: [...scope, kind, page, search, statusFilter, columnSort],
     queryFn: async () => {
-      if (!columnSort) return subscriptionsApi.list(kind!,page,{q:search,status:statusFilter});
-      const items=await loadPlatformPages(async params => {
-        const response=await subscriptionsApi.list(kind!,params.page,{q:search,status:statusFilter},params.pageSize);
-        return {...response,totalPages:Math.max(1,Math.ceil(response.total/response.pageSize))};
+      if (!columnSort)
+        return subscriptionsApi.list(kind!, page, { q: search, status: statusFilter });
+      const items = await loadPlatformPages(async (params) => {
+        const response = await subscriptionsApi.list(
+          kind!,
+          params.page,
+          { q: search, status: statusFilter },
+          params.pageSize,
+        );
+        return {
+          ...response,
+          totalPages: Math.max(1, Math.ceil(response.total / response.pageSize)),
+        };
       });
-      return {items,total:items.length};
+      return { items, total: items.length };
     },
     enabled: enabled && Boolean(kind),
   });
-  const ordered=sortTableRecords(query.data?.items ?? [],columnSort,(row,field)=> {
-    switch(field) {
-      case "Código": return row.code ?? row.number ?? "";
-      case "Nome": return row.name ?? "—";
-      case "Situação": return statusLabel[row.status] ?? row.status;
-      case "Valor": return kind === "contracts" ? row.amountCents-row.discountCents : row.totalCents ?? 0;
-      default: return "";
+  const ordered = sortTableRecords(query.data?.items ?? [], columnSort, (row, field) => {
+    switch (field) {
+      case "Código":
+        return row.code ?? row.number ?? "";
+      case "Nome":
+        return row.name ?? "—";
+      case "Situação":
+        return statusLabel[row.status] ?? row.status;
+      case "Valor":
+        return kind === "contracts" ? row.amountCents - row.discountCents : (row.totalCents ?? 0);
+      default:
+        return "";
     }
   });
-  const visibleRows=columnSort ? ordered.slice((page-1)*25,page*25) : ordered;
+  const visibleRows = columnSort ? ordered.slice((page - 1) * 25, page * 25) : ordered;
   const refresh = () => client.invalidateQueries({ queryKey: scope });
   async function perform(work: () => Promise<unknown>, done: () => void) {
     setPending(true);
@@ -236,13 +263,15 @@ function SubscriptionsWorkspace({
               ))}
             </Select>
           </Field>
-          {(search.trim() || statusFilter) && <ClearFiltersButton
-            onClick={() => {
-              setSearch("");
-              setStatusFilter("");
-              setPage(1);
-            }}
-          />}
+          {(search.trim() || statusFilter) && (
+            <ClearFiltersButton
+              onClick={() => {
+                setSearch("");
+                setStatusFilter("");
+                setPage(1);
+              }}
+            />
+          )}
         </FilterGrid>
       </Card>
       <Card>
@@ -255,234 +284,312 @@ function SubscriptionsWorkspace({
           </div>
         </div>
         <RefreshContent refreshing={manualRefresh.refreshing}>
-        {query.isPending ? (
-          <p>Carregando...</p>
-        ) : query.isError ? (
-          <div role="alert">
-            <p>Não foi possível carregar os registros.</p>
-            <Button onClick={() => query.refetch()}>Tentar novamente</Button>
-          </div>
-        ) : !query.data?.items.length ? (
-          <EmptyState icon={<Files className="h-5 w-5" />} title="Nenhum registro encontrado" description={search || statusFilter ? "Ajuste os filtros para consultar outros registros." : "Cadastre um novo registro para começar."} />
-        ) : (
-          <>
-            {kind === "products" || kind === "plans" ? (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {visibleRows.map((row) => (
-                  <RecordCard key={row.id} className="flex min-w-0 flex-col">
-                    <div className="flex min-w-0 items-start gap-3">
-                      <div className="shrink-0 rounded-xl bg-muted p-3">
-                        <CatalogIcon
-                          name={kind === "products" ? (row.icon ?? "Package") : "Package"}
-                          className="h-8 w-8"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h3 className="break-words font-semibold">{row.name ?? "—"}</h3>
-                        {kind === "products" && row.description && (
-                          <p className="mt-1 break-words text-sm text-muted-foreground">
-                            {row.description}
-                          </p>
-                        )}
-                        <p className="mt-2 break-words text-xs text-muted-foreground">{row.code}</p>
-                      </div>
-                      <Badge
-                        tone={
-                          row.status === "ACTIVE"
-                            ? "success"
-                            : row.status === "SUSPENDED"
-                              ? "warning"
-                              : "destructive"
-                        }
-                      >
-                        {statusLabel[row.status] ?? row.status}
-                      </Badge>
-                    </div>
-                    {kind === "plans" && (
-                      <>
-                        <p
-                          className="my-3 text-right text-lg font-semibold tabular-nums"
-                          aria-label="Preço do plano"
-                        >
-                          {amount(row.priceCents, row.currency)}
-                        </p>
-                        <div className="space-y-3 border-t border-border pt-3">
-                          {row.composition?.length ? (
-                            row.composition.map((product) => (
-                              <div key={product.productId}>
-                                <h4 className="break-words text-sm font-semibold">
-                                  {product.productName}
-                                </h4>
-                                <dl className="mt-1 space-y-1 text-sm text-muted-foreground">
-                                  {product.items.map((item) => (
-                                    <div
-                                      key={item.id}
-                                      className="flex items-start justify-between gap-3"
-                                    >
-                                      <dt className="min-w-0 break-words">{item.name}</dt>
-                                      <dd className="shrink-0 tabular-nums">{item.quantity}</dd>
-                                    </div>
-                                  ))}
-                                </dl>
-                              </div>
-                            ))
-                          ) : (
-                            <p className="text-sm text-muted-foreground">
-                              Nenhum produto incluído.
+          {query.isPending ? (
+            <p>Carregando...</p>
+          ) : query.isError ? (
+            <div role="alert">
+              <p>Não foi possível carregar os registros.</p>
+              <Button onClick={() => query.refetch()}>Tentar novamente</Button>
+            </div>
+          ) : !query.data?.items.length ? (
+            <EmptyState
+              icon={<Files className="h-5 w-5" />}
+              title="Nenhum registro encontrado"
+              description={
+                search || statusFilter
+                  ? "Ajuste os filtros para consultar outros registros."
+                  : "Cadastre um novo registro para começar."
+              }
+            />
+          ) : (
+            <>
+              {kind === "products" || kind === "plans" ? (
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {visibleRows.map((row) => (
+                    <RecordCard key={row.id} className="flex min-w-0 flex-col">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <div className="shrink-0 rounded-xl bg-muted p-3">
+                          <CatalogIcon
+                            name={kind === "products" ? (row.icon ?? "Package") : "Package"}
+                            className="h-8 w-8"
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="break-words font-semibold">{row.name ?? "—"}</h3>
+                          {kind === "products" && row.description && (
+                            <p className="mt-1 break-words text-sm text-muted-foreground">
+                              {row.description}
                             </p>
                           )}
+                          <p className="mt-2 break-words text-xs text-muted-foreground">
+                            {row.code}
+                          </p>
                         </div>
-                      </>
-                    )}
-                    <div className="mt-auto pt-4">
-                      <div data-record-actions className="flex flex-wrap justify-end gap-2 border-t border-border pt-3"><RecordActionGroup>
-                        <Button
-                          variant="secondary"
-                          title="Detalhes"
-                          onClick={() =>
-                            perform(
-                              async () => setDetail(await subscriptionsApi.detail(kind, row.id)),
-                              () => {},
-                            )
+                        <Badge
+                          tone={
+                            row.status === "ACTIVE"
+                              ? "success"
+                              : row.status === "SUSPENDED"
+                                ? "warning"
+                                : "destructive"
                           }
                         >
-                          <Eye className="h-4 w-4" />
-                          <span className="sr-only">Detalhes</span>
-                        </Button>
-                        {row.status !== "CANCELLED" && allowed(`subscriptions.${kind}.update`) && (
-                          <Button
-                            variant="secondary"
-                            title="Editar"
-                            onClick={() => setEditing(row)}
+                          {statusLabel[row.status] ?? row.status}
+                        </Badge>
+                      </div>
+                      {kind === "plans" && (
+                        <>
+                          <p
+                            className="my-3 text-right text-lg font-semibold tabular-nums"
+                            aria-label="Preço do plano"
                           >
-                            <Pencil className="h-4 w-4" />
-                            <span className="sr-only">Editar</span>
-                          </Button>
-                        )}
-                        {allowed(`subscriptions.${kind}.archive`) && (
-                          <Button
-                            variant="secondary"
-                            title="Arquivar"
-                            onClick={() => {
-                              setReason("");
-                              setAction({ row, action: "archive" });
-                            }}
-                          >
-                            <Archive className="h-4 w-4" />
-                            <span className="sr-only">Arquivar</span>
-                          </Button>
-                        )}
-                      </RecordActionGroup></div>
-                    </div>
-                  </RecordCard>
-                ))}
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <DataTable className="w-full text-left text-sm">
-                  <DataTableHead>
-                    <DataTableRow>
-                      <DataTableHeaderCell className="p-2" aria-sort={columnSortAria(columnSort,"Código")}><ColumnSortButton label="Código" direction={columnSort?.field === "Código" ? columnSort.direction : undefined} onClick={()=>{setColumnSort(previous=>nextColumnSort(previous,"Código"));setPage(1)}} /></DataTableHeaderCell>
-                      <DataTableHeaderCell className="p-2" aria-sort={columnSortAria(columnSort,"Nome")}><ColumnSortButton label="Nome" direction={columnSort?.field === "Nome" ? columnSort.direction : undefined} onClick={()=>{setColumnSort(previous=>nextColumnSort(previous,"Nome"));setPage(1)}} /></DataTableHeaderCell>
-                      <DataTableHeaderCell className="p-2" aria-sort={columnSortAria(columnSort,"Situação")}><ColumnSortButton label="Situação" direction={columnSort?.field === "Situação" ? columnSort.direction : undefined} onClick={()=>{setColumnSort(previous=>nextColumnSort(previous,"Situação"));setPage(1)}} /></DataTableHeaderCell>
-                      <DataTableHeaderCell className="p-2" aria-sort={columnSortAria(columnSort,"Valor")}><ColumnSortButton label="Valor" direction={columnSort?.field === "Valor" ? columnSort.direction : undefined} onClick={()=>{setColumnSort(previous=>nextColumnSort(previous,"Valor"));setPage(1)}} /></DataTableHeaderCell>
-                      <RecordActionsHeader className="p-2">Ações</RecordActionsHeader>
-                    </DataTableRow>
-                  </DataTableHead>
-                  <DataTableBody>
-                    {visibleRows.map((row) => (
-                      <DataTableRow key={row.id} className="border-t border-border">
-                        <DataTableCell className="p-2">{row.code ?? row.number}</DataTableCell>
-                        <DataTableCell className="p-2">{row.name ?? "—"}</DataTableCell>
-                        <DataTableCell className="p-2">{statusLabel[row.status] ?? row.status}</DataTableCell>
-                        {
-                          <DataTableCell className="p-2">
-                            {amount(
-                              kind === "contracts"
-                                ? row.amountCents - row.discountCents
-                                : row.totalCents,
-                              row.currency,
+                            {amount(row.priceCents, row.currency)}
+                          </p>
+                          <div className="space-y-3 border-t border-border pt-3">
+                            {row.composition?.length ? (
+                              row.composition.map((product) => (
+                                <div key={product.productId}>
+                                  <h4 className="break-words text-sm font-semibold">
+                                    {product.productName}
+                                  </h4>
+                                  <dl className="mt-1 space-y-1 text-sm text-muted-foreground">
+                                    {product.items.map((item) => (
+                                      <div
+                                        key={item.id}
+                                        className="flex items-start justify-between gap-3"
+                                      >
+                                        <dt className="min-w-0 break-words">{item.name}</dt>
+                                        <dd className="shrink-0 tabular-nums">{item.quantity}</dd>
+                                      </div>
+                                    ))}
+                                  </dl>
+                                </div>
+                              ))
+                            ) : (
+                              <p className="text-sm text-muted-foreground">
+                                Nenhum produto incluído.
+                              </p>
                             )}
-                          </DataTableCell>
-                        }
-                        <DataTableCell data-record-actions className="flex flex-wrap gap-2 p-2"><RecordActionGroup>
-                          <Button
-                            variant="secondary"
-                            onClick={() =>
-                              perform(
-                                async () => setDetail(await subscriptionsApi.detail(kind, row.id)),
-                                () => {},
-                              )
+                          </div>
+                        </>
+                      )}
+                      <div className="mt-auto pt-4">
+                        <div
+                          data-record-actions
+                          className="flex flex-wrap justify-end gap-2 border-t border-border pt-3"
+                        >
+                          <RecordActionGroup>
+                            <Button
+                              variant="secondary"
+                              title="Detalhes"
+                              onClick={() =>
+                                perform(
+                                  async () =>
+                                    setDetail(await subscriptionsApi.detail(kind, row.id)),
+                                  () => {},
+                                )
+                              }
+                            >
+                              <Eye className="h-4 w-4" />
+                              <span className="sr-only">Detalhes</span>
+                            </Button>
+                            {row.status !== "CANCELLED" &&
+                              allowed(`subscriptions.${kind}.update`) && (
+                                <Button
+                                  variant="secondary"
+                                  title="Editar"
+                                  onClick={() => setEditing(row)}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                  <span className="sr-only">Editar</span>
+                                </Button>
+                              )}
+                            {allowed(`subscriptions.${kind}.archive`) && (
+                              <Button
+                                variant="secondary"
+                                title="Arquivar"
+                                onClick={() => {
+                                  setReason("");
+                                  setAction({ row, action: "archive" });
+                                }}
+                              >
+                                <Archive className="h-4 w-4" />
+                                <span className="sr-only">Arquivar</span>
+                              </Button>
+                            )}
+                          </RecordActionGroup>
+                        </div>
+                      </div>
+                    </RecordCard>
+                  ))}
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <DataTable className="w-full text-left text-sm">
+                    <DataTableHead>
+                      <DataTableRow>
+                        <DataTableHeaderCell
+                          className="p-2"
+                          aria-sort={columnSortAria(columnSort, "Código")}
+                        >
+                          <ColumnSortButton
+                            label="Código"
+                            direction={
+                              columnSort?.field === "Código" ? columnSort.direction : undefined
                             }
-                          >
-                            Detalhes
-                          </Button>
-                          {kind !== "invoices" &&
-                            row.status !== "CANCELLED" &&
-                            allowed(`subscriptions.${kind}.update`) && (
-                              <Button variant="secondary" onClick={() => setEditing(row)}>
-                                Editar
-                              </Button>
-                            )}
-                          {kind === "contracts" &&
-                            row.status !== "CANCELLED" &&
-                            allowed("subscriptions.contracts.cancel") && (
-                              <Button
-                                variant="secondary"
-                                onClick={() => {
-                                  setReason("");
-                                  setAction({ row, action: "cancel" });
-                                }}
-                              >
-                                Cancelar
-                              </Button>
-                            )}
-                          {kind === "invoices" &&
-                            row.status === "OPEN" &&
-                            allowed("subscriptions.finance.settle") &&
-                            ["PAID", "VOID"].map((status) => (
-                              <Button
-                                key={status}
-                                variant="secondary"
-                                onClick={() => {
-                                  setReason("");
-                                  setAction({ row, action: status });
-                                }}
-                              >
-                                {status === "PAID" ? "Baixar pagamento" : "Anular"}
-                              </Button>
-                            ))}
-                        </RecordActionGroup></DataTableCell>
+                            onClick={() => {
+                              setColumnSort((previous) => nextColumnSort(previous, "Código"));
+                              setPage(1);
+                            }}
+                          />
+                        </DataTableHeaderCell>
+                        <DataTableHeaderCell
+                          className="p-2"
+                          aria-sort={columnSortAria(columnSort, "Nome")}
+                        >
+                          <ColumnSortButton
+                            label="Nome"
+                            direction={
+                              columnSort?.field === "Nome" ? columnSort.direction : undefined
+                            }
+                            onClick={() => {
+                              setColumnSort((previous) => nextColumnSort(previous, "Nome"));
+                              setPage(1);
+                            }}
+                          />
+                        </DataTableHeaderCell>
+                        <DataTableHeaderCell
+                          className="p-2"
+                          aria-sort={columnSortAria(columnSort, "Situação")}
+                        >
+                          <ColumnSortButton
+                            label="Situação"
+                            direction={
+                              columnSort?.field === "Situação" ? columnSort.direction : undefined
+                            }
+                            onClick={() => {
+                              setColumnSort((previous) => nextColumnSort(previous, "Situação"));
+                              setPage(1);
+                            }}
+                          />
+                        </DataTableHeaderCell>
+                        <DataTableHeaderCell
+                          className="p-2"
+                          aria-sort={columnSortAria(columnSort, "Valor")}
+                        >
+                          <ColumnSortButton
+                            label="Valor"
+                            direction={
+                              columnSort?.field === "Valor" ? columnSort.direction : undefined
+                            }
+                            onClick={() => {
+                              setColumnSort((previous) => nextColumnSort(previous, "Valor"));
+                              setPage(1);
+                            }}
+                          />
+                        </DataTableHeaderCell>
+                        <RecordActionsHeader className="p-2">Ações</RecordActionsHeader>
                       </DataTableRow>
-                    ))}
-                  </DataTableBody>
-                </DataTable>
+                    </DataTableHead>
+                    <DataTableBody>
+                      {visibleRows.map((row) => (
+                        <DataTableRow key={row.id} className="border-t border-border">
+                          <DataTableCell className="p-2">{row.code ?? row.number}</DataTableCell>
+                          <DataTableCell className="p-2">{row.name ?? "—"}</DataTableCell>
+                          <DataTableCell className="p-2">
+                            {statusLabel[row.status] ?? row.status}
+                          </DataTableCell>
+                          {
+                            <DataTableCell className="p-2">
+                              {amount(
+                                kind === "contracts"
+                                  ? row.amountCents - row.discountCents
+                                  : row.totalCents,
+                                row.currency,
+                              )}
+                            </DataTableCell>
+                          }
+                          <DataTableCell data-record-actions className="flex flex-wrap gap-2 p-2">
+                            <RecordActionGroup>
+                              <Button
+                                variant="secondary"
+                                onClick={() =>
+                                  perform(
+                                    async () =>
+                                      setDetail(await subscriptionsApi.detail(kind, row.id)),
+                                    () => {},
+                                  )
+                                }
+                              >
+                                Detalhes
+                              </Button>
+                              {kind !== "invoices" &&
+                                row.status !== "CANCELLED" &&
+                                allowed(`subscriptions.${kind}.update`) && (
+                                  <Button variant="secondary" onClick={() => setEditing(row)}>
+                                    Editar
+                                  </Button>
+                                )}
+                              {kind === "contracts" &&
+                                row.status !== "CANCELLED" &&
+                                allowed("subscriptions.contracts.cancel") && (
+                                  <Button
+                                    variant="secondary"
+                                    onClick={() => {
+                                      setReason("");
+                                      setAction({ row, action: "cancel" });
+                                    }}
+                                  >
+                                    Cancelar
+                                  </Button>
+                                )}
+                              {kind === "invoices" &&
+                                row.status === "OPEN" &&
+                                allowed("subscriptions.finance.settle") &&
+                                ["PAID", "VOID"].map((status) => (
+                                  <Button
+                                    key={status}
+                                    variant="secondary"
+                                    onClick={() => {
+                                      setReason("");
+                                      setAction({ row, action: status });
+                                    }}
+                                  >
+                                    {status === "PAID" ? "Baixar pagamento" : "Anular"}
+                                  </Button>
+                                ))}
+                            </RecordActionGroup>
+                          </DataTableCell>
+                        </DataTableRow>
+                      ))}
+                    </DataTableBody>
+                  </DataTable>
+                </div>
+              )}
+              {!query.data?.items.length && (
+                <p className="py-6 text-muted-foreground">
+                  {search || statusFilter
+                    ? "Nenhum registro encontrado para os filtros selecionados."
+                    : "Nenhum registro cadastrado."}
+                </p>
+              )}
+              <div data-listing-footer className="mt-3 flex items-center justify-between">
+                <Button variant="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>
+                  Anterior
+                </Button>
+                <span>
+                  Página {page} · {query.data?.total ?? 0} registros
+                </span>
+                <Button
+                  variant="secondary"
+                  disabled={page * 25 >= (query.data?.total ?? 0)}
+                  onClick={() => setPage(page + 1)}
+                >
+                  Próxima
+                </Button>
               </div>
-            )}
-            {!query.data?.items.length && (
-              <p className="py-6 text-muted-foreground">
-                {search || statusFilter
-                  ? "Nenhum registro encontrado para os filtros selecionados."
-                  : "Nenhum registro cadastrado."}
-              </p>
-            )}
-            <div data-listing-footer className="mt-3 flex items-center justify-between">
-              <Button variant="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>
-                Anterior
-              </Button>
-              <span>
-                Página {page} · {query.data?.total ?? 0} registros
-              </span>
-              <Button
-                variant="secondary"
-                disabled={page * 25 >= (query.data?.total ?? 0)}
-                onClick={() => setPage(page + 1)}
-              >
-                Próxima
-              </Button>
-            </div>
-          </>
-        )}
+            </>
+          )}
         </RefreshContent>
       </Card>
       {editing && (
@@ -1070,7 +1177,15 @@ function CommercialForm({ kind, existing, scope, pending, close, submit }: FormP
         {kind === "contracts" && (
           <>
             <Field label="Cliente *">
-              <CustomerSearchSelect value={customer} onChange={setCustomer} options={(customers.data?.items ?? []).map(row=>({id:row.id,name:row.nome}))} required />
+              <CustomerSearchSelect
+                value={customer}
+                onChange={setCustomer}
+                options={(customers.data?.items ?? []).map((row) => ({
+                  id: row.id,
+                  name: row.nome,
+                }))}
+                required
+              />
             </Field>
             <Field label="Plano *">
               <Select

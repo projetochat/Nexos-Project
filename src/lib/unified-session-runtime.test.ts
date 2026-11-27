@@ -75,7 +75,12 @@ beforeEach(() => {
           email: "central@example.invalid",
         },
         tenant: { id: "platform", name: "Platform" },
-        membership: { id: "membership-test", role: "ADMIN", roleId: "role-test", lastAccessAt: null },
+        membership: {
+          id: "membership-test",
+          role: "ADMIN",
+          roleId: "role-test",
+          lastAccessAt: null,
+        },
         permissions: [],
       });
     return json({ authorization: new Headers(init?.headers).get("Authorization") });

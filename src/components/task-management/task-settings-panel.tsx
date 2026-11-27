@@ -1,7 +1,13 @@
 import { TriangleAlert, Mail } from "lucide-react";
 import { PasswordVisibilityInput } from "@/components/trixus-library/password-input";
 import { Switch } from "@/components/ui/switch";
-import { ColumnSortButton, columnSortAria, nextColumnSort, sortTableRecords, type ColumnSortState } from "@/components/trixus-library/column-sort";
+import { ColumnSortButton } from "@/components/trixus-library/column-sort";
+import {
+  columnSortAria,
+  nextColumnSort,
+  sortTableRecords,
+  type ColumnSortState,
+} from "@/components/trixus-library/column-sort-state";
 import { showRequiredFieldsToast } from "@/lib/required-fields";
 import * as React from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -31,7 +37,7 @@ export function TaskSettingsPanel({
   canUpdate,
   canSend = false,
   onChanged,
-  notificationLayout=false,
+  notificationLayout = false,
 }: {
   settings: TaskSettings;
   smtp: TaskSmtp[];
@@ -39,11 +45,18 @@ export function TaskSettingsPanel({
   canUpdate: boolean;
   canSend?: boolean;
   onChanged: () => void;
-  notificationLayout?:boolean;
+  notificationLayout?: boolean;
 }) {
-  const PreferenceControl=notificationLayout?TaskToggle:TaskCheck;
-  const [smtpSort,setSmtpSort]=React.useState<ColumnSortState>(null);
-  const smtpColumns:Record<string,string>={Nome:"fromName","Servidor SMTP":"host",Porta:"port","E-mail":"email",Situação:"active",Validação:"validation"};
+  const PreferenceControl = notificationLayout ? TaskToggle : TaskCheck;
+  const [smtpSort, setSmtpSort] = React.useState<ColumnSortState>(null);
+  const smtpColumns: Record<string, string> = {
+    Nome: "fromName",
+    "Servidor SMTP": "host",
+    Porta: "port",
+    "E-mail": "email",
+    Situação: "active",
+    Validação: "validation",
+  };
 
   const [preferences, setPreferences] = React.useState(settings);
   const [editing, setEditing] = React.useState<TaskSmtp | null | undefined>();
@@ -70,11 +83,7 @@ export function TaskSettingsPanel({
   const saveSmtp = useMutation({
     retry: false,
     mutationFn: () => {
-      if (
-        !form.fromName.trim() ||
-        !form.host.trim() ||
-        !form.email.trim()
-      )
+      if (!form.fromName.trim() || !form.host.trim() || !form.email.trim())
         throw Error("Preencha nome do remetente, servidor e e-mail.");
       if (!editing && !form.password) throw Error("Informe a senha da nova conta.");
       const { password, ...publicFields } = form;
@@ -85,7 +94,14 @@ export function TaskSettingsPanel({
     },
     onSuccess: (saved) => {
       setEditing(saved);
-      setForm({ host: saved.host, port: saved.port, secure: saved.secure, email: saved.email, fromName: saved.fromName, active: saved.active });
+      setForm({
+        host: saved.host,
+        port: saved.port,
+        secure: saved.secure,
+        email: saved.email,
+        fromName: saved.fromName,
+        active: saved.active,
+      });
       setResult("Conta SMTP salva.");
       onChanged();
     },
@@ -200,7 +216,11 @@ export function TaskSettingsPanel({
       ...(!form.email.trim() ? ["E-mail"] : []),
       ...(!editing && !form.password ? ["Senha"] : []),
     ];
-    if (missing.length) { setRequiredAttempted(true); showRequiredFieldsToast(missing); return; }
+    if (missing.length) {
+      setRequiredAttempted(true);
+      showRequiredFieldsToast(missing);
+      return;
+    }
     savingAccount.current = true;
     void saveSmtp
       .mutateAsync()
@@ -235,7 +255,25 @@ export function TaskSettingsPanel({
       ));
   const validated = (account: TaskSmtp) =>
     account.active && account.validationStatus === "validated" && Boolean(account.lastValidatedAt);
-  const smtpRows=sortTableRecords(smtp,smtpSort,(account,field)=>field === "validation" ? validated(account) ? "Conexão validada" : account.active ? "Conexão não validada" : "Rascunho inativo" : field === "active" ? account.active ? "Ativo" : "Inativo" : field === "port" ? account.port : field === "fromName" ? account.fromName : field === "host" ? account.host : account.email);
+  const smtpRows = sortTableRecords(smtp, smtpSort, (account, field) =>
+    field === "validation"
+      ? validated(account)
+        ? "Conexão validada"
+        : account.active
+          ? "Conexão não validada"
+          : "Rascunho inativo"
+      : field === "active"
+        ? account.active
+          ? "Ativo"
+          : "Inativo"
+        : field === "port"
+          ? account.port
+          : field === "fromName"
+            ? account.fromName
+            : field === "host"
+              ? account.host
+              : account.email,
+  );
   return (
     <div className="space-y-3">
       {result && (
@@ -243,7 +281,9 @@ export function TaskSettingsPanel({
           {result}
         </p>
       )}
-      <div className={`grid min-w-0 max-w-full gap-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)] ${notificationLayout ? "items-stretch" : "items-start"}`}>
+      <div
+        className={`grid min-w-0 max-w-full gap-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)] ${notificationLayout ? "items-stretch" : "items-start"}`}
+      >
         <div className="min-w-0 max-w-full space-y-3">
           <Card className="min-w-0 max-w-full">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -266,13 +306,39 @@ export function TaskSettingsPanel({
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-border bg-surface-2">
                   <tr>
-                    {["Nome", "Servidor SMTP", "Porta", "E-mail", "Situação", "Validação", "Ações"].map(
-                      (label) => (
-                        <th key={label} aria-sort={columnSortAria(smtpSort,smtpColumns[label])} className="p-2 text-xs">
-                          {label === "Ações" ? label : <ColumnSortButton label={label} direction={smtpColumns[label] && smtpSort?.field === smtpColumns[label] ? smtpSort.direction : undefined} onClick={()=>setSmtpSort(previous=>nextColumnSort(previous,smtpColumns[label]))}/>}
-                        </th>
-                      ),
-                    )}
+                    {[
+                      "Nome",
+                      "Servidor SMTP",
+                      "Porta",
+                      "E-mail",
+                      "Situação",
+                      "Validação",
+                      "Ações",
+                    ].map((label) => (
+                      <th
+                        key={label}
+                        aria-sort={columnSortAria(smtpSort, smtpColumns[label])}
+                        className="p-2 text-xs"
+                      >
+                        {label === "Ações" ? (
+                          label
+                        ) : (
+                          <ColumnSortButton
+                            label={label}
+                            direction={
+                              smtpColumns[label] && smtpSort?.field === smtpColumns[label]
+                                ? smtpSort.direction
+                                : undefined
+                            }
+                            onClick={() =>
+                              setSmtpSort((previous) =>
+                                nextColumnSort(previous, smtpColumns[label]),
+                              )
+                            }
+                          />
+                        )}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
@@ -454,7 +520,6 @@ export function TaskSettingsPanel({
                     onChange={(event) => setForm({ ...form, password: event.target.value })}
                   />
                 </Field>
-
               </fieldset>
               {editing && (
                 <p className="my-2 text-xs text-muted-foreground">
@@ -468,39 +533,62 @@ export function TaskSettingsPanel({
                   de envio.
                 </p>
               )}
-              {saveSmtp.error && <div role="alert" className="mt-3 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
-                <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{saveSmtp.error instanceof Error ? saveSmtp.error.message : String(saveSmtp.error)}</span>
-              </div>}
+              {saveSmtp.error && (
+                <div
+                  role="alert"
+                  className="mt-3 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+                >
+                  <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    {saveSmtp.error instanceof Error
+                      ? saveSmtp.error.message
+                      : String(saveSmtp.error)}
+                  </span>
+                </div>
+              )}
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                 <Button
                   variant="secondary"
                   className="bg-gray-200! text-gray-900! dark:bg-gray-700! dark:text-gray-100! enabled:hover:border-green-600 enabled:hover:bg-green-600! enabled:hover:text-white! disabled:hover:bg-gray-200! dark:disabled:hover:bg-gray-700!"
-                  disabled={!editing || transportChanged || !form.active || !canUpdate || !canSend || !capabilities.smtpConfigured || saveSmtp.isPending || verify.isPending}
-                  onClick={() => { if (editing) openTest(editing); }}
-                ><Mail aria-hidden="true" className="h-4 w-4" />Testar conexão</Button>
-                <div className="flex gap-2">
-                <Button
-                  onClick={() => {
-                    setEditing(undefined);
-                    setForm(emptySmtp);
-                  }}
-                  disabled={saveSmtp.isPending}
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  variant="primary"
                   disabled={
-                    saveSmtp.isPending ||
-                    verify.isPending ||
+                    !editing ||
+                    transportChanged ||
+                    !form.active ||
                     !canUpdate ||
-                    (!canSend && form.active)
+                    !canSend ||
+                    !capabilities.smtpConfigured ||
+                    saveSmtp.isPending ||
+                    verify.isPending
                   }
-                  onClick={saveAccount}
+                  onClick={() => {
+                    if (editing) openTest(editing);
+                  }}
                 >
-                  {saveSmtp.isPending ? "Salvando..." : "Salvar"}
+                  <Mail aria-hidden="true" className="h-4 w-4" />
+                  Testar conexão
                 </Button>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => {
+                      setEditing(undefined);
+                      setForm(emptySmtp);
+                    }}
+                    disabled={saveSmtp.isPending}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    variant="primary"
+                    disabled={
+                      saveSmtp.isPending ||
+                      verify.isPending ||
+                      !canUpdate ||
+                      (!canSend && form.active)
+                    }
+                    onClick={saveAccount}
+                  >
+                    {saveSmtp.isPending ? "Salvando..." : "Salvar"}
+                  </Button>
                 </div>
               </div>
             </Card>
@@ -508,7 +596,10 @@ export function TaskSettingsPanel({
         </div>
         <Card className={`min-w-0 max-w-full ${notificationLayout ? "flex h-full flex-col" : ""}`}>
           <h3 className="mb-2 font-semibold">Preferências gerais</h3>
-          <fieldset disabled={!canUpdate || savePreferences.isPending} className={notificationLayout ? "space-y-2 [&>div.flex]:min-h-7" : "space-y-3"}>
+          <fieldset
+            disabled={!canUpdate || savePreferences.isPending}
+            className={notificationLayout ? "space-y-2 [&>div.flex]:min-h-7" : "space-y-3"}
+          >
             <PreferenceControl
               label="Habilitar popup interno"
               checked={preferences.popupEnabled}
@@ -577,13 +668,13 @@ export function TaskSettingsPanel({
           <TaskError error={savePreferences.error} />
           {canUpdate && (
             <div className={notificationLayout ? "mt-auto pt-2" : undefined}>
-            <Button
-              variant="primary"
-              disabled={savePreferences.isPending}
-              onClick={() => savePreferences.mutate()}
-            >
-              Salvar preferências
-            </Button>
+              <Button
+                variant="primary"
+                disabled={savePreferences.isPending}
+                onClick={() => savePreferences.mutate()}
+              >
+                Salvar preferências
+              </Button>
             </div>
           )}
         </Card>
@@ -643,7 +734,8 @@ export function TaskSettingsPanel({
       >
         <p className="mb-3 text-sm">
           O teste enviará um e-mail para o destinatário informado usando a configuração salva de{" "}
-          {verifying?.fromName || verifying?.email}. Você pode alterar o endereço antes de confirmar.
+          {verifying?.fromName || verifying?.email}. Você pode alterar o endereço antes de
+          confirmar.
         </p>
         <Field label="Destinatário do teste *">
           <Input

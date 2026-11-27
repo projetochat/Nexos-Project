@@ -312,9 +312,7 @@ export class DepartmentsController {
         "Atendentes vinculados",
         state.memberships.map((item) => ({
           id: item.membership.id,
-          label:
-            item.membership.presentationName ||
-            item.membership.user.email,
+          label: item.membership.presentationName || item.membership.user.email,
           description: item.membership.user.email,
         })),
         "Os vínculos com o departamento serão removidos; os atendentes serão preservados.",

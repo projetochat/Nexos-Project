@@ -7,5 +7,10 @@ export const Route = createFileRoute("/dashboard-admin")({
   component: DashboardRoute,
 });
 function DashboardRoute() {
-  return <DashboardHubView fixedDashboard="admin" search={{ ...Route.useSearch(), dashboard: "admin" }} />;
+  return (
+    <DashboardHubView
+      fixedDashboard="admin"
+      search={{ ...Route.useSearch(), dashboard: "admin" }}
+    />
+  );
 }

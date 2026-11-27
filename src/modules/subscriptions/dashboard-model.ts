@@ -2,7 +2,10 @@ import type { DashboardComponentConfig, DashboardGroupingOption } from "@/lib/da
 import type { DashboardVisualDatum } from "@/lib/dashboard-visual-data";
 export type SubscriptionDashboardData = {
   drillDownSupported?: boolean;
-  filters?:{products?:Array<{id:string;name:string}>;plans:Array<{id:string;name:string;currency:string}>};
+  filters?: {
+    products?: Array<{ id: string; name: string }>;
+    plans: Array<{ id: string; name: string; currency: string }>;
+  };
   currency: string;
   period: string;
   referenceBasis: "competencia";

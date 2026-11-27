@@ -74,7 +74,7 @@ export class ControlTenantConfigurationService {
         chat: effective.features.chat,
         campaigns: effective.features.campaigns,
         tickets: effective.features.tickets,
-        telemetry: effective.features.telemetry===true,
+        telemetry: effective.features.telemetry === true,
       },
       lockedModules: [],
       limits: effective.limits,
@@ -120,7 +120,7 @@ export class ControlTenantConfigurationService {
       if (!existing) throw new NotFoundException("Tenant não encontrado.");
 
       const featureOverrides = jsonRecord(existing.featureOverrides);
-      if (dto.modules?.telemetry!==undefined)featureOverrides.telemetry=dto.modules.telemetry;
+      if (dto.modules?.telemetry !== undefined) featureOverrides.telemetry = dto.modules.telemetry;
       if (dto.modules?.chat !== undefined) featureOverrides.chat = dto.modules.chat;
       if (dto.modules?.campaigns !== undefined) {
         featureOverrides.campaigns = dto.modules.campaigns;

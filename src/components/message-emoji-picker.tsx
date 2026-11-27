@@ -35,7 +35,13 @@ export function MessageEmojiPicker({
         sideOffset={6}
         className="z-[260] w-[352px] max-w-[calc(100vw-1rem)] p-2"
       >
-        <EmojiLibrary disabled={disabled} onSelect={emoji=>{onSelect(emoji);setOpen(false);}}/>
+        <EmojiLibrary
+          disabled={disabled}
+          onSelect={(emoji) => {
+            onSelect(emoji);
+            setOpen(false);
+          }}
+        />
       </PopoverContent>
     </Popover>
   );

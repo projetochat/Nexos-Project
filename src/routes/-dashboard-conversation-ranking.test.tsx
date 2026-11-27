@@ -342,8 +342,7 @@ it("opens only the recent activity protocol at the latest destination while pres
   expect(api.getConversation).not.toHaveBeenCalled();
   expect(api.navigate).not.toHaveBeenCalled();
   await React.act(async () =>
-    link
-      .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })),
+    link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })),
   );
   expect(api.getConversation).toHaveBeenCalledExactlyOnceWith("synthetic-recent");
   expect(api.navigate).toHaveBeenCalledWith({
@@ -391,8 +390,7 @@ it("lets only the latest recent-row click navigate and invalidates pending navig
   api.getConversation.mockImplementation(() => new Promise((resolve) => completions.push(resolve)));
   await React.act(async () => {
     link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
-    link
-      .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+    link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
   });
   await React.act(async () => completions[1]({ ...conversation, status: "aguardando" }));
   await React.act(async () => completions[0]({ ...conversation, status: "em_andamento" }));

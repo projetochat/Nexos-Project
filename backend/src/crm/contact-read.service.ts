@@ -115,7 +115,10 @@ export class ContactReadService {
     },
   ) {
     const customFieldValues = contact.customFieldValues.filter(
-      (item) => item.tenantId === contact.tenantId && (item.field.table ?? "CONTACTS") === "CONTACTS" && item.field.tenantId === contact.tenantId,
+      (item) =>
+        item.tenantId === contact.tenantId &&
+        (item.field.table ?? "CONTACTS") === "CONTACTS" &&
+        item.field.tenantId === contact.tenantId,
     );
     const instanceIds = contact.instanceIds.length
       ? contact.instanceIds

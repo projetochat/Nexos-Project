@@ -1139,9 +1139,7 @@ describe("MessagingConnectionsService", () => {
   it("blocks instance removal while an AI analysis linked to its conversation is pending", async () => {
     const prisma = prismaMock();
     prisma.messagingConnection.findFirst.mockResolvedValue(connection());
-    prisma.conversation.findMany.mockResolvedValue([
-      { id: "conversation-a", messages: [] },
-    ]);
+    prisma.conversation.findMany.mockResolvedValue([{ id: "conversation-a", messages: [] }]);
     prisma.aiExecution.findMany.mockResolvedValue([
       { id: "ai-execution-a", conversationId: "conversation-a", status: "PENDING" },
     ]);
@@ -1652,7 +1650,10 @@ describe("MessagingConnectionsService", () => {
 
     expect(prisma.$queryRaw).toHaveBeenCalledOnce();
     expect(remove).toHaveBeenCalledOnce();
-    expect(remove).toHaveBeenCalledWith("connection-a", expect.objectContaining({ tenantId: "tenant-a" }));
+    expect(remove).toHaveBeenCalledWith(
+      "connection-a",
+      expect.objectContaining({ tenantId: "tenant-a" }),
+    );
     expect(result).toMatchObject({ migrated: true, sourceDeleted: true });
   });
 
@@ -1682,7 +1683,9 @@ describe("MessagingConnectionsService", () => {
     ]);
     retryPrisma.messagingConnection.findFirst.mockResolvedValueOnce({ id: "connection-a" });
     const retryService = new MessagingConnectionsService(retryPrisma as never, {} as never);
-    const retryRemove = vi.spyOn(retryService, "remove").mockRejectedValue(new Error("provider unavailable"));
+    const retryRemove = vi
+      .spyOn(retryService, "remove")
+      .mockRejectedValue(new Error("provider unavailable"));
 
     const retryResult = await retryService.applyMigration(
       "connection-a",

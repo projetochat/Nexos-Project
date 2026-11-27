@@ -114,9 +114,10 @@ export function independentUiPlugin({ moduleDirectories = [], hostBundleId } = {
     resolveId(id, importer) {
       if (id === namespaceId) return namespaceVirtual;
       if (!enabled) return;
-      const candidate = id.startsWith(".") && importer && !importer.startsWith("\0")
-        ? resolve(dirname(importer.split("?")[0]), id)
-        : id;
+      const candidate =
+        id.startsWith(".") && importer && !importer.startsWith("\0")
+          ? resolve(dirname(importer.split("?")[0]), id)
+          : id;
       const owner = ownerPaths.get(candidate.replaceAll("\\", "/"));
       if (owner) return componentPrefix + owner.domain + "/" + owner.source;
     },

@@ -15,13 +15,33 @@ export type PreparedMetaTemplate = {
   components: Array<{ type: "body"; parameters: Array<{ type: "text"; text: string }> }>;
   rendered: string;
 };
+type MetaCatalogComponent = {
+  type: string;
+  format?: string;
+  text?: string;
+  buttons?: Array<{ type: string; url?: string }>;
+};
+type MetaCatalogResponse = {
+  data: Array<{
+    id?: unknown;
+    status: string;
+    name: string;
+    language: string;
+    components: MetaCatalogComponent[];
+  }>;
+  paging?: { next?: unknown; cursors?: { after?: string } };
+};
 export function approvedTemplates(value: unknown): {
   templates: MetaTemplate[];
   after: string | null;
 } {
-  if (!value || typeof value !== "object" || !Array.isArray((value as any).data))
+  if (
+    !value ||
+    typeof value !== "object" ||
+    !Array.isArray((value as Partial<MetaCatalogResponse>).data)
+  )
     throw new BadRequestException("Catálogo de modelos Meta inválido.");
-  const root = value as any;
+  const root = value as MetaCatalogResponse;
   const templates: MetaTemplate[] = [];
   for (const t of root.data.slice(0, 100)) {
     if (
@@ -31,17 +51,17 @@ export function approvedTemplates(value: unknown): {
       !Array.isArray(t.components)
     )
       continue;
-    const body = t.components.find((c: any) => c.type === "BODY");
+    const body = t.components.find((c) => c.type === "BODY");
     if (typeof body?.text !== "string" || body.text.length > 4096) continue;
     // These initial controls support body text parameters and static header/footer/buttons only.
     if (
       t.components.some(
-        (c: any) =>
+        (c) =>
           (c.type === "HEADER" && (c.format !== "TEXT" || /\{\{/.test(c.text ?? ""))) ||
           (c.type === "BUTTONS" &&
             (!Array.isArray(c.buttons) ||
               c.buttons.some(
-                (b: any) =>
+                (b) =>
                   /\{\{/.test(b.url ?? "") ||
                   !["URL", "PHONE_NUMBER", "QUICK_REPLY"].includes(b.type),
               ))),

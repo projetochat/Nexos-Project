@@ -27,7 +27,10 @@ describe("contratos visuais de planos da plataforma", () => {
     expect(formSource).toContain("products={products}");
     expect(formSource).toContain('item.kind === "CONNECTIONS"');
     expect(formSource).toContain('setLimit("maxConnections", String(connections.quantity))');
-    const composition = readFileSync(new URL("../components/plan-composition-editor.tsx", import.meta.url), "utf8");
+    const composition = readFileSync(
+      new URL("../components/plan-composition-editor.tsx", import.meta.url),
+      "utf8",
+    );
     expect(composition).toContain('product.status === "ACTIVE"');
     expect(composition).toContain("Boolean(product.moduleKey)");
     for (const label of ["Usuários", "Instâncias", "Campanhas", "Departamentos"]) {

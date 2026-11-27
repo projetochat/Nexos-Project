@@ -59,5 +59,7 @@ export async function createInitialTenantAdministrator(
       });
     throw error;
   }
-  return tx.tenantMembership.create({ data: { tenantId, userId: id, roleId, presentationName: identity.name } });
+  return tx.tenantMembership.create({
+    data: { tenantId, userId: id, roleId, presentationName: identity.name },
+  });
 }

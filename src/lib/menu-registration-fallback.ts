@@ -22,7 +22,12 @@ export function registrationGroupsWithMenuFallback(
     if (!definition) continue;
     for (const item of source.items) {
       // Estes contextos foram movidos explicitamente para Configurações.
-      if (item.to.startsWith("/configuracoes") || ["/cadastros/empresa","/cadastros/padrao-cadastros"].includes(item.to)||(item.to==="/configuracoes/controle-numeracao"&&item.search?.module==="TICKET")) continue;
+      if (
+        item.to.startsWith("/configuracoes") ||
+        ["/cadastros/empresa", "/cadastros/padrao-cadastros"].includes(item.to) ||
+        (item.to === "/configuracoes/controle-numeracao" && item.search?.module === "TICKET")
+      )
+        continue;
       const id = menuItemId(item);
       if (!hidden.has(id) || existing.has(id) || item.to === "/cadastros") continue;
       let target = result.find((group) => group.id === definition.id);

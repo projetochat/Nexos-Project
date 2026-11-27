@@ -33,16 +33,29 @@ export function normalizeCatalogName(value: string) {
   return value.trim().replace(/\s+/g, " ").toLowerCase();
 }
 export function hasDeletionVariableReference(value: unknown, token: string | string[]) {
-  const normalize = (key: string) => key.split(".").map((part) => part
-    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim()
-    .toLocaleLowerCase("pt-BR").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")
-  ).join(".");
-  const keys = new Set((Array.isArray(token) ? token : [token]).map((item) =>
-    normalize(item.replace(/^{{\s*|\s*}}$/g, "")),
-  ));
+  const normalize = (key: string) =>
+    key
+      .split(".")
+      .map((part) =>
+        part
+          .normalize("NFKD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .trim()
+          .toLocaleLowerCase("pt-BR")
+          .replace(/[^a-z0-9]+/g, "_")
+          .replace(/^_+|_+$/g, ""),
+      )
+      .join(".");
+  const keys = new Set(
+    (Array.isArray(token) ? token : [token]).map((item) =>
+      normalize(item.replace(/^{{\s*|\s*}}$/g, "")),
+    ),
+  );
   const visit = (item: unknown): boolean => {
-    if (typeof item === "string") return Array.from(item.matchAll(/{{\s*([^{}]+?)\s*}}/g))
-      .some((match) => keys.has(normalize(match[1])));
+    if (typeof item === "string")
+      return Array.from(item.matchAll(/{{\s*([^{}]+?)\s*}}/g)).some((match) =>
+        keys.has(normalize(match[1])),
+      );
     if (Array.isArray(item)) return item.some(visit);
     if (item && typeof item === "object") return Object.values(item).some(visit);
     return false;

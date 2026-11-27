@@ -73,30 +73,63 @@ test("customer template namespaces have minimal read-only grants in the three wi
       continue;
     }
     assert.equal(table.model, "CustomerCustomFieldValue");
-    assert.deepEqual(table.grants, {SELECT:["id","tenantId","customerId","fieldId","field_table","value"]});
+    assert.deepEqual(table.grants, {
+      SELECT: ["id", "tenantId", "customerId", "fieldId", "field_table", "value"],
+    });
     const sql = processingProfileStatements({
-      service, role:"trixus_"+service.replaceAll("-","_")+"_proof", database:"proof_db", acknowledgeProcessingAuthority:true,
+      service,
+      role: "trixus_" + service.replaceAll("-", "_") + "_proof",
+      database: "proof_db",
+      acknowledgeProcessingAuthority: true,
     }).join("\n");
-    assert.match(sql, /GRANT SELECT \("id", "tenantId", "customerId", "fieldId", "field_table", "value"\) ON TABLE "public"\."customer_custom_field_values"/);
+    assert.match(
+      sql,
+      /GRANT SELECT \("id", "tenantId", "customerId", "fieldId", "field_table", "value"\) ON TABLE "public"\."customer_custom_field_values"/,
+    );
   }
 });
 
-test('visual Chat filter configuration and its append-only audit are Chat-only capabilities',()=>{
- for(const[service,profile]of Object.entries(processingProfiles)){
-  const configuration=profile.tables.find(t=>t.model==='TenantChatFilterConfiguration');
-  if(service!=='chat'){assert.equal(configuration,undefined);continue;}
-  assert.deepEqual(configuration.grants,{SELECT:['tenantId','revision','configuration','updatedAt'],INSERT:['tenantId','revision','configuration','updatedAt'],UPDATE:['revision','configuration','updatedAt']});
-  assert.deepEqual(profile.tables.find(t=>t.model==='PlatformAuditLog').grants,{INSERT:['id','actorUserId','actorPlatformRole','action','targetType','targetId','tenantId','metadataJson','createdAt']});
- }
+test("visual Chat filter configuration and its append-only audit are Chat-only capabilities", () => {
+  for (const [service, profile] of Object.entries(processingProfiles)) {
+    const configuration = profile.tables.find((t) => t.model === "TenantChatFilterConfiguration");
+    if (service !== "chat") {
+      assert.equal(configuration, undefined);
+      continue;
+    }
+    assert.deepEqual(configuration.grants, {
+      SELECT: ["tenantId", "revision", "configuration", "updatedAt"],
+      INSERT: ["tenantId", "revision", "configuration", "updatedAt"],
+      UPDATE: ["revision", "configuration", "updatedAt"],
+    });
+    assert.deepEqual(profile.tables.find((t) => t.model === "PlatformAuditLog").grants, {
+      INSERT: [
+        "id",
+        "actorUserId",
+        "actorPlatformRole",
+        "action",
+        "targetType",
+        "targetId",
+        "tenantId",
+        "metadataJson",
+        "createdAt",
+      ],
+    });
+  }
 });
 
-test('Chat connection cleanup is allowed to remove only its linked AI execution records',()=>{
- const profile=processingProfiles.chat;
- const aiExecution=profile.tables.find(table=>table.table==='ai_executions');
- assert.deepEqual(aiExecution.tableGrants,['DELETE']);
- assert.ok(profile.allowedTableDeletes.includes('ai_executions'));
- const sql=processingProfileStatements({
-  service:'chat',role:'trixus_chat_profile_proof',database:'proof_db',acknowledgeProcessingAuthority:true,
- }).join('\n');
- assert.match(sql,/GRANT DELETE ON TABLE "public"\."ai_executions" TO "trixus_chat_profile_proof"/);
+test("Chat connection cleanup is allowed to remove only its linked AI execution records", () => {
+  const profile = processingProfiles.chat;
+  const aiExecution = profile.tables.find((table) => table.table === "ai_executions");
+  assert.deepEqual(aiExecution.tableGrants, ["DELETE"]);
+  assert.ok(profile.allowedTableDeletes.includes("ai_executions"));
+  const sql = processingProfileStatements({
+    service: "chat",
+    role: "trixus_chat_profile_proof",
+    database: "proof_db",
+    acknowledgeProcessingAuthority: true,
+  }).join("\n");
+  assert.match(
+    sql,
+    /GRANT DELETE ON TABLE "public"\."ai_executions" TO "trixus_chat_profile_proof"/,
+  );
 });

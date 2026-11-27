@@ -55,12 +55,49 @@ export type SubscriptionDashboardConfiguration = {
   canConfigure: boolean;
 };
 export const subscriptionsApi = {
-  dashboardDetails: (filters: {from:string;to:string;planId?:string;productId?:string;drillGroup:string;drillSegment:string;page:number}) =>
-    apiRequest<{kind:"contracts"|"invoices";items:Array<{id:string;number:string;status:string;currency:string;amountCents:number;date:string}>;total:number;page:number;pageSize:number}>("/subscriptions/dashboard?"+new URLSearchParams(Object.entries({currency:"BRL",...filters}).filter((entry):entry is [string,string|number]=>entry[1]!==undefined).map(([key,value])=>[key,String(value)]))),
+  dashboardDetails: (filters: {
+    from: string;
+    to: string;
+    planId?: string;
+    productId?: string;
+    drillGroup: string;
+    drillSegment: string;
+    page: number;
+  }) =>
+    apiRequest<{
+      kind: "contracts" | "invoices";
+      items: Array<{
+        id: string;
+        number: string;
+        status: string;
+        currency: string;
+        amountCents: number;
+        date: string;
+      }>;
+      total: number;
+      page: number;
+      pageSize: number;
+    }>(
+      "/subscriptions/dashboard?" +
+        new URLSearchParams(
+          Object.entries({ currency: "BRL", ...filters })
+            .filter((entry): entry is [string, string | number] => entry[1] !== undefined)
+            .map(([key, value]) => [key, String(value)]),
+        ),
+    ),
 
-  dashboard: (month: string|undefined, currency: string, filters:{planId?:string;productId?:string;from?:string;to?:string}={}) =>
+  dashboard: (
+    month: string | undefined,
+    currency: string,
+    filters: { planId?: string; productId?: string; from?: string; to?: string } = {},
+  ) =>
     apiRequest<SubscriptionDashboardData>(
-      "/subscriptions/dashboard?" + new URLSearchParams(Object.entries({month,currency,...filters}).filter((entry):entry is [string,string]=>typeof entry[1]==="string"&&!!entry[1])),
+      "/subscriptions/dashboard?" +
+        new URLSearchParams(
+          Object.entries({ month, currency, ...filters }).filter(
+            (entry): entry is [string, string] => typeof entry[1] === "string" && !!entry[1],
+          ),
+        ),
     ),
   dashboardConfiguration: () =>
     apiRequest<SubscriptionDashboardConfiguration>("/subscriptions/dashboard/configuration"),
@@ -69,7 +106,12 @@ export const subscriptionsApi = {
       method: "PUT",
       body: JSON.stringify({ components, expectedRevision }),
     }),
-  list: (kind: CommercialKind, page = 1, filters: { q?: string; status?: string } = {}, pageSize = 25) =>
+  list: (
+    kind: CommercialKind,
+    page = 1,
+    filters: { q?: string; status?: string } = {},
+    pageSize = 25,
+  ) =>
     apiRequest<{ items: CommercialRecord[]; total: number; page: number; pageSize: number }>(
       `/subscriptions/${kind}?${new URLSearchParams({ page: String(page), pageSize: String(pageSize), ...(filters.q?.trim() ? { q: filters.q.trim() } : {}), ...(filters.status ? { status: filters.status } : {}) })}`,
     ),

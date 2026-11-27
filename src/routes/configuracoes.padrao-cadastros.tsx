@@ -1,6 +1,6 @@
-import {useTenantEntitlements,tenantModules} from "@/hooks/use-tenant-entitlements";
-import {redirect as companyTabRedirect} from "@tanstack/react-router";
-import {redirect as registrationRedirect} from "@tanstack/react-router";
+import { useTenantEntitlements, tenantModules } from "@/hooks/use-tenant-entitlements";
+import { redirect as companyTabRedirect } from "@tanstack/react-router";
+import { redirect as registrationRedirect } from "@tanstack/react-router";
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -8,11 +8,16 @@ import { Info } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/trixus-library";
 import { RegistrationCaseIcon } from "@/components/registration-case-icon";
-import { Card,SectionHeader } from "@/components/trixus-library";
+import { Card, SectionHeader } from "@/components/trixus-library";
 import { organizationApi, type ApiRegistrationCaseKey } from "@/lib/trixus-api";
 
 export const Route = createFileRoute("/configuracoes/padrao-cadastros")({
-  beforeLoad: ({location}) => {throw companyTabRedirect({href:"/configuracoes/empresas-padrao-cadastros" + location.searchStr,replace:true});},
+  beforeLoad: ({ location }) => {
+    throw companyTabRedirect({
+      href: "/configuracoes/empresas-padrao-cadastros" + location.searchStr,
+      replace: true,
+    });
+  },
 });
 
 const ITEMS: Array<{
@@ -35,8 +40,11 @@ const ITEMS: Array<{
 
 export function RegistrationCasePage() {
   const queryClient = useQueryClient();
-  const entitlements=useTenantEntitlements();
-  const modules=tenantModules(entitlements.data?.features,Boolean(entitlements.data)&&!entitlements.isError&&!entitlements.isPending);
+  const entitlements = useTenantEntitlements();
+  const modules = tenantModules(
+    entitlements.data?.features,
+    Boolean(entitlements.data) && !entitlements.isError && !entitlements.isPending,
+  );
   const [pending, setPending] = React.useState<{
     key: ApiRegistrationCaseKey;
     label: string;
@@ -97,7 +105,7 @@ export function RegistrationCasePage() {
           </button>
         ) : (
           <ul className="grid gap-2 sm:grid-cols-2">
-            {ITEMS.filter(item=>item.key!=="ticketTitles"||modules.tickets).map((item) => {
+            {ITEMS.filter((item) => item.key !== "ticketTitles" || modules.tickets).map((item) => {
               const enabled = query.data?.values[item.key] ?? false;
               return (
                 <li
@@ -119,7 +127,7 @@ export function RegistrationCasePage() {
                   <button
                     type="button"
                     role="switch"
-          data-toggle-track
+                    data-toggle-track
                     aria-label={`Gravar ${item.label} em maiúsculas`}
                     aria-checked={enabled}
                     disabled={mutation.isPending}

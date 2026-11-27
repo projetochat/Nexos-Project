@@ -1,4 +1,7 @@
-import { PlanConnectionMigrationDto, ApplyConnectionMigrationDto } from "./dto/migrate-connection.dto";
+import {
+  PlanConnectionMigrationDto,
+  ApplyConnectionMigrationDto,
+} from "./dto/migrate-connection.dto";
 import {
   ProductConnectionLicenseService,
   UpdateConnectionProductsDto,
@@ -69,8 +72,14 @@ export class MessagingConnectionsController {
     "campaigns.read",
     "tickets.read",
   )
-  listChatScope(@CurrentUser() current: AuthenticatedUser, @Query("historical") historical?: string) {
-    return this.connections.listChatScope(current, historical === "true" && current.permissions?.includes("history.read"));
+  listChatScope(
+    @CurrentUser() current: AuthenticatedUser,
+    @Query("historical") historical?: string,
+  ) {
+    return this.connections.listChatScope(
+      current,
+      historical === "true" && current.permissions?.includes("history.read"),
+    );
   }
 
   @Get("health/evolution")
@@ -196,15 +205,25 @@ export class MessagingConnectionsController {
 
   @Post(":id/migration/preview")
   @RequirePermissions("connections.update")
-  previewMigration(@Param("id") id:string,@Body() dto:PlanConnectionMigrationDto,@CurrentUser() current:AuthenticatedUser) { return this.connections.previewMigration(id,dto.destinationId,current); }
+  previewMigration(
+    @Param("id") id: string,
+    @Body() dto: PlanConnectionMigrationDto,
+    @CurrentUser() current: AuthenticatedUser,
+  ) {
+    return this.connections.previewMigration(id, dto.destinationId, current);
+  }
 
   @Post(":id/migration")
   @RequirePermissions("connections.update")
-  migrate(@Param("id") id:string,@Body() dto:ApplyConnectionMigrationDto,@CurrentUser() current:AuthenticatedUser) {
+  migrate(
+    @Param("id") id: string,
+    @Body() dto: ApplyConnectionMigrationDto,
+    @CurrentUser() current: AuthenticatedUser,
+  ) {
     if (dto.deleteSource && !current.permissions?.includes("connections.delete")) {
       throw new ForbiddenException("Seu perfil não permite excluir instâncias.");
     }
-    return this.connections.applyMigration(id,dto.token,current,dto.deleteSource === true);
+    return this.connections.applyMigration(id, dto.token, current, dto.deleteSource === true);
   }
 
   @Delete(":id")

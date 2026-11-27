@@ -23,7 +23,7 @@ describe("isInboundConversationUpdate", () => {
     expect(inboxTagNotificationSoundEnabled("other")).toBe(true);
     applyInboxNotificationSoundPreference("user-a", true);
     expect(inboxTagNotificationSoundEnabled("user-a")).toBe(true);
-    expect(inboxNotificationQueues("user-a")).toEqual(NOTIFICATION_QUEUES.map(({id})=>id));
+    expect(inboxNotificationQueues("user-a")).toEqual(NOTIFICATION_QUEUES.map(({ id }) => id));
   });
 
   it("identifies only conversation updates caused by received messages", () => {

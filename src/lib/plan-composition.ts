@@ -10,7 +10,9 @@ export function planCompositionTotal(composition: PlatformPlanComposition[]) {
 }
 
 /** Explain domain validation without treating a license as a user/connection limit. */
-export function planCompositionValidationError(composition: PlatformPlanComposition[]): string | null {
+export function planCompositionValidationError(
+  composition: PlatformPlanComposition[],
+): string | null {
   for (const product of composition) {
     for (const item of product.items) {
       const field = `${product.productName} - ${item.itemName}`;
@@ -22,5 +24,7 @@ export function planCompositionValidationError(composition: PlatformPlanComposit
         return `${field}: informe um valor de referência válido.`;
     }
   }
-  return Number.isSafeInteger(planCompositionTotal(composition)) ? null : "O total de referência do plano ultrapassa o valor permitido.";
+  return Number.isSafeInteger(planCompositionTotal(composition))
+    ? null
+    : "O total de referência do plano ultrapassa o valor permitido.";
 }

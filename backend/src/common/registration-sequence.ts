@@ -5,8 +5,15 @@ type SequenceTransaction = Pick<Prisma.TransactionClient, "$queryRaw">;
 
 /** The upsert locks one counter row until its surrounding transaction commits.
  * Allocation rolls back with a failed registration and never recycles archived IDs. */
-async function nextRegistrationNumber(tx: SequenceTransaction, scope: string, domain: "customer" | "product"): Promise<number> {
-  const table = domain === "customer" ? Prisma.sql`"customer_registration_sequences"` : Prisma.sql`"product_registration_sequences"`;
+async function nextRegistrationNumber(
+  tx: SequenceTransaction,
+  scope: string,
+  domain: "customer" | "product",
+): Promise<number> {
+  const table =
+    domain === "customer"
+      ? Prisma.sql`"customer_registration_sequences"`
+      : Prisma.sql`"product_registration_sequences"`;
   const rows = await tx.$queryRaw<Array<{ currentNumber: number }>>(Prisma.sql`
     INSERT INTO ${table} ("scope", "currentNumber")
     VALUES (${scope}, 1)

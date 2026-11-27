@@ -15,7 +15,10 @@ export function isConversationSensitiveQuery(query: Pick<Query, "queryKey">) {
   const [area, resource] = query.queryKey;
   return (
     (area === "trixus" && (resource === "conversations" || resource === "contacts")) ||
-    (area === "operations" && resource === "history") || ["chat-kanban","meta-apps","meta-connection","meta-templates","meta-licences"].includes(String(area))
+    (area === "operations" && resource === "history") ||
+    ["chat-kanban", "meta-apps", "meta-connection", "meta-templates", "meta-licences"].includes(
+      String(area),
+    )
   );
 }
 

@@ -142,7 +142,9 @@ export function OfflineBanner() {
   return (
     <div className="sticky top-0 z-40 flex items-center text-left gap-2 border-b border-warning/30 bg-warning/10 px-4 py-2 text-xs font-medium text-warning animate-fade-in-soft">
       <WifiOff aria-hidden="true" className="h-[30px] w-[30px] shrink-0" />
-      <span className="min-w-0 flex-1">Você está sem conexão. Alterações serão sincronizadas quando voltar a ficar online.</span>
+      <span className="min-w-0 flex-1">
+        Você está sem conexão. Alterações serão sincronizadas quando voltar a ficar online.
+      </span>
     </div>
   );
 }

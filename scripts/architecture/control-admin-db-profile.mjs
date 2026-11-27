@@ -34,13 +34,27 @@ export function controlAdminProfileStatements({
   const quotedRole = identifier(role),
     quotedSchema = identifier(schema),
     quotedDb = identifier(database);
-  const cleanup=controlAdminProfile.exclusiveLoginCleanup;
-  const migrationPath=resolve(dirname(fileURLToPath(import.meta.url)),"../../",cleanup?.migrationFile??"");
-  if(cleanup?.signature!=="public.delete_tenant_with_exclusive_logins(text)"||createHash("sha256").update(readFileSync(migrationPath)).digest("hex")!==cleanup.migrationSha256)throw Error("Tenant login cleanup requires exact migration review.");
-  const body=/AS \$exclusive_logins\$([\s\S]*?)\$exclusive_logins\$;/.exec(readFileSync(migrationPath,"utf8"))?.[1];
-  if(!body||createHash("md5").update(body).digest("hex")!==cleanup.sourceMd5)throw Error("Tenant login cleanup body drift.");
+  const cleanup = controlAdminProfile.exclusiveLoginCleanup;
+  const migrationPath = resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    "../../",
+    cleanup?.migrationFile ?? "",
+  );
+  if (
+    cleanup?.signature !== "public.delete_tenant_with_exclusive_logins(text)" ||
+    createHash("sha256").update(readFileSync(migrationPath)).digest("hex") !==
+      cleanup.migrationSha256
+  )
+    throw Error("Tenant login cleanup requires exact migration review.");
+  const body = /AS \$exclusive_logins\$([\s\S]*?)\$exclusive_logins\$;/.exec(
+    readFileSync(migrationPath, "utf8"),
+  )?.[1];
+  if (!body || createHash("md5").update(body).digest("hex") !== cleanup.sourceMd5)
+    throw Error("Tenant login cleanup body drift.");
   const allowed = [];
-  const grants = [`GRANT EXECUTE ON FUNCTION public.delete_tenant_with_exclusive_logins(text) TO ${quotedRole}`];
+  const grants = [
+    `GRANT EXECUTE ON FUNCTION public.delete_tenant_with_exclusive_logins(text) TO ${quotedRole}`,
+  ];
   const allowedRelations = [];
   for (const entry of controlAdminProfile.tables) {
     for (const privilege of entry.tableGrants ?? []) {

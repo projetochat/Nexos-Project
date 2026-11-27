@@ -53,9 +53,7 @@ export const DASHBOARD_SOURCE_OPTIONS: Array<{ value: DashboardDataSource; label
 ];
 
 const NATIVE_GROUPINGS: Record<DashboardDataSource, DashboardGroupingOption[]> = {
-  records: [
-    { value: "queue", label: "Status operacional", section: "native" },
-  ],
+  records: [{ value: "queue", label: "Status operacional", section: "native" }],
   conversations: [
     { value: "status", label: "Status da conversa", section: "native" },
     { value: "conversationContact", label: "Contatos", section: "native" },
@@ -253,9 +251,11 @@ function parseDashboardPreferencesValue(value: unknown): DashboardComponentConfi
         .filter((item): item is DashboardComponentConfig => item !== null);
       const nativeRevision = Number(candidate.nativeRevision) || 1;
       // Migrate only saved entries; a newly added native component already uses current defaults.
-      return mergeNativeDashboardAdditions(nativeRevision >= DASHBOARD_NATIVE_REVISION
-        ? components
-        : migrateNativeDashboardRevision(components, nativeRevision));
+      return mergeNativeDashboardAdditions(
+        nativeRevision >= DASHBOARD_NATIVE_REVISION
+          ? components
+          : migrateNativeDashboardRevision(components, nativeRevision),
+      );
     }
     return migrateLegacyPreferences(candidate);
   }

@@ -44,6 +44,18 @@ vi.mock("@/components/app-shell", async () => {
   };
 });
 
+vi.mock("@/hooks/use-app-shell-navigation", async () => {
+  const { registrationGroups } = await import("@/lib/registration-catalog");
+  return {
+    useRegistrationGroupsWithMenuFallback: (query: string) =>
+      registrationGroups(
+        state.permissions,
+        state.error ? { chat: false, tickets: false, subscriptions: false } : state.features,
+        query,
+      ),
+  };
+});
+
 vi.mock("@/lib/unified-session-runtime", () => ({
   usePresentedSession: (select: (x: unknown) => unknown) =>
     select({

@@ -74,7 +74,8 @@ export function resolveMessageTemplate(text: string, context: TemplateContext = 
     }
   }
   for (const [scope, source] of [
-    ["contato", context.customFields], ["cliente", context.customerCustomFields],
+    ["contato", context.customFields],
+    ["cliente", context.customerCustomFields],
   ] as const) {
     for (const [technicalKey, value] of Object.entries(source ?? {})) {
       if (technicalKey.includes(".")) continue;
@@ -83,7 +84,8 @@ export function resolveMessageTemplate(text: string, context: TemplateContext = 
     }
   }
   for (const [scope, source] of [
-    ["contato", context.customFieldValues], ["cliente", context.customerCustomFieldValues],
+    ["contato", context.customFieldValues],
+    ["cliente", context.customerCustomFieldValues],
   ] as const) {
     for (const field of source ?? []) {
       if (field.table && field.table !== (scope === "contato" ? "CONTACTS" : "CUSTOMERS")) continue;
@@ -94,18 +96,20 @@ export function resolveMessageTemplate(text: string, context: TemplateContext = 
       }
     }
   }
-  const fields = (context.customFieldValues ?? []).filter((field) =>
-    (!field.table || field.table === "CONTACTS") && !field.variableKey?.includes("."),
-  ).map((field) => {
-    const officialKey = normalizeWords(field.variableKey ?? "").join("_");
-    const labelWords = normalizeWords(field.label ?? "");
-    const meaningful = labelWords.filter((word) => !LEGACY_STOP_WORDS.has(word));
-    return {
-      field,
-      officialKey,
-      aliases: Array.from(new Set([meaningful.join("_"), labelWords.join("_")])).filter(Boolean),
-    };
-  });
+  const fields = (context.customFieldValues ?? [])
+    .filter(
+      (field) => (!field.table || field.table === "CONTACTS") && !field.variableKey?.includes("."),
+    )
+    .map((field) => {
+      const officialKey = normalizeWords(field.variableKey ?? "").join("_");
+      const labelWords = normalizeWords(field.label ?? "");
+      const meaningful = labelWords.filter((word) => !LEGACY_STOP_WORDS.has(word));
+      return {
+        field,
+        officialKey,
+        aliases: Array.from(new Set([meaningful.join("_"), labelWords.join("_")])).filter(Boolean),
+      };
+    });
   const officialKeys = new Set(
     fields
       .map(({ officialKey }) => officialKey)
@@ -210,7 +214,10 @@ function parseMultipleValues(value: string | number | boolean) {
 
 // Scope separators are semantic: never collapse contato.codigo into contato_codigo.
 function normalizeVariable(value: string) {
-  return value.split(".").map((part) => normalizeWords(part).join("_")).join(".");
+  return value
+    .split(".")
+    .map((part) => normalizeWords(part).join("_"))
+    .join(".");
 }
 
 function normalizeWords(value: string) {

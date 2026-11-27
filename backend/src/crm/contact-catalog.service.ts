@@ -46,28 +46,52 @@ import {
 export class ContactCatalogService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
-    @Optional() @Inject(PlanEntitlementService) private readonly entitlements?: PlanEntitlementService,
+    @Optional()
+    @Inject(PlanEntitlementService)
+    private readonly entitlements?: PlanEntitlementService,
   ) {}
   async customFieldCreationAccess(current: AuthenticatedUser) {
-    if (!(await isRegisteredRootTenant(this.prisma, current.tenantId))) return { customerFieldsAllowed: false };
-    const { features } = await (this.entitlements ?? new PlanEntitlementService(this.prisma)).getEntitlements(current.tenantId);
-    const chatOnly = features.chat === true && !features.tickets && !features.telemetry && !features.subscriptions;
+    if (!(await isRegisteredRootTenant(this.prisma, current.tenantId)))
+      return { customerFieldsAllowed: false };
+    const { features } = await (
+      this.entitlements ?? new PlanEntitlementService(this.prisma)
+    ).getEntitlements(current.tenantId);
+    const chatOnly =
+      features.chat === true && !features.tickets && !features.telemetry && !features.subscriptions;
     return { customerFieldsAllowed: !chatOnly };
   }
-  async listContactCustomFields(current: AuthenticatedUser, table: "CONTACTS" | "CUSTOMERS" | "ALL" = "CONTACTS") {
-    if (!["CONTACTS","CUSTOMERS","ALL"].includes(table)) throw new BadRequestException("Tabela de campos adicionais inválida.");
+  async listContactCustomFields(
+    current: AuthenticatedUser,
+    table: "CONTACTS" | "CUSTOMERS" | "ALL" = "CONTACTS",
+  ) {
+    if (!["CONTACTS", "CUSTOMERS", "ALL"].includes(table))
+      throw new BadRequestException("Tabela de campos adicionais inválida.");
     const fields = await this.prisma.contactCustomField.findMany({
-      where: { tenantId: current.tenantId, archivedAt: null, ...(table === "ALL" ? {} : {table}) },
+      where: {
+        tenantId: current.tenantId,
+        archivedAt: null,
+        ...(table === "ALL" ? {} : { table }),
+      },
       orderBy: [{ position: "asc" }, { label: "asc" }],
     });
     return fields.map((field) => this.serializeContactCustomField(field));
   }
   async createContactCustomField(dto: ContactCustomFieldDto, current: AuthenticatedUser) {
-    if (dto.table === "CUSTOMERS" && !(await this.customFieldCreationAccess(current)).customerFieldsAllowed) {
-      throw new ForbiddenException("A criação de campos adicionais de Cliente está disponível somente na tenant raiz com módulo compatível.");
+    if (
+      dto.table === "CUSTOMERS" &&
+      !(await this.customFieldCreationAccess(current)).customerFieldsAllowed
+    ) {
+      throw new ForbiddenException(
+        "A criação de campos adicionais de Cliente está disponível somente na tenant raiz com módulo compatível.",
+      );
     }
     const data = this.prepareContactCustomField(dto);
-    await this.assertContactCustomFieldNameAvailable(data.label!, current.tenantId, undefined, data.table);
+    await this.assertContactCustomFieldNameAvailable(
+      data.label!,
+      current.tenantId,
+      undefined,
+      data.table,
+    );
     const lastField = await this.prisma.contactCustomField.findFirst({
       where: { tenantId: current.tenantId, archivedAt: null },
       orderBy: { position: "desc" },
@@ -118,9 +142,15 @@ export class ContactCatalogService {
     current: AuthenticatedUser,
   ) {
     const existing = await this.findContactCustomFieldOrThrow(id, current.tenantId);
-    if (dto.table !== undefined && dto.table !== (existing.table ?? "CONTACTS")) throw new BadRequestException("A tabela do campo não pode ser alterada após sua criação.");
+    if (dto.table !== undefined && dto.table !== (existing.table ?? "CONTACTS"))
+      throw new BadRequestException("A tabela do campo não pode ser alterada após sua criação.");
     if (dto.label)
-      await this.assertContactCustomFieldNameAvailable(dto.label, current.tenantId, id, existing.table);
+      await this.assertContactCustomFieldNameAvailable(
+        dto.label,
+        current.tenantId,
+        id,
+        existing.table,
+      );
     let field;
     try {
       field = await this.prisma.contactCustomField.update({
@@ -147,10 +177,18 @@ export class ContactCatalogService {
         };
       }
       if (impact.blockedReason) throw new BadRequestException(impact.blockedReason);
-      if (impact.record.identifiers.some(item => item.label === "Tabela" && item.value === "CLIENTES")) {
-        await tx.customerCustomFieldValue.deleteMany({where:{tenantId:current.tenantId,fieldId:id}});
+      if (
+        impact.record.identifiers.some(
+          (item) => item.label === "Tabela" && item.value === "CLIENTES",
+        )
+      ) {
+        await tx.customerCustomFieldValue.deleteMany({
+          where: { tenantId: current.tenantId, fieldId: id },
+        });
       } else {
-        await tx.contactCustomFieldValue.deleteMany({where:{tenantId:current.tenantId,fieldId:id}});
+        await tx.contactCustomFieldValue.deleteMany({
+          where: { tenantId: current.tenantId, fieldId: id },
+        });
       }
       await tx.contactCustomField.delete({ where: { id } });
       return { status: "deleted" as const };
@@ -349,11 +387,13 @@ export class ContactCatalogService {
     const customerField = field.table === "CUSTOMERS";
     const [values, quickReplies, campaigns, automations, schedules] = await Promise.all([
       customerField
-        ? db.customerCustomFieldValue.findMany({
-            where: { tenantId, fieldId: id },
-            orderBy: { createdAt: "asc" },
-            select: { id: true, updatedAt: true, customer: { select: { id: true, name: true } } },
-          }).then((rows) => rows.map((row) => ({ ...row, contact: row.customer })))
+        ? db.customerCustomFieldValue
+            .findMany({
+              where: { tenantId, fieldId: id },
+              orderBy: { createdAt: "asc" },
+              select: { id: true, updatedAt: true, customer: { select: { id: true, name: true } } },
+            })
+            .then((rows) => rows.map((row) => ({ ...row, contact: row.customer })))
         : db.contactCustomFieldValue.findMany({
             where: { tenantId, fieldId: id },
             orderBy: { createdAt: "asc" },
@@ -531,7 +571,12 @@ export class ContactCatalogService {
       });
     }
   }
-  async assertContactCustomFieldNameAvailable(label: string, tenantId: string, ignoreId?: string, table: "CONTACTS" | "CUSTOMERS" = "CONTACTS") {
+  async assertContactCustomFieldNameAvailable(
+    label: string,
+    tenantId: string,
+    ignoreId?: string,
+    table: "CONTACTS" | "CUSTOMERS" = "CONTACTS",
+  ) {
     const cleanLabel = label.normalize("NFKC").trim().replace(/\s+/gu, " ");
     const variableKey = contactCustomFieldVariableKey(cleanLabel);
     if (
@@ -603,7 +648,7 @@ export class ContactCatalogService {
       assertSupportedContactCustomFieldFormat(mask);
     }
     return {
-      table: dto.table ?? (partial ? undefined : "CONTACTS" as const),
+      table: dto.table ?? (partial ? undefined : ("CONTACTS" as const)),
       label: label || undefined,
       normalizedName: label ? normalizeContactCustomFieldName(label) : undefined,
       variableKey: !partial && label ? contactCustomFieldVariableKey(label) : undefined,

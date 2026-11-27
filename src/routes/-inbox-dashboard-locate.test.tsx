@@ -5,7 +5,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   locate: undefined as string | undefined,
-  filters: {search:true,instances:true,customers:true,private:true,groups:true,unread:true} as import("@/lib/chat-filter-configuration").ChatFilters,
+  filters: {
+    search: true,
+    instances: true,
+    customers: true,
+    private: true,
+    groups: true,
+    unread: true,
+  } as import("@/lib/chat-filter-configuration").ChatFilters,
   catalog: [] as import("@/lib/chat-filter-configuration").ChatContactFilterField[],
   navigate: vi.fn(),
   list: vi.fn(async (options: Record<string, unknown>) => {
@@ -63,7 +70,13 @@ vi.mock("@/lib/queue-prefs", () => ({
     { id: "leads", label: "Leads", enabled: true },
   ],
 }));
-vi.mock("@/hooks/use-chat-filter-configuration",()=>({useChatContactFilterCatalog:()=>({data:state.catalog,isError:false}),useChatFilterConfiguration:()=>({data:{revision:1,configuration:state.filters},isError:false})}));
+vi.mock("@/hooks/use-chat-filter-configuration", () => ({
+  useChatContactFilterCatalog: () => ({ data: state.catalog, isError: false }),
+  useChatFilterConfiguration: () => ({
+    data: { revision: 1, configuration: state.filters },
+    isError: false,
+  }),
+}));
 vi.mock("@/lib/perms", () => ({ useChatPerms: () => ({ visualiza_leads: true }) }));
 vi.mock("@/lib/realtime/hooks", () => ({ useRealtimeInbox: () => ({ status: "connected" }) }));
 vi.mock("@/lib/use-connected-messaging-connections", () => ({
@@ -108,15 +121,43 @@ it("preserves visible filters, clears hidden filters and consumes dashboard loca
   try {
     setInboxTab("ativas");
     await render();
-    expect([...host.querySelectorAll("button")].some(button=>button.textContent === "Humano" || button.textContent === "Agente IA")).toBe(false);
-    state.filters.contactFields=['contactProfile'];state.catalog=[{id:'contactProfile',label:'Perfil do Contato',available:true,options:[{value:'profile-a',label:'Gestor'}]}];
+    expect(
+      [...host.querySelectorAll("button")].some(
+        (button) => button.textContent === "Humano" || button.textContent === "Agente IA",
+      ),
+    ).toBe(false);
+    state.filters.contactFields = ["contactProfile"];
+    state.catalog = [
+      {
+        id: "contactProfile",
+        label: "Perfil do Contato",
+        available: true,
+        options: [{ value: "profile-a", label: "Gestor" }],
+      },
+    ];
     await render();
-    await React.act(async()=>host.querySelector<HTMLInputElement>('[role=combobox][aria-label="Perfil do Contato"]')!.click());
-    await React.act(async()=>[...document.querySelectorAll<HTMLButtonElement>('[role=option]')].find(button=>button.textContent==='Gestor')!.click());
-    await React.act(async()=>{await new Promise(resolve=>setTimeout(resolve,0))});
-    expect(state.list.mock.calls.at(-1)?.[0]).toHaveProperty('contactFilters',JSON.stringify({contactProfile:'profile-a'}));
-    state.filters.contactFields=[];await render();
-    await React.act(async()=>{await new Promise(resolve=>setTimeout(resolve,0))});
+    await React.act(async () =>
+      host
+        .querySelector<HTMLInputElement>('[role=combobox][aria-label="Perfil do Contato"]')!
+        .click(),
+    );
+    await React.act(async () =>
+      [...document.querySelectorAll<HTMLButtonElement>("[role=option]")]
+        .find((button) => button.textContent === "Gestor")!
+        .click(),
+    );
+    await React.act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(state.list.mock.calls.at(-1)?.[0]).toHaveProperty(
+      "contactFilters",
+      JSON.stringify({ contactProfile: "profile-a" }),
+    );
+    state.filters.contactFields = [];
+    await render();
+    await React.act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     expect(host.querySelector('[aria-label="Perfil do Contato"]')).toBeNull();
     expect(state.list.mock.calls.at(-1)?.[0].contactFilters).toBeUndefined();
     let input = host.querySelector<HTMLInputElement>('input[placeholder="Buscar conversas..."]')!;
@@ -158,16 +199,46 @@ it("preserves visible filters, clears hidden filters and consumes dashboard loca
     await render();
     expect(input.value).toBe("filtro anterior");
     expect(state.navigate).not.toHaveBeenCalled();
-    state.filters={search:false,instances:false,customers:false,private:false,groups:false,unread:false};
+    state.filters = {
+      search: false,
+      instances: false,
+      customers: false,
+      private: false,
+      groups: false,
+      unread: false,
+    };
     await render();
-    expect(state.list.mock.calls.at(-1)![0]).toMatchObject({source:"privado",onlyUnread:true,q:"filtro anterior",customerId:undefined,instance:undefined});
+    expect(state.list.mock.calls.at(-1)![0]).toMatchObject({
+      source: "privado",
+      onlyUnread: true,
+      q: "filtro anterior",
+      customerId: undefined,
+      instance: undefined,
+    });
     expect(host.querySelector('input[placeholder="Buscar conversas..."]')).not.toBeNull();
-    expect([...host.querySelectorAll('button')].some(button=>button.textContent==='Privado'||button.textContent==='Grupos')).toBe(true);
-    state.filters={search:true,instances:true,customers:true,private:true,groups:true,unread:true};
+    expect(
+      [...host.querySelectorAll("button")].some(
+        (button) => button.textContent === "Privado" || button.textContent === "Grupos",
+      ),
+    ).toBe(true);
+    state.filters = {
+      search: true,
+      instances: true,
+      customers: true,
+      private: true,
+      groups: true,
+      unread: true,
+    };
     await render();
-    input=host.querySelector<HTMLInputElement>('input[placeholder="Buscar conversas..."]')!;
-    expect(input.value).toBe('filtro anterior');
-    expect(state.list.mock.calls.at(-1)![0]).toMatchObject({source:"privado",onlyUnread:true,q:"filtro anterior",customerId:undefined,instance:undefined});
+    input = host.querySelector<HTMLInputElement>('input[placeholder="Buscar conversas..."]')!;
+    expect(input.value).toBe("filtro anterior");
+    expect(state.list.mock.calls.at(-1)![0]).toMatchObject({
+      source: "privado",
+      onlyUnread: true,
+      q: "filtro anterior",
+      customerId: undefined,
+      instance: undefined,
+    });
     state.locate = "standby";
     await render();
     expect(input.value).toBe("");
@@ -191,11 +262,20 @@ it("preserves visible filters, clears hidden filters and consumes dashboard loca
       locate: undefined,
       tab: "leads",
     });
-    state.list.mockRejectedValue(Object.assign(Error('FILTER_UNAVAILABLE'),{status:400}));
-    await React.act(async()=>{await client.invalidateQueries({queryKey:['trixus','conversations']});await new Promise(resolve=>setTimeout(resolve,0))});
-    expect(host.querySelector('[role=alert]')?.textContent).toContain('Não foi possível carregar as conversas');
-    expect(host.textContent).not.toContain('Nenhuma conversa neste filtro.');
-    expect([...host.querySelectorAll('button')].some(button=>button.textContent==='Recarregar filtros')).toBe(true);
+    state.list.mockRejectedValue(Object.assign(Error("FILTER_UNAVAILABLE"), { status: 400 }));
+    await React.act(async () => {
+      await client.invalidateQueries({ queryKey: ["trixus", "conversations"] });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(host.querySelector("[role=alert]")?.textContent).toContain(
+      "Não foi possível carregar as conversas",
+    );
+    expect(host.textContent).not.toContain("Nenhuma conversa neste filtro.");
+    expect(
+      [...host.querySelectorAll("button")].some(
+        (button) => button.textContent === "Recarregar filtros",
+      ),
+    ).toBe(true);
     expect(fetch).not.toHaveBeenCalled();
   } finally {
     await React.act(async () => root.unmount());

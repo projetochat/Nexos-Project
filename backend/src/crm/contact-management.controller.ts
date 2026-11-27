@@ -48,7 +48,11 @@ export class ContactManagementController {
   }
   @Patch("contacts/:id/routing")
   @RequirePermissions("contacts.update")
-  async updateRoutingConfiguration(@Param("id") id: string, @Body(strictDto(UpdateContactRoutingDto)) dto: UpdateContactRoutingDto, @CurrentUser() current: AuthenticatedUser) {
+  async updateRoutingConfiguration(
+    @Param("id") id: string,
+    @Body(strictDto(UpdateContactRoutingDto)) dto: UpdateContactRoutingDto,
+    @CurrentUser() current: AuthenticatedUser,
+  ) {
     return this.service.updateRoutingConfiguration(id, dto, current);
   }
   @Get("customers/:id/contacts")

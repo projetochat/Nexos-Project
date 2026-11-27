@@ -84,7 +84,15 @@ function CustomerPortalDashboardWorkspace() {
                 ))}
               </Select>
             </Field>
-          {(month !== defaultMonth || branchId || departmentId) && <ClearFiltersButton onClick={() => { setMonth(defaultMonth); setBranchId(""); setDepartmentId(""); }} />}
+            {(month !== defaultMonth || branchId || departmentId) && (
+              <ClearFiltersButton
+                onClick={() => {
+                  setMonth(defaultMonth);
+                  setBranchId("");
+                  setDepartmentId("");
+                }}
+              />
+            )}
           </div>
         </Card>
 
@@ -169,7 +177,13 @@ function MetricCard({
     slate: "bg-slate-100 text-slate-600",
   };
   return (
-    <IndicatorCard variant="horizontal" label={label} value={value} icon={<Icon />} iconClassName={tones[tone]} />
+    <IndicatorCard
+      variant="horizontal"
+      label={label}
+      value={value}
+      icon={<Icon />}
+      iconClassName={tones[tone]}
+    />
   );
 }
 

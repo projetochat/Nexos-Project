@@ -19,7 +19,23 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/components/app-shell", () => ({
   AppShellFull: ({ children }: React.PropsWithChildren) => <>{children}</>,
 }));
-vi.mock("@/hooks/use-chat-filter-configuration", () => ({ useChatFilterConfiguration: () => ({data:{revision:1,configuration:{search:true,instances:true,customers:false,private:true,groups:true,unread:true,contactFields:[]}}}), useChatContactFilterCatalog: () => ({data:[]}) }));
+vi.mock("@/hooks/use-chat-filter-configuration", () => ({
+  useChatFilterConfiguration: () => ({
+    data: {
+      revision: 1,
+      configuration: {
+        search: true,
+        instances: true,
+        customers: false,
+        private: true,
+        groups: true,
+        unread: true,
+        contactFields: [],
+      },
+    },
+  }),
+  useChatContactFilterCatalog: () => ({ data: [] }),
+}));
 vi.mock("@/components/dashboard-filters", () => ({ DashboardFiltersBar: () => null }));
 vi.mock("@/lib/session", () => ({
   useSession: () => ({
@@ -43,11 +59,26 @@ vi.mock("@/lib/trixus-api", () => ({
   organizationApi: { listChatDepartments: vi.fn().mockResolvedValue([]) },
 }));
 vi.mock("@/lib/unified-session-runtime", () => ({
- usePresentedSession: (selector:any) => selector({user:{id:"user",empresaId:"tenant",permissions:["chat.phone.read","messages.send","groups.read","conversations.read"]}}),
- captureUnifiedSessionRequestGuard: () => () => {},
- moduleSessionQueryKey: () => ["synthetic-history-session"],
+  usePresentedSession: (selector: TestSessionSelector) =>
+    selector({
+      user: {
+        id: "user",
+        empresaId: "tenant",
+        permissions: ["chat.phone.read", "messages.send", "groups.read", "conversations.read"],
+      },
+    }),
+  captureUnifiedSessionRequestGuard: () => () => {},
+  moduleSessionQueryKey: () => ["synthetic-history-session"],
 }));
-vi.mock("@/lib/use-connected-messaging-connections", () => ({useConnectedMessagingConnections:()=>({allConnections:[],connectedConnections:[],connectionOptions:[],isPending:false,isError:false})}));
+vi.mock("@/lib/use-connected-messaging-connections", () => ({
+  useConnectedMessagingConnections: () => ({
+    allConnections: [],
+    connectedConnections: [],
+    connectionOptions: [],
+    isPending: false,
+    isError: false,
+  }),
+}));
 import { historyTotalLabel } from "./history-total-label";
 import { HistoricoPage } from "../routes/-historico-page";
 
@@ -217,3 +248,15 @@ it("selects a different conversation on one click and loads its messages without
     localStorage.clear();
   }
 });
+
+// Session-hook mock accepts only the public identity fields exercised by this fixture.
+type TestSessionSelector = (snapshot: {
+  user: {
+    id?: string;
+    empresaId?: string;
+    roleKey?: string;
+    permissions?: string[];
+    [key: string]: unknown;
+  } | null;
+  hydrated?: boolean;
+}) => unknown;

@@ -98,10 +98,14 @@ it("filters system events in the database while preserving tenant and instance s
 });
 
 it("aggregates high-volume customer and tag charts by contact before loading metadata", async () => {
-  const groupBy = vi.fn(async ({ by }) => by[0] === "contactId" ? [
-      { contactId: "contact-a", _count: { _all: 30_000 } },
-      { contactId: "contact-b", _count: { _all: 20_000 } },
-    ] : []);
+  const groupBy = vi.fn(async ({ by }) =>
+    by[0] === "contactId"
+      ? [
+          { contactId: "contact-a", _count: { _all: 30_000 } },
+          { contactId: "contact-b", _count: { _all: 20_000 } },
+        ]
+      : [],
+  );
   const prisma = {
     conversation: { groupBy },
     message: { findMany: vi.fn().mockResolvedValue([]) },
@@ -134,8 +138,12 @@ it("aggregates high-volume customer and tag charts by contact before loading met
       where: { tenantId: "tenant-a", id: { in: ["contact-a", "contact-b"] } },
     }),
   );
-  expect(result.byCustomer).toEqual([{ id: "customer-a", nome: "Cliente A", cor: "#111111", total: 50_000 }]);
-  expect(result.byTag).toEqual([{ id: "tag-a", nome: "VIP", cor: "#222222", total: 30_000, percentual: 100 }]);
+  expect(result.byCustomer).toEqual([
+    { id: "customer-a", nome: "Cliente A", cor: "#111111", total: 50_000 },
+  ]);
+  expect(result.byTag).toEqual([
+    { id: "tag-a", nome: "VIP", cor: "#222222", total: 30_000, percentual: 100 },
+  ]);
 });
 
 it("batches contact metadata lookups instead of exceeding PostgreSQL bind limits", async () => {
@@ -143,7 +151,7 @@ it("batches contact metadata lookups instead of exceeding PostgreSQL bind limits
     contactId: `contact-${index}`,
     _count: { _all: 1 },
   }));
-  const groupBy = vi.fn(async ({ by }) => by[0] === "contactId" ? contactRows : []);
+  const groupBy = vi.fn(async ({ by }) => (by[0] === "contactId" ? contactRows : []));
   const contactFindMany = vi.fn().mockResolvedValue([]);
   const prisma = {
     conversation: { groupBy },

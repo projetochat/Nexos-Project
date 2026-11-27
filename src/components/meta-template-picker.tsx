@@ -28,8 +28,14 @@ export function MetaTemplatePicker({
     [busy, setBusy] = React.useState(false),
     [error, setError] = React.useState("");
   const requestId = React.useRef(crypto.randomUUID());
-  const user=usePresentedSession(state=>state.user);
-  const scope = JSON.stringify([moduleSessionQueryKey("chat"),user?.id,user?.empresaId,user?.permissions,user?.role]);
+  const user = usePresentedSession((state) => state.user);
+  const scope = JSON.stringify([
+    moduleSessionQueryKey("chat"),
+    user?.id,
+    user?.empresaId,
+    user?.permissions,
+    user?.role,
+  ]);
   const query = useQuery({
     queryKey: ["meta-templates", scope, connectionId],
     queryFn: () => metaApi.templates(connectionId),
@@ -60,12 +66,16 @@ export function MetaTemplatePicker({
       try {
         owned();
         setError(e instanceof Error ? e.message : "Não foi possível concluir o envio.");
-      } catch {}
+      } catch {
+        /* The owning request guard handles session invalidation. */
+      }
     } finally {
       try {
         owned();
         setBusy(false);
-      } catch {}
+      } catch {
+        /* The owning request guard handles session invalidation. */
+      }
     }
   }
   return (

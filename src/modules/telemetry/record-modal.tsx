@@ -24,8 +24,16 @@ export function RecordOccurrenceModal({
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
-    const missing = [ ...(!integration ? ["Plataforma"] : []), ...(!vehicleId ? ["Veículo"] : []), ...(!ruleId || !code ? ["Evento"] : []), ...(!date ? ["Data e hora da ocorrência"] : []) ];
-    if (missing.length) { showRequiredFieldsToast(missing); return; }
+    const missing = [
+      ...(!integration ? ["Plataforma"] : []),
+      ...(!vehicleId ? ["Veículo"] : []),
+      ...(!ruleId || !code ? ["Evento"] : []),
+      ...(!date ? ["Data e hora da ocorrência"] : []),
+    ];
+    if (missing.length) {
+      showRequiredFieldsToast(missing);
+      return;
+    }
     setSaving(true);
     setError("");
     try {

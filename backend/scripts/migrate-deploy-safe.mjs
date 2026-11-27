@@ -16,7 +16,8 @@ import {
 export const MIGRATION_NAME = "20261005210000_contact_custom_field_identity";
 export const WRAPPER_VERSION = "4";
 export const CUSTOMER_FIELDS_MIGRATION = "20261113210000_customer_custom_fields";
-export const CUSTOMER_FIELDS_CHECKSUM = "918b6a15a8fc9808140bc57a670f2542669b6a42af80cb592c95aa05eeccddf8";
+export const CUSTOMER_FIELDS_CHECKSUM =
+  "918b6a15a8fc9808140bc57a670f2542669b6a42af80cb592c95aa05eeccddf8";
 const backendDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const migrationFile = resolve(backendDir, "prisma", "migrations", MIGRATION_NAME, "migration.sql");
 const reconciliationManifestFile = resolve(backendDir, "prisma", "migration-reconciliations.json");
@@ -461,7 +462,9 @@ export function classifyMigrationHistory(rows, expectedChecksum) {
 }
 
 export function structuralDrift(catalog, scoped = false) {
-  const expectedColumns = scoped ? ["tenantId", "table", "variableKey"] : ["tenantId", "variableKey"];
+  const expectedColumns = scoped
+    ? ["tenantId", "table", "variableKey"]
+    : ["tenantId", "variableKey"];
   const drift = [];
   if (!catalog.column_exists) drift.push("COLUMN_MISSING");
   if (catalog.column_exists && !catalog.column_is_text) drift.push("COLUMN_TYPE_NOT_TEXT");
@@ -475,7 +478,8 @@ export function structuralDrift(catalog, scoped = false) {
   if (catalog.index_exists && catalog.index_expression) drift.push("INDEX_EXPRESSION");
   if (
     catalog.index_exists &&
-    (Number(catalog.index_key_count) !== expectedColumns.length || Number(catalog.index_attribute_count) !== expectedColumns.length)
+    (Number(catalog.index_key_count) !== expectedColumns.length ||
+      Number(catalog.index_attribute_count) !== expectedColumns.length)
   ) {
     drift.push("INDEX_KEY_COUNT");
   }
@@ -583,7 +587,8 @@ async function applicationSemanticDrift(prisma, applied, scoped = false) {
       cursor,
     );
     for (const row of rows) {
-      if (scoped && !["CONTACTS", "CUSTOMERS"].includes(row.table)) drift.add("APPLICATION_INVALID_TABLE");
+      if (scoped && !["CONTACTS", "CUSTOMERS"].includes(row.table))
+        drift.add("APPLICATION_INVALID_TABLE");
       const expectedName = canonicalNormalizedName(row.label);
       const expectedKey = canonicalVariableKey(row.label);
       const migrationKey = migrationVariableKey(row.label);
@@ -792,13 +797,18 @@ export async function inspectContactCustomFieldIdentity(
     throw safeError(`CONTACT_CUSTOM_FIELD_SCOPE_${scopeState}`);
   }
   if (scoped || catalog.scope_column_exists) {
-    if (!scoped || !catalog.scope_column_exists) throw safeError("CONTACT_CUSTOM_FIELD_SCOPE_PARTIAL_STATE");
-    const packaged = await fileChecksum(resolve(backendDir, "prisma", "migrations", CUSTOMER_FIELDS_MIGRATION, "migration.sql"));
-    if (packaged !== CUSTOMER_FIELDS_CHECKSUM) throw safeError("CONTACT_CUSTOM_FIELD_SCOPE_PACKAGE_DRIFT");
+    if (!scoped || !catalog.scope_column_exists)
+      throw safeError("CONTACT_CUSTOM_FIELD_SCOPE_PARTIAL_STATE");
+    const packaged = await fileChecksum(
+      resolve(backendDir, "prisma", "migrations", CUSTOMER_FIELDS_MIGRATION, "migration.sql"),
+    );
+    if (packaged !== CUSTOMER_FIELDS_CHECKSUM)
+      throw safeError("CONTACT_CUSTOM_FIELD_SCOPE_PACKAGE_DRIFT");
     await inspectScopedFieldCatalog(prisma);
     // The scoped catalogue is checked independently below; these are the unchanged key column checks.
     const columnDrift = structuralDrift(catalog).filter((code) => code.startsWith("COLUMN_"));
-    if (columnDrift.length) throw safeError("CONTACT_CUSTOM_FIELD_IDENTITY_STRUCTURAL_DRIFT",columnDrift);
+    if (columnDrift.length)
+      throw safeError("CONTACT_CUSTOM_FIELD_IDENTITY_STRUCTURAL_DRIFT", columnDrift);
   }
   const catalogDrift = scoped ? [] : structuralDrift(catalog);
 
@@ -823,7 +833,14 @@ export async function inspectContactCustomFieldIdentity(
   if (catalogDrift.length > 0) {
     throw safeError("CONTACT_CUSTOM_FIELD_IDENTITY_STRUCTURAL_DRIFT", catalogDrift);
   }
-  const query = scoped ? semanticValidationQuery.replace('field."id",', 'field."table", field."id",').replace('GROUP BY "tenantId", "variableKey"', 'GROUP BY "tenantId", "table", "variableKey"') : semanticValidationQuery;
+  const query = scoped
+    ? semanticValidationQuery
+        .replace('field."id",', 'field."table", field."id",')
+        .replace(
+          'GROUP BY "tenantId", "variableKey"',
+          'GROUP BY "tenantId", "table", "variableKey"',
+        )
+    : semanticValidationQuery;
   const [metrics] = await prisma.$queryRawUnsafe(query, nativeKeys);
   const dataDrift = semanticDrift(metrics);
   if (dataDrift.length > 0) {

@@ -1,8 +1,12 @@
+import { expectSourceContains } from "@/lib/testing/source-code-contract";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isCurrentAdminNavRoute } from "../lib/admin-route";
 
-const shellLayout = readFileSync(new URL("./trixus-library/shell-layout.ts", import.meta.url), "utf8");
+const shellLayout = readFileSync(
+  new URL("./trixus-library/shell-layout.ts", import.meta.url),
+  "utf8",
+);
 const source = readFileSync(new URL("./admin-shell.tsx", import.meta.url), "utf8");
 
 describe("Platform admin shell stability", () => {
@@ -18,36 +22,42 @@ describe("Platform admin shell stability", () => {
     const plans = source.indexOf('{ to: "/assinaturas/planos", label: "Planos", icon: Package }');
     const subscriptions = source.indexOf('{ to: "/assinaturas", label: "Assinaturas"');
 
-    expect(source).toContain("Package,");
-    expect(source).not.toContain('{ to: "/assinaturas/planos", label: "Planos", icon: Sparkles }');
+    expectSourceContains(source, "Package,");
+    expectSourceContains(
+      source,
+      '{ to: "/assinaturas/planos", label: "Planos", icon: Sparkles }',
+      false,
+    );
     expect(plans).toBeGreaterThan(clients);
     expect(plans).toBeLessThan(subscriptions);
   });
 
   it("keeps the desktop sidebar in the viewport with a fixed system footer", () => {
-    expect(source).toContain("hidden h-dvh shrink-0 self-start");
-    expect(source).toContain("lg:sticky lg:top-0");
-    expect(source).toContain("className={`shrink-0 border-t border-border py-3");
-    expect(source).toContain("min-h-0 flex-1 overflow-y-auto overflow-x-hidden");
+    expectSourceContains(source, "hidden h-dvh shrink-0 self-start");
+    expectSourceContains(source, "lg:sticky lg:top-0");
+    expectSourceContains(source, "className={`shrink-0 border-t border-border py-3");
+    expectSourceContains(source, "min-h-0 flex-1 overflow-y-auto overflow-x-hidden");
   });
 
   it("stabilizes mobile navigation and restores global scroll styles", () => {
-    expect(source).toContain('document.body.style.overflow = "hidden"');
-    expect(source).toContain('document.documentElement.style.overscrollBehavior = "none"');
-    expect(source).toContain("document.body.style.overflow = previousBodyOverflow");
-    expect(source).toContain(
+    expectSourceContains(source, 'document.body.style.overflow = "hidden"');
+    expectSourceContains(source, 'document.documentElement.style.overscrollBehavior = "none"');
+    expectSourceContains(source, "document.body.style.overflow = previousBodyOverflow");
+    expectSourceContains(
+      source,
       'if (isCurrentAdminNavRoute(pathname, item.to) && origin === "sidebar") event.preventDefault()',
     );
-    expect(source).toContain("onNavigate={closeFromNavigation}");
+    expectSourceContains(source, "onNavigate={closeFromNavigation}");
   });
 
   it("uses a bounded main scroll area instead of scrolling the whole shell", () => {
-    expect(source).toContain(
+    expectSourceContains(
+      source,
       'className="flex h-dvh overflow-hidden bg-background text-foreground"',
     );
-    expect(source).toContain("className={SHELL_SCROLL_CONTENT_CLASS}");
-    expect(shellLayout).toContain("min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain");
-    expect(shellLayout).toContain("flex-col overflow-clip");
+    expectSourceContains(source, "className={SHELL_SCROLL_CONTENT_CLASS}");
+    expectSourceContains(shellLayout, "min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain");
+    expectSourceContains(shellLayout, "flex-col overflow-clip");
   });
 
   it("places the Platform password action between theme and logout and uses the official modal", () => {
@@ -57,9 +67,9 @@ describe("Platform admin shell stability", () => {
     expect(theme).toBeGreaterThan(-1);
     expect(password).toBeGreaterThan(theme);
     expect(logout).toBeGreaterThan(password);
-    expect(source).toContain('title="Alterar senha"');
-    expect(source).toContain('aria-label={visible ? "Ocultar senha" : "Mostrar senha"}');
-    expect(source).toContain("platformApi.changeOwnPassword");
-    expect(source).toContain("clearTrixusApiSession()");
+    expectSourceContains(source, 'title="Alterar senha"');
+    expectSourceContains(source, 'aria-label={visible ? "Ocultar senha" : "Mostrar senha"}');
+    expectSourceContains(source, "platformApi.changeOwnPassword");
+    expectSourceContains(source, "clearTrixusApiSession()");
   });
 });

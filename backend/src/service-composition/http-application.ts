@@ -1,4 +1,4 @@
-import {captureMetaRawBody} from '../messaging/meta/meta-raw-body';
+import { captureMetaRawBody } from "../messaging/meta/meta-raw-body";
 import { registerConfiguredDependencyProbes } from "../health/configured-dependency-probes";
 import { ServiceReadiness, ServiceReadinessModule } from "../health/service-readiness.module";
 import { LivenessModule } from "../health/liveness.module";
@@ -54,7 +54,7 @@ export async function createServiceApplication(
     const server: Express = app.getHttpAdapter().getInstance();
     server.get("/internal/metrics", exporter);
   }
-  app.useBodyParser("json", { limit: options.bodyLimit ?? "1mb",verify:captureMetaRawBody });
+  app.useBodyParser("json", { limit: options.bodyLimit ?? "1mb", verify: captureMetaRawBody });
   if (options.urlencoded)
     app.useBodyParser("urlencoded", { extended: true, limit: options.bodyLimit ?? "1mb" });
   app.useGlobalPipes(

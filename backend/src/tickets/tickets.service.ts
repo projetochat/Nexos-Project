@@ -182,15 +182,36 @@ export class TicketsService {
     };
   }
 
-  async dashboardDrillDown(query: ListTicketsQueryDto, current: AuthenticatedUser, group: string, segment: string) {
-    if (current.roleKey === "customer_portal") throw new ForbiddenException("Dashboard interno indisponível para o Portal.");
-    const where: Prisma.TicketWhereInput = {AND: [await this.visibleWhere(current, query), ticketDashboardSegmentWhere(group, segment)]};
-    const page = query.page ?? 1, pageSize = Math.min(query.pageSize ?? 25, 100);
+  async dashboardDrillDown(
+    query: ListTicketsQueryDto,
+    current: AuthenticatedUser,
+    group: string,
+    segment: string,
+  ) {
+    if (current.roleKey === "customer_portal")
+      throw new ForbiddenException("Dashboard interno indisponível para o Portal.");
+    const where: Prisma.TicketWhereInput = {
+      AND: [await this.visibleWhere(current, query), ticketDashboardSegmentWhere(group, segment)],
+    };
+    const page = query.page ?? 1,
+      pageSize = Math.min(query.pageSize ?? 25, 100);
     const [items, total] = await this.prisma.$transaction([
-      this.prisma.ticket.findMany({where, include: ticketInclude, orderBy: [{createdAt: "desc"}, {id: "asc"}], skip: (page - 1) * pageSize, take: pageSize}),
-      this.prisma.ticket.count({where}),
+      this.prisma.ticket.findMany({
+        where,
+        include: ticketInclude,
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.ticket.count({ where }),
     ]);
-    return {items: items.map(serializeTicketList), total, page, pageSize, hasNext: page * pageSize < total};
+    return {
+      items: items.map(serializeTicketList),
+      total,
+      page,
+      pageSize,
+      hasNext: page * pageSize < total,
+    };
   }
 
   async summary(query: ListTicketsQueryDto, current: AuthenticatedUser) {
@@ -2538,7 +2559,7 @@ export class TicketsService {
               select: {
                 id: true,
                 presentationName: true,
-                    },
+              },
             },
           },
         });
@@ -2626,7 +2647,7 @@ export class TicketsService {
           select: {
             id: true,
             presentationName: true,
-            },
+          },
         },
       },
       orderBy: { createdAt: "desc" },
@@ -3757,11 +3778,21 @@ function serializeMembership(membership: {
   presentationName: string | null;
   user: { id: string; email: string };
 }) {
-  return { id: membership.id, user: { ...membership.user, name: membership.presentationName?.trim() || membership.user.email } };
+  return {
+    id: membership.id,
+    user: {
+      ...membership.user,
+      name: membership.presentationName?.trim() || membership.user.email,
+    },
+  };
 }
 
 function serializeHistoricalMembership(
-  membership: { id: string; presentationName: string | null; user: { id: string; email: string } } | null,
+  membership: {
+    id: string;
+    presentationName: string | null;
+    user: { id: string; email: string };
+  } | null,
   nameSnapshot: string | null,
 ) {
   if (membership) return serializeMembership(membership);
@@ -3784,7 +3815,11 @@ function serializeComment(comment: {
   editedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
-  authorMembership: { id: string; presentationName: string | null; user: { id: string; email: string } } | null;
+  authorMembership: {
+    id: string;
+    presentationName: string | null;
+    user: { id: string; email: string };
+  } | null;
   authorNameSnapshot: string | null;
 }) {
   return {
@@ -4028,10 +4063,26 @@ function canonicalException(status: HttpStatus, code: string, message: string) {
   return new HttpException({ code, message }, status);
 }
 
-export function orderBy(sort?: string, direction?: "asc" | "desc"): Prisma.TicketOrderByWithRelationInput[] {
+export function orderBy(
+  sort?: string,
+  direction?: "asc" | "desc",
+): Prisma.TicketOrderByWithRelationInput[] {
   if (direction) {
-    if (sort === "customer") return [{customer:{name:direction}},{id:"asc"}];
-    if (sort && ["number","title","priority","status","category","createdAt","closedAt","updatedAt"].includes(sort)) return [{[sort]:direction},{id:"asc"}];
+    if (sort === "customer") return [{ customer: { name: direction } }, { id: "asc" }];
+    if (
+      sort &&
+      [
+        "number",
+        "title",
+        "priority",
+        "status",
+        "category",
+        "createdAt",
+        "closedAt",
+        "updatedAt",
+      ].includes(sort)
+    )
+      return [{ [sort]: direction }, { id: "asc" }];
   }
   if (sort === "priority") return [{ priority: "desc" }, { createdAt: "desc" }];
   if (sort === "updatedAt") return [{ updatedAt: "desc" }];

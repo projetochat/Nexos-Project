@@ -1,12 +1,15 @@
-import {redirect as settingsRedirect} from '@tanstack/react-router';
-import {settingsDestination} from '@/lib/settings-route-context';
-import {ModuleSettingsTabs} from "@/components/module-settings-tabs";
+import { redirect as settingsRedirect } from "@tanstack/react-router";
+import { settingsDestination } from "@/lib/settings-route-context";
+import { ModuleSettingsTabs } from "@/components/module-settings-tabs";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Plug } from "lucide-react";
 import { Card, Badge, Button } from "@/components/trixus-library";
 
-export const Route = createFileRoute("/configuracoes/integracoes")({beforeLoad:()=>{throw settingsRedirect({...settingsDestination("chat","channels"),replace:true});},
-  component: () => <ModuleSettingsTabs module="chat" active="channels"/>,
+export const Route = createFileRoute("/configuracoes/integracoes")({
+  beforeLoad: () => {
+    throw settingsRedirect({ ...settingsDestination("chat", "channels"), replace: true });
+  },
+  component: () => <ModuleSettingsTabs module="chat" active="channels" />,
 });
 
 const INTEGRATIONS = [

@@ -48,7 +48,7 @@ function setup(options: { root?: string; parent?: boolean; membership?: boolean 
     create: vi.fn().mockResolvedValue({ id: "derived-session" }),
   };
   const tenantMembership = {
-    findUnique: vi.fn().mockResolvedValue({lastAccessAt:new Date('2026-11-17T20:46:00Z')}),
+    findUnique: vi.fn().mockResolvedValue({ lastAccessAt: new Date("2026-11-17T20:46:00Z") }),
     findFirst: vi.fn().mockResolvedValue(options.membership === false ? null : ownMembership),
   };
   const tx = {

@@ -30,8 +30,11 @@ export function financialFile(value: { name: string; mimeType: string; base64: s
             : false;
   if (!valid || bytes.length === 0 || bytes.length > 10 * 1024 * 1024)
     throw new BadRequestException("Envie PDF, PNG, JPG ou WebP de até 10 MB.");
-  const name = value.name
-    .replace(/[\x00-\x1f\x7f/\\]/g, "_")
+  const name = Array.from(value.name, (character) => {
+    const code = character.charCodeAt(0);
+    return code <= 31 || code === 127 || character === "/" || character === "\\" ? "_" : character;
+  })
+    .join("")
     .trim()
     .slice(0, 180);
   if (!name) throw new BadRequestException("Nome do arquivo inválido.");

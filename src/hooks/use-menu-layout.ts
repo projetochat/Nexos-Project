@@ -12,7 +12,10 @@ export function useMenuLayout() {
     userId = user?.id;
   const enabled = Boolean(tenant && userId && user?.roleKey !== "customer_portal");
   const scope = enabled ? JSON.stringify([tenant, userId]) : null;
-  const key = ["trixus", "tenant-menu", tenant ?? null, userId ?? null] as const;
+  const key = useMemo(
+    () => ["trixus", "tenant-menu", tenant ?? null, userId ?? null] as const,
+    [tenant, userId],
+  );
   const client = useQueryClient();
   const query = useQuery({
     queryKey: key,
@@ -41,10 +44,11 @@ export function useMenuLayout() {
       client.setQueryData(key, saved);
       await client.invalidateQueries({ queryKey: ["trixus", "tenant-menu", tenant] });
     },
-    [scope, query.isSuccess, query.data, client, tenant, userId],
+    [scope, query.isSuccess, query.data, client, tenant, key],
   );
   const layout = useMemo(
-    () => query.data?.configuration ? parseMenuLayout(JSON.stringify(query.data.configuration)) : null,
+    () =>
+      query.data?.configuration ? parseMenuLayout(JSON.stringify(query.data.configuration)) : null,
     [query.data?.configuration],
   );
   return {

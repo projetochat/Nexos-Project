@@ -37,16 +37,22 @@ describe("message media download", () => {
       await expect(f.service.downloadMedia("conversation", "message", current)).resolves.toEqual(
         expect.objectContaining({ body: f.bytes }),
       );
-      expect(f.db.message.findFirst).toHaveBeenCalledWith(expect.objectContaining({
-        where: { tenantId: "tenant-a", conversationId: "conversation", id: "message" },
-      }));
+      expect(f.db.message.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenantId: "tenant-a", conversationId: "conversation", id: "message" },
+        }),
+      );
     },
   );
 
   it("denies inaccessible conversations before reading media", async () => {
     const f = setup();
-    vi.mocked(f.service.findVisibleConversation).mockRejectedValue(new Error("Conversation unavailable"));
-    await expect(f.service.downloadMedia("conversation", "message", current)).rejects.toThrow("Conversation unavailable");
+    vi.mocked(f.service.findVisibleConversation).mockRejectedValue(
+      new Error("Conversation unavailable"),
+    );
+    await expect(f.service.downloadMedia("conversation", "message", current)).rejects.toThrow(
+      "Conversation unavailable",
+    );
     expect(f.db.message.findFirst).not.toHaveBeenCalled();
     expect(f.storage.readObject).not.toHaveBeenCalled();
   });

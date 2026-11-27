@@ -127,7 +127,9 @@ describe("protocol numbering", () => {
       protocol: "20260930.501",
       sequence: 501,
     });
-    expect((tx.$queryRaw.mock.calls[0][0] as {sql:string}).sql).toContain("pg_advisory_xact_lock");
+    expect((tx.$queryRaw.mock.calls[0][0] as { sql: string }).sql).toContain(
+      "pg_advisory_xact_lock",
+    );
     const sql = tx.$queryRaw.mock.calls[1][0] as { values: unknown[]; sql: string };
     expect(sql.sql).toContain('ON CONFLICT ("tenantId", "module", "periodKey")');
     expect(sql.sql).toContain("GREATEST");
@@ -141,16 +143,17 @@ describe("protocol numbering", () => {
     async (module) => {
       expect(defaultProtocolConfig(module)).toEqual({
         module,
-        format: module === ProtocolModule.CHAT ? ProtocolFormat.YEAR_SEQUENCE : ProtocolFormat.SEQUENCE,
+        format:
+          module === ProtocolModule.CHAT ? ProtocolFormat.YEAR_SEQUENCE : ProtocolFormat.SEQUENCE,
         digits: 3,
-        yearDigits:4,
+        yearDigits: 4,
         reset: module === ProtocolModule.CHAT ? ProtocolReset.YEARLY : ProtocolReset.NEVER,
         customPattern: null,
       });
       const saved = {
         format: ProtocolFormat.CUSTOM,
         digits: 6,
-        yearDigits:4,
+        yearDigits: 4,
         reset: ProtocolReset.NEVER,
         customPattern: "TKT-{SEQ}",
       };
@@ -162,7 +165,7 @@ describe("protocol numbering", () => {
           "tenant-a",
           module,
         ),
-      ).toEqual({ ...saved, module,yearDigits:4 });
+      ).toEqual({ ...saved, module, yearDigits: 4 });
     },
   );
 
@@ -185,15 +188,38 @@ describe("protocol numbering", () => {
   );
 });
 
-describe('two-digit protocol year',()=>{
- it.each([['CHAT'],['TICKET']])('supports both year widths in module %s without changing full period keys',(module)=>{
-  const at=new Date('2026-09-30T12:00:00Z');
-  const config={module:module as ProtocolModule,digits:4,reset:ProtocolReset.YEARLY,customPattern:null,yearDigits:2 as const};
-  expect(formatProtocol({...config,format:ProtocolFormat.YEAR_SEQUENCE},1,at)).toBe('26.0001');
-  expect(formatProtocol({...config,format:ProtocolFormat.YEAR_MONTH_SEQUENCE},1,at)).toBe('26.09.0001');
-  expect(formatProtocol({...config,format:ProtocolFormat.DATE_SEQUENCE},1,at)).toBe('260930.0001');
-  expect(formatProtocol({...config,format:ProtocolFormat.CUSTOM,customPattern:'X.{YEAR}.{DATE}.{SEQ}'},1,at)).toBe('X.26.260930.0001');
-  expect(formatProtocol({...config,yearDigits:4,format:ProtocolFormat.YEAR_SEQUENCE},1,at)).toBe('2026.0001');
-  expect(protocolPeriodKey(ProtocolReset.YEARLY,at)).toBe('2026');
- });
+describe("two-digit protocol year", () => {
+  it.each([["CHAT"], ["TICKET"]])(
+    "supports both year widths in module %s without changing full period keys",
+    (module) => {
+      const at = new Date("2026-09-30T12:00:00Z");
+      const config = {
+        module: module as ProtocolModule,
+        digits: 4,
+        reset: ProtocolReset.YEARLY,
+        customPattern: null,
+        yearDigits: 2 as const,
+      };
+      expect(formatProtocol({ ...config, format: ProtocolFormat.YEAR_SEQUENCE }, 1, at)).toBe(
+        "26.0001",
+      );
+      expect(formatProtocol({ ...config, format: ProtocolFormat.YEAR_MONTH_SEQUENCE }, 1, at)).toBe(
+        "26.09.0001",
+      );
+      expect(formatProtocol({ ...config, format: ProtocolFormat.DATE_SEQUENCE }, 1, at)).toBe(
+        "260930.0001",
+      );
+      expect(
+        formatProtocol(
+          { ...config, format: ProtocolFormat.CUSTOM, customPattern: "X.{YEAR}.{DATE}.{SEQ}" },
+          1,
+          at,
+        ),
+      ).toBe("X.26.260930.0001");
+      expect(
+        formatProtocol({ ...config, yearDigits: 4, format: ProtocolFormat.YEAR_SEQUENCE }, 1, at),
+      ).toBe("2026.0001");
+      expect(protocolPeriodKey(ProtocolReset.YEARLY, at)).toBe("2026");
+    },
+  );
 });

@@ -1,4 +1,9 @@
-import { ColumnSortButton, nextColumnSort, sortTableRecords, type ColumnSortState } from "@/components/trixus-library/column-sort";
+import { ColumnSortButton } from "@/components/trixus-library/column-sort";
+import {
+  nextColumnSort,
+  sortTableRecords,
+  type ColumnSortState,
+} from "@/components/trixus-library/column-sort-state";
 import { IndicatorCard } from "./indicator-card";
 import { ChartNoAxesCombined } from "lucide-react";
 import * as React from "react";
@@ -72,21 +77,29 @@ export function DashboardComponentRenderer({
 }) {
   const maximized = useDashboardMaximized();
   const drill = (datum: DashboardVisualDatum) => {
-    if (visualization !== "cards" && visualization !== "line" && onDrillDown) onDrillDown(datum, { maximized });
+    if (visualization !== "cards" && visualization !== "line" && onDrillDown)
+      onDrillDown(datum, { maximized });
   };
-  const segmentInteraction = (datum: DashboardVisualDatum) => visualization !== "cards" && visualization !== "line" && onDrillDown && datum.id && datum.total > 0 ? {
-    onClick: () => drill(datum),
-    onKeyDown: (event: React.KeyboardEvent) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        drill(datum);
-      }
-    },
-    role: "button" as const,
-    tabIndex: 0,
-    "aria-label": `Detalhar ${datum.nome}`,
-    style: { cursor: "pointer" },
-  } : {};
+  const segmentInteraction = (datum: DashboardVisualDatum) =>
+    visualization !== "cards" &&
+    visualization !== "line" &&
+    onDrillDown &&
+    datum.id &&
+    datum.total > 0
+      ? {
+          onClick: () => drill(datum),
+          onKeyDown: (event: React.KeyboardEvent) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              drill(datum);
+            }
+          },
+          role: "button" as const,
+          tabIndex: 0,
+          "aria-label": `Detalhar ${datum.nome}`,
+          style: { cursor: "pointer" },
+        }
+      : {};
 
   const normalized = React.useMemo(
     () =>
@@ -109,8 +122,16 @@ export function DashboardComponentRenderer({
       maximized,
     ],
   );
-  const [tableSort,setTableSort]=React.useState<ColumnSortState>(null);
-  const tableRows=sortTableRecords(normalized,tableSort,(item,field)=>field === "value" ? item.valor : field === "customer" ? item.cliente : field === "department" ? item.departamento : item.nome);
+  const [tableSort, setTableSort] = React.useState<ColumnSortState>(null);
+  const tableRows = sortTableRecords(normalized, tableSort, (item, field) =>
+    field === "value"
+      ? item.valor
+      : field === "customer"
+        ? item.cliente
+        : field === "department"
+          ? item.departamento
+          : item.nome,
+  );
   const height = compact ? 200 : 270;
   const valueSuffix = valueMode === "percentage" ? "%" : "";
   const barValueMarginRight = React.useMemo(() => {
@@ -172,22 +193,38 @@ export function DashboardComponentRenderer({
     if (!maximized && drillDown) onDrillDownClose?.();
   }, [maximized, drillDown, onDrillDownClose]);
 
-  if (maximized && drillDown) return <Card className="flex h-full min-w-0 flex-col overflow-auto">{drillDown}</Card>;
+  if (maximized && drillDown)
+    return <Card className="flex h-full min-w-0 flex-col overflow-auto">{drillDown}</Card>;
 
   return (
-    <Card className={`flex h-full min-w-0 flex-col ${visualization === "cards" ? "dashboard-indicator-widget" : ""}`}>
+    <Card
+      className={`flex h-full min-w-0 flex-col ${visualization === "cards" ? "dashboard-indicator-widget" : ""}`}
+    >
       {title && (
         <p className="mb-3 text-xs uppercase tracking-widest text-muted-foreground">{title}</p>
       )}
-      {onDrillDown && visualization !== "cards" && visualization !== "line" && normalized.some(item => item.id && item.total > 0) && (
-        <div className="sr-only focus-within:not-sr-only focus-within:mb-2 focus-within:flex focus-within:flex-wrap focus-within:gap-2" aria-label="Detalhar segmentos">
-          {normalized.filter(item => item.id && item.total > 0).map(item => (
-            <button key={item.id} type="button" className="rounded border border-border px-2 py-1 text-xs hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" onClick={() => drill(item)}>
-              {item.nome}
-            </button>
-          ))}
-        </div>
-      )}
+      {onDrillDown &&
+        visualization !== "cards" &&
+        visualization !== "line" &&
+        normalized.some((item) => item.id && item.total > 0) && (
+          <div
+            className="sr-only focus-within:not-sr-only focus-within:mb-2 focus-within:flex focus-within:flex-wrap focus-within:gap-2"
+            aria-label="Detalhar segmentos"
+          >
+            {normalized
+              .filter((item) => item.id && item.total > 0)
+              .map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="rounded border border-border px-2 py-1 text-xs hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                  onClick={() => drill(item)}
+                >
+                  {item.nome}
+                </button>
+              ))}
+          </div>
+        )}
       {normalized.length === 0 ? (
         <div className="flex min-h-52 flex-1 items-center justify-center text-xs text-muted-foreground">
           Sem dados para o período.
@@ -232,7 +269,11 @@ export function DashboardComponentRenderer({
                 <Tooltip content={<DashboardValueTooltip suffix={valueSuffix} />} />
                 <Bar dataKey="valor" radius={[6, 6, 0, 0]}>
                   {normalized.map((item, index) => (
-                    <Cell key={`${item.nome}-${index}`} fill={item.cor} {...segmentInteraction(item)} />
+                    <Cell
+                      key={`${item.nome}-${index}`}
+                      fill={item.cor}
+                      {...segmentInteraction(item)}
+                    />
                   ))}
                   <LabelList
                     dataKey="valor"
@@ -293,7 +334,11 @@ export function DashboardComponentRenderer({
                 <Tooltip content={<DashboardValueTooltip suffix={valueSuffix} />} />
                 <Bar dataKey="valor" radius={[0, 6, 6, 0]}>
                   {normalized.map((item, index) => (
-                    <Cell key={`${item.nome}-${index}`} fill={item.cor} {...segmentInteraction(item)} />
+                    <Cell
+                      key={`${item.nome}-${index}`}
+                      fill={item.cor}
+                      {...segmentInteraction(item)}
+                    />
                   ))}
                   <LabelList
                     dataKey="valor"
@@ -376,7 +421,11 @@ export function DashboardComponentRenderer({
                       )}
                     >
                       {normalized.map((item, index) => (
-                        <Cell key={`${item.nome}-${index}`} fill={item.cor} {...segmentInteraction(item)} />
+                        <Cell
+                          key={`${item.nome}-${index}`}
+                          fill={item.cor}
+                          {...segmentInteraction(item)}
+                        />
                       ))}
                     </Pie>
                   </PieChart>
@@ -422,16 +471,63 @@ export function DashboardComponentRenderer({
                   className="sticky top-0 bg-surface-2 text-muted-foreground"
                 >
                   <tr>
-                    <th aria-sort={tableSort?.field === "name" ? tableSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-3 py-2 font-medium">
-                      <ColumnSortButton label={contactRanking ? "Nome contato" : "Categoria"} direction={tableSort?.field === "name" ? tableSort.direction : undefined} onClick={()=>setTableSort(previous=>nextColumnSort(previous,"name"))}/>
+                    <th
+                      aria-sort={
+                        tableSort?.field === "name"
+                          ? tableSort.direction === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                      className="px-3 py-2 font-medium"
+                    >
+                      <ColumnSortButton
+                        label={contactRanking ? "Nome contato" : "Categoria"}
+                        direction={tableSort?.field === "name" ? tableSort.direction : undefined}
+                        onClick={() => setTableSort((previous) => nextColumnSort(previous, "name"))}
+                      />
                     </th>
                     {contactRanking && (
                       <>
-                        <th aria-sort={tableSort?.field === "customer" ? tableSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-3 py-2 font-medium"><ColumnSortButton label="Cliente" direction={tableSort?.field === "customer" ? tableSort.direction : undefined} onClick={()=>setTableSort(previous=>nextColumnSort(previous,"customer"))}/></th>
+                        <th
+                          aria-sort={
+                            tableSort?.field === "customer"
+                              ? tableSort.direction === "asc"
+                                ? "ascending"
+                                : "descending"
+                              : "none"
+                          }
+                          className="px-3 py-2 font-medium"
+                        >
+                          <ColumnSortButton
+                            label="Cliente"
+                            direction={
+                              tableSort?.field === "customer" ? tableSort.direction : undefined
+                            }
+                            onClick={() =>
+                              setTableSort((previous) => nextColumnSort(previous, "customer"))
+                            }
+                          />
+                        </th>
                       </>
                     )}
-                    <th aria-sort={tableSort?.field === "value" ? tableSort.direction === "asc" ? "ascending" : "descending" : "none"} className="px-3 py-2 text-right font-medium">
-                      <ColumnSortButton label={contactRanking ? "Qtd." : "Valor"} direction={tableSort?.field === "value" ? tableSort.direction : undefined} onClick={()=>setTableSort(previous=>nextColumnSort(previous,"value"))}/>
+                    <th
+                      aria-sort={
+                        tableSort?.field === "value"
+                          ? tableSort.direction === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                      className="px-3 py-2 text-right font-medium"
+                    >
+                      <ColumnSortButton
+                        label={contactRanking ? "Qtd." : "Valor"}
+                        direction={tableSort?.field === "value" ? tableSort.direction : undefined}
+                        onClick={() =>
+                          setTableSort((previous) => nextColumnSort(previous, "value"))
+                        }
+                      />
                     </th>
                   </tr>
                 </thead>
@@ -447,10 +543,21 @@ export function DashboardComponentRenderer({
                           style={{ background: item.cor }}
                         />
                         {onDrillDown && item.id && item.total > 0 ? (
-                          <button type="button" className="text-left hover:text-primary focus-visible:outline focus-visible:outline-primary" onClick={() => drill(item)} aria-label={`Detalhar ${item.nome}`}>
-                            {contactRanking ? item.nome.trim().split(/\s+/).slice(0, 2).join(" ") : item.nome}
+                          <button
+                            type="button"
+                            className="text-left hover:text-primary focus-visible:outline focus-visible:outline-primary"
+                            onClick={() => drill(item)}
+                            aria-label={`Detalhar ${item.nome}`}
+                          >
+                            {contactRanking
+                              ? item.nome.trim().split(/\s+/).slice(0, 2).join(" ")
+                              : item.nome}
                           </button>
-                        ) : contactRanking ? item.nome.trim().split(/\s+/).slice(0, 2).join(" ") : item.nome}
+                        ) : contactRanking ? (
+                          item.nome.trim().split(/\s+/).slice(0, 2).join(" ")
+                        ) : (
+                          item.nome
+                        )}
                       </td>
                       {contactRanking && (
                         <>
@@ -468,12 +575,18 @@ export function DashboardComponentRenderer({
           )}
 
           {visualization === "cards" && (
-            <div data-card-grid className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div
+              data-card-grid
+              className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
+            >
               {normalized.map((item) => (
-                <IndicatorCard key={item.nome} label={item.nome}
+                <IndicatorCard
+                  key={item.nome}
+                  label={item.nome}
                   value={formatValue(item.valor, valueSuffix)}
                   icon={<ChartNoAxesCombined style={{ color: item.cor }} />}
-                  iconClassName="bg-info/15" />
+                  iconClassName="bg-info/15"
+                />
               ))}
             </div>
           )}
@@ -514,8 +627,19 @@ function DashboardPieLegend({
               aria-hidden="true"
             />
             {onDrillDown && item.id && item.total > 0 ? (
-              <button type="button" className="truncate text-left text-muted-foreground hover:text-primary focus-visible:outline focus-visible:outline-primary" title={item.nome} onClick={() => onDrillDown(item)}>{item.nome}</button>
-            ) : <span className="truncate text-muted-foreground" title={item.nome}>{item.nome}</span>}
+              <button
+                type="button"
+                className="truncate text-left text-muted-foreground hover:text-primary focus-visible:outline focus-visible:outline-primary"
+                title={item.nome}
+                onClick={() => onDrillDown(item)}
+              >
+                {item.nome}
+              </button>
+            ) : (
+              <span className="truncate text-muted-foreground" title={item.nome}>
+                {item.nome}
+              </span>
+            )}
           </li>
         );
       })}

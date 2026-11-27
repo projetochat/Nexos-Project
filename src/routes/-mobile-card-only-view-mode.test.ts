@@ -22,10 +22,15 @@ describe("visualizações responsivas em cards", () => {
     const visualizationLabel = source.indexOf('aria-label="Visualização');
     expect(visualizationLabel).toBeGreaterThan(-1);
     if (source.includes("PresentationToggleButton")) {
-      const shared = readFileSync(new URL("../components/trixus-library/presentation-toggle.tsx", import.meta.url), "utf8");
+      const shared = readFileSync(
+        new URL("../components/trixus-library/presentation-toggle.tsx", import.meta.url),
+        "utf8",
+      );
       expect(shared).toContain("data-presentation-toggle");
       const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
-      expect(styles).toMatch(/@media[^{}]*max-width[^{}]*\{[\s\S]*?\[data-presentation-toggle\] \{ display:none !important;/);
+      expect(styles).toMatch(
+        /@media[^{}]*max-width[^{}]*\{[\s\S]*?\[data-presentation-toggle\] \{ display:none !important;/,
+      );
     } else {
       const selectorStart = source.lastIndexOf("<div", visualizationLabel);
       const selectorOpening = source.slice(selectorStart, visualizationLabel);

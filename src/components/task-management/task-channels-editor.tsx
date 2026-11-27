@@ -8,7 +8,7 @@ import {
   type TaskCapabilities,
   type TaskSettings,
 } from "@/lib/task-management";
-import { TaskCheck,TaskToggle } from "./task-ui";
+import { TaskCheck, TaskToggle } from "./task-ui";
 
 const connectionStatusLabels: Record<string, string> = {
   connected: "Conectada",
@@ -77,10 +77,10 @@ export function TaskChannelsEditor({
   settings,
   disabled = false,
   notificationLayout = false,
-  priority="medium",
+  priority = "medium",
   onPriorityChange,
-  title="Lembrete de agendamento",
-  description="",
+  title = "Lembrete de agendamento",
+  description = "",
 }: {
   value: TaskChannels;
   onChange: (value: TaskChannels) => void;
@@ -90,13 +90,13 @@ export function TaskChannelsEditor({
   canSend: boolean;
   settings: TaskSettings;
   disabled?: boolean;
-  notificationLayout?:boolean;
-  priority?:"low"|"medium"|"high";
-  title?:string;
-  description?:string;
-  onPriorityChange?:(priority:"low"|"medium"|"high")=>void;
+  notificationLayout?: boolean;
+  priority?: "low" | "medium" | "high";
+  title?: string;
+  description?: string;
+  onPriorityChange?: (priority: "low" | "medium" | "high") => void;
 }) {
-  const ChannelControl=notificationLayout?TaskToggle:TaskCheck;
+  const ChannelControl = notificationLayout ? TaskToggle : TaskCheck;
   const update = (patch: Partial<TaskChannels>) => onChange({ ...value, ...patch });
   const available = (channel: "popup" | "bell" | "whatsapp" | "email") =>
     capabilities.channels.includes(channel);
@@ -110,7 +110,53 @@ export function TaskChannelsEditor({
             disabled={disabled || !available("popup")}
             onChange={(popup) => update({ popup })}
           />
-          {notificationLayout && value.popup && onPriorityChange && <fieldset className="mt-3"><legend className="mb-2 text-xs text-muted-foreground">Nível de urgência</legend><div className="grid gap-2 sm:grid-cols-3">{([{id:"low",label:"Verde",description:"Informativo",color:"border-green-200 bg-green-50 text-green-700 dark:bg-green-950/30"},{id:"medium",label:"Amarelo",description:"Atenção",color:"border-yellow-200 bg-yellow-50 text-yellow-700 dark:bg-yellow-950/30"},{id:"high",label:"Vermelho",description:"Urgente",color:"border-red-200 bg-red-50 text-red-700 dark:bg-red-950/30"}] as const).map(item=><label key={item.id} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${item.color}`}><input type="radio" name="notification-urgency" value={item.id} checked={priority===item.id} disabled={disabled} onChange={()=>onPriorityChange(item.id)}/><span>{item.label}<small className="block text-xs">{item.description}</small></span></label>)}</div></fieldset>}
+          {notificationLayout && value.popup && onPriorityChange && (
+            <fieldset className="mt-3">
+              <legend className="mb-2 text-xs text-muted-foreground">Nível de urgência</legend>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {(
+                  [
+                    {
+                      id: "low",
+                      label: "Verde",
+                      description: "Informativo",
+                      color: "border-green-200 bg-green-50 text-green-700 dark:bg-green-950/30",
+                    },
+                    {
+                      id: "medium",
+                      label: "Amarelo",
+                      description: "Atenção",
+                      color: "border-yellow-200 bg-yellow-50 text-yellow-700 dark:bg-yellow-950/30",
+                    },
+                    {
+                      id: "high",
+                      label: "Vermelho",
+                      description: "Urgente",
+                      color: "border-red-200 bg-red-50 text-red-700 dark:bg-red-950/30",
+                    },
+                  ] as const
+                ).map((item) => (
+                  <label
+                    key={item.id}
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${item.color}`}
+                  >
+                    <input
+                      type="radio"
+                      name="notification-urgency"
+                      value={item.id}
+                      checked={priority === item.id}
+                      disabled={disabled}
+                      onChange={() => onPriorityChange(item.id)}
+                    />
+                    <span>
+                      {item.label}
+                      <small className="block text-xs">{item.description}</small>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <p className="mt-2 text-xs text-muted-foreground">
             Aviso interno para o responsável. Dispensar o popup não encerra o agendamento.
           </p>
@@ -309,13 +355,33 @@ export function TaskChannelsEditor({
           Prévia visual; nenhum aviso é enviado nesta etapa.
         </p>
         {value.popup && (
-          <div className={`mb-3 rounded-lg border p-3 text-sm ${notificationLayout ? priority === "high" ? "border-red-300 bg-red-50 text-red-950 dark:bg-red-950/30 dark:text-red-100" : priority === "low" ? "border-green-300 bg-green-50 text-green-950 dark:bg-green-950/30 dark:text-green-100" : "border-warning/30 bg-warning/5" : "border-warning/30 bg-warning/5"}`}>
-            <strong className="block">{notificationLayout ? title || "Lembrete de agendamento" : "Popup interno para o responsável."}</strong>{notificationLayout&&<p className="mt-1 whitespace-pre-wrap">{description || "Descrição do agendamento"}</p>}
+          <div
+            className={`mb-3 rounded-lg border p-3 text-sm ${notificationLayout ? (priority === "high" ? "border-red-300 bg-red-50 text-red-950 dark:bg-red-950/30 dark:text-red-100" : priority === "low" ? "border-green-300 bg-green-50 text-green-950 dark:bg-green-950/30 dark:text-green-100" : "border-warning/30 bg-warning/5") : "border-warning/30 bg-warning/5"}`}
+          >
+            <strong className="block">
+              {notificationLayout
+                ? title || "Lembrete de agendamento"
+                : "Popup interno para o responsável."}
+            </strong>
+            {notificationLayout && (
+              <p className="mt-1 whitespace-pre-wrap">
+                {description || "Descrição do agendamento"}
+              </p>
+            )}
           </div>
         )}
         {value.bell && (
           <div className="mb-3 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
-            {notificationLayout ? <><strong className="block">{title || "Lembrete de agendamento"}</strong><p className="mt-1 whitespace-pre-wrap">{description || "Descrição do agendamento"}</p></> : "Notificação no sino."}
+            {notificationLayout ? (
+              <>
+                <strong className="block">{title || "Lembrete de agendamento"}</strong>
+                <p className="mt-1 whitespace-pre-wrap">
+                  {description || "Descrição do agendamento"}
+                </p>
+              </>
+            ) : (
+              "Notificação no sino."
+            )}
           </div>
         )}
         {value.whatsapp.enabled && (

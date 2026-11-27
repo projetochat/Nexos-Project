@@ -22,7 +22,13 @@ export const SUBSCRIPTION_DASHBOARD_METRICS = [
 function internal(current: AuthenticatedUser) {
   if (process.env.TRIXUS_COMMERCIAL_SUBSCRIPTIONS_ENABLED !== "true")
     throw new ServiceUnavailableException({ code: "SUBSCRIPTIONS_NOT_ENABLED" });
-  if (!current.tenantId || !current.membershipId || current.portalAccessId || current.roleKey === "customer_portal" || current.surface !== "tenant")
+  if (
+    !current.tenantId ||
+    !current.membershipId ||
+    current.portalAccessId ||
+    current.roleKey === "customer_portal" ||
+    current.surface !== "tenant"
+  )
     throw new ForbiddenException("Dashboard disponível somente para usuários internos da empresa.");
 }
 export function nominalToday(timezone: string, now: Date) {
@@ -47,7 +53,15 @@ async function subscriptionDashboardResult(
   month?: string,
   currency = "BRL",
   now = new Date(),
-  filters: {from?:string;to?:string;planId?:string;productId?:string;drillGroup?:string;drillSegment?:string;page?:number} = {},
+  filters: {
+    from?: string;
+    to?: string;
+    planId?: string;
+    productId?: string;
+    drillGroup?: string;
+    drillSegment?: string;
+    page?: number;
+  } = {},
 ) {
   internal(current);
   if (typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency))
@@ -67,48 +81,162 @@ async function subscriptionDashboardResult(
       const from = new Date(Date.UTC(year, number - 1, 1)),
         to = new Date(Date.UTC(year, number, 1)),
         nominalDate = new Date(today + "T00:00:00Z");
-      const plans = await tx.commercialPlan.findMany({where:{ownerTenantId:current.tenantId,archivedAt:null},select:{id:true,name:true,currency:true,composition:true},orderBy:{name:"asc"}});
-      const products=await tx.commercialProduct.findMany({where:{ownerTenantId:current.tenantId,archivedAt:null},select:{id:true,name:true},orderBy:{name:"asc"}});
-      if(filters.productId && !products.some(product=>product.id===filters.productId)) throw new BadRequestException("Produto do dashboard inválido.");
-      const planProductIds=(composition:Prisma.JsonValue)=>Array.isArray(composition)?composition.flatMap(item=>item && typeof item==="object" && !Array.isArray(item) && typeof item.productId==="string"?[item.productId]:[]):[];
-      const availablePlans=filters.productId?plans.filter(plan=>planProductIds(plan.composition).includes(filters.productId!)):plans;
-      const selectedPlan = filters.planId ? availablePlans.find(plan=>plan.id===filters.planId) : undefined;
-      if (filters.planId && !selectedPlan) throw new BadRequestException("Plano do dashboard inválido.");
+      const plans = await tx.commercialPlan.findMany({
+        where: { ownerTenantId: current.tenantId, archivedAt: null },
+        select: { id: true, name: true, currency: true, composition: true },
+        orderBy: { name: "asc" },
+      });
+      const products = await tx.commercialProduct.findMany({
+        where: { ownerTenantId: current.tenantId, archivedAt: null },
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      });
+      if (filters.productId && !products.some((product) => product.id === filters.productId))
+        throw new BadRequestException("Produto do dashboard inválido.");
+      const planProductIds = (composition: Prisma.JsonValue) =>
+        Array.isArray(composition)
+          ? composition.flatMap((item) =>
+              item &&
+              typeof item === "object" &&
+              !Array.isArray(item) &&
+              typeof item.productId === "string"
+                ? [item.productId]
+                : [],
+            )
+          : [];
+      const availablePlans = filters.productId
+        ? plans.filter((plan) => planProductIds(plan.composition).includes(filters.productId!))
+        : plans;
+      const selectedPlan = filters.planId
+        ? availablePlans.find((plan) => plan.id === filters.planId)
+        : undefined;
+      if (filters.planId && !selectedPlan)
+        throw new BadRequestException("Plano do dashboard inválido.");
       const selectedCurrency = selectedPlan?.currency ?? currency;
-      let rangeFrom=from, rangeTo=to;
+      let rangeFrom = from,
+        rangeTo = to;
       if (filters.from || filters.to) {
-        if (!filters.from || !filters.to || !/^\d{4}-\d{2}-\d{2}$/.test(filters.from) || !/^\d{4}-\d{2}-\d{2}$/.test(filters.to)) throw new BadRequestException("Período inválido.");
-        rangeFrom=new Date(filters.from+"T00:00:00Z");rangeTo=new Date(filters.to+"T00:00:00Z");
-        if (!Number.isFinite(rangeFrom.getTime()) || !Number.isFinite(rangeTo.getTime()) || rangeFrom.toISOString().slice(0,10)!==filters.from || rangeTo.toISOString().slice(0,10)!==filters.to || rangeFrom>rangeTo) throw new BadRequestException("Período inválido.");
-        rangeTo.setUTCDate(rangeTo.getUTCDate()+1);
+        if (
+          !filters.from ||
+          !filters.to ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(filters.from) ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(filters.to)
+        )
+          throw new BadRequestException("Período inválido.");
+        rangeFrom = new Date(filters.from + "T00:00:00Z");
+        rangeTo = new Date(filters.to + "T00:00:00Z");
+        if (
+          !Number.isFinite(rangeFrom.getTime()) ||
+          !Number.isFinite(rangeTo.getTime()) ||
+          rangeFrom.toISOString().slice(0, 10) !== filters.from ||
+          rangeTo.toISOString().slice(0, 10) !== filters.to ||
+          rangeFrom > rangeTo
+        )
+          throw new BadRequestException("Período inválido.");
+        rangeTo.setUTCDate(rangeTo.getUTCDate() + 1);
       }
-      const matchingPlanIds=availablePlans.map(plan=>plan.id);
-      const planScope=selectedPlan?{planId:selectedPlan.id}:filters.productId?{planId:{in:matchingPlanIds}}:{};
-      const productIds=selectedPlan && Array.isArray(selectedPlan.composition) ? selectedPlan.composition.flatMap(item=>item && typeof item==="object" && !Array.isArray(item) && typeof item.productId==="string" ? [item.productId] : []) : [];
-      const invoiceScope = Prisma.sql`"ownerTenantId"=${current.tenantId} AND currency=${selectedCurrency} AND "referenceAt">=${rangeFrom} AND "referenceAt"<${rangeTo} ${selectedPlan?Prisma.sql`AND "commercialSnapshot"->'plan'->>'id'=${selectedPlan.id}`:Prisma.empty} ${filters.productId?Prisma.sql`AND EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof("commercialSnapshot"->'plan'->'composition')='array' THEN "commercialSnapshot"->'plan'->'composition' ELSE '[]'::jsonb END) item WHERE item->>'productId'=${filters.productId})`:Prisma.empty}`;
-      const contractScope = {ownerTenantId: current.tenantId, currency: selectedCurrency, ...planScope};
+      const matchingPlanIds = availablePlans.map((plan) => plan.id);
+      const planScope = selectedPlan
+        ? { planId: selectedPlan.id }
+        : filters.productId
+          ? { planId: { in: matchingPlanIds } }
+          : {};
+      const productIds =
+        selectedPlan && Array.isArray(selectedPlan.composition)
+          ? selectedPlan.composition.flatMap((item) =>
+              item &&
+              typeof item === "object" &&
+              !Array.isArray(item) &&
+              typeof item.productId === "string"
+                ? [item.productId]
+                : [],
+            )
+          : [];
+      const invoiceScope = Prisma.sql`"ownerTenantId"=${current.tenantId} AND currency=${selectedCurrency} AND "referenceAt">=${rangeFrom} AND "referenceAt"<${rangeTo} ${selectedPlan ? Prisma.sql`AND "commercialSnapshot"->'plan'->>'id'=${selectedPlan.id}` : Prisma.empty} ${filters.productId ? Prisma.sql`AND EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof("commercialSnapshot"->'plan'->'composition')='array' THEN "commercialSnapshot"->'plan'->'composition' ELSE '[]'::jsonb END) item WHERE item->>'productId'=${filters.productId})` : Prisma.empty}`;
+      const contractScope = {
+        ownerTenantId: current.tenantId,
+        currency: selectedCurrency,
+        ...planScope,
+      };
       if (filters.drillGroup !== undefined || filters.drillSegment !== undefined) {
-        const group=filters.drillGroup, segment=filters.drillSegment;
-        const isInvoice=group === "invoicesStatus";
-        if ((!isInvoice && group !== "contractsStatus") || typeof segment !== "string" || !(isInvoice ? ["OPEN","PAID","VOID"] : ["ACTIVE","CANCELLED"]).includes(segment)) throw new BadRequestException("Segmento de assinaturas inválido.");
-        const grant=isInvoice ? "subscriptions.finance.read" : "subscriptions.contracts.read";
-        if (!current.permissions?.includes(grant)) throw new ForbiddenException("Permissão insuficiente.");
-        const page=filters.page ?? 1, pageSize=25;
-        if(!Number.isInteger(page) || page<1 || page>100000) throw new BadRequestException("Paginação inválida.");
-        if(isInvoice){
-          const items=await tx.$queryRaw<Array<{id:string;number:string;status:string;currency:string;amountCents:number;date:Date}>>(Prisma.sql`SELECT id,number,status,currency,"totalCents" AS "amountCents","referenceAt" AS date FROM commercial_invoices WHERE ${invoiceScope} AND status=${segment} ORDER BY "referenceAt" DESC,id ASC LIMIT ${pageSize} OFFSET ${(page-1)*pageSize}`);
-          const [count]=await tx.$queryRaw<Array<{total:bigint}>>(Prisma.sql`SELECT count(*) total FROM commercial_invoices WHERE ${invoiceScope} AND status=${segment}`);
-          return {kind:"invoices",items,total:safe(count.total),page,pageSize};
+        const group = filters.drillGroup,
+          segment = filters.drillSegment;
+        const isInvoice = group === "invoicesStatus";
+        if (
+          (!isInvoice && group !== "contractsStatus") ||
+          typeof segment !== "string" ||
+          !(isInvoice ? ["OPEN", "PAID", "VOID"] : ["ACTIVE", "CANCELLED"]).includes(segment)
+        )
+          throw new BadRequestException("Segmento de assinaturas inválido.");
+        const grant = isInvoice ? "subscriptions.finance.read" : "subscriptions.contracts.read";
+        if (!current.permissions?.includes(grant))
+          throw new ForbiddenException("Permissão insuficiente.");
+        const page = filters.page ?? 1,
+          pageSize = 25;
+        if (!Number.isInteger(page) || page < 1 || page > 100000)
+          throw new BadRequestException("Paginação inválida.");
+        if (isInvoice) {
+          const items = await tx.$queryRaw<
+            Array<{
+              id: string;
+              number: string;
+              status: string;
+              currency: string;
+              amountCents: number;
+              date: Date;
+            }>
+          >(
+            Prisma.sql`SELECT id,number,status,currency,"totalCents" AS "amountCents","referenceAt" AS date FROM commercial_invoices WHERE ${invoiceScope} AND status=${segment} ORDER BY "referenceAt" DESC,id ASC LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
+          );
+          const [count] = await tx.$queryRaw<Array<{ total: bigint }>>(
+            Prisma.sql`SELECT count(*) total FROM commercial_invoices WHERE ${invoiceScope} AND status=${segment}`,
+          );
+          return { kind: "invoices", items, total: safe(count.total), page, pageSize };
         }
-        const where={...contractScope,status:segment};
-        const items=await tx.commercialContract.findMany({where,select:{id:true,code:true,status:true,currency:true,amountCents:true,startsAt:true},orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize});
-        const total=await tx.commercialContract.count({where});
-        return {kind:"contracts",items:items.map(item=>({id:item.id,number:item.code,status:item.status,currency:item.currency,amountCents:item.amountCents,date:item.startsAt})),total,page,pageSize};
+        const where = { ...contractScope, status: segment };
+        const items = await tx.commercialContract.findMany({
+          where,
+          select: {
+            id: true,
+            code: true,
+            status: true,
+            currency: true,
+            amountCents: true,
+            startsAt: true,
+          },
+          orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        });
+        const total = await tx.commercialContract.count({ where });
+        return {
+          kind: "contracts",
+          items: items.map((item) => ({
+            id: item.id,
+            number: item.code,
+            status: item.status,
+            currency: item.currency,
+            amountCents: item.amountCents,
+            date: item.startsAt,
+          })),
+          total,
+          page,
+          pageSize,
+        };
       }
       const [productsActive, plansActive, contractsActive, contractsByStatus, invoices] =
         await Promise.all([
           tx.commercialProduct.count({
-            where: { ownerTenantId: current.tenantId, status: "ACTIVE", archivedAt: null, ...(filters.productId?{id:filters.productId}:selectedPlan?{id:{in:productIds}}:{}) },
+            where: {
+              ownerTenantId: current.tenantId,
+              status: "ACTIVE",
+              archivedAt: null,
+              ...(filters.productId
+                ? { id: filters.productId }
+                : selectedPlan
+                  ? { id: { in: productIds } }
+                  : {}),
+            },
           }),
           tx.commercialPlan.count({
             where: {
@@ -116,11 +244,20 @@ async function subscriptionDashboardResult(
               status: "ACTIVE",
               archivedAt: null,
               currency: selectedCurrency,
-              ...(selectedPlan?{id:selectedPlan.id}:filters.productId?{id:{in:matchingPlanIds}}:{}),
+              ...(selectedPlan
+                ? { id: selectedPlan.id }
+                : filters.productId
+                  ? { id: { in: matchingPlanIds } }
+                  : {}),
             },
           }),
           tx.commercialContract.count({
-            where: { ownerTenantId: current.tenantId, status: "ACTIVE", currency:selectedCurrency, ...planScope },
+            where: {
+              ownerTenantId: current.tenantId,
+              status: "ACTIVE",
+              currency: selectedCurrency,
+              ...planScope,
+            },
           }),
           tx.commercialContract.groupBy({
             by: ["status"],
@@ -160,7 +297,10 @@ async function subscriptionDashboardResult(
         drillDownSupported: true,
         currency: selectedCurrency,
         period: filters.from && filters.to ? `${filters.from} a ${filters.to}` : period,
-        filters:{plans:availablePlans.map(({id,name,currency})=>({id,name,currency})),products},
+        filters: {
+          plans: availablePlans.map(({ id, name, currency }) => ({ id, name, currency })),
+          products,
+        },
         referenceBasis: "competencia",
         productsActive,
         plansActive,
@@ -181,15 +321,43 @@ async function subscriptionDashboardResult(
     { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
   );
 }
-export async function subscriptionDashboard(db: PrismaService, current: AuthenticatedUser, month?: string, currency="BRL", now=new Date(), filters:{from?:string;to?:string;planId?:string;productId?:string}={}) {
-  const result=await subscriptionDashboardResult(db,current,month,currency,now,filters);
+export async function subscriptionDashboard(
+  db: PrismaService,
+  current: AuthenticatedUser,
+  month?: string,
+  currency = "BRL",
+  now = new Date(),
+  filters: { from?: string; to?: string; planId?: string; productId?: string } = {},
+) {
+  const result = await subscriptionDashboardResult(db, current, month, currency, now, filters);
   if (!result.referenceBasis) throw new BadRequestException("Resposta de dashboard inválida.");
-  return result as Extract<Awaited<ReturnType<typeof subscriptionDashboardResult>>, {referenceBasis: string}>;
+  return result as Extract<
+    Awaited<ReturnType<typeof subscriptionDashboardResult>>,
+    { referenceBasis: string }
+  >;
 }
-export async function subscriptionDashboardDetails(db: PrismaService, current: AuthenticatedUser, month: string|undefined, currency: string|undefined, now:Date, filters:{from?:string;to?:string;planId?:string;productId?:string;drillGroup?:string;drillSegment?:string;page?:number}) {
-  const result=await subscriptionDashboardResult(db,current,month,currency,now,filters);
+export async function subscriptionDashboardDetails(
+  db: PrismaService,
+  current: AuthenticatedUser,
+  month: string | undefined,
+  currency: string | undefined,
+  now: Date,
+  filters: {
+    from?: string;
+    to?: string;
+    planId?: string;
+    productId?: string;
+    drillGroup?: string;
+    drillSegment?: string;
+    page?: number;
+  },
+) {
+  const result = await subscriptionDashboardResult(db, current, month, currency, now, filters);
   if (!result.kind) throw new BadRequestException("Segmento de assinaturas obrigatório.");
-  return result as Extract<Awaited<ReturnType<typeof subscriptionDashboardResult>>, {kind: string}>;
+  return result as Extract<
+    Awaited<ReturnType<typeof subscriptionDashboardResult>>,
+    { kind: string }
+  >;
 }
 
 export async function readSubscriptionDashboard(db: PrismaService, current: AuthenticatedUser) {

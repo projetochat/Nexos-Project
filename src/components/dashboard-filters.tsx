@@ -1,5 +1,5 @@
-import {DateInput as DashboardDateInput} from "./trixus-library/date-input";
-export {DateInput as DashboardDateInput} from "./trixus-library/date-input";
+import { DateInput as DashboardDateInput } from "./trixus-library/date-input";
+export { DateInput as DashboardDateInput } from "./trixus-library/date-input";
 import { CustomerSearchSelect } from "@/components/customer-search-select";
 import { FilterGrid } from "@/components/filter-grid";
 import { selectableConnections } from "@/lib/connection-options";
@@ -49,12 +49,12 @@ export function DashboardFiltersBar({
   onChange: (patch: Partial<OperationalReportFilters>) => void;
   showDepartment?: boolean;
   showConversationType?: boolean;
-  showCustomer?:boolean;
-  customerLabel?:string;
-  showInstance?:boolean;
-  historicalInstances?:boolean;
-  extraFilters?:React.ReactNode;
-  extraFiltersApplied?:boolean;
+  showCustomer?: boolean;
+  customerLabel?: string;
+  showInstance?: boolean;
+  historicalInstances?: boolean;
+  extraFilters?: React.ReactNode;
+  extraFiltersApplied?: boolean;
   closedByOptions?: Array<{ membershipId: string; name: string }>;
   singleLine?: boolean;
   search?: { value: string; onChange: (value: string) => void; placeholder: string };
@@ -64,7 +64,7 @@ export function DashboardFiltersBar({
   const { data: customers } = useQuery({
     queryKey: ["operations", "filters", "customers"],
     queryFn: () => crmApi.listCustomers({ pageSize: 100 }),
-    enabled:showCustomer,
+    enabled: showCustomer,
   });
   const { data: departments = [] } = useQuery({
     queryKey: ["operations", "filters", "departments"],
@@ -73,8 +73,10 @@ export function DashboardFiltersBar({
   });
   const { data: connections = [] } = useQuery({
     queryKey: ["operations", "filters", "connections", historicalInstances],
-    queryFn: historicalInstances ? connectionsApi.listHistoricalScope : connectionsApi.listChatScope,
-    enabled:showInstance,
+    queryFn: historicalInstances
+      ? connectionsApi.listHistoricalScope
+      : connectionsApi.listChatScope,
+    enabled: showInstance,
   });
   const sortedCustomers = React.useMemo(
     () => sortByOptionLabel(customers?.items ?? [], (customer) => customer.nome),
@@ -85,7 +87,11 @@ export function DashboardFiltersBar({
     [departments],
   );
   const sortedConnections = React.useMemo(
-    () => sortByOptionLabel(historicalInstances ? connections : selectableConnections(connections), (connection) => connection.name),
+    () =>
+      sortByOptionLabel(
+        historicalInstances ? connections : selectableConnections(connections),
+        (connection) => connection.name,
+      ),
     [connections, historicalInstances],
   );
   const automaticDates = datesForOperationalPeriod(value.period);
@@ -94,7 +100,8 @@ export function DashboardFiltersBar({
   const end = value.end ?? automaticDates.end;
   const showClear = Boolean(
     onClear &&
-    (extraFiltersApplied||search?.value.trim() ||
+    (extraFiltersApplied ||
+      search?.value.trim() ||
       value.q?.trim() ||
       value.connectionId ||
       value.customerId ||
@@ -121,7 +128,8 @@ export function DashboardFiltersBar({
     <Card
       className={`p-4 ${singleLine ? "min-w-0 max-h-[50dvh] overflow-y-auto lg:max-h-none lg:overflow-y-visible" : ""} ${className}`}
     >
-      <FilterGrid clearFilters={{active: showClear, onClear: () => onClear?.()}}
+      <FilterGrid
+        clearFilters={{ active: showClear, onClear: () => onClear?.() }}
         className={
           singleLine
             ? `grid min-w-0 w-full grid-cols-2 gap-3 lg:grid-flow-col lg:grid-rows-1 lg:auto-cols-[minmax(128px,1fr)] lg:overflow-x-auto lg:pb-1 ${search ? "lg:grid-cols-[minmax(220px,1.6fr)]" : "lg:grid-cols-none"}`
@@ -152,20 +160,32 @@ export function DashboardFiltersBar({
             </Select>
           </FilterField>
         )}
-        {showInstance&&<FilterField label="Instância">
-          <InstanceFilterSelect
-            value={value.connectionId ?? ""}
-            onChange={(connectionId) => onChange({ connectionId: connectionId || undefined })}
-            options={sortedConnections.map((connection) => ({
-              value: connection.id,
-              label: connection.name,
-              color: connection.color,
-            }))}
-          />
-        </FilterField>}
-        {showCustomer&&<FilterField label={customerLabel}>
-          <CustomerSearchSelect value={value.customerId ?? ""} onChange={(id) => onChange({customerId:id || undefined})} options={sortedCustomers.map(customer=>({id:customer.id,name:customer.nome}))} allLabel="Todos" />
-        </FilterField>}
+        {showInstance && (
+          <FilterField label="Instância">
+            <InstanceFilterSelect
+              value={value.connectionId ?? ""}
+              onChange={(connectionId) => onChange({ connectionId: connectionId || undefined })}
+              options={sortedConnections.map((connection) => ({
+                value: connection.id,
+                label: connection.name,
+                color: connection.color,
+              }))}
+            />
+          </FilterField>
+        )}
+        {showCustomer && (
+          <FilterField label={customerLabel}>
+            <CustomerSearchSelect
+              value={value.customerId ?? ""}
+              onChange={(id) => onChange({ customerId: id || undefined })}
+              options={sortedCustomers.map((customer) => ({
+                id: customer.id,
+                name: customer.nome,
+              }))}
+              allLabel="Todos"
+            />
+          </FilterField>
+        )}
         {extraFilters}
         {closedByOptions && (
           <FilterField label="Encerrado por">
@@ -235,12 +255,10 @@ export function DashboardFiltersBar({
             onChange={(date) => onChange({ end: date })}
           />
         </FilterField>
-        
       </FilterGrid>
     </Card>
   );
 }
-
 
 export function PlatformDashboardFiltersBar({
   value,
@@ -274,7 +292,8 @@ export function PlatformDashboardFiltersBar({
 
   return (
     <Card className={`p-4 ${className}`}>
-      <FilterGrid clearFilters={{active: showClear, onClear}}
+      <FilterGrid
+        clearFilters={{ active: showClear, onClear }}
         className={`grid grid-cols-2 gap-3 ${
           showClear
             ? "lg:grid-cols-[1.2fr_1.2fr_1.05fr_0.9fr_0.9fr_auto]"
@@ -347,7 +366,6 @@ export function PlatformDashboardFiltersBar({
             onChange={(date) => onChange({ end: date })}
           />
         </FilterField>
-        
       </FilterGrid>
     </Card>
   );

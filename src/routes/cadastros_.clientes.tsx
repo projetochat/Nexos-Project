@@ -10,7 +10,7 @@ export const Route = createFileRoute("/cadastros_/clientes")({
   component: ClientesPage,
 });
 
-export function ClientesPage(){
-  const {customerId}=Route.useSearch();
+export function ClientesPage() {
+  const { customerId } = Route.useSearch();
   return <CustomerWorkspace selectedCustomerId={customerId} />;
 }

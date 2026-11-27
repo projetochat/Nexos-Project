@@ -95,18 +95,48 @@ test("reads only invitation identifiers after creation", () => {
   assert.equal(invitation.grants.UPDATE, undefined);
 });
 
-test("Root table dictionary adds only definition metadata reads, never custom values",()=>{
- const definition=controlAdminProfile.tables.find(t=>t.model==="ContactCustomField");
- assert.deepEqual([...definition.grants.SELECT].sort(),["archivedAt","id","tenantId","table","label","variableKey","type","required","mask","note","tab_name","group_name","options","position"].sort());
- assert.deepEqual(Object.keys(definition.grants),["SELECT"]);
- for(const table of controlAdminProfile.tables.filter(t=>["ContactCustomFieldValue","CustomerCustomFieldValue"].includes(t.model))) {
-  assert.ok(!table.grants.SELECT?.includes("value"));
- }
+test("Root table dictionary adds only definition metadata reads, never custom values", () => {
+  const definition = controlAdminProfile.tables.find((t) => t.model === "ContactCustomField");
+  assert.deepEqual(
+    [...definition.grants.SELECT].sort(),
+    [
+      "archivedAt",
+      "id",
+      "tenantId",
+      "table",
+      "label",
+      "variableKey",
+      "type",
+      "required",
+      "mask",
+      "note",
+      "tab_name",
+      "group_name",
+      "options",
+      "position",
+    ].sort(),
+  );
+  assert.deepEqual(Object.keys(definition.grants), ["SELECT"]);
+  for (const table of controlAdminProfile.tables.filter((t) =>
+    ["ContactCustomFieldValue", "CustomerCustomFieldValue"].includes(t.model),
+  )) {
+    assert.ok(!table.grants.SELECT?.includes("value"));
+  }
 });
-test('grants only the exact reviewed tenant-exclusive cleanup routine without global User DELETE',()=>{
- const sql=controlAdminProfileStatements({role:'trixus_control_admin_runtime_test',database:'test_db',acknowledgeControlAuthority:true}).join('\n');
- assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.delete_tenant_with_exclusive_logins\(text\)/);
- assert.match(sql,/Tenant exclusive login cleanup is missing or changed/);
- assert.doesNotMatch(sql,/GRANT DELETE ON TABLE "public"\."users"/);
- assert.equal(controlAdminProfile.exclusiveLoginCleanup.signature,'public.delete_tenant_with_exclusive_logins(text)');
+test("grants only the exact reviewed tenant-exclusive cleanup routine without global User DELETE", () => {
+  const sql = controlAdminProfileStatements({
+    role: "trixus_control_admin_runtime_test",
+    database: "test_db",
+    acknowledgeControlAuthority: true,
+  }).join("\n");
+  assert.match(
+    sql,
+    /GRANT EXECUTE ON FUNCTION public\.delete_tenant_with_exclusive_logins\(text\)/,
+  );
+  assert.match(sql, /Tenant exclusive login cleanup is missing or changed/);
+  assert.doesNotMatch(sql, /GRANT DELETE ON TABLE "public"\."users"/);
+  assert.equal(
+    controlAdminProfile.exclusiveLoginCleanup.signature,
+    "public.delete_tenant_with_exclusive_logins(text)",
+  );
 });

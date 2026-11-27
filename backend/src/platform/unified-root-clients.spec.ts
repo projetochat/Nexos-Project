@@ -52,7 +52,7 @@ function fixture() {
       count: vi.fn().mockResolvedValue(1),
     },
     customerCommercialProfile: {
-      create: vi.fn(async ({ data }) => ({ id: "commercial", ...data,customer })),
+      create: vi.fn(async ({ data }) => ({ id: "commercial", ...data, customer })),
       findUnique: vi.fn().mockResolvedValue(null),
       findUniqueOrThrow: vi.fn(),
       update: vi.fn(),
@@ -74,15 +74,15 @@ describe("D-022 canonical root client registration", () => {
     const f = fixture();
     f.customer.document = "";
     Object.assign(f.tx.customerCommercialProfile, {
-      findUnique: vi
-        .fn()
-        .mockResolvedValue({
-          id: "commercial",
-          status: "PROSPECTING",
-          customerTenantId:root, customerId, customer:f.customer,
-          responsibleName: "Access",
-          responsibleEmail: "access@example.test",
-        }),
+      findUnique: vi.fn().mockResolvedValue({
+        id: "commercial",
+        status: "PROSPECTING",
+        customerTenantId: root,
+        customerId,
+        customer: f.customer,
+        responsibleName: "Access",
+        responsibleEmail: "access@example.test",
+      }),
       update: vi.fn().mockResolvedValue({ id: "commercial", tenantId: null, status: "ACTIVE" }),
     });
     const svc = new PlatformService(
@@ -96,7 +96,9 @@ describe("D-022 canonical root client registration", () => {
       {} as never,
       {} as never,
     );
-    await expect(svc.updateClient("commercial", { status: "ACTIVE" }, actor)).resolves.toMatchObject({ status: "ACTIVE" });
+    await expect(
+      svc.updateClient("commercial", { status: "ACTIVE" }, actor),
+    ).resolves.toMatchObject({ status: "ACTIVE" });
     expect(f.tx.customerCommercialProfile.update).toHaveBeenCalled();
   });
 
@@ -105,9 +107,23 @@ describe("D-022 canonical root client registration", () => {
     const result = await f.service.register(payload, actor);
     expect(result.name).toBe("Cliente Geral");
     expect(result.responsibleEmail).toBe("access@example.test");
-    expect(f.tx.customerCommercialProfile.create).toHaveBeenCalledWith(expect.objectContaining({data:{customerTenantId:root,customerId,responsibleName:payload.responsibleName,responsibleEmail:payload.responsibleEmail,status:"ACTIVE",registeredAt:expect.any(Date),linkedByUserId:"actor"}}));
-    const written=f.tx.customerCommercialProfile.create.mock.calls[0][0].data;
-    expect(written).not.toHaveProperty("name");expect(written).not.toHaveProperty("document");expect(written).not.toHaveProperty("notes");
+    expect(f.tx.customerCommercialProfile.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          customerTenantId: root,
+          customerId,
+          responsibleName: payload.responsibleName,
+          responsibleEmail: payload.responsibleEmail,
+          status: "ACTIVE",
+          registeredAt: expect.any(Date),
+          linkedByUserId: "actor",
+        },
+      }),
+    );
+    const written = f.tx.customerCommercialProfile.create.mock.calls[0][0].data;
+    expect(written).not.toHaveProperty("name");
+    expect(written).not.toHaveProperty("document");
+    expect(written).not.toHaveProperty("notes");
     expect(f.tx.platformAuditLog.create).toHaveBeenCalledOnce();
     expect(f.tx.customer).not.toHaveProperty("create");
   });
@@ -173,7 +189,12 @@ describe("D-022 canonical root client registration", () => {
   it("a retry reuses the exact relationship without mutating its recipient or creating a second one", async () => {
     const f = fixture();
     f.customer.commercialProfile = { id: "commercial", customerTenantId: root } as never;
-    f.tx.customerCommercialProfile.findUnique.mockResolvedValue({ id: "commercial", ...payload, customerTenantId:root,customer:f.customer } as never);
+    f.tx.customerCommercialProfile.findUnique.mockResolvedValue({
+      id: "commercial",
+      ...payload,
+      customerTenantId: root,
+      customer: f.customer,
+    } as never);
     await expect(f.service.register(payload, actor)).resolves.toMatchObject({ id: "commercial" });
     expect(f.tx.customerCommercialProfile.create).not.toHaveBeenCalled();
     await expect(
@@ -192,10 +213,11 @@ describe("D-022 canonical root client registration", () => {
   });
   it("root lock precedes observing absence, and duplicate validation excludes recipient, lifecycle and histories", async () => {
     const calls: string[] = [];
-    const queries:string[]=[];
+    const queries: string[] = [];
     const tx = {
       $queryRaw: vi.fn(async (q) => {
-        queries.push(q.strings.join("?"));calls.push("lookup");
+        queries.push(q.strings.join("?"));
+        calls.push("lookup");
         return [];
       }),
       $executeRaw: vi.fn(async (q) => {
@@ -238,7 +260,9 @@ describe("D-022 canonical root client registration", () => {
     f.tx.$queryRaw.mockImplementation(async (q) =>
       q.strings.join("").includes("SELECT id FROM")
         ? [{ id: "link" }]
-        : q.strings.join("").includes("GROUP BY") ? [] : [{ value: { tenantId: root } }],
+        : q.strings.join("").includes("GROUP BY")
+          ? []
+          : [{ value: { tenantId: root } }],
     );
     Object.assign(f.tx.customer, {
       update: vi.fn().mockResolvedValue({ ...f.customer, email: "new-general@example.test" }),
@@ -246,8 +270,11 @@ describe("D-022 canonical root client registration", () => {
     f.db.customer.findFirst.mockResolvedValueOnce(f.customer).mockResolvedValueOnce(null as never);
     const svc = new CustomerRegistryService(f.db as never, {} as never);
     vi.spyOn(svc, "serializeCustomer").mockReturnValue({} as never);
-    const query=f.tx.$queryRaw.getMockImplementation()!;
-    f.tx.$queryRaw.mockImplementation(async(q)=>{if(q.strings.join("").includes("GROUP BY"))throw Error("UNIQUENESS_CHECK_FAILED");return query(q);});
+    const query = f.tx.$queryRaw.getMockImplementation()!;
+    f.tx.$queryRaw.mockImplementation(async (q) => {
+      if (q.strings.join("").includes("GROUP BY")) throw Error("UNIQUENESS_CHECK_FAILED");
+      return query(q);
+    });
     await expect(
       svc.updateCustomer(customerId, { email: "new-general@example.test" }, actor),
     ).rejects.toThrow("UNIQUENESS_CHECK_FAILED");

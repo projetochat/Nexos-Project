@@ -290,7 +290,9 @@ it("keeps readers able to inspect records and calendar without configuration acc
   expect(mocks.occurrences).toHaveBeenCalled();
   expect(mocks.materialize).not.toHaveBeenCalled();
   expect(host.textContent).not.toContain("Preparar ocorrências deste período");
-  expect([...host.querySelectorAll("button")].some(button=>button.textContent === "Configurações")).toBe(false);
+  expect(
+    [...host.querySelectorAll("button")].some((button) => button.textContent === "Configurações"),
+  ).toBe(false);
   expect(mocks.updateSettings).not.toHaveBeenCalled();
   expect(mocks.verifySmtp).not.toHaveBeenCalled();
 });
@@ -504,7 +506,9 @@ it("sends History search, responsible, channel and tenant-zone date bounds to th
     )!;
     await change(field.querySelector("select")!, value);
   }
-  const periodField = [...host.querySelectorAll("label")].find(item => item.firstElementChild?.textContent === "Período")!;
+  const periodField = [...host.querySelectorAll("label")].find(
+    (item) => item.firstElementChild?.textContent === "Período",
+  )!;
   await change(periodField.querySelector("select")!, "custom");
   for (const [label, value] of [
     ["Dt. Inicial", "01/10/2026"],
@@ -708,8 +712,19 @@ it("hides configuration without chat.configure and blocks standalone external ac
   expect(
     [...host.querySelectorAll("button")].some((button) => button.textContent === "Retomar"),
   ).toBe(false);
-  expect([...host.querySelectorAll("button")].some(button=>button.textContent === "Configurações")).toBe(false);
-  await render(<TaskSettingsPanel settings={settings} smtp={[smtp]} capabilities={capabilities} canUpdate canSend={false} onChanged={vi.fn()} />);
+  expect(
+    [...host.querySelectorAll("button")].some((button) => button.textContent === "Configurações"),
+  ).toBe(false);
+  await render(
+    <TaskSettingsPanel
+      settings={settings}
+      smtp={[smtp]}
+      capabilities={capabilities}
+      canUpdate
+      canSend={false}
+      onChanged={vi.fn()}
+    />,
+  );
   const whatsapp = [...host.querySelectorAll("label")]
     .find((item) => item.textContent === "Permitir envios por WhatsApp")!
     .querySelector<HTMLInputElement>("input")!;
@@ -766,7 +781,9 @@ it("shows delivery failures in Portuguese without raw provider codes or arbitrar
     await wait();
     await wait();
   });
-  await React.act(() => document.querySelector<HTMLButtonElement>('[aria-label="Visualizar execução"]')!.click());
+  await React.act(() =>
+    document.querySelector<HTMLButtonElement>('[aria-label="Visualizar execução"]')!.click(),
+  );
   expect(host.textContent).toContain("A permissão ou o acesso necessário ao envio foi revogado.");
   expect(host.textContent).toContain("Não foi possível concluir o envio.");
   expect(host.textContent).toContain("Não foi possível preparar esta execução.");
@@ -774,104 +791,212 @@ it("shows delivery failures in Portuguese without raw provider codes or arbitrar
   expect(host.textContent).not.toContain("INTERNAL_PROVIDER_SECRET_OR_BODY");
 });
 
-it("uses standard icon actions and integrated pagination, hiding empty footer and clear filters",async()=>{
- await renderTasksPage();
- expect(host.querySelector('[title="Limpar filtros"]')).toBeNull();
- for(const label of ['Visualizar','Duplicar','Editar','Excluir'])expect(host.querySelector(`button[title="${label}"] svg`)).not.toBeNull();
- expect(host.querySelector('table')?.parentElement?.parentElement?.textContent).toContain('Mostrando 1 de 1');
- expect(host.querySelector('[aria-label="Itens por página de tarefas"]')).not.toBeNull();
- mocks.list.mockResolvedValue({items:[],total:0,page:1,pageSize:25,totalPages:1});
- await act(async()=>{await client.invalidateQueries({queryKey:['trixus','task-management']});});
- for(let i=0;i<4;i++)await act(async()=>{await wait();});
- expect(host.textContent).toContain('Nenhum agendamento encontrado.');expect(host.querySelector('[aria-label="Itens por página de tarefas"]')).toBeNull();
+it("uses standard icon actions and integrated pagination, hiding empty footer and clear filters", async () => {
+  await renderTasksPage();
+  expect(host.querySelector('[title="Limpar filtros"]')).toBeNull();
+  for (const label of ["Visualizar", "Duplicar", "Editar", "Excluir"])
+    expect(host.querySelector(`button[title="${label}"] svg`)).not.toBeNull();
+  expect(host.querySelector("table")?.parentElement?.parentElement?.textContent).toContain(
+    "Mostrando 1 de 1",
+  );
+  expect(host.querySelector('[aria-label="Itens por página de tarefas"]')).not.toBeNull();
+  mocks.list.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 25, totalPages: 1 });
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: ["trixus", "task-management"] });
+  });
+  for (let i = 0; i < 4; i++)
+    await act(async () => {
+      await wait();
+    });
+  expect(host.textContent).toContain("Nenhum agendamento encontrado.");
+  expect(host.querySelector('[aria-label="Itens por página de tarefas"]')).toBeNull();
 });
 
-it("places previous schedules in the same action group immediately before New",async()=>{
- await render(<TaskManagementPage headerActions={<button>Agendamentos anteriores</button>}/>);
- const previous=[...host.querySelectorAll('button')].find(b=>b.textContent==='Agendamentos anteriores')!;
- expect(previous.nextElementSibling?.textContent).toContain('Novo agendamento');
- expect(previous.parentElement?.className).toContain('flex');
+it("places previous schedules in the same action group immediately before New", async () => {
+  await render(<TaskManagementPage headerActions={<button>Agendamentos anteriores</button>} />);
+  const previous = [...host.querySelectorAll("button")].find(
+    (b) => b.textContent === "Agendamentos anteriores",
+  )!;
+  expect(previous.nextElementSibling?.textContent).toContain("Novo agendamento");
+  expect(previous.parentElement?.className).toContain("flex");
 });
 
 async function renderTasksPage() {
- await render(<TaskManagementPage />);
- if ([...host.querySelectorAll("button")].some(button => button.textContent === "Tarefas")) { await click("Tarefas"); for (let i=0;i<4;i++) await act(async () => { await wait(); }); }
+  await render(<TaskManagementPage />);
+  if ([...host.querySelectorAll("button")].some((button) => button.textContent === "Tarefas")) {
+    await click("Tarefas");
+    for (let i = 0; i < 4; i++)
+      await act(async () => {
+        await wait();
+      });
+  }
 }
 it("opens Dashboard by default without loading the task list", async () => {
- await render(<TaskManagementPage />);
- const dashboard = [...host.querySelectorAll("button")].find(button => button.textContent === "Dashboard");
- expect(dashboard?.getAttribute("aria-current")).toBe("page");
- expect(mocks.list).not.toHaveBeenCalled();
+  await render(<TaskManagementPage />);
+  const dashboard = [...host.querySelectorAll("button")].find(
+    (button) => button.textContent === "Dashboard",
+  );
+  expect(dashboard?.getAttribute("aria-current")).toBe("page");
+  expect(mocks.list).not.toHaveBeenCalled();
 });
 
 it("lists all missing general wizard fields before advancing and preserves the draft", async () => {
-  const {toast}=await import("sonner");const error=vi.spyOn(toast,"error");
-  await render(<TaskWizard options={options} fields={{native:[],custom:[]}} smtp={[smtp]} settings={settings} capabilities={capabilities} canSend onClose={vi.fn()} onSaved={vi.fn()}/>);
+  const { toast } = await import("sonner");
+  const error = vi.spyOn(toast, "error");
+  await render(
+    <TaskWizard
+      options={options}
+      fields={{ native: [], custom: [] }}
+      smtp={[smtp]}
+      settings={settings}
+      capabilities={capabilities}
+      canSend
+      onClose={vi.fn()}
+      onSaved={vi.fn()}
+    />,
+  );
   await click("Avançar");
-  const summary=error.mock.calls.find(([title])=>title==="Preencha os campos obrigatórios:");
+  const summary = error.mock.calls.find(([title]) => title === "Preencha os campos obrigatórios:");
   expect(summary).toBeDefined();
-  const description=(summary![1] as any).description;
-  expect(description.props.children.map((item:any)=>item.props.children)).toEqual(["Título do agendamento","Responsável"]);
-  expect(host.querySelector('input[aria-label="Título do agendamento"]')?.getAttribute("aria-invalid")).toBe("true");
+  const description = (
+    summary![1] as {
+      description: React.ReactElement<{ children: React.ReactElement<{ children: string }>[] }>;
+    }
+  ).description;
+  expect(description.props.children.map((item) => item.props.children)).toEqual([
+    "Título do agendamento",
+    "Responsável",
+  ]);
+  expect(
+    host.querySelector('input[aria-label="Título do agendamento"]')?.getAttribute("aria-invalid"),
+  ).toBe("true");
   expect(mocks.create).not.toHaveBeenCalled();
   error.mockRestore();
 });
 
-it("opens notification scheduling in a four-step modal without task-management shortcuts",async()=>{
- await render(<TaskManagementPage notificationsOnly/>);
- expect(host.querySelector('[data-schedule-view-tabs]')).toBeNull();
- expect([...host.querySelectorAll('label')].map(e=>e.firstChild?.textContent)).toEqual(['Busca','Responsável','Situação','Prioridade','Tipo','Período','Dt. Inicial','Dt. Final']);
- expect(host.textContent).not.toContain('Agendamentos anteriores');
- expect(mocks.list).toHaveBeenCalled();
- await click('Novo agendamento');
- const dialog=document.querySelector('[role="dialog"]')!;
- expect(dialog).not.toBeNull();
- expect(dialog.textContent).toContain('Dados gerais');
- expect(dialog.textContent).toContain('Periodicidade');
- expect(dialog.querySelector('[aria-label="Etapas do agendamento"]')).not.toBeNull();
- expect(host.querySelector('[data-schedule-header-actions]')).not.toBeNull();
- expect(mocks.create).not.toHaveBeenCalled();
- const cancel=[...dialog.querySelectorAll('button')].find(b=>b.textContent==='Cancelar')!;
- await act(()=>cancel.click());
- expect(document.querySelector('[role="dialog"]')).toBeNull();
- expect(mocks.create).not.toHaveBeenCalled();
+it("opens notification scheduling in a four-step modal without task-management shortcuts", async () => {
+  await render(<TaskManagementPage notificationsOnly />);
+  expect(host.querySelector("[data-schedule-view-tabs]")).toBeNull();
+  expect([...host.querySelectorAll("label")].map((e) => e.firstChild?.textContent)).toEqual([
+    "Busca",
+    "Responsável",
+    "Situação",
+    "Prioridade",
+    "Tipo",
+    "Período",
+    "Dt. Inicial",
+    "Dt. Final",
+  ]);
+  expect(host.textContent).not.toContain("Agendamentos anteriores");
+  expect(mocks.list).toHaveBeenCalled();
+  await click("Novo agendamento");
+  const dialog = document.querySelector('[role="dialog"]')!;
+  expect(dialog).not.toBeNull();
+  expect(dialog.textContent).toContain("Dados gerais");
+  expect(dialog.textContent).toContain("Periodicidade");
+  expect(dialog.querySelector('[aria-label="Etapas do agendamento"]')).not.toBeNull();
+  expect(host.querySelector("[data-schedule-header-actions]")).not.toBeNull();
+  expect(mocks.create).not.toHaveBeenCalled();
+  const cancel = [...dialog.querySelectorAll("button")].find((b) => b.textContent === "Cancelar")!;
+  await act(() => cancel.click());
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(mocks.create).not.toHaveBeenCalled();
 });
-it('clears only the schedule search with X and restores all filters with the library action',async()=>{
- await render(<TaskManagementPage notificationsOnly/>);
- await change(host.querySelector<HTMLInputElement>('[aria-label="Busca de agendamentos"]')!,'teste');
- await change(host.querySelector<HTMLSelectElement>('select[aria-label="Tipo"]')!,'reminder');
- expect(host.querySelector('[aria-label="Limpar busca"]')).not.toBeNull();
- expect(host.querySelector('[aria-label="Limpar filtros"]')).not.toBeNull();
- await act(()=>host.querySelector<HTMLButtonElement>('[aria-label="Limpar busca"]')!.click());
- expect(host.querySelector<HTMLInputElement>('[aria-label="Busca de agendamentos"]')!.value).toBe('');
- expect(host.querySelector<HTMLSelectElement>('select[aria-label="Tipo"]')!.value).toBe('reminder');
- await act(()=>host.querySelector<HTMLButtonElement>('[aria-label="Limpar filtros"]')!.click());
- expect(host.querySelector<HTMLSelectElement>('select[aria-label="Tipo"]')!.value).toBe('');
- expect(host.querySelector('[aria-label="Limpar filtros"]')).toBeNull();
+it("clears only the schedule search with X and restores all filters with the library action", async () => {
+  await render(<TaskManagementPage notificationsOnly />);
+  await change(
+    host.querySelector<HTMLInputElement>('[aria-label="Busca de agendamentos"]')!,
+    "teste",
+  );
+  await change(host.querySelector<HTMLSelectElement>('select[aria-label="Tipo"]')!, "reminder");
+  expect(host.querySelector('[aria-label="Limpar busca"]')).not.toBeNull();
+  expect(host.querySelector('[aria-label="Limpar filtros"]')).not.toBeNull();
+  await act(() => host.querySelector<HTMLButtonElement>('[aria-label="Limpar busca"]')!.click());
+  expect(host.querySelector<HTMLInputElement>('[aria-label="Busca de agendamentos"]')!.value).toBe(
+    "",
+  );
+  expect(host.querySelector<HTMLSelectElement>('select[aria-label="Tipo"]')!.value).toBe(
+    "reminder",
+  );
+  await act(() => host.querySelector<HTMLButtonElement>('[aria-label="Limpar filtros"]')!.click());
+  expect(host.querySelector<HTMLSelectElement>('select[aria-label="Tipo"]')!.value).toBe("");
+  expect(host.querySelector('[aria-label="Limpar filtros"]')).toBeNull();
 });
-it('uses library switches and shows a draft notification preview without sending',async()=>{
- const {TaskChannelsEditor}=await import('./task-channels-editor');
- const channels={...task.channels,popup:true,bell:true};const urgency=vi.fn(),changed=vi.fn();
- await render(<TaskChannelsEditor notificationLayout value={channels} onChange={changed} options={options} smtp={[smtp]} settings={settings} capabilities={capabilities} canSend={false} priority="medium" onPriorityChange={urgency} title="Aviso sintético" description="Somente prévia"/>);
- expect(host.querySelectorAll('[role="switch"]')).toHaveLength(4);
- expect(host.textContent).toContain('Aviso sintético');expect(host.textContent).toContain('Somente prévia');
- const high=host.querySelector<HTMLInputElement>('input[name="notification-urgency"][value="high"]')!;
- await act(()=>high.click());expect(urgency).toHaveBeenCalledWith('high');
- expect(mocks.create).not.toHaveBeenCalled();expect(mocks.verifySmtp).not.toHaveBeenCalled();
+it("uses library switches and shows a draft notification preview without sending", async () => {
+  const { TaskChannelsEditor } = await import("./task-channels-editor");
+  const channels = { ...task.channels, popup: true, bell: true };
+  const urgency = vi.fn(),
+    changed = vi.fn();
+  await render(
+    <TaskChannelsEditor
+      notificationLayout
+      value={channels}
+      onChange={changed}
+      options={options}
+      smtp={[smtp]}
+      settings={settings}
+      capabilities={capabilities}
+      canSend={false}
+      priority="medium"
+      onPriorityChange={urgency}
+      title="Aviso sintético"
+      description="Somente prévia"
+    />,
+  );
+  expect(host.querySelectorAll('[role="switch"]')).toHaveLength(4);
+  expect(host.textContent).toContain("Aviso sintético");
+  expect(host.textContent).toContain("Somente prévia");
+  const high = host.querySelector<HTMLInputElement>(
+    'input[name="notification-urgency"][value="high"]',
+  )!;
+  await act(() => high.click());
+  expect(urgency).toHaveBeenCalledWith("high");
+  expect(mocks.create).not.toHaveBeenCalled();
+  expect(mocks.verifySmtp).not.toHaveBeenCalled();
 });
-it('keeps the scheduling modal open while an update is pending, including Escape',async()=>{
- let finish!:(value:ManagedTask)=>void;mocks.update.mockImplementation(()=>new Promise(resolve=>{finish=resolve}));
- await render(<TaskManagementPage notificationsOnly/>);
- await act(()=>host.querySelector<HTMLButtonElement>('button[title="Editar"]')!.click());
- for(let i=0;i<4;i++)await act(async()=>{await wait()});
- for(let i=0;i<3;i++){const next=[...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent?.trim()==='Avançar') as HTMLButtonElement;await act(()=>next.click());}
- await act(()=>document.querySelector<HTMLButtonElement>('[role="dialog"] [role="switch"][aria-label="Exibir popup interno"]')!.click());
- const save=[...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent?.trim()==='Salvar alterações') as HTMLButtonElement;
- await act(async()=>{save.click();await wait()});
- expect(mocks.update).toHaveBeenCalledTimes(1);
- await act(()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));
- expect(document.querySelector('[role="dialog"]')).not.toBeNull();
- expect(document.querySelector('[role="dialog"] button[aria-label="Fechar"]')).toBeNull();
- await act(async()=>{finish(task);await wait()});
- expect(document.querySelector('[role="dialog"]')).toBeNull();
+it("keeps the scheduling modal open while an update is pending, including Escape", async () => {
+  let finish!: (value: ManagedTask) => void;
+  mocks.update.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  await render(<TaskManagementPage notificationsOnly />);
+  await act(() => host.querySelector<HTMLButtonElement>('button[title="Editar"]')!.click());
+  for (let i = 0; i < 4; i++)
+    await act(async () => {
+      await wait();
+    });
+  for (let i = 0; i < 3; i++) {
+    const next = [...document.querySelectorAll('[role="dialog"] button')].find(
+      (b) => b.textContent?.trim() === "Avançar",
+    ) as HTMLButtonElement;
+    await act(() => next.click());
+  }
+  await act(() =>
+    document
+      .querySelector<HTMLButtonElement>(
+        '[role="dialog"] [role="switch"][aria-label="Exibir popup interno"]',
+      )!
+      .click(),
+  );
+  const save = [...document.querySelectorAll('[role="dialog"] button')].find(
+    (b) => b.textContent?.trim() === "Salvar alterações",
+  ) as HTMLButtonElement;
+  await act(async () => {
+    save.click();
+    await wait();
+  });
+  expect(mocks.update).toHaveBeenCalledTimes(1);
+  await act(() =>
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+  );
+  expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  expect(document.querySelector('[role="dialog"] button[aria-label="Fechar"]')).toBeNull();
+  await act(async () => {
+    finish(task);
+    await wait();
+  });
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
 });

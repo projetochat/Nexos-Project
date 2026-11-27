@@ -450,7 +450,8 @@ function LoginPage() {
               </div>
             )}
 
-            <form data-native-validation-only
+            <form
+              data-native-validation-only
               onSubmit={invite ? handleInvitation : handleLogin}
               className="mt-6 space-y-3 sm:mt-7"
             >
@@ -599,7 +600,11 @@ function LoginPage() {
         closeOnBackdrop={false}
         initialFocus="#required-new-password"
       >
-        <form data-native-validation-only onSubmit={handleRequiredPasswordChange} className="space-y-3">
+        <form
+          data-native-validation-only
+          onSubmit={handleRequiredPasswordChange}
+          className="space-y-3"
+        >
           <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-muted-foreground">
             <div className="flex items-center gap-2 font-medium text-foreground">
               <LockKeyhole className="h-4 w-4 text-primary" /> Troca obrigatória

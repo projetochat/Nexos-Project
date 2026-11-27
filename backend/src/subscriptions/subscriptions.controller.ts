@@ -53,8 +53,22 @@ export class SubscriptionsController {
     @Query("drillSegment") drillSegment?: string,
     @Query("page") page?: string,
   ) {
-    if (drillGroup !== undefined || drillSegment !== undefined) return subscriptionDashboardDetails(this.dashboardDb,c,month,currency,new Date(),{from,to,planId,productId,drillGroup,drillSegment,page:page === undefined ? undefined : Number(page)});
-    return subscriptionDashboard(this.dashboardDb, c, month, currency, new Date(), {from,to,planId,productId});
+    if (drillGroup !== undefined || drillSegment !== undefined)
+      return subscriptionDashboardDetails(this.dashboardDb, c, month, currency, new Date(), {
+        from,
+        to,
+        planId,
+        productId,
+        drillGroup,
+        drillSegment,
+        page: page === undefined ? undefined : Number(page),
+      });
+    return subscriptionDashboard(this.dashboardDb, c, month, currency, new Date(), {
+      from,
+      to,
+      planId,
+      productId,
+    });
   }
   @Get("dashboard/configuration")
   @RequirePermissions("subscriptions.dashboard.read")

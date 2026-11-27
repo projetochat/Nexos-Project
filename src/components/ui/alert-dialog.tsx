@@ -1,4 +1,4 @@
-import {isRegistrationButton} from "@/lib/registration-button";
+import { isRegistrationButton } from "@/lib/registration-button";
 import * as React from "react";
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 
@@ -92,7 +92,15 @@ const AlertDialogAction = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Action>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Action>
 >(({ className, ...props }, ref) => (
-  <AlertDialogPrimitive.Action ref={ref} className={cn(buttonVariants(), isRegistrationButton(props.children) && "registration-action-button", className)} {...props} />
+  <AlertDialogPrimitive.Action
+    ref={ref}
+    className={cn(
+      buttonVariants(),
+      isRegistrationButton(props.children) && "registration-action-button",
+      className,
+    )}
+    {...props}
+  />
 ));
 AlertDialogAction.displayName = AlertDialogPrimitive.Action.displayName;
 

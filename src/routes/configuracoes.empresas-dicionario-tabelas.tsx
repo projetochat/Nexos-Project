@@ -1,5 +1,13 @@
-import {redirect as settingsRedirect} from '@tanstack/react-router';
-import {settingsDestination} from '@/lib/settings-route-context';
-import {createFileRoute} from "@tanstack/react-router";
-import {CompanySettingsTabs} from "@/components/company-settings-tabs";
-export const Route=createFileRoute("/configuracoes/empresas-dicionario-tabelas")({beforeLoad:()=>{throw settingsRedirect({...settingsDestination("general","dicionario-tabelas"),replace:true});},component:()=> <CompanySettingsTabs tab="dicionario-tabelas"/>});
+import { redirect as settingsRedirect } from "@tanstack/react-router";
+import { settingsDestination } from "@/lib/settings-route-context";
+import { createFileRoute } from "@tanstack/react-router";
+import { CompanySettingsTabs } from "@/components/company-settings-tabs";
+export const Route = createFileRoute("/configuracoes/empresas-dicionario-tabelas")({
+  beforeLoad: () => {
+    throw settingsRedirect({
+      ...settingsDestination("general", "dicionario-tabelas"),
+      replace: true,
+    });
+  },
+  component: () => <CompanySettingsTabs tab="dicionario-tabelas" />,
+});

@@ -1,8 +1,8 @@
 import { CustomerSearchSelect } from "@/components/customer-search-select";
 import { FilterGrid } from "@/components/filter-grid";
-import {FilterPeriodDateFields} from "@/components/filter-period-date-fields";
-import {datesForOperationalPeriod} from "@/lib/operational-filters";
-import {ClearFiltersButton} from "@/components/clear-filters-button";
+import { FilterPeriodDateFields } from "@/components/filter-period-date-fields";
+import { datesForOperationalPeriod } from "@/lib/operational-filters";
+import { ClearFiltersButton } from "@/components/clear-filters-button";
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, SearchInput, Select } from "@/components/ui-kit";
@@ -78,7 +78,12 @@ export function ReportFiltersBar({
           <label className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
             Cliente
           </label>
-          <CustomerSearchSelect value={value.customerId ?? ""} onChange={(id) => onChange({customerId:id || undefined})} options={sortedCustomers.map(customer=>({id:customer.id,name:customer.nome}))} allLabel="Todos" />
+          <CustomerSearchSelect
+            value={value.customerId ?? ""}
+            onChange={(id) => onChange({ customerId: id || undefined })}
+            options={sortedCustomers.map((customer) => ({ id: customer.id, name: customer.nome }))}
+            allLabel="Todos"
+          />
         </div>
         <div>
           <label className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
@@ -107,8 +112,39 @@ export function ReportFiltersBar({
             placeholder="Protocolo, contato..."
           />
         </div>
-        <FilterPeriodDateFields period={value.period} start={value.start??(value.period==="custom"?"":datesForOperationalPeriod(value.period).start)} end={value.end??(value.period==="custom"?"":datesForOperationalPeriod(value.period).end)} onChange={onChange}/>
-        {(value.q?.trim()||value.status||value.customerId||value.departmentId||value.period!=="today")&&<div className="flex items-end"><ClearFiltersButton onClick={()=>onChange({q:undefined,status:undefined,customerId:undefined,departmentId:undefined,start:undefined,end:undefined,period:"today"})}/></div>}
+        <FilterPeriodDateFields
+          period={value.period}
+          start={
+            value.start ??
+            (value.period === "custom" ? "" : datesForOperationalPeriod(value.period).start)
+          }
+          end={
+            value.end ??
+            (value.period === "custom" ? "" : datesForOperationalPeriod(value.period).end)
+          }
+          onChange={onChange}
+        />
+        {(value.q?.trim() ||
+          value.status ||
+          value.customerId ||
+          value.departmentId ||
+          value.period !== "today") && (
+          <div className="flex items-end">
+            <ClearFiltersButton
+              onClick={() =>
+                onChange({
+                  q: undefined,
+                  status: undefined,
+                  customerId: undefined,
+                  departmentId: undefined,
+                  start: undefined,
+                  end: undefined,
+                  period: "today",
+                })
+              }
+            />
+          </div>
+        )}
       </FilterGrid>
     </Card>
   );

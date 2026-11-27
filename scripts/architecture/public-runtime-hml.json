@@ -1,0 +1,12 @@
+{
+  "VITE_TRIXUS_API_URL": "https://api-hom.trixus.com.br/api",
+  "VITE_TRIXUS_PLATFORM_APP_URL": "https://hom.trixus.com.br",
+  "VITE_TRIXUS_TENANT_APP_URL": "https://hom.trixus.com.br",
+  "VITE_APP_MODE": "homologation",
+  "VITE_SUPABASE_URL": "",
+  "VITE_SUPABASE_PUBLISHABLE_KEY": "",
+  "VITE_SUPABASE_PROJECT_ID": "",
+  "VITE_TRIXUS_UNIFIED_ADMIN_ENABLED": "true",
+  "VITE_TRIXUS_REALTIME_ENABLED": "true",
+  "VITE_TRIXUS_CONTROL_UI_ENABLED": "true"
+}

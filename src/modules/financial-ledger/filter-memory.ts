@@ -1,15 +1,34 @@
-import { LISTING_PERIOD_OPTIONS, datesForListingPeriod, type ListingPeriod } from "@/lib/listing-period";
+import {
+  LISTING_PERIOD_OPTIONS,
+  datesForListingPeriod,
+  type ListingPeriod,
+} from "@/lib/listing-period";
 import { DASHBOARD_PERIOD_OPTIONS, datesForOperationalPeriod } from "@/lib/operational-filters";
 import type { OperationalPeriod } from "@/lib/trixus-api";
 
 export type FinancialFilters = {
-  currency: string; q: string; nature: string; status: string; category: string;
-  payment: string; basis: string; period: ListingPeriod;
+  currency: string;
+  q: string;
+  nature: string;
+  status: string;
+  category: string;
+  payment: string;
+  basis: string;
+  period: ListingPeriod;
   dates: { start: string; end: string };
 };
 export function defaultFinancialFilters(): FinancialFilters {
-  return { currency: "BRL", q: "", nature: "", status: "", category: "", payment: "",
-    basis: "issued", period: "today", dates: datesForOperationalPeriod("today") };
+  return {
+    currency: "BRL",
+    q: "",
+    nature: "",
+    status: "",
+    category: "",
+    payment: "",
+    basis: "issued",
+    period: "today",
+    dates: datesForOperationalPeriod("today"),
+  };
 }
 export function financialFilterKey(userId?: string, tenantId?: string) {
   return userId && tenantId
@@ -29,14 +48,22 @@ export function readFinancialFilters(key: string | null): FinancialFilters {
     if (LISTING_PERIOD_OPTIONS.some((p) => p.value === raw.period)) filters.period = raw.period;
     // Relative periods retain their meaning when the user returns on another day.
     filters.dates = datesForListingPeriod(filters.period);
-    if (filters.period === "custom" && /^\d{4}-\d{2}-\d{2}$/.test(raw.dates?.start ?? "") &&
-        /^\d{4}-\d{2}-\d{2}$/.test(raw.dates?.end ?? ""))
+    if (
+      filters.period === "custom" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(raw.dates?.start ?? "") &&
+      /^\d{4}-\d{2}-\d{2}$/.test(raw.dates?.end ?? "")
+    )
       filters.dates = { start: raw.dates.start, end: raw.dates.end };
     return filters;
-  } catch { return defaults; }
+  } catch {
+    return defaults;
+  }
 }
 export function writeFinancialFilters(key: string | null, filters: FinancialFilters) {
   if (!key || typeof window === "undefined") return;
-  try { window.localStorage.setItem(key, JSON.stringify(filters)); }
-  catch { /* Unavailable browser storage must not prevent filtering. */ }
+  try {
+    window.localStorage.setItem(key, JSON.stringify(filters));
+  } catch {
+    /* Unavailable browser storage must not prevent filtering. */
+  }
 }

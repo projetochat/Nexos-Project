@@ -1,4 +1,4 @@
-import {readProtocolFloor,protocolAdvanceUnavailableReason} from "./protocol-floor";
+import { readProtocolFloor, protocolAdvanceUnavailableReason } from "./protocol-floor";
 import { ConflictException } from "@nestjs/common";
 import { Prisma, ProtocolFormat, ProtocolModule, ProtocolReset } from "../generated/prisma";
 
@@ -115,7 +115,7 @@ export async function readProtocolConfig(
         module,
         format: saved.format,
         digits: saved.digits,
-        yearDigits: saved.yearDigits === 2 ? 2 as const : 4 as const,
+        yearDigits: saved.yearDigits === 2 ? (2 as const) : (4 as const),
         reset: effectiveProtocolReset(saved.format, saved.reset),
         customPattern: saved.customPattern,
       }
@@ -131,7 +131,7 @@ function dailyStoredMaximum(tenantId: string, module: ProtocolModule, at: Date) 
   const table =
     module === ProtocolModule.CHAT ? Prisma.raw('"conversations"') : Prisma.raw('"tickets"');
   const prefix = dailyPrefix(at);
-  const shortPrefix=prefix.slice(2);
+  const shortPrefix = prefix.slice(2);
   const pattern = `^(?:${prefix}|${shortPrefix})\\.([0-9]+)$`;
   return Prisma.sql`SELECT COALESCE(MAX(substring("protocol" FROM ${pattern})::numeric), 0) AS "lastNumber"
     FROM ${table} WHERE "tenantId" = ${tenantId} AND ("protocol" LIKE ${`${prefix}.%`} OR "protocol" LIKE ${`${shortPrefix}.%`})`;
@@ -180,22 +180,35 @@ async function allocateDaily(
 }
 
 /** Serialize allocation, explicit advance and configuration edits by tenant/module. */
-export async function lockProtocolModule(tx:Pick<ProtocolNumberingTransaction,"$queryRaw">,tenantId:string,module:ProtocolModule) {
-  await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`protocol-numbering:${tenantId}:${module}`},0))::text AS "locked"`);
+export async function lockProtocolModule(
+  tx: Pick<ProtocolNumberingTransaction, "$queryRaw">,
+  tenantId: string,
+  module: ProtocolModule,
+) {
+  await tx.$queryRaw(
+    Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`protocol-numbering:${tenantId}:${module}`},0))::text AS "locked"`,
+  );
 }
 
-async function allocateWithFloor(tx:ProtocolNumberingTransaction,tenantId:string,config:ProtocolNumberingConfig,periodKey:string,at:Date) {
-  const floor=await readProtocolFloor(tx,tenantId,config,periodKey,at);
+async function allocateWithFloor(
+  tx: ProtocolNumberingTransaction,
+  tenantId: string,
+  config: ProtocolNumberingConfig,
+  periodKey: string,
+  at: Date,
+) {
+  const floor = await readProtocolFloor(tx, tenantId, config, periodKey, at);
   assertDailyCapacity(floor);
-  const rows=await tx.$queryRaw<Array<{lastNumber:number}>>(Prisma.sql`
+  const rows = await tx.$queryRaw<Array<{ lastNumber: number }>>(Prisma.sql`
     INSERT INTO "protocol_sequence_counters" ("tenantId","module","periodKey","lastNumber","updatedAt")
-    VALUES (${tenantId},${config.module}::"ProtocolModule",${periodKey},${floor+1},CURRENT_TIMESTAMP)
+    VALUES (${tenantId},${config.module}::"ProtocolModule",${periodKey},${floor + 1},CURRENT_TIMESTAMP)
     ON CONFLICT ("tenantId","module","periodKey") DO UPDATE
     SET "lastNumber"=GREATEST("protocol_sequence_counters"."lastNumber"::bigint+1,EXCLUDED."lastNumber"),"updatedAt"=CURRENT_TIMESTAMP
     WHERE "protocol_sequence_counters"."lastNumber"<${MAX_PROTOCOL_COUNTER}
     RETURNING "lastNumber"
   `);
-  if(rows.length!==1)throw new ConflictException("O limite sequencial de protocolos foi atingido.");
+  if (rows.length !== 1)
+    throw new ConflictException("O limite sequencial de protocolos foi atingido.");
   return rows[0].lastNumber;
 }
 
@@ -206,7 +219,7 @@ export async function nextProtocol(
   at = new Date(),
   fallbackSequence?: number,
 ): Promise<{ protocol: string; sequence: number }> {
-  await lockProtocolModule(tx,tenantId,module);
+  await lockProtocolModule(tx, tenantId, module);
   const config = await readProtocolConfig(tx, tenantId, module);
   const periodKey = protocolPeriodKey(config.reset, at);
   const delegate = (
@@ -230,14 +243,14 @@ export async function nextProtocol(
     config.reset === "DAILY"
       ? await allocateDaily(tx, tenantId, module, at)
       : !protocolAdvanceUnavailableReason(config)
-        ? await allocateWithFloor(tx,tenantId,config,periodKey,at)
+        ? await allocateWithFloor(tx, tenantId, config, periodKey, at)
         : (
-          await delegate.upsert({
-            where: { tenantId_module_periodKey: { tenantId, module, periodKey } },
-            create: { tenantId, module, periodKey, lastNumber: 1 },
-            update: { lastNumber: { increment: 1 } },
-          })
-        ).lastNumber;
+            await delegate.upsert({
+              where: { tenantId_module_periodKey: { tenantId, module, periodKey } },
+              create: { tenantId, module, periodKey, lastNumber: 1 },
+              update: { lastNumber: { increment: 1 } },
+            })
+          ).lastNumber;
   const protocol = formatProtocol(config, sequence, at);
   const conflict =
     module === ProtocolModule.CHAT

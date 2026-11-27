@@ -26,7 +26,7 @@ const operators: Record<FieldType, string[]> = {
 export async function taskFilterFields(db: PrismaService, current: AuthenticatedUser) {
   const fields = canReadContactAdditionalFields(current)
     ? await db.contactCustomField.findMany({
-        where: { tenantId: current.tenantId, table:"CONTACTS", archivedAt: null },
+        where: { tenantId: current.tenantId, table: "CONTACTS", archivedAt: null },
         orderBy: { position: "asc" },
       })
     : [];

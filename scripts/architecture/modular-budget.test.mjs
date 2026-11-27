@@ -58,7 +58,9 @@ test("counts actual 24 descriptors, 24 separate ownership pools and 32 exclusive
   assert.equal(result.totals.connections, 83);
   assert.equal(result.processes.flatMap((p) => p.lanes).length, 32);
   assert.equal(result.totals.cpuMillis, 3100);
-  assert.deepEqual(result.processes.find((row) => row.service === "telemetry")?.lanes, ["telemetry.request-work"]);
+  assert.deepEqual(result.processes.find((row) => row.service === "telemetry")?.lanes, [
+    "telemetry.request-work",
+  ]);
   assert.equal(result.activationApproved, false);
   assert.equal(result.capacityMeasured, false);
 });

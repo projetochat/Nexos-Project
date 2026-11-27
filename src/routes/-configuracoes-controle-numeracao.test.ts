@@ -11,8 +11,16 @@ const numbering = readFileSync(
 
 describe("Configurações · Controle de Numeração", () => {
   it("possui aba própria e não permanece dentro de Filas do Chat", () => {
-    const entries=settingsGroups({permissions:['chat.configure','tickets.configure']},{chat:true,tickets:true}).flatMap(group=>group.entries).filter(entry=>['chat-numbering','ticket-numbering'].includes(entry.id));
-    expect(entries.map(entry=>entry.to)).toEqual(['/configuracoes/chat','/configuracoes/chamados']);
+    const entries = settingsGroups(
+      { permissions: ["chat.configure", "tickets.configure"] },
+      { chat: true, tickets: true },
+    )
+      .flatMap((group) => group.entries)
+      .filter((entry) => ["chat-numbering", "ticket-numbering"].includes(entry.id));
+    expect(entries.map((entry) => entry.to)).toEqual([
+      "/configuracoes/chat",
+      "/configuracoes/chamados",
+    ]);
     expect(queues).not.toContain("ProtocolNumberingSettings");
     expect(queues).not.toContain("Numeração de protocolos");
   });

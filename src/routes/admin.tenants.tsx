@@ -1,19 +1,32 @@
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { loadPlatformPages } from "@/lib/load-platform-pages";
-import { ColumnSortButton, columnSortAria, nextColumnSort, sortTableRecords, type ColumnSortState } from "@/components/trixus-library/column-sort";
+import { ColumnSortButton } from "@/components/trixus-library/column-sort";
+import {
+  columnSortAria,
+  nextColumnSort,
+  sortTableRecords,
+  type ColumnSortState,
+} from "@/components/trixus-library/column-sort-state";
 import { RecordCard } from "@/components/trixus-library";
 import { PresentationToggleButton } from "@/components/trixus-library";
-import { DataTable, DataTableHead, DataTableRow, DataTableHeaderCell, DataTableBody, DataTableCell } from "@/components/trixus-library";
-import {RecordActionsHeader} from "@/components/trixus-library";
+import {
+  DataTable,
+  DataTableHead,
+  DataTableRow,
+  DataTableHeaderCell,
+  DataTableBody,
+  DataTableCell,
+} from "@/components/trixus-library";
+import { RecordActionsHeader } from "@/components/trixus-library";
 import { recordCountLabel } from "@/lib/record-count-label";
 import { FilterGrid } from "@/components/trixus-library";
 import { ExportExcelButton } from "@/components/trixus-library";
-import {registrationSaveLabel} from "@/lib/registration-button";
+import { registrationSaveLabel } from "@/lib/registration-button";
 import { useQuery } from "@tanstack/react-query";
 import { usePresentedSession } from "@/lib/unified-session-runtime";
 import { controlApi } from "@/modules/control/api";
 import { TenantPolicyManager } from "@/modules/control/tenant-policy-manager";
-import {redirect as rootScreenRedirect} from "@tanstack/react-router";
+import { redirect as rootScreenRedirect } from "@tanstack/react-router";
 import { CentralAction } from "@/components/central-action";
 import * as React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -62,7 +75,15 @@ import {
 } from "@/lib/trixus-api";
 
 export const Route = createFileRoute("/admin/tenants")({
- beforeLoad: ({location})=>{throw rootScreenRedirect({href:"/assinaturas/tenants"+location.pathname.slice("/admin/tenants".length)+location.searchStr,replace:true});},
+  beforeLoad: ({ location }) => {
+    throw rootScreenRedirect({
+      href:
+        "/assinaturas/tenants" +
+        location.pathname.slice("/admin/tenants".length) +
+        location.searchStr,
+      replace: true,
+    });
+  },
   head: () => ({ meta: [{ title: "Trixus | App" }] }),
   component: TenantsAdmin,
 });
@@ -117,51 +138,65 @@ export function TenantsAdmin() {
     if (!viewModeTouched.current) setViewMode("list");
   }, [isMobile]);
 
-  const load = React.useCallback(
-    () => {
-      setExportLoads(n => n + 1);
-      const version = ++exportLoadVersion.current;
-      return Promise.all([
-        loadPlatformPages(params => platformApi.tenants({
+  const load = React.useCallback(() => {
+    setExportLoads((n) => n + 1);
+    const version = ++exportLoadVersion.current;
+    return Promise.all([
+      loadPlatformPages((params) =>
+        platformApi.tenants({
           q: q || undefined,
           status: status || undefined,
           planId: planId || undefined,
           ...params,
-        })),
-        platformApi.plans({ pageSize: 100 }),
-      ])
-        .then(([tenants, planList]) => {
-          if (version !== exportLoadVersion.current) return;
-          setData({items:tenants,total:tenants.length,totalPages:1});
-          setPlans(planList.items);
-          setError(null);
-        })
-        .catch((reason) => { if (version === exportLoadVersion.current) setError((reason as Error).message); })
-        .finally(() => { setHasLoaded(true); setExportLoads(n => Math.max(0, n - 1)); });
-    },
-    [planId, q, status],
-  );
+        }),
+      ),
+      platformApi.plans({ pageSize: 100 }),
+    ])
+      .then(([tenants, planList]) => {
+        if (version !== exportLoadVersion.current) return;
+        setData({ items: tenants, total: tenants.length, totalPages: 1 });
+        setPlans(planList.items);
+        setError(null);
+      })
+      .catch((reason) => {
+        if (version === exportLoadVersion.current) setError((reason as Error).message);
+      })
+      .finally(() => {
+        setHasLoaded(true);
+        setExportLoads((n) => Math.max(0, n - 1));
+      });
+  }, [planId, q, status]);
 
   React.useEffect(() => void load(), [load]);
   React.useEffect(() => setPage(1), [pageSize, planId, q, status]);
-  const ordered = sortTableRecords(data.items as TenantListRow[],columnSort,(tenant,field) => {
-    const client=tenant.client ?? tenant.platformClient;
-    switch(field) {
-      case "Cliente": return client?.name ?? tenant.name;
-      case "Responsável": return tenant.responsibleName ?? client?.responsibleName ?? "Não informado";
-      case "Tenant": return tenant.slug;
-      case "Plano": return tenant.plan?.name ?? "Sem plano";
-      case "Instâncias": return tenant.maxConnections ?? tenant.connections;
-      case "Usuários": return tenant.maxUsers ?? tenant.activeUsers;
-      case "Campanhas": return tenant.maxCampaigns ?? tenant.plan?.limits?.campaigns ?? tenant.campaigns ?? 0;
-      case "Dt./Hora": return Date.parse(tenant.createdAt);
-      case "Status": return tenant.status;
-      default: return "";
+  const ordered = sortTableRecords(data.items as TenantListRow[], columnSort, (tenant, field) => {
+    const client = tenant.client ?? tenant.platformClient;
+    switch (field) {
+      case "Cliente":
+        return client?.name ?? tenant.name;
+      case "Responsável":
+        return tenant.responsibleName ?? client?.responsibleName ?? "Não informado";
+      case "Tenant":
+        return tenant.slug;
+      case "Plano":
+        return tenant.plan?.name ?? "Sem plano";
+      case "Instâncias":
+        return tenant.maxConnections ?? tenant.connections;
+      case "Usuários":
+        return tenant.maxUsers ?? tenant.activeUsers;
+      case "Campanhas":
+        return tenant.maxCampaigns ?? tenant.plan?.limits?.campaigns ?? tenant.campaigns ?? 0;
+      case "Dt./Hora":
+        return Date.parse(tenant.createdAt);
+      case "Status":
+        return tenant.status;
+      default:
+        return "";
     }
   });
-  const totalPages=Math.max(1,Math.ceil(data.total/pageSize));
-  const pageSafe=Math.min(page,totalPages);
-  const visibleRows=ordered.slice((pageSafe-1)*pageSize,pageSafe*pageSize);
+  const totalPages = Math.max(1, Math.ceil(data.total / pageSize));
+  const pageSafe = Math.min(page, totalPages);
+  const visibleRows = ordered.slice((pageSafe - 1) * pageSize, pageSafe * pageSize);
   const hasActiveFilters = Boolean(q || status || planId);
 
   function clearFilters() {
@@ -233,9 +268,42 @@ export function TenantsAdmin() {
           )}
         </FilterGrid>
       </Card>
-      <div data-listing-toolbar className="mb-3 hidden justify-end gap-1 md:flex" aria-label="Visualização das tenants">
-        <ExportExcelButton fileName="tenants" headers={["Cliente","Responsável","E-mail","Tenant","Plano","Instâncias","Usuários","Situação"]} rows={visibleRows.map(row=>[row.client?.name ?? row.platformClient?.name ?? row.name,row.responsibleName ?? row.client?.responsibleName ?? row.platformClient?.responsibleName,row.responsibleEmail ?? row.client?.responsibleEmail ?? row.platformClient?.responsibleEmail,row.slug,row.plan?.name ?? "Sem plano",row.maxConnections ?? row.connections,row.maxUsers ?? row.activeUsers,row.status])} disabled={exportLoads > 0 || Boolean(error)} />
-          <PresentationToggleButton mode="cards" data-presentation-toggle
+      <div
+        data-listing-toolbar
+        className="mb-3 hidden justify-end gap-1 md:flex"
+        aria-label="Visualização das tenants"
+      >
+        <ExportExcelButton
+          fileName="tenants"
+          headers={[
+            "Cliente",
+            "Responsável",
+            "E-mail",
+            "Tenant",
+            "Plano",
+            "Instâncias",
+            "Usuários",
+            "Situação",
+          ]}
+          rows={visibleRows.map((row) => [
+            row.client?.name ?? row.platformClient?.name ?? row.name,
+            row.responsibleName ??
+              row.client?.responsibleName ??
+              row.platformClient?.responsibleName,
+            row.responsibleEmail ??
+              row.client?.responsibleEmail ??
+              row.platformClient?.responsibleEmail,
+            row.slug,
+            row.plan?.name ?? "Sem plano",
+            row.maxConnections ?? row.connections,
+            row.maxUsers ?? row.activeUsers,
+            row.status,
+          ])}
+          disabled={exportLoads > 0 || Boolean(error)}
+        />
+        <PresentationToggleButton
+          mode="cards"
+          data-presentation-toggle
           type="button"
           variant={viewMode === "cards" ? "primary" : "secondary"}
           size="icon"
@@ -244,8 +312,11 @@ export function TenantsAdmin() {
           onClick={() => {
             viewModeTouched.current = true;
             setViewMode("cards");
-          }} />
-        <PresentationToggleButton mode="list" data-presentation-toggle
+          }}
+        />
+        <PresentationToggleButton
+          mode="list"
+          data-presentation-toggle
           type="button"
           variant={viewMode === "list" ? "primary" : "secondary"}
           size="icon"
@@ -254,138 +325,291 @@ export function TenantsAdmin() {
           onClick={() => {
             viewModeTouched.current = true;
             setViewMode("list");
-          }} />
+          }}
+        />
       </div>
       {error && <div className="mb-3 text-sm text-destructive">{error}</div>}
-      {!data.items.length ? (!hasLoaded || exportLoads > 0 ? <Card><p role="status">Carregando registros...</p></Card> : !error ? <EmptyState icon={<Settings2 className="h-5 w-5" />} title="Nenhum tenant encontrado" description="Ajuste os filtros para consultar as tenants." /> : null) : (
+      {!data.items.length ? (
+        !hasLoaded || exportLoads > 0 ? (
+          <Card>
+            <p role="status">Carregando registros...</p>
+          </Card>
+        ) : !error ? (
+          <EmptyState
+            icon={<Settings2 className="h-5 w-5" />}
+            title="Nenhum tenant encontrado"
+            description="Ajuste os filtros para consultar as tenants."
+          />
+        ) : null
+      ) : (
         <>
-      <div data-platform-card-shell className={viewMode === "cards" ? "!mt-3 md:!mt-0 space-y-3" : "hidden"}>
-        <div
-         
-          data-platform-mobile-list
-          className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
-        >
-          {visibleRows.map((tenant) => {
-            const client = tenant.client ?? tenant.platformClient;
-            const campaigns =
-              tenant.maxCampaigns ?? tenant.plan?.limits?.campaigns ?? tenant.campaigns ?? 0;
-            return (
-              <RecordCard as="article" key={tenant.id} className="rounded-xl border border-border p-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h2 className="truncate font-semibold">{client?.name ?? tenant.name}</h2>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">{tenant.slug}</p>
-                  </div>
-                  <TenantStatus value={tenant.status} />
-                </div>
-                <dl className="mt-3 grid gap-2 border-y border-border/70 py-3 text-sm">
-                  <MobileTenantDetail
-                    label="Responsável"
-                    value={tenant.responsibleName ?? client?.responsibleName ?? "Não informado"}
-                  />
-                  <MobileTenantDetail
-                    label="E-mail"
-                    value={tenant.responsibleEmail ?? client?.responsibleEmail ?? "Não informado"}
-                  />
-                  <MobileTenantDetail label="Plano" value={tenant.plan?.name ?? "Sem plano"} />
-                  <div className="mt-1 grid grid-cols-3 gap-2 border-t border-border/70 pt-3 text-center">
-                    <MobileTenantMetric
-                      label="Instâncias"
-                      value={tenant.maxConnections ?? tenant.connections}
-                    />
-                    <MobileTenantMetric
-                      label="Usuários"
-                      value={tenant.maxUsers ?? tenant.activeUsers}
-                    />
-                    <MobileTenantMetric label="Campanhas" value={campaigns} />
-                  </div>
-                </dl>
-                <div className="mt-3 flex items-center justify-between gap-3">
-                  <span className="text-xs text-muted-foreground">
-                    Criada em {formatTenantTableDate(tenant.createdAt)}
-                  </span>
-                  <TenantCardActions
-                    tenant={tenant}
-                    onView={() => setSelectedTenant(tenant)}
-                    onCredentials={() => setCredentialTenant(tenant)}
-                    onConfiguration={() => setConfigurationTenant(tenant)}
-                  />
-                </div>
-              </RecordCard>
-            );
-          })}
-        </div>
-        <div
-          className="overflow-hidden rounded-xl border border-border"
-          data-platform-card-pagination
-        >
-          {paginationFooter}
-        </div>
-      </div>
-      <Card padding={false} className={viewMode === "list" ? "overflow-hidden p-0" : "hidden"}>
-        <div data-platform-desktop-table className="overflow-x-auto">
-          <DataTable className="w-full min-w-[1160px] text-sm">
-            <DataTableHead className="border-b border-border bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground [&_th]:px-3 [&_th]:py-3 [&_th]:font-medium">
-              <DataTableRow>
-                <DataTableHeaderCell className="!px-4 py-3 font-medium" aria-sort={columnSortAria(columnSort,"Cliente")}><ColumnSortButton label="Cliente" direction={columnSort?.field === "Cliente" ? columnSort.direction : undefined} onClick={() => {setColumnSort(previous => nextColumnSort(previous,"Cliente"));setPage(1);}} /></DataTableHeaderCell>
-                <DataTableHeaderCell className="px-3 py-3 font-medium" aria-sort={columnSortAria(columnSort,"Responsável")}><ColumnSortButton label="Responsável" direction={columnSort?.field === "Responsável" ? columnSort.direction : undefined} onClick={() => {setColumnSort(previous => nextColumnSort(previous,"Responsável"));setPage(1);}} /></DataTableHeaderCell>
-                <DataTableHeaderCell className="px-3 py-3 font-medium" aria-sort={columnSortAria(columnSort,"Tenant")}><ColumnSortButton label="Tenant" direction={columnSort?.field === "Tenant" ? columnSort.direction : undefined} onClick={() => {setColumnSort(previous => nextColumnSort(previous,"Tenant"));setPage(1);}} /></DataTableHeaderCell>
-                <DataTableHeaderCell className="px-3 py-3 font-medium" aria-sort={columnSortAria(columnSort,"Plano")}><ColumnSortButton label="Plano" direction={columnSort?.field === "Plano" ? columnSort.direction : undefined} onClick={() => {setColumnSort(previous => nextColumnSort(previous,"Plano"));setPage(1);}} /></DataTableHeaderCell>
-                <DataTableHeaderCell className="px-3 py-3 text-center font-medium" aria-sort={columnSortAria(columnSort,"Instâncias")}><ColumnSortButton label="Instâncias" direction={columnSort?.field === "Instâncias" ? columnSort.direction : undefined} onClick={() => {setColumnSort(previous => nextColumnSort(previous,"Instâncias"));setPage(1);}} /></DataTableHeaderCell>
-                <DataTableHeaderCell className="px-3 py-3 text-center font-medium" aria-sort={columnSortAria(columnSort,"Usuários")}><ColumnSortButton label="Usuários" direction={columnSort?.field === "Usuários" ? columnSort.direction : undefined} onClick={() => {setColumnSort(previous => nextColumnSort(previous,"Usuários"));setPage(1);}} /></DataTableHeaderCell>
-                <DataTableHeaderCell className="px-3 py-3 text-center font-medium" aria-sort={columnSortAria(columnSort,"Campanhas")}><ColumnSortButton label="Campanhas" direction={columnSort?.field === "Campanhas" ? columnSort.direction : undefined} onClick={() => {setColumnSort(previous => nextColumnSort(previous,"Campanhas"));setPage(1);}} /></DataTableHeaderCell>
-                <DataTableHeaderCell className="px-3 py-3 text-center font-medium" aria-sort={columnSortAria(columnSort,"Dt./Hora")}><ColumnSortButton label="Dt./Hora" direction={columnSort?.field === "Dt./Hora" ? columnSort.direction : undefined} onClick={() => {setColumnSort(previous => nextColumnSort(previous,"Dt./Hora"));setPage(1);}} /></DataTableHeaderCell>
-                <DataTableHeaderCell aria-sort={columnSortAria(columnSort,"Status")}><ColumnSortButton label="Status" direction={columnSort?.field === "Status" ? columnSort.direction : undefined} onClick={() => {setColumnSort(previous => nextColumnSort(previous,"Status"));setPage(1);}} /></DataTableHeaderCell>
-                <RecordActionsHeader className="px-4 py-3 text-center font-medium">Ações</RecordActionsHeader>
-              </DataTableRow>
-            </DataTableHead>
-            <DataTableBody className="divide-y divide-border [&_td]:px-3 [&_td]:py-3">
+          <div
+            data-platform-card-shell
+            className={viewMode === "cards" ? "!mt-3 md:!mt-0 space-y-3" : "hidden"}
+          >
+            <div
+              data-platform-mobile-list
+              className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
+            >
               {visibleRows.map((tenant) => {
                 const client = tenant.client ?? tenant.platformClient;
                 const campaigns =
                   tenant.maxCampaigns ?? tenant.plan?.limits?.campaigns ?? tenant.campaigns ?? 0;
                 return (
-                  <DataTableRow key={tenant.id} className="transition hover:bg-surface-1">
-                    <DataTableCell className="!px-4 py-3 font-medium">{client?.name ?? tenant.name}</DataTableCell>
-                    <DataTableCell className="px-3 py-3">
-                      <div className="font-medium">
-                        {tenant.responsibleName ?? client?.responsibleName ?? "Não informado"}
+                  <RecordCard
+                    as="article"
+                    key={tenant.id}
+                    className="rounded-xl border border-border p-3"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h2 className="truncate font-semibold">{client?.name ?? tenant.name}</h2>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          {tenant.slug}
+                        </p>
                       </div>
-                      <div className="text-xs text-muted-foreground">
-                        {tenant.responsibleEmail ?? client?.responsibleEmail ?? "Não informado"}
-                      </div>
-                    </DataTableCell>
-                    <DataTableCell className="font-medium">{tenant.slug}</DataTableCell>
-                    <DataTableCell className="px-3 py-3">{tenant.plan?.name ?? "Sem plano"}</DataTableCell>
-                    <DataTableCell className="px-3 py-3 text-center">
-                      {tenant.maxConnections ?? tenant.connections}
-                    </DataTableCell>
-                    <DataTableCell className="px-3 py-3 text-center">
-                      {tenant.maxUsers ?? tenant.activeUsers}
-                    </DataTableCell>
-                    <DataTableCell className="px-3 py-3 text-center">{campaigns}</DataTableCell>
-                    <DataTableCell className="px-3 py-3 text-center">
-                      {formatTenantTableDate(tenant.createdAt)}
-                    </DataTableCell>
-                    <DataTableCell className="px-3 py-3">
                       <TenantStatus value={tenant.status} />
-                    </DataTableCell>
-                    <DataTableCell className="px-4 py-3 text-center">
-                      <TenantActions
+                    </div>
+                    <dl className="mt-3 grid gap-2 border-y border-border/70 py-3 text-sm">
+                      <MobileTenantDetail
+                        label="Responsável"
+                        value={tenant.responsibleName ?? client?.responsibleName ?? "Não informado"}
+                      />
+                      <MobileTenantDetail
+                        label="E-mail"
+                        value={
+                          tenant.responsibleEmail ?? client?.responsibleEmail ?? "Não informado"
+                        }
+                      />
+                      <MobileTenantDetail label="Plano" value={tenant.plan?.name ?? "Sem plano"} />
+                      <div className="mt-1 grid grid-cols-3 gap-2 border-t border-border/70 pt-3 text-center">
+                        <MobileTenantMetric
+                          label="Instâncias"
+                          value={tenant.maxConnections ?? tenant.connections}
+                        />
+                        <MobileTenantMetric
+                          label="Usuários"
+                          value={tenant.maxUsers ?? tenant.activeUsers}
+                        />
+                        <MobileTenantMetric label="Campanhas" value={campaigns} />
+                      </div>
+                    </dl>
+                    <div className="mt-3 flex items-center justify-between gap-3">
+                      <span className="text-xs text-muted-foreground">
+                        Criada em {formatTenantTableDate(tenant.createdAt)}
+                      </span>
+                      <TenantCardActions
                         tenant={tenant}
                         onView={() => setSelectedTenant(tenant)}
                         onCredentials={() => setCredentialTenant(tenant)}
                         onConfiguration={() => setConfigurationTenant(tenant)}
                       />
-                    </DataTableCell>
-                  </DataTableRow>
+                    </div>
+                  </RecordCard>
                 );
               })}
-            </DataTableBody>
-          </DataTable>
-        </div>
-        {paginationFooter}
-      </Card>
+            </div>
+            <div
+              className="overflow-hidden rounded-xl border border-border"
+              data-platform-card-pagination
+            >
+              {paginationFooter}
+            </div>
+          </div>
+          <Card padding={false} className={viewMode === "list" ? "overflow-hidden p-0" : "hidden"}>
+            <div data-platform-desktop-table className="overflow-x-auto">
+              <DataTable className="w-full min-w-[1160px] text-sm">
+                <DataTableHead className="border-b border-border bg-surface-2 text-left text-xs uppercase tracking-widest text-muted-foreground [&_th]:px-3 [&_th]:py-3 [&_th]:font-medium">
+                  <DataTableRow>
+                    <DataTableHeaderCell
+                      className="!px-4 py-3 font-medium"
+                      aria-sort={columnSortAria(columnSort, "Cliente")}
+                    >
+                      <ColumnSortButton
+                        label="Cliente"
+                        direction={
+                          columnSort?.field === "Cliente" ? columnSort.direction : undefined
+                        }
+                        onClick={() => {
+                          setColumnSort((previous) => nextColumnSort(previous, "Cliente"));
+                          setPage(1);
+                        }}
+                      />
+                    </DataTableHeaderCell>
+                    <DataTableHeaderCell
+                      className="px-3 py-3 font-medium"
+                      aria-sort={columnSortAria(columnSort, "Responsável")}
+                    >
+                      <ColumnSortButton
+                        label="Responsável"
+                        direction={
+                          columnSort?.field === "Responsável" ? columnSort.direction : undefined
+                        }
+                        onClick={() => {
+                          setColumnSort((previous) => nextColumnSort(previous, "Responsável"));
+                          setPage(1);
+                        }}
+                      />
+                    </DataTableHeaderCell>
+                    <DataTableHeaderCell
+                      className="px-3 py-3 font-medium"
+                      aria-sort={columnSortAria(columnSort, "Tenant")}
+                    >
+                      <ColumnSortButton
+                        label="Tenant"
+                        direction={
+                          columnSort?.field === "Tenant" ? columnSort.direction : undefined
+                        }
+                        onClick={() => {
+                          setColumnSort((previous) => nextColumnSort(previous, "Tenant"));
+                          setPage(1);
+                        }}
+                      />
+                    </DataTableHeaderCell>
+                    <DataTableHeaderCell
+                      className="px-3 py-3 font-medium"
+                      aria-sort={columnSortAria(columnSort, "Plano")}
+                    >
+                      <ColumnSortButton
+                        label="Plano"
+                        direction={columnSort?.field === "Plano" ? columnSort.direction : undefined}
+                        onClick={() => {
+                          setColumnSort((previous) => nextColumnSort(previous, "Plano"));
+                          setPage(1);
+                        }}
+                      />
+                    </DataTableHeaderCell>
+                    <DataTableHeaderCell
+                      className="px-3 py-3 text-center font-medium"
+                      aria-sort={columnSortAria(columnSort, "Instâncias")}
+                    >
+                      <ColumnSortButton
+                        label="Instâncias"
+                        direction={
+                          columnSort?.field === "Instâncias" ? columnSort.direction : undefined
+                        }
+                        onClick={() => {
+                          setColumnSort((previous) => nextColumnSort(previous, "Instâncias"));
+                          setPage(1);
+                        }}
+                      />
+                    </DataTableHeaderCell>
+                    <DataTableHeaderCell
+                      className="px-3 py-3 text-center font-medium"
+                      aria-sort={columnSortAria(columnSort, "Usuários")}
+                    >
+                      <ColumnSortButton
+                        label="Usuários"
+                        direction={
+                          columnSort?.field === "Usuários" ? columnSort.direction : undefined
+                        }
+                        onClick={() => {
+                          setColumnSort((previous) => nextColumnSort(previous, "Usuários"));
+                          setPage(1);
+                        }}
+                      />
+                    </DataTableHeaderCell>
+                    <DataTableHeaderCell
+                      className="px-3 py-3 text-center font-medium"
+                      aria-sort={columnSortAria(columnSort, "Campanhas")}
+                    >
+                      <ColumnSortButton
+                        label="Campanhas"
+                        direction={
+                          columnSort?.field === "Campanhas" ? columnSort.direction : undefined
+                        }
+                        onClick={() => {
+                          setColumnSort((previous) => nextColumnSort(previous, "Campanhas"));
+                          setPage(1);
+                        }}
+                      />
+                    </DataTableHeaderCell>
+                    <DataTableHeaderCell
+                      className="px-3 py-3 text-center font-medium"
+                      aria-sort={columnSortAria(columnSort, "Dt./Hora")}
+                    >
+                      <ColumnSortButton
+                        label="Dt./Hora"
+                        direction={
+                          columnSort?.field === "Dt./Hora" ? columnSort.direction : undefined
+                        }
+                        onClick={() => {
+                          setColumnSort((previous) => nextColumnSort(previous, "Dt./Hora"));
+                          setPage(1);
+                        }}
+                      />
+                    </DataTableHeaderCell>
+                    <DataTableHeaderCell aria-sort={columnSortAria(columnSort, "Status")}>
+                      <ColumnSortButton
+                        label="Status"
+                        direction={
+                          columnSort?.field === "Status" ? columnSort.direction : undefined
+                        }
+                        onClick={() => {
+                          setColumnSort((previous) => nextColumnSort(previous, "Status"));
+                          setPage(1);
+                        }}
+                      />
+                    </DataTableHeaderCell>
+                    <RecordActionsHeader className="px-4 py-3 text-center font-medium">
+                      Ações
+                    </RecordActionsHeader>
+                  </DataTableRow>
+                </DataTableHead>
+                <DataTableBody className="divide-y divide-border [&_td]:px-3 [&_td]:py-3">
+                  {visibleRows.map((tenant) => {
+                    const client = tenant.client ?? tenant.platformClient;
+                    const campaigns =
+                      tenant.maxCampaigns ??
+                      tenant.plan?.limits?.campaigns ??
+                      tenant.campaigns ??
+                      0;
+                    return (
+                      <DataTableRow key={tenant.id} className="transition hover:bg-surface-1">
+                        <DataTableCell className="!px-4 py-3 font-medium">
+                          {client?.name ?? tenant.name}
+                        </DataTableCell>
+                        <DataTableCell className="px-3 py-3">
+                          <div className="font-medium">
+                            {tenant.responsibleName ?? client?.responsibleName ?? "Não informado"}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {tenant.responsibleEmail ?? client?.responsibleEmail ?? "Não informado"}
+                          </div>
+                        </DataTableCell>
+                        <DataTableCell className="font-medium">{tenant.slug}</DataTableCell>
+                        <DataTableCell className="px-3 py-3">
+                          {tenant.plan?.name ?? "Sem plano"}
+                        </DataTableCell>
+                        <DataTableCell className="px-3 py-3 text-center">
+                          {tenant.maxConnections ?? tenant.connections}
+                        </DataTableCell>
+                        <DataTableCell className="px-3 py-3 text-center">
+                          {tenant.maxUsers ?? tenant.activeUsers}
+                        </DataTableCell>
+                        <DataTableCell className="px-3 py-3 text-center">{campaigns}</DataTableCell>
+                        <DataTableCell className="px-3 py-3 text-center">
+                          {formatTenantTableDate(tenant.createdAt)}
+                        </DataTableCell>
+                        <DataTableCell className="px-3 py-3">
+                          <TenantStatus value={tenant.status} />
+                        </DataTableCell>
+                        <DataTableCell className="px-4 py-3 text-center">
+                          <TenantActions
+                            tenant={tenant}
+                            onView={() => setSelectedTenant(tenant)}
+                            onCredentials={() => setCredentialTenant(tenant)}
+                            onConfiguration={() => setConfigurationTenant(tenant)}
+                          />
+                        </DataTableCell>
+                      </DataTableRow>
+                    );
+                  })}
+                </DataTableBody>
+              </DataTable>
+            </div>
+            {paginationFooter}
+          </Card>
         </>
       )}
       <TenantSummaryModal tenant={selectedTenant} onClose={() => setSelectedTenant(null)} />
@@ -421,26 +645,32 @@ function TenantCardActions({
   onConfiguration: () => void;
 }) {
   return (
-    <div data-record-actions className="flex flex-wrap items-center justify-end gap-1" aria-label="Ações da tenant"><RecordActionGroup>
-      <TenantCardActionIcon icon={Eye} label="Visualizar" onClick={onView} />
-      {tenant.status === "ACTIVE" && (
-        <CentralAction permission="platform.tenants.update">
+    <div
+      data-record-actions
+      className="flex flex-wrap items-center justify-end gap-1"
+      aria-label="Ações da tenant"
+    >
+      <RecordActionGroup>
+        <TenantCardActionIcon icon={Eye} label="Visualizar" onClick={onView} />
+        {tenant.status === "ACTIVE" && (
+          <CentralAction permission="platform.tenants.update">
+            <TenantCardActionIcon
+              icon={KeyRound}
+              label="Gerenciar credenciais"
+              tone="warning"
+              onClick={onCredentials}
+            />
+          </CentralAction>
+        )}
+        <CentralAction permission="platform.tenants.read">
           <TenantCardActionIcon
-            icon={KeyRound}
-            label="Gerenciar credenciais"
-            tone="warning"
-            onClick={onCredentials}
+            icon={Settings2}
+            label="Configuração da Tenant"
+            onClick={onConfiguration}
           />
         </CentralAction>
-      )}
-      <CentralAction permission="platform.tenants.read">
-        <TenantCardActionIcon
-          icon={Settings2}
-          label="Configuração da Tenant"
-          onClick={onConfiguration}
-        />
-      </CentralAction>
-    </RecordActionGroup></div>
+      </RecordActionGroup>
+    </div>
   );
 }
 
@@ -567,22 +797,59 @@ const TENANT_LIMIT_FIELDS = [
 ] as const;
 
 function TenantConfigurationModal(props: {
-  tenant: TenantListRow | null; onClose: () => void; onSaved: () => Promise<void>;
+  tenant: TenantListRow | null;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
 }) {
-  return props.tenant ? <TenantConfigurationRouter key={props.tenant.id} {...props} tenant={props.tenant} /> : null;
+  return props.tenant ? (
+    <TenantConfigurationRouter key={props.tenant.id} {...props} tenant={props.tenant} />
+  ) : null;
 }
-export function TenantConfigurationRouter({tenant,onClose,onSaved}: {
-  tenant: TenantListRow; onClose: () => void; onSaved: () => Promise<void>;
+export function TenantConfigurationRouter({
+  tenant,
+  onClose,
+  onSaved,
+}: {
+  tenant: TenantListRow;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
 }) {
-  const user=usePresentedSession(state=>state.user);
-  const [policyView,setPolicyView]=React.useState<"policy"|"overrides"|null>(null);
-  const detail=useQuery({queryKey:["tenant-access-dispatch",user?.empresaId,user?.id,tenant.id],queryFn:()=>controlApi.detail(tenant.id),refetchOnWindowFocus:false});
-  if(detail.isPending||detail.isError) return <Modal open title="Configuração da Tenant" onClose={onClose}>
-    {detail.isPending?<p>Carregando...</p>:<div role="alert"><p>Não foi possível identificar a política de acesso desta tenant.</p><Button onClick={()=>void detail.refetch()}>Tentar novamente</Button></div>}
-  </Modal>;
-  return policyView === "policy"
-    ? <TenantPolicyManager tenantId={tenant.id} onClose={onClose} onSaved={onSaved} onOverrides={()=>setPolicyView("overrides")} />
-    : <LegacyTenantConfigurationModal tenant={tenant} onClose={onClose} onSaved={onSaved} onPolicy={()=>setPolicyView("policy")} rootTenant={detail.data.root} />;
+  const user = usePresentedSession((state) => state.user);
+  const [policyView, setPolicyView] = React.useState<"policy" | "overrides" | null>(null);
+  const detail = useQuery({
+    queryKey: ["tenant-access-dispatch", user?.empresaId, user?.id, tenant.id],
+    queryFn: () => controlApi.detail(tenant.id),
+    refetchOnWindowFocus: false,
+  });
+  if (detail.isPending || detail.isError)
+    return (
+      <Modal open title="Configuração da Tenant" onClose={onClose}>
+        {detail.isPending ? (
+          <p>Carregando...</p>
+        ) : (
+          <div role="alert">
+            <p>Não foi possível identificar a política de acesso desta tenant.</p>
+            <Button onClick={() => void detail.refetch()}>Tentar novamente</Button>
+          </div>
+        )}
+      </Modal>
+    );
+  return policyView === "policy" ? (
+    <TenantPolicyManager
+      tenantId={tenant.id}
+      onClose={onClose}
+      onSaved={onSaved}
+      onOverrides={() => setPolicyView("overrides")}
+    />
+  ) : (
+    <LegacyTenantConfigurationModal
+      tenant={tenant}
+      onClose={onClose}
+      onSaved={onSaved}
+      onPolicy={() => setPolicyView("policy")}
+      rootTenant={detail.data.root}
+    />
+  );
 }
 
 function LegacyTenantConfigurationModal({
@@ -598,12 +865,17 @@ function LegacyTenantConfigurationModal({
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
-  const user = usePresentedSession(state => state.user);
+  const user = usePresentedSession((state) => state.user);
   const canWrite = user?.permissions?.includes("platform.tenants.update") === true;
   const [configuration, setConfiguration] = React.useState<PlatformTenantConfiguration | null>(
     null,
   );
-  const [modules, setModules] = React.useState({ chat: true, campaigns: false, tickets: false,telemetry:false });
+  const [modules, setModules] = React.useState({
+    chat: true,
+    campaigns: false,
+    tickets: false,
+    telemetry: false,
+  });
   const [limits, setLimits] = React.useState<Record<string, string>>({});
   const [loading, setLoading] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
@@ -627,7 +899,7 @@ function LegacyTenantConfigurationModal({
           chat: result.modules.chat !== false,
           campaigns: result.modules.campaigns,
           tickets: result.modules.tickets,
-          telemetry:result.modules.telemetry===true,
+          telemetry: result.modules.telemetry === true,
         });
         setLimits(
           Object.fromEntries(
@@ -669,8 +941,8 @@ function LegacyTenantConfigurationModal({
     try {
       await platformApi.updateTenantConfiguration(tenant.id, {
         modules: Object.fromEntries(
-          (["chat", "tickets","telemetry"] as const)
-            .filter((key) => modules[key] !== (configuration.modules[key] ?? (key === "chat")))
+          (["chat", "tickets", "telemetry"] as const)
+            .filter((key) => modules[key] !== (configuration.modules[key] ?? key === "chat"))
             .map((key) => [key, modules[key]]),
         ),
         limits: normalizedLimits,
@@ -694,7 +966,9 @@ function LegacyTenantConfigurationModal({
       size="lg"
       footer={
         <>
-          <Button variant="secondary" size="sm" onClick={onPolicy} disabled={saving}>Política de acesso</Button>
+          <Button variant="secondary" size="sm" onClick={onPolicy} disabled={saving}>
+            Política de acesso
+          </Button>
           <Button variant="ghost" size="sm" onClick={onClose} disabled={saving}>
             Cancelar
           </Button>
@@ -731,7 +1005,15 @@ function LegacyTenantConfigurationModal({
                   setModules((current) => ({ ...current, chat: checked }))
                 }
               />
-              <ModuleToggle label="Telemetria" description="Controla o acesso à Gestão de Telemetria." checked={modules.telemetry} disabled={saving||!canWrite||rootTenant} onCheckedChange={checked=>setModules(current=>({...current,telemetry:checked}))}/>
+              <ModuleToggle
+                label="Telemetria"
+                description="Controla o acesso à Gestão de Telemetria."
+                checked={modules.telemetry}
+                disabled={saving || !canWrite || rootTenant}
+                onCheckedChange={(checked) =>
+                  setModules((current) => ({ ...current, telemetry: checked }))
+                }
+              />
               <ModuleToggle
                 label="Chamados"
                 description="Controla menu, permissões e geração de chamados pelo Chat."

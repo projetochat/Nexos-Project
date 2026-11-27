@@ -4,8 +4,20 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ configuration: vi.fn(), update: vi.fn() }));
-vi.mock("@/modules/control/api",()=>({controlApi:{detail:vi.fn().mockResolvedValue({root:false})}}));
-vi.mock("@/lib/unified-session-runtime",()=>({usePresentedSession:(select:any)=>select({user:{id:"synthetic-user",empresaId:"synthetic-root",permissions:["central.access","platform.tenants.read","platform.tenants.update"]}}),captureUnifiedSessionRequestGuard:()=>()=>{}}));
+vi.mock("@/modules/control/api", () => ({
+  controlApi: { detail: vi.fn().mockResolvedValue({ root: false }) },
+}));
+vi.mock("@/lib/unified-session-runtime", () => ({
+  usePresentedSession: (select: TestSessionSelector) =>
+    select({
+      user: {
+        id: "synthetic-user",
+        empresaId: "synthetic-root",
+        permissions: ["central.access", "platform.tenants.read", "platform.tenants.update"],
+      },
+    }),
+  captureUnifiedSessionRequestGuard: () => () => {},
+}));
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
   createFileRoute: () => (config: unknown) => config,
@@ -72,7 +84,15 @@ async function openConfiguration(chat?: boolean) {
     limits: {},
     overrides: { limits: {}, modules: {} },
   });
-  await React.act(async () => root.render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><Page /></QueryClientProvider>));
+  await React.act(async () =>
+    root.render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <Page />
+      </QueryClientProvider>,
+    ),
+  );
   await React.act(async () => {
     await settle();
     await settle();
@@ -126,6 +146,37 @@ it("honors explicit Chat opt-out, preserves legacy defaults and blocks unresolve
   });
 });
 
-it("requires an explicit resolved Telemetry license independently of Chat",()=>{expect(tenantModules({chat:false,telemetry:true})).toEqual({chat:false,campaigns:false,tickets:false,subscriptions:false,telemetry:true});expect(tenantModules({telemetry:false}).telemetry).toBe(false);expect(tenantModules({telemetry:true},false).telemetry).toBe(false);});
+it("requires an explicit resolved Telemetry license independently of Chat", () => {
+  expect(tenantModules({ chat: false, telemetry: true })).toEqual({
+    chat: false,
+    campaigns: false,
+    tickets: false,
+    subscriptions: false,
+    telemetry: true,
+  });
+  expect(tenantModules({ telemetry: false }).telemetry).toBe(false);
+  expect(tenantModules({ telemetry: true }, false).telemetry).toBe(false);
+});
 
-vi.mock("@/lib/session",()=>({useSession:(select:any)=>select({user:{id:"synthetic-user",empresaId:"synthetic-root",permissions:["central.access","platform.tenants.read","platform.tenants.update"]}})}));
+vi.mock("@/lib/session", () => ({
+  useSession: (select: TestSessionSelector) =>
+    select({
+      user: {
+        id: "synthetic-user",
+        empresaId: "synthetic-root",
+        permissions: ["central.access", "platform.tenants.read", "platform.tenants.update"],
+      },
+    }),
+}));
+
+// Session-hook mock accepts only the public identity fields exercised by this fixture.
+type TestSessionSelector = (snapshot: {
+  user: {
+    id?: string;
+    empresaId?: string;
+    roleKey?: string;
+    permissions?: string[];
+    [key: string]: unknown;
+  } | null;
+  hydrated?: boolean;
+}) => unknown;

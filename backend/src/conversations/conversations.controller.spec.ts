@@ -297,19 +297,77 @@ describe("ConversationsController contact variable context", () => {
   });
 
   it("projects customer template fields only with permission and same-tenant active links", () => {
-    const controller = new ConversationsController({} as never, {} as never, {} as never, {} as never, {} as never);
+    const controller = new ConversationsController(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
     const base = conversation("tenant-a");
-    const customer = { id: "customer-a", tenantId: "tenant-a", name: "Cliente", archivedAt: null, customFieldValues: [
-      { tenantId: "tenant-a", customerId: "customer-a", fieldId: "field-customer", fieldTable: "CUSTOMERS", value: "Corporativo", field: { tenantId: "tenant-a", table: "CUSTOMERS", archivedAt: null, label: "Plano", variableKey: "plano", type: "TEXT", mask: null } },
-      { tenantId: "other", customerId: "customer-a", fieldId: "foreign", fieldTable: "CUSTOMERS", value: "foreign-secret", field: { tenantId: "other", table: "CUSTOMERS", archivedAt: null, label: "Código", variableKey: "codigo", type: "TEXT", mask: null } },
-    ] };
+    const customer = {
+      id: "customer-a",
+      tenantId: "tenant-a",
+      name: "Cliente",
+      archivedAt: null,
+      customFieldValues: [
+        {
+          tenantId: "tenant-a",
+          customerId: "customer-a",
+          fieldId: "field-customer",
+          fieldTable: "CUSTOMERS",
+          value: "Corporativo",
+          field: {
+            tenantId: "tenant-a",
+            table: "CUSTOMERS",
+            archivedAt: null,
+            label: "Plano",
+            variableKey: "plano",
+            type: "TEXT",
+            mask: null,
+          },
+        },
+        {
+          tenantId: "other",
+          customerId: "customer-a",
+          fieldId: "foreign",
+          fieldTable: "CUSTOMERS",
+          value: "foreign-secret",
+          field: {
+            tenantId: "other",
+            table: "CUSTOMERS",
+            archivedAt: null,
+            label: "Código",
+            variableKey: "codigo",
+            type: "TEXT",
+            mask: null,
+          },
+        },
+      ],
+    };
     const value = { ...base, contact: { ...base.contact, customer } };
-    expect(controller["serialize"](value as never, current(["contacts.additional_fields.read"]))).toMatchObject({ contact: { customer: { customFieldValues: [{ fieldId: "field-customer", variableKey: "plano", value: "Corporativo" }] } } });
+    expect(
+      controller["serialize"](value as never, current(["contacts.additional_fields.read"])),
+    ).toMatchObject({
+      contact: {
+        customer: {
+          customFieldValues: [
+            { fieldId: "field-customer", variableKey: "plano", value: "Corporativo" },
+          ],
+        },
+      },
+    });
     const denied = controller["serialize"](value as never, current(["contacts.read"]));
     expect(denied.contact?.customer).not.toHaveProperty("customFields");
     expect(JSON.stringify(denied)).not.toContain("Corporativo");
-    for (const invalid of [{ ...customer, tenantId: "other" }, { ...customer, archivedAt: new Date() }]) {
-      const result = controller["serialize"]({ ...value, contact: { ...value.contact, customer: invalid } } as never, current(["contacts.additional_fields.read"]));
+    for (const invalid of [
+      { ...customer, tenantId: "other" },
+      { ...customer, archivedAt: new Date() },
+    ]) {
+      const result = controller["serialize"](
+        { ...value, contact: { ...value.contact, customer: invalid } } as never,
+        current(["contacts.additional_fields.read"]),
+      );
       expect(result.contact?.customer).toBeNull();
     }
   });
@@ -1219,7 +1277,7 @@ describe("ConversationsController department transfer scope", () => {
       updatedAt: new Date("2026-10-02T12:00:00.000Z"),
     };
     const tx = {
-      $queryRaw: vi.fn().mockResolvedValue([{id:"conversation-a"}]),
+      $queryRaw: vi.fn().mockResolvedValue([{ id: "conversation-a" }]),
       tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       tenantMembership: {
         findFirst: vi.fn().mockResolvedValue({
@@ -1338,14 +1396,35 @@ describe("ConversationsController department transfer scope", () => {
 
   it("rechecks assignment after acquiring the conversation lock and never rewrites stale assignment/status", async () => {
     const context = setup();
-    const lookup = vi.mocked((context.controller as any).findVisibleConversation);
-    lookup.mockReset().mockResolvedValueOnce(conversation).mockResolvedValueOnce({...conversation,assignedMembershipId:"new-assignee",status:ConversationStatus.ABERTA});
-    await context.controller.transferDepartment(conversation.id,{departmentId:"department-target"},current as never);
+    const lookup = vi.mocked(
+      (
+        context.controller as unknown as {
+          findVisibleConversation: ConversationsController["findVisibleConversation"];
+        }
+      ).findVisibleConversation,
+    );
+    lookup
+      .mockReset()
+      .mockResolvedValueOnce(conversation)
+      .mockResolvedValueOnce({
+        ...conversation,
+        assignedMembershipId: "new-assignee",
+        status: ConversationStatus.ABERTA,
+      });
+    await context.controller.transferDepartment(
+      conversation.id,
+      { departmentId: "department-target" },
+      current as never,
+    );
     expect(context.tx.$queryRaw).toHaveBeenCalledTimes(2);
     expect(context.tx.$queryRaw.mock.calls[0][0].text).toContain("FROM tenants");
     expect(context.tx.$queryRaw.mock.calls[1][0].text).toContain("FOR UPDATE");
-    expect(context.tx.tenantMembership.findFirst).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({id:"new-assignee"})}));
-    expect(context.tx.conversation.update).toHaveBeenCalledWith(expect.objectContaining({data:{departmentId:"department-target"}}));
+    expect(context.tx.tenantMembership.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ id: "new-assignee" }) }),
+    );
+    expect(context.tx.conversation.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { departmentId: "department-target" } }),
+    );
   });
 
   it("transfers when actor and assigned attendant can access the target department", async () => {

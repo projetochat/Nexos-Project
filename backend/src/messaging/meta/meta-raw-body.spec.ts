@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
-import {createRequire} from 'node:module';
-const requireDependency=createRequire(createRequire(import.meta.url).resolve('@nestjs/platform-express/package.json'));
-const express=requireDependency('express') as typeof import('express');
+import { createRequire } from "node:module";
+const requireDependency = createRequire(
+  createRequire(import.meta.url).resolve("@nestjs/platform-express/package.json"),
+);
+const express = requireDependency("express") as typeof import("express");
 import { createHmac } from "node:crypto";
 import { captureMetaRawBody } from "./meta-raw-body";
 import { verifyMetaSignature } from "./meta-cloud.protocol";
@@ -13,7 +15,7 @@ describe("Meta raw HTTP body", () => {
     app.post("/api/webhooks/meta/test", (req, res) => {
       try {
         verifyMetaSignature(
-          (req as any).rawBody,
+          (req as typeof req & { rawBody: Buffer }).rawBody,
           req.get("x-hub-signature-256"),
           "synthetic-secret",
         );

@@ -1,3 +1,5 @@
-import {createFileRoute} from '@tanstack/react-router';
-import {OperationalSubscriptionsRoute} from './assinaturas';
-export const Route=createFileRoute('/cadastros_/assinaturas-planos')({component:()=> <OperationalSubscriptionsRoute section="plans"/>});
+import { createFileRoute } from "@tanstack/react-router";
+import { OperationalSubscriptionsRoute } from "./assinaturas";
+export const Route = createFileRoute("/cadastros_/assinaturas-planos")({
+  component: () => <OperationalSubscriptionsRoute section="plans" />,
+});
