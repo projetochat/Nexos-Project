@@ -17,35 +17,95 @@ const allowedEnvironmentExamples = new Set([
 const allowedSqlRoots = ["backend/prisma/migrations/", "supabase/migrations/"];
 // Reviewed fixtures/examples with intentional dummy credentials. Any content change invalidates the exception.
 const credentialFixtureHashes = new Map([
-  // Reviewed 28/11/2026: exact isolated proof fixtures; executable safety guards remain unchanged.
-  ["backend/scripts/verify-chat-processes-isolated.ts", "d6bf90d2aa655bc8a0a27714197864de6c99b81525b2afd54d65786e63419244"],
-  ["backend/scripts/verify-control-admin-isolated.ts", "f2abc76a5a191fde1beed2647852467abd67739c25426f48a7202cbb442d4943"],
-  ["backend/scripts/verify-control-isolated.ts", "fdc7c025c94bc39f84dcdd6edccbd2f1e74853a6f9c4ff4452c83048220054c4"],
-  ["backend/scripts/verify-control-open-session-isolated.ts", "30a0d249a6ae53aab5f358fb0e4169d0e5e6dc0462345425c608e54e7f328467"],
-  ["backend/scripts/verify-control-profile-isolated.ts", "3dbebe1c9fbcc484642957147f8d1a63822c7200ea153cb3200e839482f24cfe"],
-  ["backend/scripts/verify-control-provisioning-isolated.ts", "7953b15860adb37586f1231de85f6fac83bf8d62a6bcc0d8edab9318ac01101b"],
-  ["backend/scripts/verify-control-provisioning-profile-isolated.ts", "13ac22601322c5a502f6f7044c297552f82026aa8dc5d485b051e0011f512d01"],
-  ["backend/scripts/verify-control-reconciliation-isolated.ts", "017fd2188c969684875dc562b6aabc3966777305b7da39d9ec246554dd152c2b"],
-  ["backend/scripts/verify-directory-complete-isolated.ts", "0fb1a8bb8b9cc647d902c96b0232f2d32f8a4523893efab4b68382da25d2df59"],
-  ["backend/scripts/verify-identity-contexts-isolated.ts", "deedb42e581475b7ff13ccaa212d0155d6724534e26fe4727be1ddca2ac89535"],
-  ["backend/scripts/verify-identity-crypto-isolated.ts", "d2578a38e9e83584fb83f4899c7a6658c7e75085267bf7a5178d12a1c7a26456"],
-  ["backend/scripts/verify-identity-live-isolated.ts", "5a93a9c0c770b6c08340c9f0d8c6e2531c501fca62dd5d85c8c1b2fa15d5238a"],
-  ["backend/scripts/verify-identity-profile-isolated.ts", "301f1edafb14ddc23c762c7f1ea4726f8c58be980aee63ad08625c7fc1525fc9"],
-  ["backend/scripts/verify-keyrotation-isolated.ts", "dddddb0f2322b513b0f6a701f7977789db73799ab1f172a558c49ad7fcf7e147"],
-  ["backend/scripts/verify-processing-directory-events-isolated.ts", "fd1358f1bd23a4ef973b0393f33efeb2d5d99b8cebdfa7806b162cc51b4dea45"],
-  ["backend/scripts/verify-processing-tasks-isolated.ts", "83f38a8dec88d3deb0cf671d71c6a40ea6c3d9f81c247e8fd9ac35e045947a2c"],
-  ["backend/scripts/verify-provisioning-boundaries-isolated.ts", "6fc2cf8d16c1d5f574303a133e2e170d6702d9f57a36bfcfe54f33993f8935eb"],
-  ["backend/scripts/verify-restored-runtime-isolated.ts", "db48faa64dc8baada410b23ce41716093a9907996aeddd7b0717d136d5f35b0d"],
-  ["backend/scripts/verify-subscriptions-profile-isolated.ts", "e2f782d6f781aee0c63fca57ec929c66a9d62579c473db5371d1d8c38f703bb1"],
-  ["backend/scripts/verify-tickets-composition-isolated.ts", "10a8c4592bcb19c2cf53ed49e35232dd5b83fb9bd805196e1b514244f8216bce"],
-  ["backend/scripts/verify-tickets-delivery-isolated.ts", "cabde6a816b3235dde44416b7689b84ccbad531954d48cbb56d5fd1719b64045"],
-  ["backend/scripts/verify-tickets-events-isolated.ts", "3fa5f83e3c8a909c68add77968c2af9241986bf84fe529b0cc24bdf539ef9749"],
-  ["backend/src/auth/auth-session.spec.ts", "3bc408e84434547000530b1b4eb29e4235e1652d1656e65d3dbab82b1adf6938"],
-  ["backend/src/auth/auth.service.spec.ts", "3ba0bafbed4d5d3001684e5ca3804fee76de1bd4ec070d4562d333c0088d61ce"],
-  ["backend/src/messaging/meta/meta-webhook.controller.spec.ts", "a22a0b3f58545ada3e4edc74e0214db1e4ca5eb6ed2059f594a044893bb999ee"],
-  ["backend/src/prisma/platform-admin-seed.spec.ts", "917bad66d0eb555bf24240b3391542761c21f71f25b4d6b28e24710fe860b66e"],
-  ["backend/src/users/users-reactivation.spec.ts", "1bba24727df6002f6dfd3d0668d7f22d76f4fb32edd6bdff97193cc6f5b3188c"],
-  ["src/modules/chat/history-operational-session.test.tsx", "d49e60b3407d038bb50732a3b259b9fa7eff9d6d7fc1a70ee652c8a051a1ea7b"],
+  // Reviewed 28/11/2026: exact synthetic fixtures; all patterns and gates preserved.
+  [
+    "backend/scripts/verify-chat-processes-isolated.ts",
+    "d6bf90d2aa655bc8a0a27714197864de6c99b81525b2afd54d65786e63419244",
+  ],
+  [
+    "backend/scripts/verify-control-admin-isolated.ts",
+    "f2abc76a5a191fde1beed2647852467abd67739c25426f48a7202cbb442d4943",
+  ],
+  [
+    "backend/scripts/verify-control-isolated.ts",
+    "fdc7c025c94bc39f84dcdd6edccbd2f1e74853a6f9c4ff4452c83048220054c4",
+  ],
+  [
+    "backend/scripts/verify-control-open-session-isolated.ts",
+    "30a0d249a6ae53aab5f358fb0e4169d0e5e6dc0462345425c608e54e7f328467",
+  ],
+  [
+    "backend/scripts/verify-control-profile-isolated.ts",
+    "3dbebe1c9fbcc484642957147f8d1a63822c7200ea153cb3200e839482f24cfe",
+  ],
+  [
+    "backend/scripts/verify-control-provisioning-isolated.ts",
+    "7953b15860adb37586f1231de85f6fac83bf8d62a6bcc0d8edab9318ac01101b",
+  ],
+  [
+    "backend/scripts/verify-control-provisioning-profile-isolated.ts",
+    "13ac22601322c5a502f6f7044c297552f82026aa8dc5d485b051e0011f512d01",
+  ],
+  [
+    "backend/scripts/verify-control-reconciliation-isolated.ts",
+    "017fd2188c969684875dc562b6aabc3966777305b7da39d9ec246554dd152c2b",
+  ],
+  [
+    "backend/scripts/verify-directory-complete-isolated.ts",
+    "0fb1a8bb8b9cc647d902c96b0232f2d32f8a4523893efab4b68382da25d2df59",
+  ],
+  [
+    "backend/scripts/verify-identity-contexts-isolated.ts",
+    "deedb42e581475b7ff13ccaa212d0155d6724534e26fe4727be1ddca2ac89535",
+  ],
+  [
+    "backend/scripts/verify-identity-crypto-isolated.ts",
+    "d2578a38e9e83584fb83f4899c7a6658c7e75085267bf7a5178d12a1c7a26456",
+  ],
+  [
+    "backend/scripts/verify-identity-live-isolated.ts",
+    "5a93a9c0c770b6c08340c9f0d8c6e2531c501fca62dd5d85c8c1b2fa15d5238a",
+  ],
+  [
+    "backend/scripts/verify-identity-profile-isolated.ts",
+    "301f1edafb14ddc23c762c7f1ea4726f8c58be980aee63ad08625c7fc1525fc9",
+  ],
+  [
+    "backend/scripts/verify-keyrotation-isolated.ts",
+    "dddddb0f2322b513b0f6a701f7977789db73799ab1f172a558c49ad7fcf7e147",
+  ],
+  [
+    "backend/scripts/verify-processing-directory-events-isolated.ts",
+    "fd1358f1bd23a4ef973b0393f33efeb2d5d99b8cebdfa7806b162cc51b4dea45",
+  ],
+  [
+    "backend/scripts/verify-processing-tasks-isolated.ts",
+    "83f38a8dec88d3deb0cf671d71c6a40ea6c3d9f81c247e8fd9ac35e045947a2c",
+  ],
+  [
+    "backend/scripts/verify-provisioning-boundaries-isolated.ts",
+    "6fc2cf8d16c1d5f574303a133e2e170d6702d9f57a36bfcfe54f33993f8935eb",
+  ],
+  [
+    "backend/scripts/verify-restored-runtime-isolated.ts",
+    "db48faa64dc8baada410b23ce41716093a9907996aeddd7b0717d136d5f35b0d",
+  ],
+  [
+    "backend/scripts/verify-subscriptions-profile-isolated.ts",
+    "e2f782d6f781aee0c63fca57ec929c66a9d62579c473db5371d1d8c38f703bb1",
+  ],
+  [
+    "backend/scripts/verify-tickets-composition-isolated.ts",
+    "10a8c4592bcb19c2cf53ed49e35232dd5b83fb9bd805196e1b514244f8216bce",
+  ],
+  [
+    "backend/scripts/verify-tickets-delivery-isolated.ts",
+    "cabde6a816b3235dde44416b7689b84ccbad531954d48cbb56d5fd1719b64045",
+  ],
+  [
+    "backend/scripts/verify-tickets-events-isolated.ts",
+    "3fa5f83e3c8a909c68add77968c2af9241986bf84fe529b0cc24bdf539ef9749",
+  ],
   // Exact bytes reviewed 26/11/2026: synthetic fixtures plus one external secret-reference name.
   // Any content change invalidates the exception. No credential values are approved.
   [
@@ -80,7 +140,10 @@ const credentialFixtureHashes = new Map([
     "backend/src/messaging/meta/meta-oauth-exchange.spec.ts",
     "bd5a10f90bd30b05cc8e34ee85f17ce8af6321ae1f52ea322ffd10bc847c5a51",
   ],
-  
+  [
+    "backend/src/messaging/meta/meta-webhook.controller.spec.ts",
+    "a22a0b3f58545ada3e4edc74e0214db1e4ca5eb6ed2059f594a044893bb999ee",
+  ],
   [
     "backend/src/processing/start-owned-processor.spec.ts",
     "6cc4fbf6e240a373f8911924f8879d4054d90a33affd0d41d05fb81eada71a82",
@@ -105,7 +168,10 @@ const credentialFixtureHashes = new Map([
     "backend/src/tickets/ticket-event.outbox.spec.ts",
     "50a378f9d8da163c7ee60dac1fcf75a70cddb4c757bf1e4bc58c62ac7ecc07ff",
   ],
-  
+  [
+    "backend/src/users/users-reactivation.spec.ts",
+    "1bba24727df6002f6dfd3d0668d7f22d76f4fb32edd6bdff97193cc6f5b3188c",
+  ],
   [
     "scripts/architecture/prepare-modular-operation.mjs",
     "952891412fb946def67e7ef39055b24cc7182c5a54da659617cfc5c4e02a2776",
@@ -146,7 +212,10 @@ const credentialFixtureHashes = new Map([
     "src/lib/unified-session-runtime.test.ts",
     "20d01eb29b34e1f89182eb8cd6888ccd57338be44cdd6a1750497e5be93a6657",
   ],
-  
+  [
+    "src/modules/chat/history-operational-session.test.tsx",
+    "d49e60b3407d038bb50732a3b259b9fa7eff9d6d7fc1a70ee652c8a051a1ea7b",
+  ],
   [".env.example", "4828d15dd22d18ec5e5444c7edb0f8c2171a8dbafbd5ffaf56dfeecf07a45f2d"],
   [".env.vps.example", "70ba3fd51d575e324888f9be96b6f943db3d09d09f5fd3c61451432afeae46c0"],
   ["backend/.env.example", "5b227d84ebf13a3c1a7c2de30bf95e9fdb64a15eac36d22a49e49766fc4e31a0"],
@@ -154,8 +223,14 @@ const credentialFixtureHashes = new Map([
     "backend/prisma/test-fixtures.ts",
     "13afb792a52f12543ad56a53dc75d037df9d8b0ec1d161fbe9e0f0e8b58f32c4",
   ],
-  
-  
+  [
+    "backend/src/auth/auth-session.spec.ts",
+    "3bc408e84434547000530b1b4eb29e4235e1652d1656e65d3dbab82b1adf6938",
+  ],
+  [
+    "backend/src/auth/auth.service.spec.ts",
+    "3ba0bafbed4d5d3001684e5ca3804fee76de1bd4ec070d4562d333c0088d61ce",
+  ],
   [
     "backend/src/config/environment.spec.ts",
     "616330766e345211a7d00e0e8cc84a8f8594a6b7a1b94d9ec41cffc0db5d5ad3",
@@ -188,7 +263,10 @@ const credentialFixtureHashes = new Map([
     "backend/src/messaging/messaging-connections.service.spec.ts",
     "59d3000a6d4e86ba70b80a61a53ef8bdc976428f98dd6aa3ac7ab2d825f8a3ad",
   ],
-  
+  [
+    "backend/src/prisma/platform-admin-seed.spec.ts",
+    "917bad66d0eb555bf24240b3391542761c21f71f25b4d6b28e24710fe860b66e",
+  ],
   [
     "backend/src/prisma/prisma.service.spec.ts",
     "60be4d290b9d3bd96b9c2f92340648ee05d64981fa9dbb9037479d6f36aa842d",
