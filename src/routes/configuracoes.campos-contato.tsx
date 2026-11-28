@@ -1,3 +1,4 @@
+import { NumberInput } from "@/components/trixus-library/typed-inputs";
 import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { useTenantEntitlements, tenantModules } from "@/hooks/use-tenant-entitlements";
@@ -931,8 +932,7 @@ function ContactFieldFormModal({
         {form.type === "number" && (
           <div className="grid grid-cols-3 gap-2 md:gap-3">
             <Field label="Casas Decimais">
-              <Input
-                type="number"
+              <NumberInput
                 min={0}
                 max={6}
                 value={String(form.numberDecimals)}

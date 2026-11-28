@@ -1,3 +1,7 @@
+import { AudioTranscriptionController } from "../conversations/audio-transcription.controller";
+import { AudioTranscriptionService } from "../conversations/audio-transcription.service";
+import { HistoryRetentionController } from "../conversations/history-retention.controller";
+import { HistoryRetentionService } from "../conversations/history-retention.service";
 import {
   MetaConfigurationController,
   MetaOAuthCallbackController,
@@ -28,6 +32,8 @@ import { MessagingConnectionsController } from "../messaging/messaging-connectio
 @Module({
   imports: [ChatPortsModule, AccessValidationModule],
   controllers: [
+    AudioTranscriptionController,
+    HistoryRetentionController,
     MetaConfigurationController,
     MetaOAuthCallbackController,
     ChatKanbanController,
@@ -45,6 +51,8 @@ import { MessagingConnectionsController } from "../messaging/messaging-connectio
     MessagingConnectionsController,
   ],
   providers: [
+    AudioTranscriptionService,
+    HistoryRetentionService,
     ChatKanbanService,
     BotFlowService,
     ChatWaitingService,

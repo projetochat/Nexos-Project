@@ -1,3 +1,4 @@
+import { useSelectorDismiss } from "@/components/trixus-library/use-selector-dismiss";
 import { CompanyPlan } from "@/components/company-plan";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -1556,16 +1557,7 @@ function ProfilePhotoMenu({
     };
   }, [anchorRef, open]);
 
-  React.useEffect(() => {
-    if (!open) return;
-    const closeOnOutsidePress = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (menuRef.current?.contains(target) || anchorRef.current?.contains(target)) return;
-      onClose();
-    };
-    document.addEventListener("pointerdown", closeOnOutsidePress);
-    return () => document.removeEventListener("pointerdown", closeOnOutsidePress);
-  }, [anchorRef, onClose, open]);
+  useSelectorDismiss(open, [menuRef, anchorRef], onClose);
 
   if (!open || typeof document === "undefined") return null;
   return createPortal(

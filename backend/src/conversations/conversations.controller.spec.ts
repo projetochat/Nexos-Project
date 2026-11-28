@@ -401,7 +401,12 @@ describe("ConversationsController contact variable context", () => {
         findFirst: vi.fn().mockResolvedValue(value),
         count: vi.fn().mockResolvedValue(1),
       },
-      $queryRaw: vi.fn().mockResolvedValue([{ conversationId: "conversation-a" }]),
+      $queryRaw: vi.fn(async (query) => {
+        const sql = query.strings.join(" ");
+        if (sql.includes("trixus_chat_workspace.pins")) return [];
+        if (sql.includes('"executionStatus"')) return [{ conversationId: "conversation-a" }];
+        throw new Error("Unexpected conversation query");
+      }),
       $transaction: vi.fn(async (queries: Promise<unknown>[]) => Promise.all(queries)),
     };
     const profilePictures = { enqueueMissing: vi.fn(), enqueuePlaceholderNames: vi.fn() };
@@ -433,8 +438,12 @@ describe("ConversationsController contact variable context", () => {
       profilePictures.enqueueMissing.mock.calls[0],
     );
     expect(listed.items[0].hasPendingScheduledMessage).toBe(true);
-    expect(prisma.$queryRaw).toHaveBeenCalledOnce();
-    const scheduledQuery = prisma.$queryRaw.mock.calls[0]?.[0] as { strings?: string[] };
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+    const scheduledQuery = prisma.$queryRaw.mock.calls
+      .map(([query]) => query)
+      .find((query) => query.strings.join(" ").includes('"executionStatus"')) as {
+      strings?: string[];
+    };
     expect(scheduledQuery.strings?.join(" ")).toContain(
       `"executionStatus" IN ('PENDING', 'CLAIMED', 'QUEUED')`,
     );

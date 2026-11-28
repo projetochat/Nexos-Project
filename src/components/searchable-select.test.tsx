@@ -67,3 +67,47 @@ it("toggles a portaled category list through the arrow without reopening on focu
   await React.act(() => root.unmount());
   host.remove();
 });
+
+it.each([false, true])(
+  "closes a dialog-launching footer only when opted in (%s)",
+  async (closeOnFooterClick) => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    let launches = 0;
+    await React.act(() =>
+      root.render(
+        <SearchableSelect
+          label="Cadastro"
+          value=""
+          options={[]}
+          query=""
+          onQuery={() => {}}
+          onChange={() => {}}
+          defaultOpen
+          fixedFooter
+          closeOnFooterClick={closeOnFooterClick}
+          footer={
+            <button
+              type="button"
+              onClick={() => {
+                launches += 1;
+              }}
+            >
+              Abrir cadastro
+            </button>
+          }
+        />,
+      ),
+    );
+    await React.act(() =>
+      [...host.querySelectorAll<HTMLButtonElement>("button")]
+        .find((button) => button.textContent === "Abrir cadastro")!
+        .click(),
+    );
+    expect(launches).toBe(1);
+    expect(host.querySelector("[role=listbox]") !== null).toBe(!closeOnFooterClick);
+    await React.act(() => root.unmount());
+    host.remove();
+  },
+);

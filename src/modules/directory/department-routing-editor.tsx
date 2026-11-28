@@ -222,23 +222,26 @@ export function DepartmentRoutingFields({
           aria-label="Método de distribuição"
         >
           {choices.map(({ id, title, description, icon: Icon }) => (
-            <button
+            <label
               key={id}
-              type="button"
-              role="radio"
-              aria-checked={form.mode === id}
-              onClick={() => setForm({ ...form, mode: id })}
-              className={`flex items-start gap-3 rounded-xl border p-3 text-left ${form.mode === id ? "border-primary bg-primary/5" : "border-border"}`}
+              className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-left transition hover:border-primary/60 ${form.mode === id ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border"}`}
             >
-              <Icon className="mt-1 h-6 w-6 shrink-0 text-primary" />
+              <input
+                type="radio"
+                name="department-distribution"
+                value={id}
+                checked={form.mode === id}
+                onChange={() => setForm({ ...form, mode: id })}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+              />
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold">{title}</span>
+                <span className="flex items-center gap-2 text-xs font-semibold">
+                  <Icon className="h-4 w-4 shrink-0 text-primary" />
+                  {title}
+                </span>
                 <span className="mt-1 block text-xs text-text-muted">{description}</span>
               </span>
-              <CircleDot
-                className={`mt-1 h-4 w-4 ${form.mode === id ? "text-primary" : "text-text-muted opacity-40"}`}
-              />
-            </button>
+            </label>
           ))}
         </div>
         <label className="flex items-center justify-between gap-3 rounded-xl border border-border p-3">

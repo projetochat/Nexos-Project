@@ -1,4 +1,6 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, useParams, redirect } from "@tanstack/react-router";
+
+import { HistoricoPage } from "./-historico-page";
 
 export const Route = createFileRoute("/chat/historico-conversas")({
   validateSearch: (search) => ({
@@ -16,5 +18,10 @@ export const Route = createFileRoute("/chat/historico-conversas")({
         replace: true,
       });
   },
-  component: Outlet,
+  component: HistoryLayout,
 });
+
+function HistoryLayout() {
+  const { conversationId } = useParams({ strict: false }) as { conversationId?: string };
+  return <HistoricoPage initialConversationId={conversationId} />;
+}

@@ -40,9 +40,7 @@ describe("inactive contact operational contract", () => {
     expect(legacyCrm).toContain(
       "return this.directoryContacts.listContactsForGroupPicker(query, current)",
     );
-    expect(crm).toContain(
-      'active: true,\n      NOT: { normalizedPhone: { startsWith: "group:" } }',
-    );
+    expect(crm).toMatch(/active: true,\s+NOT: \{ normalizedPhone: \{ startsWith: "group:" \} \}/);
     expect(groups).toContain(
       'active: true,\n          NOT: { normalizedPhone: { startsWith: "group:" } }',
     );

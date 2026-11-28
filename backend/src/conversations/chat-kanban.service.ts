@@ -55,12 +55,19 @@ export class ChatKanbanService {
   }
   private async board(tx: Pick<Prisma.TransactionClient, "$queryRaw">, c: AuthenticatedUser) {
     const [row] = await tx.$queryRaw<Board[]>(
-      Prisma.sql`SELECT revision,stages FROM trixus_chat_workspace.boards WHERE tenant_id=${c.tenantId} AND membership_id=${c.membershipId}`,
+      Prisma.sql`SELECT revision,stages FROM trixus_chat_workspace.boards WHERE tenant_id=${c.tenantId}`,
     );
-    return row ?? { revision: 0, stages: [] };
+    return (
+      row ?? { revision: 0, stages: [{ id: "qualificar", name: "Qualificar", color: "#64748b" }] }
+    );
   }
-  async list(c: AuthenticatedUser, filter: { status?: string; search?: string; after?: string }) {
+  async list(
+    c: AuthenticatedUser,
+    filter: { status?: string; search?: string; after?: string; tagId?: string },
+  ) {
     await this.context(c);
+    if (!c.permissions?.some((p) => p === "kanban.access" || p === "kanban.configure"))
+      throw new ForbiddenException();
     return this.db.$transaction(
       async (tx) => {
         const board = await this.board(tx, c);
@@ -70,6 +77,9 @@ export class ChatKanbanService {
             {
               tenantId: c.tenantId,
               archivedAt: null,
+              ...(filter.tagId
+                ? { contact: { tags: { some: { tagId: filter.tagId, tenantId: c.tenantId } } } }
+                : {}),
               ...(filter.status === "open"
                 ? { status: { not: "FECHADA" } }
                 : filter.status === "closed"
@@ -109,12 +119,17 @@ export class ChatKanbanService {
         });
         const assignments = rows.length
           ? await tx.$queryRaw<Array<{ conversation_id: string; stage_id: string | null }>>(
-              Prisma.sql`SELECT conversation_id,stage_id FROM trixus_chat_workspace.cards WHERE tenant_id=${c.tenantId} AND membership_id=${c.membershipId} AND conversation_id IN(${Prisma.join(rows.map((r) => r.id))})`,
+              Prisma.sql`SELECT conversation_id,stage_id FROM trixus_chat_workspace.cards WHERE tenant_id=${c.tenantId} AND conversation_id IN(${Prisma.join(rows.map((r) => r.id))})`,
             )
           : [];
         const stages = new Set(board.stages.map((s) => s.id));
         return {
           ...board,
+          tags: await tx.tag.findMany({
+            where: { tenantId: c.tenantId, archivedAt: null, active: true },
+            select: { id: true, name: true },
+            orderBy: { name: "asc" },
+          }),
           items: rows.map((r) => ({
             ...r,
             stageId: stages.has(assignments.find((a) => a.conversation_id === r.id)?.stage_id ?? "")
@@ -140,9 +155,12 @@ export class ChatKanbanService {
     )
       throw new BadRequestException("Versão inválida.");
     const actors = await tx.$queryRaw<Array<{ id: string }>>(
-      Prisma.sql`SELECT m.id FROM tenant_memberships m JOIN users u ON u.id=m."userId" JOIN roles r ON r.id=m."roleId" AND r."tenantId"=m."tenantId" WHERE m."tenantId"=${c.tenantId} AND m.id=${c.membershipId} AND m."userId"=${c.userId} AND m.status='ACTIVE' AND u.status='ACTIVE' AND r.active=true AND (r.key='tenant_admin' OR EXISTS(SELECT 1 FROM role_permissions rp WHERE rp."roleId"=r.id AND rp."permissionId"=${configure ? "chat.configure" : "conversations.read"})) FOR UPDATE OF m FOR SHARE OF u,r`,
+      Prisma.sql`SELECT m.id FROM tenant_memberships m JOIN users u ON u.id=m."userId" JOIN roles r ON r.id=m."roleId" AND r."tenantId"=m."tenantId" WHERE m."tenantId"=${c.tenantId} AND m.id=${c.membershipId} AND m."userId"=${c.userId} AND m.status='ACTIVE' AND u.status='ACTIVE' AND r.active=true AND (r.key='tenant_admin' OR EXISTS(SELECT 1 FROM role_permissions rp WHERE rp."roleId"=r.id AND (rp."permissionId"=${configure ? "kanban.configure" : "kanban.access"} OR (${!configure} AND rp."permissionId"='kanban.configure')))) FOR UPDATE OF m FOR SHARE OF u,r`,
     );
     if (!actors.length) throw new ForbiddenException("Vínculo indisponível.");
+    await tx.$queryRaw(
+      Prisma.sql`SELECT true AS locked FROM pg_advisory_xact_lock(hashtextextended(${"kanban:" + c.tenantId},0))`,
+    );
     const board = await this.board(tx, c);
     if (board.revision !== expectedRevision)
       throw new ConflictException("O Kanban foi alterado. Atualize e tente novamente.");
@@ -150,15 +168,17 @@ export class ChatKanbanService {
   }
   async configure(c: AuthenticatedUser, input: { revision: number; stages: unknown }) {
     await this.context(c);
-    if (!c.permissions?.includes("chat.configure")) throw new ForbiddenException();
+    if (!c.permissions?.includes("kanban.configure")) throw new ForbiddenException();
     const stages = validateKanbanStages(input.stages);
+    if (!stages.some((s) => s.id === "qualificar"))
+      throw new BadRequestException("A etapa inicial deve ser mantida.");
     return this.db.$transaction(async (tx) => {
       const board = await this.lock(tx, c, input.revision, true);
       await tx.$executeRaw(
-        Prisma.sql`INSERT INTO trixus_chat_workspace.boards(tenant_id,membership_id,revision,stages)VALUES(${c.tenantId},${c.membershipId},${board.revision + 1},${JSON.stringify(stages)}::jsonb) ON CONFLICT(tenant_id,membership_id)DO UPDATE SET revision=EXCLUDED.revision,stages=EXCLUDED.stages,updated_at=CURRENT_TIMESTAMP`,
+        Prisma.sql`INSERT INTO trixus_chat_workspace.boards(tenant_id,revision,stages)VALUES(${c.tenantId},${board.revision + 1},${JSON.stringify(stages)}::jsonb) ON CONFLICT(tenant_id)DO UPDATE SET revision=EXCLUDED.revision,stages=EXCLUDED.stages,updated_at=CURRENT_TIMESTAMP`,
       );
       await tx.$executeRaw(
-        Prisma.sql`UPDATE trixus_chat_workspace.cards SET stage_id=NULL,updated_at=CURRENT_TIMESTAMP WHERE tenant_id=${c.tenantId} AND membership_id=${c.membershipId} AND stage_id IS NOT NULL ${stages.length ? Prisma.sql`AND stage_id NOT IN(${Prisma.join(stages.map((s) => s.id))})` : Prisma.empty}`,
+        Prisma.sql`UPDATE trixus_chat_workspace.cards SET stage_id=NULL,updated_at=CURRENT_TIMESTAMP WHERE tenant_id=${c.tenantId} AND stage_id IS NOT NULL ${stages.length ? Prisma.sql`AND stage_id NOT IN(${Prisma.join(stages.map((s) => s.id))})` : Prisma.empty}`,
       );
       return { revision: board.revision + 1, stages };
     });
@@ -183,10 +203,10 @@ export class ChatKanbanService {
       });
       if (!row) throw new NotFoundException("Conversa indisponível.");
       await tx.$executeRaw(
-        Prisma.sql`INSERT INTO trixus_chat_workspace.cards(tenant_id,membership_id,conversation_id,stage_id)VALUES(${c.tenantId},${c.membershipId},${row.id},${input.stageId}) ON CONFLICT(tenant_id,membership_id,conversation_id)DO UPDATE SET stage_id=EXCLUDED.stage_id,updated_at=CURRENT_TIMESTAMP`,
+        Prisma.sql`INSERT INTO trixus_chat_workspace.cards(tenant_id,conversation_id,stage_id)VALUES(${c.tenantId},${row.id},${input.stageId}) ON CONFLICT(tenant_id,conversation_id)DO UPDATE SET stage_id=EXCLUDED.stage_id,updated_at=CURRENT_TIMESTAMP`,
       );
       await tx.$executeRaw(
-        Prisma.sql`INSERT INTO trixus_chat_workspace.boards(tenant_id,membership_id,revision,stages)VALUES(${c.tenantId},${c.membershipId},${board.revision + 1},${JSON.stringify(board.stages)}::jsonb) ON CONFLICT(tenant_id,membership_id)DO UPDATE SET revision=EXCLUDED.revision,updated_at=CURRENT_TIMESTAMP`,
+        Prisma.sql`INSERT INTO trixus_chat_workspace.boards(tenant_id,revision,stages)VALUES(${c.tenantId},${board.revision + 1},${JSON.stringify(board.stages)}::jsonb) ON CONFLICT(tenant_id)DO UPDATE SET revision=EXCLUDED.revision,updated_at=CURRENT_TIMESTAMP`,
       );
       return { moved: true, revision: board.revision + 1 };
     });

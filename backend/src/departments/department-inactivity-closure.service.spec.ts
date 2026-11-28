@@ -371,7 +371,8 @@ describe("inactivity closes individual conversations only", () => {
         conversationType: ConversationType.DIRECT,
         NOT: { externalChatId: { endsWith: "@g.us", mode: "insensitive" } },
         archivedAt: null,
-        status: { in: [ConversationStatus.EM_ANDAMENTO, ConversationStatus.AGUARDANDO] },
+        status: { in: [ConversationStatus.EM_ANDAMENTO] },
+        assignedMembershipId: { not: null },
       };
       expect(f.prisma.conversation.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: expect.objectContaining(scope) }),

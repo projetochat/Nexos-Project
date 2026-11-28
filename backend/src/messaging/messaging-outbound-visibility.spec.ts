@@ -26,7 +26,26 @@ describe("outbound conversation visibility", () => {
               { connectionId: { in: ["connection-a"] } },
               { departmentId: { in: ["department-a"] } },
               {
-                OR: [{ assignedMembershipId: "membership-a" }, { assignedMembershipId: null }],
+                OR: [
+                  { assignedMembershipId: "membership-a" },
+                  { assignedMembershipId: null },
+                  {
+                    status: { not: "FECHADA" },
+                    routingState: {
+                      is: { reason: "substitution", substituteMembershipId: "membership-a" },
+                    },
+                  },
+                  {
+                    status: { not: "FECHADA" },
+                    routingState: {
+                      is: {
+                        reason: "substitution",
+                        preferredMembershipId: "membership-a",
+                        coverageEndsAt: { lt: expect.any(Date) },
+                      },
+                    },
+                  },
+                ],
               },
             ],
           },

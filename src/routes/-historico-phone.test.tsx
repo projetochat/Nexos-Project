@@ -30,6 +30,12 @@ vi.mock("@/lib/trixus-api", () => ({
 }));
 vi.mock("@/modules/chat/conversation", () => ({
   ContactPanel: () => null,
+  useConversationDocuments: () => ({
+    printConversation: vi.fn(),
+    exportConversation: vi.fn(),
+    printing: false,
+    exporting: false,
+  }),
   MessageBubble: () => null,
 }));
 import { HistoricoPage } from "./-historico-page";

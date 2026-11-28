@@ -1,3 +1,5 @@
+import { PhoneInput, EmailInput, NumberInput } from "@/components/trixus-library/typed-inputs";
+import { ColorInput } from "@/components/trixus-library/color-input";
 import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { RecordCard, RecordCardSection, RecordCardFooter } from "@/components/trixus-library";
@@ -445,6 +447,7 @@ function Foundations() {
   );
 }
 function FieldsDemo() {
+  const [color, setColor] = React.useState("#2563EB");
   const phoneRef = React.useRef<HTMLInputElement>(null);
   const [countryCode, setCountryCode] = React.useState("55");
   const [text, setText] = React.useState(""),
@@ -508,13 +511,13 @@ function FieldsDemo() {
             </div>
           </Field>
           <Field label="E-mail">
-            <Input type="email" placeholder="pessoa@example.test" />
+            <EmailInput placeholder="pessoa@example.test" />
           </Field>
           <Field label="Número">
-            <Input type="number" defaultValue={10} min={0} />
+            <NumberInput defaultValue={10} min={0} />
           </Field>
           <Field label="Cor">
-            <Input type="color" defaultValue="#2563eb" />
+            <ColorInput label="Cor" value={color} onChange={setColor} />
           </Field>
           <Field label="Intervalo">
             <input
@@ -557,9 +560,8 @@ function FieldsDemo() {
                 embedded
                 persistFavorites={false}
               />
-              <Input
+              <PhoneInput
                 ref={phoneRef}
-                type="tel"
                 inputMode="tel"
                 aria-label="Telefone de exemplo"
                 value={countryCode === "55" ? maskBrazilPhone(phone) : phone}
@@ -1397,8 +1399,7 @@ function RecordModal({
           </Select>
         </Field>
         <Field label="E-mail">
-          <Input
-            type="email"
+          <EmailInput
             value={value.email}
             readOnly={view}
             aria-invalid={emailError}
@@ -1569,6 +1570,7 @@ function DashboardDemo() {
                 visualization={component.visualization}
                 columns={component.columns}
                 valueMode={component.valueMode}
+                labelAngle={component.labelAngle}
                 data={data}
               />
               <Button

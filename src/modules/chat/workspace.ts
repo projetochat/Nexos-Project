@@ -6,6 +6,7 @@ export const chatManifest: PilotManifest = {
   hostAbi: 1,
   routes: [
     "/chat",
+    "/chat/kanban",
     "/chat/$conversationId",
     "/chat/historico-conversas",
     "/atendimento/historico",
@@ -35,6 +36,7 @@ export async function loadChatWorkspace(
   const adapters = await import("./route-workspaces");
   const routes = {
     "/chat": inbox.InboxIndex,
+    "/chat/kanban": inbox.InboxIndex,
     "/chat/$conversationId": adapters.ConversationWorkspace,
     "/chat/historico-conversas": adapters.HistoryWorkspace,
     "/chat/filas": queues.Page,

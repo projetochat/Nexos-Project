@@ -1,3 +1,4 @@
+import { NumberInput } from "@/components/trixus-library/typed-inputs";
 import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { ColumnSortButton } from "@/components/trixus-library/column-sort";
@@ -1242,8 +1243,7 @@ function ScheduleForm({
                     ))}
                   </div>
                 ) : (
-                  <Input
-                    type="number"
+                  <NumberInput
                     min="1"
                     max="31"
                     value={form.recurrenceDays[0] ?? ""}
@@ -1257,8 +1257,7 @@ function ScheduleForm({
               </div>
               <div className="mt-3 grid gap-3 md:grid-cols-2">
                 <Field label="Limite da recorrência (opcional)" hint="Quantidade máxima de envios.">
-                  <Input
-                    type="number"
+                  <NumberInput
                     min="1"
                     value={form.recurrenceLimit}
                     onChange={(event) => update({ recurrenceLimit: event.target.value })}

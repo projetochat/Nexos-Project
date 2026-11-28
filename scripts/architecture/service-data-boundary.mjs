@@ -46,10 +46,17 @@ export function assertServiceDataBoundary(service, contract = serviceDataOwnersh
     const namespace = (contract.sqlNamespaces ?? []).find(
       (x) =>
         x.schema === table.schema &&
+        x.tables.includes(table.table) &&
         (x.logicalOwner === service ||
           (x.lifecycleConsumers?.includes(service) &&
             table.purpose === "existing-explicit-tenant-deletion") ||
           (x.runtimeConsumers?.includes(service) && table.purpose === "chat-bot-runtime") ||
+          (x.schema === "trixus_chat_workspace" &&
+            x.logicalOwner === "chat" &&
+            x.runtimeConsumers?.includes(service) &&
+            service === "chat-inactivity" &&
+            table.table === "history_retention" &&
+            table.purpose === "closed-history-retention") ||
           (x.schema === "trixus_meta_cloud" &&
             x.logicalOwner === "chat" &&
             x.runtimeConsumers?.includes(service) &&

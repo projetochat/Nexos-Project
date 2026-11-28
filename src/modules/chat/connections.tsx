@@ -1,3 +1,6 @@
+import { useSelectorDismiss } from "@/components/trixus-library/use-selector-dismiss";
+import { conversationAuthorizationScope } from "@/lib/conversation-query-authorization";
+import { ColorInput } from "@/components/trixus-library/color-input";
 import { ConnectionMigrationModal } from "./connection-migration-modal";
 import { ConnectionTypeSelector } from "@/components/connection-type-selector";
 import { SiWhatsapp } from "@icons-pack/react-simple-icons";
@@ -114,6 +117,8 @@ const SHOW_INSTANCE_SERVICE_CONTROLS = false;
 
 export function Page() {
   const qc = useQueryClient();
+  const removalUser = useSession((state) => state.user);
+  const removalScope = conversationAuthorizationScope(removalUser);
   const permissions = useSession((state) => state.user?.permissions) ?? EMPTY_PERMISSIONS;
   const canCreate = permissions.includes("connections.create");
   const canUpdate = permissions.includes("connections.update");
@@ -131,6 +136,9 @@ export function Page() {
   const [removing, setRemoving] = React.useState<ApiMessagingConnection | null>(null);
   const [disconnecting, setDisconnecting] = React.useState<ApiMessagingConnection | null>(null);
   const [migrating, setMigrating] = React.useState<ApiMessagingConnection | null>(null);
+  React.useEffect(() => {
+    setMigrating(null);
+  }, [removalScope]);
   const [editing, setEditing] = React.useState<ApiMessagingConnection | null>(null);
   const [metaEditing, setMetaEditing] = React.useState<string | null>(null);
   const [viewing, setViewing] = React.useState<ApiMessagingConnection | null>(null);
@@ -493,18 +501,6 @@ export function Page() {
                         <Eye className="h-3.5 w-3.5" />
                       </Button>
                     )}
-                    {canUpdate && connection.providerType === "evolution" && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="group hover:!border-amber-500 hover:!bg-amber-50 hover:!text-amber-700 focus-visible:!border-amber-500 focus-visible:!bg-amber-50 focus-visible:!text-amber-700 dark:hover:!bg-amber-950 dark:hover:!text-amber-300 dark:focus-visible:!bg-amber-950 dark:focus-visible:!text-amber-300"
-                        title="Migrar histórico e vínculos"
-                        aria-label="Migrar histórico e vínculos"
-                        onClick={() => setMigrating(connection)}
-                      >
-                        <ArrowRightLeft className="h-3.5 w-3.5 transition-colors group-hover:text-amber-500" />
-                      </Button>
-                    )}
                     {canUpdate && (
                       <RefreshButton
                         context="card"
@@ -580,12 +576,8 @@ export function Page() {
                         variant="ghost"
                         size="sm"
                         className="trash-action"
-                        onClick={() => prepareRemoval.mutate(connection)}
-                        disabled={
-                          connection.providerType !== "evolution" ||
-                          remove.isPending ||
-                          prepareRemoval.isPending
-                        }
+                        onClick={() => setMigrating(connection)}
+                        disabled={remove.isPending || prepareRemoval.isPending}
                         title="Remover"
                         aria-label="Remover"
                       >
@@ -599,11 +591,12 @@ export function Page() {
           </div>
         )}
 
-        {canUpdate && (
+        {canDelete && (
           <ConnectionMigrationModal
+            key={removalScope}
             source={migrating}
             items={visibleItems}
-            canDeleteSource={canDelete}
+            canMigrate={canUpdate}
             onClose={() => setMigrating(null)}
             onMigrated={() => {
               setMigrating((current) => (current?.id === migrating?.id ? null : current));
@@ -835,24 +828,11 @@ function ConnectionForm({
               )}
             </Field>
             <Field label="Cor" asLabel={false}>
-              <div className="flex h-10 items-center gap-1 rounded-lg border border-border bg-surface-1 px-1.5 transition focus-within:border-primary sm:gap-1.5 sm:px-2">
-                <input
-                  type="color"
-                  aria-label="Selecionar cor da instância"
-                  value={completeHexColor(color, "#22c55e")}
-                  onChange={(event) => setColor(normalizeHexColor(event.target.value))}
-                  className="h-7 w-8 shrink-0 cursor-pointer rounded border border-border bg-transparent p-0"
-                />
-                <input
-                  type="text"
-                  aria-label="Código da cor da instância"
-                  value={color}
-                  onChange={(event) => setColor(normalizeHexColor(event.target.value))}
-                  placeholder="#22C55E"
-                  maxLength={7}
-                  className="min-w-0 flex-1 border-0 bg-transparent font-mono text-sm uppercase outline-none ring-0 focus:border-0 focus:outline-none focus:ring-0 max-sm:p-0"
-                />
-              </div>
+              <ColorInput
+                label="Cor da instância"
+                value={color}
+                onChange={(value) => setColor(normalizeHexColor(value))}
+              />
             </Field>
           </div>
 
@@ -1623,32 +1603,13 @@ function ConnectionSettingsModal({
                       </div>
                       <div className="min-w-0">
                         <Field label="Cor">
-                          <div className="flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-surface-1 px-2 py-1.5 transition focus-within:border-primary max-sm:gap-1 max-sm:px-1.5 max-sm:py-0">
-                            <input
-                              type="color"
-                              value={completeHexColor(form.color, "#22c55e")}
-                              onChange={(event) =>
-                                setForm({
-                                  ...form,
-                                  color: normalizeHexColor(event.target.value, "#22c55e"),
-                                })
-                              }
-                              className="h-7 w-8 shrink-0 cursor-pointer rounded border border-border bg-transparent p-0 max-sm:h-6 max-sm:w-9"
-                            />
-                            <input
-                              type="text"
-                              value={form.color || ""}
-                              onChange={(event) =>
-                                setForm({
-                                  ...form,
-                                  color: normalizeHexColor(event.target.value, "#22c55e"),
-                                })
-                              }
-                              placeholder={completeHexColor("#22c55e")}
-                              maxLength={7}
-                              className="min-w-0 flex-1 border-0 bg-transparent font-mono text-sm uppercase outline-none ring-0 focus:border-0 focus:outline-none focus:ring-0 max-sm:p-0"
-                            />
-                          </div>
+                          <ColorInput
+                            label="Cor da instância"
+                            value={form.color || "#22C55E"}
+                            onChange={(value) =>
+                              setForm({ ...form, color: normalizeHexColor(value, "#22c55e") })
+                            }
+                          />
                         </Field>
                       </div>
                     </div>
@@ -2002,17 +1963,7 @@ function FloatingLogoMenu({
     };
   }, [anchorRef, open]);
 
-  React.useEffect(() => {
-    if (!open) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (menuRef.current?.contains(target) || anchorRef.current?.contains(target)) return;
-      onClose();
-    };
-
-    document.addEventListener("pointerdown", handlePointerDown);
-    return () => document.removeEventListener("pointerdown", handlePointerDown);
-  }, [anchorRef, onClose, open]);
+  useSelectorDismiss(open, [menuRef, anchorRef], onClose);
 
   if (!open || typeof document === "undefined") return null;
 

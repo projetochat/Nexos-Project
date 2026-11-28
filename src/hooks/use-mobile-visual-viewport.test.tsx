@@ -63,7 +63,7 @@ it("fits browser chrome and keyboard changes without remounting the draft", asyn
   await resize(340, 75);
   expect(shell.style.height).toBe("340px");
   expect(shell.style.minHeight).toBe("340px");
-  expect(shell.style.top).toBe("75px");
+  expect(shell.style.top).toBe("0px");
   expect(shell.querySelector("input")).toBe(input);
   expect(input.value).toBe("rascunho preservado");
   expect(document.activeElement).toBe(input);

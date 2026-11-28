@@ -8,6 +8,7 @@ export type DashboardComponentConfiguration = {
   dataSource: "records";
   groupBy: string;
   valueMode: "count" | "percentage";
+  labelAngle?: number;
 };
 export function validateDashboardComponents(
   value: unknown,
@@ -34,8 +35,13 @@ export function validateDashboardComponents(
             "dataSource",
             "groupBy",
             "valueMode",
+            "labelAngle",
           ].includes(k),
       ) ||
+      (v.labelAngle !== undefined &&
+        (typeof v.labelAngle !== "number" ||
+          !Number.isFinite(v.labelAngle) ||
+          Math.abs(v.labelAngle) > 90)) ||
       typeof v.id !== "string" ||
       !/^[a-zA-Z0-9_-]{1,100}$/.test(v.id) ||
       ids.has(v.id) ||

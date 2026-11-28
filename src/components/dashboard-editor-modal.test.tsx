@@ -76,19 +76,26 @@ describe("DashboardEditorModal", () => {
     );
     const mobileVisibility = document.querySelector("[data-dashboard-mobile-visibility-control]");
     expect(mobileVisibility?.className).toContain("flex-col");
-    expect(mobileVisibility?.className).toContain("sm:flex-row");
+    expect(mobileVisibility?.className).not.toContain("sm:flex-row");
     expect(mobileVisibility?.querySelector("span")?.textContent).toBe("Visível");
     expect(document.body.textContent).toContain("Quantidade (∑)");
     expect(document.body.textContent).toContain("Percentual (%)");
     expect(document.querySelector("[data-dashboard-mobile-config-grid]")?.className).toContain(
       "grid-cols-2",
     );
-    expect(document.querySelector("[data-dashboard-mobile-config-grid]")?.className).toContain(
-      "lg:block",
+    expect(document.querySelector("[data-dashboard-half-layout]")?.className).toContain(
+      "lg:grid-cols-2",
+    );
+    const controls = document.querySelector("[data-dashboard-config-column]");
+    expect(controls?.querySelector("[data-dashboard-component-title-field]")).toBeTruthy();
+    expect(controls?.querySelector("fieldset > div")?.className).toContain("grid-cols-4");
+    expect(controls?.querySelector("[data-dashboard-mobile-config-grid]")).toBeTruthy();
+    expect(controls?.contains(document.querySelector("[data-dashboard-mobile-preview]"))).toBe(
+      false,
     );
     expect(document.querySelector("[data-dashboard-mobile-preview]")?.className).toContain("h-80");
     expect(document.querySelector("[data-dashboard-mobile-preview]")?.className).toContain(
-      "lg:h-auto",
+      "lg:[contain:size]",
     );
     expect(document.querySelector("[data-dashboard-mobile-preview] > div")?.className).toContain(
       "overflow-auto",

@@ -1,3 +1,4 @@
+import { NumberInput } from "@/components/trixus-library/typed-inputs";
 import * as React from "react";
 import { Card, Field, Input, Select } from "@/components/ui-kit";
 import { GreetingMessageEditor } from "@/components/greeting-message-editor";
@@ -54,8 +55,7 @@ function LeadInput({
           <option value="custom">Personalizado</option>
         </Select>
         {custom && (
-          <Input
-            type="number"
+          <NumberInput
             aria-label="Antecedência em minutos"
             min={0}
             value={value}

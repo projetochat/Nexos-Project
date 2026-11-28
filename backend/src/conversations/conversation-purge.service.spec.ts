@@ -21,6 +21,7 @@ function conversationRecord() {
 
 function conversationDb() {
   const tx = {
+    $queryRaw: vi.fn().mockResolvedValue([]),
     conversation: {
       findMany: vi.fn().mockResolvedValue([conversationRecord()]),
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),

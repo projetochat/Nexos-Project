@@ -60,6 +60,7 @@ const permissionScreens: ReadonlyArray<readonly [string, string]> = [
 ];
 export function defaultSidebarPermissionOrder(group: { items: ReadonlyArray<{ id: string }> }) {
   const id = group.items[0]?.id ?? "";
+  if (id.startsWith("kanban.")) return 1.5;
   if (id.startsWith("dashboard.") || id.includes(".dashboard.")) return -1;
   if (
     id === "settings.manage" ||

@@ -9,7 +9,7 @@ import { PLATFORM_PERMISSIONS_KEY, PLATFORM_PERMISSIONS } from "./platform-auth.
 import { CENTRAL_PERMISSIONS } from "../auth/central-permissions";
 
 describe("table dictionary endpoint", () => {
-  it("is a read-only, authenticated root-authority endpoint with its own grant", () => {
+  it("is a read-only, authenticated root-authority endpoint requiring settings management", () => {
     const handler = PlatformAdministrationController.prototype.tableDictionary;
     expect(Reflect.getMetadata(PATH_METADATA, PlatformAdministrationController)).toBe("platform");
     expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe("table-dictionary");
@@ -18,9 +18,8 @@ describe("table dictionary endpoint", () => {
       JwtAuthGuard,
       PlatformAuthGuard,
     ]);
-    expect(Reflect.getMetadata(PLATFORM_PERMISSIONS_KEY, handler)).toEqual([
-      "platform.table_dictionary.read",
-    ]);
+    expect(Reflect.getMetadata(PLATFORM_PERMISSIONS_KEY, handler)).toEqual([]);
+    expect(Reflect.getMetadata("permissions", handler)).toEqual(["settings.manage"]);
     expect(CENTRAL_PERMISSIONS).toContain("platform.table_dictionary.read");
     expect(PLATFORM_PERMISSIONS).toContain("platform.table_dictionary.read");
   });

@@ -1,3 +1,8 @@
+import { useSelectorDismiss } from "@/components/trixus-library/use-selector-dismiss";
+import { TagMultiSelect } from "@/components/trixus-library/tag-multi-select";
+import { EmailInput, PhoneInput } from "@/components/trixus-library/typed-inputs";
+import { ColorInput } from "@/components/trixus-library/color-input";
+import { NativeColorInput } from "@/components/trixus-library/native-color-input";
 import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import {
   type ContactCustomField,
@@ -1907,8 +1912,7 @@ export function ContatosPage() {
                 </div>
               )}
               {bulkMode === "email" && (
-                <Input
-                  type="email"
+                <EmailInput
                   value={bulkValue}
                   onChange={(event) => setBulkValue(event.target.value.toLocaleLowerCase("en-US"))}
                   placeholder="email@exemplo.com"
@@ -2101,8 +2105,7 @@ export function ContatosPage() {
                     />
                   )}
                   {bulkMode === "email" && (
-                    <Input
-                      type="email"
+                    <EmailInput
                       value={bulkValue}
                       onChange={(event) =>
                         setBulkValue(event.target.value.toLocaleLowerCase("en-US"))
@@ -3853,6 +3856,14 @@ export function ContactFormModal({
   const [countryCode, setCountryCode] = React.useState("55");
   const [customerId, setCustomerId] = React.useState("");
   const [corporateEnabled, setCorporateEnabled] = React.useState(false);
+  const corporateSectionRef = React.useRef<HTMLElement>(null);
+  const expandCorporate = (enabled: boolean) => {
+    setCorporateEnabled(enabled);
+    if (enabled)
+      requestAnimationFrame(() =>
+        corporateSectionRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+      );
+  };
   const [customerBranchId, setCustomerBranchId] = React.useState("");
   const [customerDepartmentId, setCustomerDepartmentId] = React.useState("");
   const [email, setEmail] = React.useState("");
@@ -4258,8 +4269,7 @@ export function ContactFormModal({
                       </Field>
                     </div>
                     <Field label="E-mail">
-                      <Input
-                        type="email"
+                      <EmailInput
                         value={email}
                         onChange={(e) => setEmail(e.target.value.toLocaleLowerCase("en-US"))}
                         placeholder="email@exemplo.com"
@@ -4303,13 +4313,14 @@ export function ContactFormModal({
 
                     <section
                       className="space-y-3 border-t border-border pt-3"
+                      ref={corporateSectionRef}
                       aria-labelledby="contact-corporate-title"
                     >
                       <label className="flex items-center gap-2">
                         <Switch
                           aria-label="Dados Corporativo"
                           checked={corporateEnabled}
-                          onCheckedChange={setCorporateEnabled}
+                          onCheckedChange={expandCorporate}
                         />
                         <span id="contact-corporate-title" className="text-sm font-semibold">
                           Dados Corporativo
@@ -5300,14 +5311,7 @@ function InstanceMultiSelect({
   );
   const count = selectedInstances.length;
 
-  React.useEffect(() => {
-    if (!open) return;
-    const closeOnOutside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", closeOnOutside);
-    return () => document.removeEventListener("pointerdown", closeOnOutside);
-  }, [open]);
+  useSelectorDismiss(open, [rootRef], () => setOpen(false));
 
   const toggle = (id: string) => {
     onChange(
@@ -5410,148 +5414,6 @@ function InstanceMultiSelect({
   );
 }
 
-function TagMultiSelect({
-  tags,
-  selectedIds,
-  onChange,
-  placement = "up",
-  flow = false,
-}: {
-  tags: Tag[];
-  selectedIds: string[];
-  onChange: (ids: string[]) => void;
-  placement?: "up" | "down";
-  flow?: boolean;
-}) {
-  const [open, setOpen] = React.useState(false);
-  const rootRef = React.useRef<HTMLDivElement>(null);
-  const selectedTags = tags.filter((tag) => selectedIds.includes(tag.id));
-  const hasSelection = selectedIds.length > 0;
-
-  React.useEffect(() => {
-    if (!open) return;
-    const closeOnOutside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", closeOnOutside);
-    return () => document.removeEventListener("pointerdown", closeOnOutside);
-  }, [open]);
-
-  const toggle = (id: string) => {
-    onChange(
-      selectedIds.includes(id) ? selectedIds.filter((item) => item !== id) : [...selectedIds, id],
-    );
-  };
-  return (
-    <div ref={rootRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((current) => !current)}
-        className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border border-border bg-surface-1 px-3 py-2 text-left text-sm text-foreground outline-none transition focus:border-primary"
-      >
-        <span className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-          {selectedTags.length === 0 ? (
-            <span className="text-foreground">- Selecione -</span>
-          ) : (
-            selectedTags.map((tag) => (
-              <span
-                key={tag.id}
-                className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium"
-                style={{
-                  backgroundColor: `${tag.cor ?? "#3B82F6"}1f`,
-                  borderColor: `${tag.cor ?? "#3B82F6"}66`,
-                  color: tag.cor ?? "#3B82F6",
-                }}
-              >
-                <Tag className="h-3 w-3 shrink-0" />
-                {tag.nome}
-              </span>
-            ))
-          )}
-        </span>
-        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
-      </button>
-      {open && (
-        <div
-          className={`${flow ? "relative z-[9999] mt-2" : `absolute right-0 z-[9999] ${placement === "down" ? "top-full mt-2" : "bottom-full mb-2"}`} flex max-h-[min(27rem,calc(100vh-8rem))] w-full max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-xl sm:max-h-[min(15rem,calc(100vh-8rem))]`}
-        >
-          <div className="grid max-h-[22rem] min-h-0 grid-cols-1 gap-1 overflow-y-auto overflow-x-hidden p-1 sm:max-h-[11.5rem] sm:grid-cols-2">
-            {tags.map((tag) => {
-              const active = selectedIds.includes(tag.id);
-              return (
-                <button
-                  key={tag.id}
-                  type="button"
-                  onClick={() => toggle(tag.id)}
-                  className="flex min-w-0 items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-foreground hover:bg-surface-1"
-                >
-                  <span
-                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${active ? "border-primary bg-primary text-white" : "border-border"}`}
-                  >
-                    {active && <Check className="h-3 w-3" />}
-                  </span>
-                  <span
-                    className="inline-flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium"
-                    style={{
-                      backgroundColor: `${tag.cor ?? "#3B82F6"}1f`,
-                      borderColor: `${tag.cor ?? "#3B82F6"}66`,
-                      color: tag.cor ?? "#3B82F6",
-                    }}
-                  >
-                    <Tag className="h-3 w-3 shrink-0" />
-                    <span className="truncate">{tag.nome}</span>
-                  </span>
-                </button>
-              );
-            })}
-            {tags.length === 0 && (
-              <div className="col-span-full px-2 py-3 text-center text-xs text-muted-foreground">
-                Nenhuma etiqueta cadastrada.
-              </div>
-            )}
-          </div>
-          <div className="grid grid-cols-2 gap-2 border-t border-border bg-popover p-2">
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                onChange(hasSelection ? [] : tags.map((tag) => tag.id));
-              }}
-              disabled={!hasSelection && tags.length === 0}
-              className={
-                "flex items-center justify-center gap-1 rounded-md border px-2 py-2 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-45 " +
-                (hasSelection
-                  ? "border-destructive/30 text-destructive hover:border-destructive hover:bg-destructive/10"
-                  : "border-success/30 text-success hover:border-success hover:bg-success/10")
-              }
-            >
-              {hasSelection ? (
-                <>
-                  <X className="h-3 w-3" /> Limpar seleção
-                </>
-              ) : (
-                <>
-                  <Check className="h-3 w-3" /> Selecionar todos
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              onPointerDown={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                setOpen(false);
-              }}
-              className="flex items-center justify-center gap-1 rounded-md border border-primary/45 px-2 py-2 text-xs font-medium text-primary transition hover:border-primary hover:bg-primary/10"
-            >
-              <Check className="h-3 w-3" /> Confirmar seleção
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 function ContactFormLog({ contact }: { contact?: Contact }) {
   return (
     <EntityFormLog show={!!contact} createdAt={contact?.createdAt} updatedAt={contact?.updatedAt} />
@@ -5752,8 +5614,7 @@ function CustomContactPhoneInput({
         compact
         embedded
       />
-      <Input
-        type="tel"
+      <PhoneInput
         inputMode="tel"
         value={draft}
         aria-invalid={invalid}
@@ -5991,8 +5852,7 @@ function HtmlTextEditor({
               <span className="font-semibold">A</span>
               <span className="h-1 w-4 rounded-sm" style={{ backgroundColor: fontColor }} />
               <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-              <input
-                type="color"
+              <NativeColorInput
                 className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                 value={fontColor}
                 onMouseDown={saveSelection}
@@ -6674,6 +6534,7 @@ export function CountryCodeSelect({
   const [favoriteCodes, setFavoriteCodes] = React.useState<string[]>([]);
   const [menuRect, setMenuRect] = React.useState<DOMRect | null>(null);
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const menuRef = React.useRef<HTMLDivElement>(null);
   const searchRef = React.useRef<HTMLInputElement>(null);
   // Tab enters the number; Alt+ArrowDown keeps country selection keyboard-accessible.
   React.useEffect(() => {
@@ -6738,14 +6599,11 @@ export function CountryCodeSelect({
     };
   }, [open]);
 
+  useSelectorDismiss(open, [rootRef, menuRef], () => setOpen(false));
   React.useEffect(() => {
     if (!open) return;
-    const closeOnOutside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", closeOnOutside);
-    window.setTimeout(() => searchRef.current?.focus(), 0);
-    return () => document.removeEventListener("pointerdown", closeOnOutside);
+    const timer = window.setTimeout(() => searchRef.current?.focus(), 0);
+    return () => window.clearTimeout(timer);
   }, [open]);
 
   const persistFavoriteCodes = (codes: string[]) => {
@@ -6787,6 +6645,8 @@ export function CountryCodeSelect({
         menuRect &&
         createPortal(
           <div
+            ref={menuRef}
+            data-selector-popup
             className="fixed z-[300] overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-xl"
             style={countryCodeMenuStyle(menuRect)}
             onPointerDown={(event) => event.stopPropagation()}
@@ -7043,8 +6903,7 @@ function CustomerFormModal({
           />
         </Field>
         <Field label="E-mail">
-          <Input
-            type="email"
+          <EmailInput
             value={form.email ?? ""}
             onChange={(event) =>
               setForm({ ...form, email: event.target.value.toLocaleLowerCase("en-US") })
@@ -7088,23 +6947,12 @@ function ColorField({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="flex min-h-10 items-center gap-1 rounded-lg border border-border bg-surface-1 px-1.5 transition focus-within:border-primary">
-      <input
-        type="color"
-        value={completeHexColor(value, fallback)}
-        onChange={(event) => onChange(normalizeHexColor(event.target.value, fallback))}
-        className="h-6 w-9 shrink-0 cursor-pointer rounded border border-border bg-transparent p-0"
-        aria-label="Selecionar cor"
-      />
-      <input
-        type="text"
-        value={value}
-        onChange={(event) => onChange(normalizeHexColor(event.target.value, fallback))}
-        placeholder={completeHexColor(fallback, fallback)}
-        maxLength={7}
-        className="min-w-0 flex-1 border-0 bg-transparent font-mono text-xs uppercase outline-none ring-0 focus:border-0 focus:outline-none focus:ring-0 max-sm:p-0"
-      />
-    </div>
+    <ColorInput
+      label="Cor"
+      value={value}
+      fallback={fallback}
+      onChange={(color) => onChange(normalizeHexColor(color, fallback))}
+    />
   );
 }
 

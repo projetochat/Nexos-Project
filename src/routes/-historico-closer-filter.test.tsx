@@ -32,6 +32,12 @@ vi.mock("@/lib/trixus-api", () => ({
 }));
 vi.mock("@/modules/chat/conversation", () => ({
   ContactPanel: () => null,
+  useConversationDocuments: () => ({
+    printConversation: vi.fn(),
+    exportConversation: vi.fn(),
+    printing: false,
+    exporting: false,
+  }),
   MessageBubble: () => null,
 }));
 import { HistoricoPage } from "./-historico-page";
@@ -119,7 +125,13 @@ it("filters by the real closer membership, preserves period and clears the filte
     await settle();
     await settle();
   });
-  expect(api.history.mock.lastCall?.[0].closedByMembershipId).toBeUndefined();
+  expect(host.querySelector<HTMLSelectElement>('[aria-label="Encerrado por"]')?.value).toBe("");
+  const activeHistory = client
+    .getQueryCache()
+    .findAll({ queryKey: ["operations", "history"], type: "active" });
+  expect(activeHistory).toHaveLength(1);
+  expect(activeHistory[0].queryKey.at(-1)).toMatchObject({ period: "today" });
+  expect(activeHistory[0].queryKey.at(-1)).not.toHaveProperty("closedByMembershipId");
 });
 it("restores the closer filter saved for this viewer", async () => {
   localStorage.setItem(

@@ -100,12 +100,17 @@ describe("contact sharing and WhatsApp deletions", () => {
   });
 
   it("stores the deletion marker only within the connection and tenant and publishes refresh", async () => {
-    const findFirst = vi
-      .fn()
-      .mockResolvedValue({ id: "local", conversationId: "conversation", interactiveData: null });
+    const findMany = vi.fn().mockResolvedValue([
+      {
+        id: "local",
+        conversationId: "conversation",
+        interactiveData: null,
+        externalIdentityOrigin: connection.id,
+      },
+    ]);
     const update = vi.fn().mockResolvedValue({});
     const publishConversationUpdated = vi.fn();
-    await new MessagingInboundService({ message: { findFirst, update } } as never, undefined, {
+    await new MessagingInboundService({ message: { findMany, update } } as never, undefined, {
       publishConversationUpdated,
     } as never).processDeletion({
       tenantId: connection.tenantId,
@@ -113,13 +118,22 @@ describe("contact sharing and WhatsApp deletions", () => {
       providerMessageId: "original",
       occurredAt: new Date("2026-09-22T12:00:00Z"),
     });
-    expect(findFirst).toHaveBeenCalledWith(
+    expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          tenantId: connection.tenantId,
-          connectionId: connection.id,
-          providerMessageId: "original",
+          AND: [
+            {
+              tenantId: connection.tenantId,
+              externalIdentityOrigin: { in: [connection.id, `legacy:${connection.id}`] },
+            },
+            {
+              tenantId: connection.tenantId,
+              connectionId: connection.id,
+              providerMessageId: "original",
+            },
+          ],
         },
+        take: 2,
       }),
     );
     expect(update).toHaveBeenCalledWith(

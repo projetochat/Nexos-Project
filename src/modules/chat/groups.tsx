@@ -1134,7 +1134,7 @@ export function GroupDetailModal({
     });
   };
 
-  if (!canManageGroupParticipants && group)
+  if (!canManage && group)
     return (
       <ReadonlyRecordModal
         open={!!group}
@@ -1195,7 +1195,7 @@ export function GroupDetailModal({
     <Modal
       open={!!group}
       onClose={onClose}
-      title={canManageGroupParticipants ? "Editar Grupo" : "Visualizar Grupo"}
+      title={canManage ? "Editar Grupo" : "Visualizar Grupo"}
       size="xl"
       footer={
         group ? (

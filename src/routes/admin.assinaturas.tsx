@@ -1,3 +1,5 @@
+import { useSelectorDismiss } from "@/components/trixus-library/use-selector-dismiss";
+import { EmailInput } from "@/components/trixus-library/typed-inputs";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { LISTING_PERIOD_OPTIONS } from "@/lib/listing-period";
 import { ColumnSortButton } from "@/components/trixus-library/column-sort";
@@ -1499,9 +1501,8 @@ export function CreateForm({
             </div>
             <div className="sm:col-span-3">
               <Field label="E-mail do responsável *">
-                <Input
+                <EmailInput
                   disabled={saving || !client}
-                  type="email"
                   value={responsibleEmail}
                   onChange={(event) => setResponsibleEmail(event.target.value)}
                   className={requiredFieldClassName(Boolean(errors.responsibleEmail))}
@@ -1677,26 +1678,15 @@ function Actions({
   React.useEffect(() => {
     if (!open) return;
     updatePosition();
-    const closeOnOutside = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (!buttonRef.current?.contains(target) && !menuRef.current?.contains(target)) {
-        setOpen(false);
-      }
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
     window.addEventListener("resize", updatePosition);
     window.addEventListener("scroll", updatePosition, true);
-    document.addEventListener("mousedown", closeOnOutside);
-    document.addEventListener("keydown", closeOnEscape);
     return () => {
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
-      document.removeEventListener("mousedown", closeOnOutside);
-      document.removeEventListener("keydown", closeOnEscape);
     };
   }, [open, updatePosition]);
+
+  useSelectorDismiss(open, [buttonRef, menuRef], () => setOpen(false));
 
   const menu = open ? (
     <div

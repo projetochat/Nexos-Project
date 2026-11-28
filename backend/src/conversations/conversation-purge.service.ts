@@ -1,3 +1,8 @@
+import {
+  historyRetentionAiExecutions,
+  deleteHistoryRetentionAiExecutions,
+} from "../ai/conversation-history-retention.participant";
+import { detachTicketReferencesForHistoryRetention } from "../tickets/contact-reference.participant";
 import { deleteContactAtSnapshot } from "../directory/contact-deletion.participant";
 import {
   deleteContactCampaignRecipients,
@@ -50,17 +55,51 @@ export class ConversationPurgeService {
     );
   }
 
-  async purgeConversation(id: string, snapshotToken: string, tenantId: string) {
+  async purgeConversation(
+    id: string,
+    snapshotToken: string,
+    tenantId: string,
+    closedBefore?: Date,
+    retentionDays?: number,
+    actorMembershipId?: string,
+  ) {
     const preview = await this.conversationImpact(id, tenantId);
     if (snapshotToken !== preview.snapshotToken) return changedDeletion(preview);
     if (preview.blockedReason) throw new BadRequestException(preview.blockedReason);
 
     const result = await this.prisma.$transaction(async (tx) => {
+      if (retentionDays !== undefined) {
+        const policy = await tx.$queryRaw<Array<{ tenant_id: string }>>(
+          Prisma.sql`SELECT tenant_id FROM trixus_chat_workspace.history_retention WHERE tenant_id=${tenantId} AND enabled=true AND days=${retentionDays} FOR SHARE`,
+        );
+        if (!policy.length)
+          throw new BadRequestException("A regra automática foi desativada ou alterada.");
+      }
+      if (closedBefore) {
+        const eligible = await tx.$queryRaw<Array<{ id: string }>>(
+          Prisma.sql`SELECT id FROM public.conversations WHERE "tenantId"=${tenantId} AND id=${id} AND status='FECHADA' AND "closedAt" < ${closedBefore} FOR UPDATE`,
+        );
+        if (!eligible.length)
+          throw new BadRequestException("A conversa não está mais elegível para limpeza.");
+      }
+      await tx.$queryRaw(
+        Prisma.sql`SELECT id FROM public.outbox_events WHERE "tenantId"=${tenantId} AND ("aggregateId"=${id} OR "aggregateId" IN(SELECT id FROM public.messages WHERE "tenantId"=${tenantId} AND "conversationId"=${id})) ORDER BY id FOR UPDATE`,
+      );
       const state = await this.loadConversationState(tx, [id], tenantId);
       const current = this.conversationImpactFromState(state);
       if (snapshotToken !== current.snapshotToken)
         return { kind: "changed" as const, impact: current };
       if (current.blockedReason) throw new BadRequestException(current.blockedReason);
+      if (closedBefore) {
+        const aiExecutionIds = await historyRetentionAiExecutions(tx, tenantId, id);
+        await detachTicketReferencesForHistoryRetention(tx, {
+          tenantId,
+          conversationIds: [id],
+          aiExecutionIds,
+          actorMembershipId,
+        });
+        await deleteHistoryRetentionAiExecutions(tx, tenantId, aiExecutionIds);
+      }
       await this.purgeConversationsInTransaction(tx, state, tenantId);
       const cleanupEventId = await this.recordMediaCleanup(
         tx,
@@ -538,7 +577,11 @@ export class ConversationPurgeService {
   }
 
   private async cleanupMedia(keys: string[]) {
-    if (this.deferMediaCleanup && keys.length) return "pending";
+    if (
+      (this.deferMediaCleanup || process.env.TRIXUS_SERVICE_NAME === "chat-inactivity") &&
+      keys.length
+    )
+      return "pending";
     const results = await Promise.allSettled(
       keys.map((key) => this.mediaStorage.deleteObject(key)),
     );

@@ -1,3 +1,4 @@
+import { useChatKanbanPreference } from "@/lib/chat-view-preference";
 import {
   useRegistrationGroupsWithMenuFallback,
   useCurrentScreenInSidebar,
@@ -53,6 +54,7 @@ import * as React from "react";
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Columns3,
   LayoutDashboard,
   ArrowLeft,
   ChartNoAxesCombined,
@@ -177,6 +179,7 @@ function settingsNav(
 
 /* ---------- Breadcrumb labels ---------- */
 const LABELS: Record<string, string> = {
+  kanban: "Kanban",
   "empresas-financeiro": "Empresa · Financeiro",
   "integracoes-telemetria": "Integrações de Telemetria",
   "eventos-telemetria": "Eventos de Telemetria",
@@ -264,6 +267,7 @@ function useBreadcrumbs() {
     parts.length === 2 &&
     ![
       "inbox",
+      "kanban",
       "filas",
       "historico-conversas",
       "grupos",
@@ -869,10 +873,37 @@ function Topbar({
         <span className="truncate text-sm font-semibold">Trixus</span>
       </div>
 
+      <ChatViewToggle />
       <NotificationsButton />
 
       <UserMenu />
     </header>
+  );
+}
+
+function ChatViewToggle() {
+  const user = useSession((s) => s.user);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const [kanban, setKanban] = useChatKanbanPreference(user?.id, user?.empresaId);
+  if (
+    !/^\/chat(?:\/(?:kanban|[0-9a-f-]{36}))?\/?$/.test(pathname) ||
+    !user?.permissions?.some((p) => p === "kanban.access" || p === "kanban.configure")
+  )
+    return null;
+  return (
+    <button
+      type="button"
+      onClick={() => setKanban(!kanban)}
+      title={kanban ? "Alternar para o modo Chat" : "Alternar para o modo Kanban"}
+      className={`group inline-flex h-9 shrink-0 items-center gap-2 rounded-md border border-border bg-surface-1 px-3 text-sm text-foreground transition-colors ${kanban ? "hover:border-primary hover:bg-primary/10" : "hover:border-emerald-300 hover:bg-emerald-50 dark:hover:border-emerald-700 dark:hover:bg-emerald-950"}`}
+    >
+      {kanban ? (
+        <MessagesSquare className="h-4 w-4 group-hover:text-primary" />
+      ) : (
+        <Columns3 className="h-4 w-4 group-hover:text-emerald-600 dark:group-hover:text-emerald-400" />
+      )}
+      <span className="hidden sm:inline">{kanban ? "Conversas" : "Kanban"}</span>
+    </button>
   );
 }
 

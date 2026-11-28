@@ -1,3 +1,5 @@
+import { NumberInput } from "@/components/trixus-library/typed-inputs";
+import { ColorInput } from "@/components/trixus-library/color-input";
 import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { ReadonlySection, ReadonlyRecordModal } from "@/components/trixus-library";
@@ -713,7 +715,8 @@ export function DepartamentoForm({
         >
           {[
             { id: "general", label: "Geral" },
-            { id: "configuration", label: "Configuração" },
+            { id: "distribution", label: "Distribuição" },
+            { id: "closure", label: "Encerramento" },
           ].map((tab) => (
             <button
               type="button"
@@ -730,7 +733,7 @@ export function DepartamentoForm({
       )}
       {hasRouting && (
         <section
-          hidden={activeTab !== "configuration"}
+          hidden={activeTab !== "distribution"}
           aria-label="Distribuição"
           className="mb-4 space-y-3 rounded-xl border border-border p-3"
         >
@@ -756,7 +759,7 @@ export function DepartamentoForm({
         </section>
       )}
       <fieldset disabled={readOnly} className="min-w-0 space-y-3 disabled:opacity-80">
-        <div hidden={hasRouting && activeTab === "configuration"} className="space-y-3">
+        <div hidden={hasRouting && activeTab !== "general"} className="space-y-3">
           {!clone && (
             <div className="flex items-center gap-2">
               <Switch
@@ -796,19 +799,11 @@ export function DepartamentoForm({
                 />
               </Field>
               <Field label="Cor">
-                <div className="flex min-h-10 items-center gap-1 rounded-lg border border-border bg-surface-1 px-1.5">
-                  <input
-                    type="color"
-                    value={completeHexColor(form.color)}
-                    onChange={(e) => setForm({ ...form, color: normalizeHexColor(e.target.value) })}
-                    className="h-6 w-9 shrink-0 cursor-pointer rounded border border-border bg-transparent"
-                  />
-                  <Input
-                    value={form.color ?? "#3B82F6"}
-                    onChange={(e) => setForm({ ...form, color: normalizeHexColor(e.target.value) })}
-                    className="min-w-0 flex-1 border-0 bg-transparent uppercase focus:border-0 max-sm:!min-h-0 max-sm:!p-0"
-                  />
-                </div>
+                <ColorInput
+                  label="Cor do departamento"
+                  value={form.color ?? "#3B82F6"}
+                  onChange={(value) => setForm({ ...form, color: normalizeHexColor(value) })}
+                />
               </Field>
             </div>
           </div>
@@ -821,7 +816,7 @@ export function DepartamentoForm({
           </Field>
         </div>
         <div
-          hidden={hasRouting && activeTab !== "configuration"}
+          hidden={hasRouting && activeTab !== "closure"}
           className="rounded-xl border border-border p-3"
         >
           <div className="flex items-center justify-between gap-3">
@@ -850,8 +845,7 @@ export function DepartamentoForm({
                   <div
                     className={`flex overflow-hidden rounded-lg border border-border bg-surface-1 ${requiredFieldClassName(inactivityErrors.timeout)}`}
                   >
-                    <Input
-                      type="number"
+                    <NumberInput
                       min={1}
                       max={10080}
                       value={form.inactivityTimeoutMinutes ?? ""}

@@ -1,3 +1,4 @@
+import { useSelectorDismiss } from "@/components/trixus-library/use-selector-dismiss";
 import { RequiredIndicator } from "./required-indicator";
 import {
   WIZARD_CARD_SURFACE,
@@ -93,14 +94,7 @@ export function InstanceFilterSelect({
   const allOptions = [...extraOptions, ...options];
   const selected = allOptions.find((option) => option.value === value);
 
-  React.useEffect(() => {
-    if (!open) return;
-    const onDocumentPointerDown = (event: MouseEvent) => {
-      if (!ref.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDocumentPointerDown);
-    return () => document.removeEventListener("mousedown", onDocumentPointerDown);
-  }, [open]);
+  useSelectorDismiss(open, [ref], () => setOpen(false));
 
   const choose = (nextValue: string) => {
     onChange(nextValue);

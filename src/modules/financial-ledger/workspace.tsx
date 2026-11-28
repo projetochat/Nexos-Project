@@ -1942,6 +1942,7 @@ function LocalSearch({
       leading={leading}
       footer={footer}
       fixedFooter={!!footer}
+      closeOnFooterClick={!!footer}
       value={value}
       onChange={onChange}
       options={options.filter((o) =>

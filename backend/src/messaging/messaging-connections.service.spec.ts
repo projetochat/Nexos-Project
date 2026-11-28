@@ -895,7 +895,10 @@ describe("MessagingConnectionsService", () => {
     prisma.ticketHistory.createMany.mockResolvedValue({ count: 1 });
     prisma.conversation.deleteMany.mockResolvedValue({ count: 1 });
     const mediaStorage = { deleteObject: vi.fn().mockResolvedValue(undefined) };
-    const evolution = { deleteInstance: vi.fn().mockResolvedValue({}) };
+    const evolution = {
+      logout: vi.fn().mockResolvedValue({}),
+      deleteInstance: vi.fn().mockResolvedValue({}),
+    };
 
     await expect(
       new MessagingConnectionsService(
@@ -1009,7 +1012,10 @@ describe("MessagingConnectionsService", () => {
         instanceIds: ["connection-b", "connection-a"],
       },
     ]);
-    const evolution = { deleteInstance: vi.fn().mockResolvedValue({}) };
+    const evolution = {
+      logout: vi.fn().mockResolvedValue({}),
+      deleteInstance: vi.fn().mockResolvedValue({}),
+    };
 
     await expect(
       new MessagingConnectionsService(prisma as never, evolution as never).remove(
@@ -1045,7 +1051,10 @@ describe("MessagingConnectionsService", () => {
     ]);
     prisma.campaign.deleteMany.mockResolvedValue({ count: 1 });
     prisma.campaignRecipient.deleteMany.mockResolvedValue({ count: 1 });
-    const evolution = { deleteInstance: vi.fn().mockResolvedValue({}) };
+    const evolution = {
+      logout: vi.fn().mockResolvedValue({}),
+      deleteInstance: vi.fn().mockResolvedValue({}),
+    };
 
     await expect(
       new MessagingConnectionsService(prisma as never, evolution as never).remove(
@@ -1078,7 +1087,7 @@ describe("MessagingConnectionsService", () => {
         recipients: [],
       },
     ]);
-    const evolution = { deleteInstance: vi.fn() };
+    const evolution = { logout: vi.fn().mockResolvedValue({}), deleteInstance: vi.fn() };
 
     await expect(
       new MessagingConnectionsService(prisma as never, evolution as never).remove(
@@ -1098,7 +1107,7 @@ describe("MessagingConnectionsService", () => {
       status: MessagingConnectionStatus.CONNECTED,
     });
     prisma.schedule.findMany.mockResolvedValue([{ id: "schedule-a", executionStatus: "CLAIMED" }]);
-    const evolution = { deleteInstance: vi.fn() };
+    const evolution = { logout: vi.fn().mockResolvedValue({}), deleteInstance: vi.fn() };
 
     await expect(
       new MessagingConnectionsService(prisma as never, evolution as never).remove(
@@ -1130,7 +1139,10 @@ describe("MessagingConnectionsService", () => {
         },
       },
     ]);
-    const evolution = { deleteInstance: vi.fn().mockResolvedValue({}) };
+    const evolution = {
+      logout: vi.fn().mockResolvedValue({}),
+      deleteInstance: vi.fn().mockResolvedValue({}),
+    };
 
     await new MessagingConnectionsService(prisma as never, evolution as never).remove(
       "connection-a",
@@ -1156,7 +1168,7 @@ describe("MessagingConnectionsService", () => {
     prisma.aiExecution.findMany.mockResolvedValue([
       { id: "ai-execution-a", conversationId: "conversation-a", status: "PENDING" },
     ]);
-    const evolution = { deleteInstance: vi.fn() };
+    const evolution = { logout: vi.fn().mockResolvedValue({}), deleteInstance: vi.fn() };
 
     await expect(
       new MessagingConnectionsService(prisma as never, evolution as never).remove(
@@ -1180,6 +1192,7 @@ describe("MessagingConnectionsService", () => {
         .mockResolvedValueOnce(connection())
         .mockResolvedValueOnce(null);
       const evolution = {
+        logout: vi.fn().mockResolvedValue({}),
         deleteInstance: vi
           .fn()
           .mockRejectedValue(
@@ -1210,6 +1223,8 @@ describe("MessagingConnectionsService", () => {
     const prisma = prismaMock();
     prisma.messagingConnection.findFirst.mockResolvedValue(connection());
     const evolution = {
+      findInstance: vi.fn().mockResolvedValue({ instance: { state: "connecting" } }),
+      logout: vi.fn().mockResolvedValue({}),
       deleteInstance: vi
         .fn()
         .mockRejectedValue(
@@ -1254,7 +1269,10 @@ describe("MessagingConnectionsService", () => {
       serviceEnabled: true,
     });
     prisma.$transaction.mockRejectedValueOnce(new Error("database unavailable"));
-    const evolution = { deleteInstance: vi.fn().mockResolvedValue({}) };
+    const evolution = {
+      logout: vi.fn().mockResolvedValue({}),
+      deleteInstance: vi.fn().mockResolvedValue({}),
+    };
 
     await expect(
       new MessagingConnectionsService(prisma as never, evolution as never).remove(
@@ -1287,6 +1305,7 @@ describe("MessagingConnectionsService", () => {
       archivedAt: new Date("2026-08-04T00:00:00.000Z"),
     });
     const evolution = {
+      logout: vi.fn().mockResolvedValue({}),
       deleteInstance: vi
         .fn()
         .mockRejectedValue(
@@ -1316,7 +1335,7 @@ describe("MessagingConnectionsService", () => {
       status: MessagingConnectionStatus.REMOVED,
       archivedAt: new Date("2026-08-04T00:00:00.000Z"),
     });
-    const evolution = { deleteInstance: vi.fn() };
+    const evolution = { logout: vi.fn().mockResolvedValue({}), deleteInstance: vi.fn() };
 
     await expect(
       new MessagingConnectionsService(prisma as never, evolution as never).remove(
@@ -1677,6 +1696,7 @@ describe("MessagingConnectionsService", () => {
       "connection-a",
       expect.objectContaining({ tenantId: "tenant-a" }),
       true,
+      undefined,
     );
     expect(result).toMatchObject({ migrated: true, sourceDeleted: true });
   });
@@ -1752,7 +1772,12 @@ function prismaMock() {
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
       count: vi.fn().mockResolvedValue(0),
     },
-    tenantMembership: { findFirst: vi.fn() },
+    tenant: { findUnique: vi.fn().mockResolvedValue({ status: "ACTIVE", authRevokedAt: null }) },
+    tenantMembership: {
+      findFirst: vi
+        .fn()
+        .mockResolvedValue({ role: { key: "tenant_admin", metadata: {}, permissions: [] } }),
+    },
     message: {
       findMany: vi.fn().mockResolvedValue([]),
       updateMany: vi.fn(),
@@ -2155,3 +2180,49 @@ it("checks the retention barrier before physically deleting a migrated provider"
   await expect(service.remove("connection-a", current, true)).rejects.toThrow("novos vínculos");
   expect(provider).not.toHaveBeenCalled();
 });
+it.each(["close", "closed"])(
+  "accepts logout already disconnected only after confirming %s",
+  async (state) => {
+    const evolution = {
+      logout: vi
+        .fn()
+        .mockRejectedValue(
+          new MessagingProviderError(
+            MessagingErrorCode.INVALID_PROVIDER_PAYLOAD,
+            'The "source" instance is not connected',
+            false,
+            400,
+          ),
+        ),
+      connectionState: vi.fn().mockResolvedValue({ instance: { state } }),
+    };
+    const service = new MessagingConnectionsService(prismaMock() as never, evolution as never);
+    await expect(
+      (
+        service as unknown as { disconnectForRemoval: (reference: string) => Promise<void> }
+      ).disconnectForRemoval("source"),
+    ).resolves.toBeUndefined();
+    expect(evolution.connectionState).toHaveBeenCalledWith("source");
+  },
+);
+it.each(["open", "connecting", undefined])(
+  "preserves the source when already-disconnected response conflicts with %s",
+  async (state) => {
+    const error = new MessagingProviderError(
+      MessagingErrorCode.INVALID_PROVIDER_PAYLOAD,
+      'The "source" instance is not connected',
+      false,
+      400,
+    );
+    const evolution = {
+      logout: vi.fn().mockRejectedValue(error),
+      connectionState: vi.fn().mockResolvedValue({ instance: { state } }),
+    };
+    const service = new MessagingConnectionsService(prismaMock() as never, evolution as never);
+    await expect(
+      (
+        service as unknown as { disconnectForRemoval: (reference: string) => Promise<void> }
+      ).disconnectForRemoval("source"),
+    ).rejects.toBe(error);
+  },
+);

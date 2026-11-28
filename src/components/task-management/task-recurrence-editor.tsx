@@ -1,3 +1,4 @@
+import { NumberInput } from "@/components/trixus-library/typed-inputs";
 import { RefreshButton, RefreshLoading, RefreshContent } from "@/components/refresh-button";
 import { useManualRefresh } from "@/hooks/use-manual-refresh";
 import * as React from "react";
@@ -68,8 +69,7 @@ export function TaskRecurrenceEditor({
         {value.frequency !== "once" && (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="A cada">
-              <Input
-                type="number"
+              <NumberInput
                 min={1}
                 max={10000}
                 value={value.interval}
@@ -180,8 +180,7 @@ export function TaskRecurrenceEditor({
           )}
           {ending === "count" && (
             <Field label="Quantidade de execuções">
-              <Input
-                type="number"
+              <NumberInput
                 min={1}
                 max={1000000}
                 disabled={disabled}

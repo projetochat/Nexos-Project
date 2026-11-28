@@ -1,6 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 
-/** Visual distribution only: persisted component widths remain unchanged. */
+/** Cards share their row height; each BI owns its internal chart and label layout.
+ * Visual distribution only: persisted component widths remain unchanged. */
 export function DashboardGrid({
   children,
   cardLayout = "wide",
@@ -12,7 +13,7 @@ export function DashboardGrid({
   return (
     <div className="dashboard-layout-boundary grid min-w-0">
       <div
-        className="dashboard-layout-grid grid gap-3"
+        className="dashboard-layout-grid grid items-stretch gap-3"
         data-dashboard-layout={cardLayout}
         {...status}
       >

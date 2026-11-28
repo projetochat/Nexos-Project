@@ -2,6 +2,11 @@ import { expectSourceContains } from "@/lib/testing/source-code-contract";
 import { readUiContractSource as readFileSync } from "@/lib/testing/read-ui-contract-source";
 import { describe, expect, it } from "vitest";
 
+const typedInputs = readFileSync(
+  new URL("../components/trixus-library/typed-inputs.tsx", import.meta.url),
+  "utf8",
+);
+
 const source = readFileSync(new URL("./clientes.tsx", import.meta.url), "utf8");
 
 describe("Clientes do módulo Chamados — PACK 11", () => {
@@ -121,7 +126,8 @@ describe("Clientes do módulo Chamados — PACK 11", () => {
     );
     expectSourceContains(source, "<CountryCodeSelect");
     expectSourceContains(source, "embedded");
-    expectSourceContains(source, 'type="tel"');
+    expectSourceContains(source, "<PhoneInput");
+    expectSourceContains(typedInputs, 'type="tel"');
     expectSourceContains(source, 'inputMode="tel"');
     expectSourceContains(
       source,
@@ -400,7 +406,8 @@ describe("Clientes do módulo Chamados — PACK 11", () => {
       "className={`flex h-9 overflow-hidden rounded-md border bg-transparent transition-colors ${",
     );
     expectSourceContains(contactForm, "<CountryCodeSelect");
-    expectSourceContains(contactForm, 'type="tel"');
+    expectSourceContains(contactForm, "<PhoneInput");
+    expectSourceContains(typedInputs, 'type="tel"');
     expectSourceContains(contactForm, 'inputMode="tel"');
     expectSourceContains(contactForm, 'placeholder="email@exemplo.com"');
   });

@@ -102,7 +102,7 @@ it.each([
         onGroupChange={vi.fn()}
       />,
     );
-    if (!pickerVisible) {
+    if (!canEdit) {
       expect(document.body.textContent).toContain("Participantes");
       expect(document.body.textContent).toContain("Pessoa sintética");
       expect(document.querySelector('[aria-label="Contatos disponíveis"]')).toBeNull();
@@ -160,7 +160,9 @@ it("blocks the panel and hides retained candidates when group administration is 
     <GroupDetailModal group={group(false)} canManage onClose={vi.fn()} onGroupChange={vi.fn()} />,
   );
   const available = document.querySelector<HTMLElement>('[aria-label="Contatos disponíveis"]')!;
-  expect(available).toBeNull();
+  expect(available).toBeTruthy();
+  expect(available.getAttribute("aria-disabled")).toBe("true");
+  expect(available.querySelector("fieldset")?.disabled).toBe(true);
   expect(document.body.textContent).not.toContain("Candidato sintético");
   expect(document.querySelector('[aria-label="Adicionar Candidato sintético"]')).toBeNull();
   expect(api.picker).toHaveBeenCalledOnce();

@@ -46,6 +46,7 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/realtime/client", () => ({ onRealtimeEvent: () => () => {} }));
 vi.mock("@/modules/chat/conversation", () => ({
   ContactPanel: () => null,
+  useConversationDocuments: () => ({ printConversation: () => {}, exportConversation: () => {} }),
   MessageBubble: (props: { m: { content: string }; readOnly?: boolean }) => {
     api.bubble(props);
     return <div data-testid="shared-message">{props.m.content}</div>;

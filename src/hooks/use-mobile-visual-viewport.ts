@@ -27,7 +27,8 @@ export function useMobileVisualViewport(enabled: boolean) {
       element.style.height = `${height}px`;
       element.style.minHeight = `${height}px`;
       element.style.position = "fixed";
-      element.style.top = `${viewport?.offsetTop ?? 0}px`;
+      // Safari rubber-band scrolling must not translate the entire fixed application.
+      element.style.top = "0px";
       element.style.left = "0";
       element.style.right = "0";
     };

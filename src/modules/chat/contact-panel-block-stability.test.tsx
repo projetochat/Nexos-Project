@@ -12,8 +12,13 @@ vi.mock("@/lib/unified-session-runtime", async (original) => ({
   usePresentedSession: (select: TestSessionSelector) =>
     select({ user: { id: "u", empresaId: "t", permissions: [] } }),
 }));
+const blockContact = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/trixus-api", async (original) => ({
+  ...(await original<typeof import("@/lib/trixus-api")>()),
+  conversationApi: { blockContact },
+}));
 import { ContactPanel } from "./conversation";
-it("keeps the block control mounted during protocol loading but disables execution until destination is authorized", async () => {
+it("keeps the block control unchanged during protocol loading but prevents unauthorized execution", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   const host = document.createElement("div");
   document.body.append(host);
@@ -35,12 +40,21 @@ it("keeps the block control mounted during protocol loading but disables executi
     expect(button.disabled).toBe(false);
     await React.act(() => root.render(render(undefined, "two")));
     expect(host.contains(button)).toBe(true);
-    expect(button.disabled).toBe(true);
+    expect(button.disabled).toBe(false);
+    await React.act(() => button.click());
+    const confirm = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+      (b) => b.textContent === "Bloquear",
+    )!;
+    expect(confirm).toBeTruthy();
+    await React.act(() => confirm.click());
+    expect(blockContact).not.toHaveBeenCalled();
     await React.act(() => root.render(render(true, "two")));
     expect(host.contains(button)).toBe(true);
     expect(button.disabled).toBe(false);
     await React.act(() => root.render(render(false, "three")));
-    expect(host.contains(button)).toBe(false);
+    expect(host.contains(button)).toBe(true);
+    await React.act(() => confirm.click());
+    expect(blockContact).not.toHaveBeenCalled();
   } finally {
     await React.act(() => root.unmount());
     host.remove();

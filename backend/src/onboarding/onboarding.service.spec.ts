@@ -46,6 +46,7 @@ function database(queryResults: unknown[][]) {
     },
     $queryRaw: vi.fn(),
     messagingConnection: {
+      findFirst: vi.fn().mockResolvedValue({ id: "connection-a" }),
       count: vi.fn().mockResolvedValue(1),
       findMany: vi.fn().mockResolvedValue([{ id: "connection-a" }]),
     },
@@ -150,7 +151,7 @@ describe("OnboardingService", () => {
     expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
   });
 
-  it("repairs the seeded department link before completing the department step", async () => {
+  it("completes the department step without recreating retired instance links", async () => {
     const updated = row({ currentStep: 4, maxCompletedStep: 3, version: 4 });
     const { prisma, tx } = database([[row({ currentStep: 3, maxCompletedStep: 2 })], [updated]]);
     tx.department.findFirst
@@ -162,24 +163,13 @@ describe("OnboardingService", () => {
       admin as never,
     );
 
-    expect(tx.departmentConnection.upsert).toHaveBeenCalledWith({
-      where: {
-        tenantId_departmentId_connectionId: {
-          tenantId: "tenant-a",
-          departmentId: "tenant-a:atendimento",
-          connectionId: "connection-a",
-        },
-      },
-      create: {
-        tenantId: "tenant-a",
-        departmentId: "tenant-a:atendimento",
-        connectionId: "connection-a",
-      },
-      update: {},
-    });
+    expect(tx.departmentConnection.upsert).not.toHaveBeenCalled();
+    expect(tx.department.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { tenantId: "tenant-a", active: true } }),
+    );
   });
 
-  it("repairs an affected completed tenant only for the selected connected instance", async () => {
+  it("validates the selected tenant instance without department link repair", async () => {
     const { prisma, tx } = database([]);
     tx.department.findFirst
       .mockResolvedValueOnce(null)
@@ -193,12 +183,12 @@ describe("OnboardingService", () => {
     expect(result).toEqual({
       departmentId: "tenant-a:atendimento",
       connectionId: "connection-a",
-      repaired: true,
+      repaired: false,
     });
-    expect(tx.messagingConnection.findMany).toHaveBeenCalledWith(
+    expect(tx.messagingConnection.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ tenantId: "tenant-a", id: "connection-a" }),
-        take: 1,
+        where: { tenantId: "tenant-a", id: "connection-a", archivedAt: null },
+        select: { id: true },
       }),
     );
   });
@@ -218,18 +208,10 @@ describe("OnboardingService", () => {
     ).resolves.toEqual({
       departmentId: "legacy-department-uuid",
       connectionId: "connection-a",
-      repaired: true,
+      repaired: false,
     });
 
-    expect(tx.departmentConnection.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        create: {
-          tenantId: "tenant-a",
-          departmentId: "legacy-department-uuid",
-          connectionId: "connection-a",
-        },
-      }),
-    );
+    expect(tx.departmentConnection.upsert).not.toHaveBeenCalled();
   });
 
   it("does not expose the recovery operation to a regular profile", async () => {
@@ -318,7 +300,6 @@ describe("OnboardingService", () => {
       where: expect.objectContaining({
         tenantId: "tenant-a",
         active: true,
-        connections: expect.any(Object),
       }),
     });
   });

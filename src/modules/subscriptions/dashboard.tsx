@@ -438,6 +438,7 @@ function SubscriptionWidget({
       visualization={component.visualization}
       columns={component.columns}
       valueMode={component.valueMode}
+      labelAngle={component.labelAngle}
       data={values}
       onDrillDown={onDrillDown}
       drillDown={drillDown}

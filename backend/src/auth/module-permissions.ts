@@ -7,6 +7,7 @@ const CHAT_ONLY_PREFIXES = [
   "history.",
   "groups.",
   "chat.",
+  "kanban.",
   "schedules.",
   "bot_flows.",
   "automations.",

@@ -28,6 +28,7 @@ export type DashboardComponentConfig = {
   dataSource: DashboardDataSource;
   groupBy: string;
   valueMode: DashboardValueMode;
+  labelAngle?: number;
 };
 
 export type DashboardPreferencesV2 = {
@@ -36,7 +37,7 @@ export type DashboardPreferencesV2 = {
   components: DashboardComponentConfig[];
 };
 
-export const DASHBOARD_NATIVE_REVISION = 6;
+export const DASHBOARD_NATIVE_REVISION = 7;
 
 export type DashboardGroupingOption = {
   value: string;
@@ -53,7 +54,7 @@ export const DASHBOARD_SOURCE_OPTIONS: Array<{ value: DashboardDataSource; label
 ];
 
 const NATIVE_GROUPINGS: Record<DashboardDataSource, DashboardGroupingOption[]> = {
-  records: [{ value: "queue", label: "Status operacional", section: "native" }],
+  records: [{ value: "queue", label: "Abas do Chat", section: "native" }],
   conversations: [
     { value: "status", label: "Status da conversa", section: "native" },
     { value: "conversationContact", label: "Contatos", section: "native" },
@@ -81,27 +82,6 @@ export const DEFAULT_DASHBOARD_COMPONENTS: DashboardComponentConfig[] = [
   component("counters", "Contadores de registro", true, "cards", 4, "records", "queue", "count"),
   component("messages", "Tráfego de mensagens", true, "line", 2, "messages", "hour", "count"),
   component(
-    "ticketRequesterRanking",
-    "Ranking de Contatos",
-    true,
-    "table",
-    1,
-    "conversations",
-    "conversationContact",
-    "count",
-  ),
-  component("tag", "Conversas por etiqueta", true, "columns", 1, "conversations", "tag", "count"),
-  component(
-    "distribution",
-    "Distribuição de conversas",
-    true,
-    "donut",
-    1,
-    "conversations",
-    "status",
-    "percentage",
-  ),
-  component(
     "agent",
     "Conversas por atendente",
     true,
@@ -109,6 +89,16 @@ export const DEFAULT_DASHBOARD_COMPONENTS: DashboardComponentConfig[] = [
     1,
     "conversations",
     "agent",
+    "count",
+  ),
+  component(
+    "department",
+    "Conversas por departamento",
+    true,
+    "pie",
+    1,
+    "conversations",
+    "department",
     "count",
   ),
   component(
@@ -120,6 +110,17 @@ export const DEFAULT_DASHBOARD_COMPONENTS: DashboardComponentConfig[] = [
     "conversations",
     "customer",
     "count",
+  ),
+  component("tag", "Conversas por etiqueta", true, "columns", 1, "conversations", "tag", "count"),
+  component(
+    "distribution",
+    "Distribuição de conversas",
+    true,
+    "donut",
+    1,
+    "records",
+    "queue",
+    "percentage",
   ),
   component("recent", "Atividade recente", true, "table", 1, "activity", "recent", "count"),
   component(
@@ -133,13 +134,13 @@ export const DEFAULT_DASHBOARD_COMPONENTS: DashboardComponentConfig[] = [
     "count",
   ),
   component(
-    "department",
-    "Conversas por departamento",
+    "ticketRequesterRanking",
+    "Ranking de Contatos",
     false,
-    "bars",
+    "table",
     1,
     "conversations",
-    "department",
+    "conversationContact",
     "count",
   ),
 ];
@@ -299,6 +300,14 @@ function migrateNativeDashboardRevision(
             : component.title,
       };
     }
+    if (
+      nativeRevision < 7 &&
+      component.id === "distribution" &&
+      component.dataSource === "conversations" &&
+      component.groupBy === "status"
+    ) {
+      migrated = { ...migrated, dataSource: "records", groupBy: "queue" };
+    }
     return migrated;
   });
 }
@@ -376,6 +385,11 @@ function normalizeComponent(value: unknown): DashboardComponentConfig | null {
     dataSource,
     groupBy: typeof value.groupBy === "string" && value.groupBy ? value.groupBy : fallbackGroup,
     valueMode: value.valueMode === "percentage" ? "percentage" : "count",
+    ...(typeof value.labelAngle === "number" &&
+    Number.isFinite(value.labelAngle) &&
+    Math.abs(value.labelAngle) <= 90
+      ? { labelAngle: value.labelAngle }
+      : {}),
   };
 }
 
@@ -389,7 +403,17 @@ function component(
   groupBy: string,
   valueMode: DashboardValueMode,
 ): DashboardComponentConfig {
-  return { id, title, visible, visualization, columns, dataSource, groupBy, valueMode };
+  return {
+    id,
+    title,
+    visible,
+    visualization,
+    columns,
+    dataSource,
+    groupBy,
+    valueMode,
+    ...(["columns", "line"].includes(visualization) ? { labelAngle: 0 } : {}),
+  };
 }
 
 function cloneDefaults() {

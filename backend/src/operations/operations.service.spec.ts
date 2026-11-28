@@ -4,6 +4,29 @@ import { OperationsService } from "./operations.service";
 
 afterEach(() => vi.useRealTimers());
 
+// Coverage branches remain restricted to open conversations and the current membership.
+// Keep the expected predicates explicit rather than reusing the production scope builder.
+function expectedAssignedOrCovered(membershipId: string) {
+  return [
+    { assignedMembershipId: membershipId },
+    { assignedMembershipId: null },
+    {
+      status: { not: "FECHADA" },
+      routingState: { is: { reason: "substitution", substituteMembershipId: membershipId } },
+    },
+    {
+      status: { not: "FECHADA" },
+      routingState: {
+        is: {
+          reason: "substitution",
+          preferredMembershipId: membershipId,
+          coverageEndsAt: { lt: expect.any(Date) },
+        },
+      },
+    },
+  ];
+}
+
 describe("tenant dashboard configuration", () => {
   it("reads the single configuration owned by the tenant", async () => {
     const updatedAt = new Date("2026-10-07T00:00:00.000Z");
@@ -72,7 +95,7 @@ describe("tenant dashboard configuration", () => {
     expect(prisma.$queryRaw).toHaveBeenCalledOnce();
     expect(result.configuration).toEqual({
       version: 2,
-      nativeRevision: 6,
+      nativeRevision: 7,
       components: [
         {
           ...ranking,
@@ -175,6 +198,7 @@ describe("conversation visibility in operational history", () => {
     "applies the %s type to the same paginated query and count",
     async (conversationType, persistedType) => {
       const prisma = {
+        $queryRaw: vi.fn().mockResolvedValue([{ id: "folded-conversation-a" }]),
         tenant: { findUnique: vi.fn().mockResolvedValue({ timezone: "America/Sao_Paulo" }) },
         conversation: {
           findMany: vi.fn().mockResolvedValue([]),
@@ -204,7 +228,16 @@ describe("conversation visibility in operational history", () => {
           AND: [
             {
               OR: expect.arrayContaining([
-                { groupName: { contains: "Equipe Norte", mode: "insensitive" } },
+                {
+                  AND: [
+                    {
+                      OR: [
+                        { groupName: { contains: "Equipe Norte", mode: "insensitive" } },
+                        { id: { in: ["folded-conversation-a"] } },
+                      ],
+                    },
+                  ],
+                },
               ]),
             },
           ],
@@ -213,6 +246,12 @@ describe("conversation visibility in operational history", () => {
       expect(prisma.conversation.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ skip: 10, take: 10 }),
       );
+      expect(prisma.$queryRaw).toHaveBeenCalled();
+      for (const [sql] of prisma.$queryRaw.mock.calls) {
+        expect(sql.values).toEqual(expect.arrayContaining(["tenant-a", "equipenorte"]));
+        expect(sql.sql).toContain('"tenantId"');
+      }
+      expect(JSON.stringify(findWhere)).toContain("folded-conversation-a");
     },
   );
 
@@ -249,7 +288,7 @@ describe("conversation visibility in operational history", () => {
                 { connectionId: { in: ["connection-a"] } },
                 { departmentId: { in: ["department-a"] } },
                 {
-                  OR: [{ assignedMembershipId: "membership-a" }, { assignedMembershipId: null }],
+                  OR: expectedAssignedOrCovered("membership-a"),
                 },
               ],
             },
@@ -839,7 +878,7 @@ describe("dashboard conversation contact ranking", () => {
           AND: [
             { connectionId: { in: ["allowed-connection"] } },
             { departmentId: { in: ["allowed-department"] } },
-            { OR: [{ assignedMembershipId: "member-a" }, { assignedMembershipId: null }] },
+            { OR: expectedAssignedOrCovered("member-a") },
           ],
         },
         { connectionId: { in: ["allowed-connection"] } },
@@ -899,7 +938,7 @@ describe("native contact ranking revision five", () => {
     const result = await normalize([ranking]);
     expect(result.configuration).toEqual({
       version: 2,
-      nativeRevision: 6,
+      nativeRevision: 7,
       components: [
         {
           ...ranking,
@@ -908,6 +947,31 @@ describe("native contact ranking revision five", () => {
           groupBy: "conversationContact",
         },
       ],
+    });
+  });
+  it("accepts restored revision 7 widths and zero rotation", async () => {
+    const restored = {
+      ...ranking,
+      id: "distribution",
+      title: "Distribuição de conversas",
+      visualization: "donut",
+      columns: 1,
+      dataSource: "records",
+      groupBy: "queue",
+      labelAngle: 0,
+    };
+    const result = await normalize([restored], 7);
+    expect(result.configuration).toEqual({ version: 2, nativeRevision: 7, components: [restored] });
+  });
+  it("migrates the native distribution to Chat queues", async () => {
+    const result = await normalize(
+      [{ ...ranking, id: "distribution", dataSource: "conversations", groupBy: "status" }],
+      6,
+    );
+    expect(result.configuration.components[0]).toMatchObject({
+      dataSource: "records",
+      groupBy: "queue",
+      columns: 3,
     });
   });
   it("preserves custom titles", async () => {
@@ -952,7 +1016,7 @@ describe("native contact ranking revision five", () => {
   });
 
   it("rejects revisions newer than supported", async () => {
-    await expect(normalize([ranking], 7)).rejects.toThrow("Revisão da configuração");
+    await expect(normalize([ranking], 8)).rejects.toThrow("Revisão da configuração");
   });
 });
 
@@ -1045,7 +1109,7 @@ describe("history contact avatar projection", () => {
         AND: [
           { connectionId: { in: ["connection-a"] } },
           { departmentId: { in: ["department-a"] } },
-          { OR: [{ assignedMembershipId: "member-a" }, { assignedMembershipId: null }] },
+          { OR: expectedAssignedOrCovered("member-a") },
         ],
       },
     ]);

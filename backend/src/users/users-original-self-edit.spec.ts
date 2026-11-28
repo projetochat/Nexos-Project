@@ -1,42 +1,56 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { UsersController } from "./users.controller";
-import { assertOriginalAdministratorActor } from "../auth/original-tenant-administrator";
-vi.mock("../auth/original-tenant-administrator", async (load) => ({
-  ...(await load<typeof import("../auth/original-tenant-administrator")>()),
-  assertOriginalAdministratorActor: vi.fn(),
-}));
-const actor = { tenantId: "tenant", membershipId: "original", userId: "user" } as never;
-const member = { id: "original", userId: "user", role: { id: "admin-role", key: "tenant_admin" } };
-describe("original administrator self editing", () => {
-  const controller = new UsersController({} as never, {} as never) as {
-    assertMembershipEditable: UsersController["assertMembershipEditable"];
-    assertSelfAccessPreserved: UsersController["assertSelfAccessPreserved"];
-    assertMasterMembershipProtected: UsersController["assertMasterMembershipProtected"];
-  };
-  beforeEach(() => vi.mocked(assertOriginalAdministratorActor).mockReset());
-  it("requires original authority for own administrator record", async () => {
-    await controller.assertMembershipEditable({}, member, actor);
-    expect(assertOriginalAdministratorActor).toHaveBeenCalledWith({}, actor);
-  });
-  it("rejects another administrator record", async () => {
+const actor = {
+  tenantId: "tenant",
+  membershipId: "original",
+  userId: "user",
+  roleKey: "tenant_admin",
+} as never;
+const member = {
+  id: "original",
+  tenantId: "tenant",
+  userId: "user",
+  role: { id: "admin-role", key: "tenant_admin" },
+};
+function controller() {
+  return new UsersController(
+    {
+      platformSetting: {
+        findUnique: vi.fn().mockResolvedValue({
+          value: { version: 1, tenantId: "tenant", membershipId: "original", userId: "user" },
+        }),
+      },
+      tenantMembership: { findFirst: vi.fn().mockResolvedValue(member) },
+    } as never,
+    {} as never,
+  );
+}
+describe("administrator hierarchy", () => {
+  it("allows administrators to edit their own and other administrator records", async () => {
+    const c = controller();
+    await expect(c.assertMembershipEditable({} as never, member, actor)).resolves.toBeUndefined();
     await expect(
-      controller.assertMembershipEditable({}, { ...member, id: "another" }, actor),
-    ).rejects.toThrow("master");
-    expect(assertOriginalAdministratorActor).not.toHaveBeenCalled();
+      c.assertMembershipEditable({} as never, { ...member, id: "another" }, actor),
+    ).resolves.toBeUndefined();
   });
-  it("rejects own record without original authority", async () => {
-    vi.mocked(assertOriginalAdministratorActor).mockRejectedValueOnce(new Error("Not original"));
-    await expect(controller.assertMembershipEditable({}, member, actor)).rejects.toThrow(
-      "Not original",
-    );
+  it("does not allow common profiles to edit an administrator", async () => {
+    await expect(
+      controller().assertMembershipEditable({} as never, member, {
+        ...actor,
+        roleKey: "agent",
+      } as never),
+    ).rejects.toThrow("Somente administradores");
   });
   it.each([{ roleId: "agent-role" }, { status: "DISABLED" }, { membershipStatus: "SUSPENDED" }])(
-    "preserves own role and active access: %j",
+    "preserves own profile and active access %j",
     (dto) => {
-      expect(() => controller.assertSelfAccessPreserved(member, dto, actor)).toThrow();
+      expect(() => controller().assertSelfAccessPreserved(member, dto, actor)).toThrow();
     },
   );
-  it("preserves administrator deletion/reactivation protection", () => {
-    expect(() => controller.assertMasterMembershipProtected(member)).toThrow("master");
+  it("protects master deactivation and permits other administrator records", async () => {
+    await expect(controller().assertMasterMembershipProtected(member)).rejects.toThrow("master");
+    await expect(
+      controller().assertMasterMembershipProtected({ ...member, id: "promoted" }),
+    ).resolves.toBeUndefined();
   });
 });

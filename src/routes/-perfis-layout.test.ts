@@ -33,7 +33,7 @@ describe("organização do editor de Perfil de Acesso", () => {
     );
     expect(scopes).toContain("Acesso à instância");
     expect(scopes).toContain("form.controlDepartmentsByInstance && (");
-    expect(scopes).toContain("Favoritos são individuais em Meu Perfil");
+    expect(scopes).not.toContain("Favoritos são individuais em Meu Perfil");
     expect(scopes).not.toContain("aria-pressed={favorite}");
   });
 
@@ -70,7 +70,7 @@ describe("organização do editor de Perfil de Acesso", () => {
     );
     expect(scopes).not.toContain("Number(right.id === favoriteDepartmentId)");
     expect(scopes).not.toContain("aria-pressed={favorite}");
-    expect(scopes).toContain("Favoritos são individuais em Meu Perfil");
+    expect(scopes).not.toContain("Favoritos são individuais em Meu Perfil");
   });
 
   it("alinha os controles de instância e departamento no mobile", () => {
@@ -102,13 +102,15 @@ describe("organização do editor de Perfil de Acesso", () => {
     expect(scopes).toContain("Controlar departamentos por instância");
   });
 
-  it("mantém a ordem final das quatro abas", () => {
+  it("mantém Geral e Acessos, com visualização dentro de Acessos e Jornada condicional", () => {
     const tabs = source.slice(
       source.indexOf("const tabs:"),
       source.indexOf("return (", source.indexOf("const tabs:")),
     );
-    expect(tabs.indexOf('id: "geral"')).toBeLessThan(tabs.indexOf('id: "visualizacao"'));
-    expect(tabs.indexOf('id: "visualizacao"')).toBeLessThan(tabs.indexOf('id: "acessos"'));
+    expect(tabs.indexOf('id: "geral"')).toBeLessThan(tabs.indexOf('id: "acessos"'));
+    expect(tabs).not.toContain('id: "visualizacao"');
+    expect(source).toContain('aria-label="Visualização do atendimento"');
+    expect(source).toContain('tab.id !== "jornada" || showWorkday');
     expect(tabs.indexOf('id: "acessos"')).toBeLessThan(tabs.indexOf('id: "jornada"'));
   });
 

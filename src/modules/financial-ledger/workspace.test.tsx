@@ -153,6 +153,9 @@ it("shows reference entry sections and searchable colored catalogs without writi
       .click(),
   );
   expect(document.body.textContent).toContain("Categorias / Naturezas");
+  expect(
+    document.querySelector('[role="listbox"][aria-label="Resultados de Natureza"]'),
+  ).toBeNull();
   expect(document.querySelector('button[aria-label="Editar Mensalidade"]')).not.toBeNull();
   await React.act(() =>
     document.querySelector<HTMLButtonElement>('button[aria-label="Editar Mensalidade"]')!.click(),

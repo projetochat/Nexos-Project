@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
 import { createHmac } from "node:crypto";
 import { MetaWebhookController } from "./meta-webhook.controller";
-vi.mock("../service-availability", () => ({
+vi.mock("../service-availability", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../service-availability")>()),
   withMessagingServiceEnabled: (
     _db: unknown,
     _tenant: string,

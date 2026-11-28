@@ -56,7 +56,9 @@ services:
       - evolution-redis-data:/data
 
   evolution-api:
-    image: evoapicloud/evolution-api:v2.3.7
+    image: trixus-local-list-reply/evolution:20261127-r2
+    build:
+      context: ./integrations/evolution-native-list-reply
     restart: unless-stopped
     depends_on:
       evolution-postgres:

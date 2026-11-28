@@ -24,6 +24,8 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => () => ({}),
   lazyRouteComponent: () => () => null,
   useParams: () => ({ conversationId: "target" }),
+  useRouterState: ({ select }: { select: (s: { location: { pathname: string } }) => unknown }) =>
+    select({ location: { pathname: "/chat/target" } }),
   useSearch: () => ({ locate: state.locate }),
   useNavigate: () => state.navigate,
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
@@ -159,7 +161,18 @@ it("preserves visible filters, clears hidden filters and consumes dashboard loca
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(host.querySelector('[aria-label="Perfil do Contato"]')).toBeNull();
-    expect(state.list.mock.calls.at(-1)?.[0].contactFilters).toBeUndefined();
+    const activeInboxFilters = () => {
+      const active = client
+        .getQueryCache()
+        .findAll({ queryKey: ["trixus", "conversations"], type: "active" })
+        .filter((query) => {
+          const key = query.queryKey.at(-1);
+          return key && typeof key === "object" && "tab" in key;
+        });
+      expect(active).toHaveLength(1);
+      return active[0].queryKey.at(-1);
+    };
+    expect(activeInboxFilters()).toMatchObject({ contactFilters: undefined });
     let input = host.querySelector<HTMLInputElement>('input[placeholder="Buscar conversas..."]')!;
     await React.act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
@@ -188,6 +201,8 @@ it("preserves visible filters, clears hidden filters and consumes dashboard loca
           .find((button) => button.textContent?.trim() === option)!
           .click(),
       );
+      // A multiselect stays open for additional choices; close it before using the next field.
+      await React.act(async () => filter.querySelector("button")!.click());
     }
     expect(state.list.mock.calls.at(-1)![0]).toMatchObject({
       source: "privado",
@@ -208,12 +223,13 @@ it("preserves visible filters, clears hidden filters and consumes dashboard loca
       unread: false,
     };
     await render();
-    expect(state.list.mock.calls.at(-1)![0]).toMatchObject({
+    // Returning to a fresh cached filter key need not issue another request.
+    expect(activeInboxFilters()).toMatchObject({
       source: "privado",
       onlyUnread: true,
-      q: "filtro anterior",
-      customerId: undefined,
-      instance: undefined,
+      query: "filtro anterior",
+      selectedCliente: undefined,
+      selectedInstancia: undefined,
     });
     expect(host.querySelector('input[placeholder="Buscar conversas..."]')).not.toBeNull();
     expect(
@@ -232,12 +248,13 @@ it("preserves visible filters, clears hidden filters and consumes dashboard loca
     await render();
     input = host.querySelector<HTMLInputElement>('input[placeholder="Buscar conversas..."]')!;
     expect(input.value).toBe("filtro anterior");
-    expect(state.list.mock.calls.at(-1)![0]).toMatchObject({
+    // Returning to a fresh cached filter key need not issue another request.
+    expect(activeInboxFilters()).toMatchObject({
       source: "privado",
       onlyUnread: true,
-      q: "filtro anterior",
-      customerId: undefined,
-      instance: undefined,
+      query: "filtro anterior",
+      selectedCliente: undefined,
+      selectedInstancia: undefined,
     });
     state.locate = "standby";
     await render();

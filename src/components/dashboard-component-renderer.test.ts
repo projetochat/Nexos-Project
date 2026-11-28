@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 const source = readFileSync(new URL("./dashboard-component-renderer.tsx", import.meta.url), "utf8");
 
 describe("DashboardComponentRenderer height contract", () => {
-  it("uses a numeric height for compact column and bar previews", () => {
-    expect(source.match(/height=\{compact \? height : "100%"\}/g)).toHaveLength(2);
+  it("uses a numeric height for compact previews unless explicitly filling the editor", () => {
+    expect(
+      source.match(/height=\{compact && !fillAvailableHeight \? height : "100%"\}/g),
+    ).toHaveLength(2);
   });
 
   it("fits columns to the existing viewport without forcing scroll or extra height", () => {
@@ -46,8 +48,10 @@ describe("DashboardComponentRenderer height contract", () => {
     expect(source).toContain("useDashboardMaximized()");
     expect(source).toContain('maximized ? "flex items-center justify-center" : ""');
     expect(source).toContain("h-[clamp(22rem,58dvh,42rem)]");
-    expect(source).toContain('height={maximized ? "70%" : height}');
-    expect(source).toContain('height={maximized ? "100%" : height}');
+    expect(source).toContain(
+      'height={maximized ? "70%" : compact && !fillAvailableHeight ? height : "100%"}',
+    );
+    expect(source).toContain('height={maximized || !compact ? "100%" : height}');
     expect(source).toContain("max-h-[72dvh]");
     expect(source).toContain("centered={maximized}");
     expect(source).toContain("flex-wrap justify-center");

@@ -32,92 +32,92 @@ export function MessageTrafficWidget({
   contactsTotal,
   columns,
   isMobile,
+  labelAngle = 0,
 }: {
   title: string;
   data: MessageTrafficDatum[];
   contactsTotal: number;
   columns: 1 | 2 | 3 | 4;
   isMobile: boolean;
+  labelAngle?: number;
 }) {
   const maximized = useDashboardMaximized();
-  const compact = isMobile || columns <= 2;
   const ticks = messageHourTicks(isMobile);
   const totals = messageTrafficSummary(data, contactsTotal);
   return (
-    <Card className={`h-full min-w-0 ${maximized ? "flex flex-col" : ""}`}>
+    <Card className="!p-3 h-full min-w-0 flex flex-col">
       <p className="mb-3 text-xs uppercase tracking-widest text-muted-foreground">{title}</p>
-      <div
-        className={maximized ? "flex min-h-0 flex-1 flex-col justify-center" : ""}
-        data-message-traffic-visual
-      >
-        <ResponsiveContainer width="100%" height={maximized ? "58%" : 260}>
-          <LineChart data={data} margin={DASHBOARD_CHART_MARGIN}>
-            <CartesianGrid stroke="var(--border)" vertical={false} />
-            <XAxis
-              dataKey="hora"
-              stroke="var(--muted-foreground)"
-              tick={{ fill: DASHBOARD_CHART_TEXT_COLOR }}
-              fontSize={11}
-              ticks={ticks}
-              interval={0}
-              angle={compact ? -45 : 0}
-              textAnchor={compact ? "end" : "middle"}
-              height={compact ? 48 : 30}
-              tickMargin={compact ? 8 : 0}
-            />
-            <YAxis
-              stroke="var(--muted-foreground)"
-              tick={{ fill: DASHBOARD_CHART_TEXT_COLOR }}
-              fontSize={11}
-              allowDecimals={false}
-              width={38}
-            />
-            <Tooltip
-              contentStyle={{
-                background: "var(--popover)",
-                border: "1px solid var(--border)",
-                borderRadius: 8,
-                color: "var(--popover-foreground)",
-                fontSize: 12,
-              }}
-            />
-            <Line
-              type="monotone"
-              dataKey="recebidas"
-              name="Recebidos"
-              stroke="#2563eb"
-              strokeWidth={2}
-              dot={false}
-            />
-            <Line
-              type="monotone"
-              dataKey="enviadas"
-              name="Enviados"
-              stroke="#dc2626"
-              strokeWidth={2}
-              dot={false}
-            />
-            <Line
-              type="monotone"
-              dataKey="total"
-              name="Total"
-              stroke="#94a3b8"
-              strokeWidth={2}
-              dot={false}
-            />
-            <Line
-              type="monotone"
-              dataKey="contatosAtendidos"
-              name="Contatos"
-              stroke="#16a34a"
-              strokeWidth={2}
-              dot={false}
-            />
-          </LineChart>
-        </ResponsiveContainer>
+      <div className="flex min-h-0 flex-1 flex-col" data-message-traffic-visual>
+        <div className="min-h-0 flex-1" style={{ minHeight: maximized ? 260 : 180 }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={data} margin={DASHBOARD_CHART_MARGIN}>
+              <CartesianGrid stroke="var(--border)" vertical={false} />
+              <XAxis
+                dataKey="hora"
+                stroke="var(--muted-foreground)"
+                tick={{ fill: DASHBOARD_CHART_TEXT_COLOR }}
+                fontSize={11}
+                ticks={ticks}
+                interval={0}
+                angle={labelAngle}
+                textAnchor={labelAngle < 0 ? "end" : labelAngle > 0 ? "start" : "middle"}
+                height={labelAngle === 0 ? 22 : 48}
+                tickMargin={2}
+              />
+              <YAxis
+                stroke="var(--muted-foreground)"
+                tick={{ fill: DASHBOARD_CHART_TEXT_COLOR }}
+                fontSize={11}
+                allowDecimals={false}
+                width={38}
+              />
+              <Tooltip
+                contentStyle={{
+                  background: "var(--popover)",
+                  border: "1px solid var(--border)",
+                  borderRadius: 8,
+                  color: "var(--popover-foreground)",
+                  fontSize: 12,
+                }}
+              />
+              <Line
+                type="monotone"
+                dataKey="recebidas"
+                name="Recebidos"
+                stroke="#2563eb"
+                strokeWidth={2}
+                dot={false}
+              />
+              <Line
+                type="monotone"
+                dataKey="enviadas"
+                name="Enviados"
+                stroke="#dc2626"
+                strokeWidth={2}
+                dot={false}
+              />
+              <Line
+                type="monotone"
+                dataKey="total"
+                name="Total"
+                stroke="#94a3b8"
+                strokeWidth={2}
+                dot={false}
+              />
+              <Line
+                type="monotone"
+                dataKey="contatosAtendidos"
+                name="Contatos"
+                stroke="#16a34a"
+                strokeWidth={2}
+                dot={false}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
         <table
           aria-label="Totais do tráfego de mensagens no período"
-          className="mx-auto mt-1 w-full max-w-md table-fixed border-collapse whitespace-nowrap text-xs"
+          className="mx-auto mt-1 shrink-0 w-full max-w-md table-fixed border-collapse whitespace-nowrap text-xs"
         >
           <thead>
             <tr>

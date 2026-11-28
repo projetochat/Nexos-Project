@@ -164,7 +164,7 @@ export class MetaAppStore {
     return this.db.$transaction(async (tx) => {
       c = await this.actor(tx, c, "connections.update");
       await tx.$queryRaw(
-        Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${c.tenantId},607142))`,
+        Prisma.sql`SELECT true AS locked FROM pg_advisory_xact_lock(hashtextextended(${c.tenantId},607142))`,
       );
       if (input.id) await this.appScope(tx, c, key);
       let before: MetaAppRow | undefined;
@@ -277,7 +277,7 @@ export class MetaAppStore {
     return this.db.$transaction(async (tx) => {
       c = await this.actor(tx, c, "connections.create");
       await tx.$queryRaw(
-        Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${c.tenantId},607142))`,
+        Prisma.sql`SELECT true AS locked FROM pg_advisory_xact_lock(hashtextextended(${c.tenantId},607142))`,
       );
       await this.app(c.tenantId, input.appKey, tx);
       await tx.$queryRaw(

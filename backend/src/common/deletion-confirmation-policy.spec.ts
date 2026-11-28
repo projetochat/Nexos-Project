@@ -6,6 +6,7 @@ const policies = [
   "../campaigns/campaigns.service.ts",
   "../tickets/tickets.service.ts",
   "../departments/departments.controller.ts",
+  "../departments/directory-departments.service.ts",
   "../crm/crm.controller.ts",
   "../crm/contact-catalog.service.ts",
   "../conversations/conversation-purge.service.ts",

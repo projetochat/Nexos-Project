@@ -184,17 +184,32 @@ export class ConversationsController {
     const direction = query.direction ?? "desc";
     const sort = query.sort ?? "lastMessageAt";
 
-    const [items, total, counts] = await Promise.all([
-      this.prisma.conversation.findMany({
-        where,
-        skip,
-        take: pageSize,
-        orderBy: orderBy(sort, direction),
-        include: conversationIncludeFor(current),
-      }),
+    const pins = await this.prisma.$queryRaw<Array<{ conversation_id: string }>>(
+      Prisma.sql`SELECT conversation_id FROM trixus_chat_workspace.pins WHERE tenant_id=${current.tenantId} AND membership_id=${current.membershipId} AND active=true ORDER BY pinned_at DESC,conversation_id LIMIT 5`,
+    );
+    const pinnedIds = pins.map((item) => item.conversation_id);
+    const visiblePinned = pinnedIds.length
+      ? await this.prisma.conversation.findMany({
+          where: { AND: [where, { id: { in: pinnedIds } }] },
+          include: conversationIncludeFor(current),
+        })
+      : [];
+    visiblePinned.sort((a, b) => pinnedIds.indexOf(a.id) - pinnedIds.indexOf(b.id));
+    const pinnedPage = visiblePinned.slice(skip, skip + pageSize);
+    const [otherItems, total, counts] = await Promise.all([
+      pinnedPage.length < pageSize
+        ? this.prisma.conversation.findMany({
+            where: { AND: [where, { id: { notIn: pinnedIds } }] },
+            skip: Math.max(0, skip - visiblePinned.length),
+            take: pageSize - pinnedPage.length,
+            orderBy: orderBy(sort, direction),
+            include: conversationIncludeFor(current),
+          })
+        : Promise.resolve([]),
       this.prisma.conversation.count({ where }),
       this.countTabs(countBase, current),
     ]);
+    const items = [...pinnedPage, ...otherItems];
     const pendingScheduledConversationIds = await this.pendingScheduledConversationIds(
       items.map((conversation) => conversation.id),
       current.tenantId,
@@ -217,6 +232,7 @@ export class ConversationsController {
         items.map((conversation) => ({
           ...this.serialize(conversation, current),
           hasPendingScheduledMessage: pendingScheduledConversationIds.has(conversation.id),
+          isPinned: pinnedIds.includes(conversation.id),
         })),
         total,
         page,
@@ -224,6 +240,63 @@ export class ConversationsController {
       ),
       counts,
     };
+  }
+
+  @Post(":id/pin")
+  @RequirePermissions("conversations.read")
+  async pin(
+    @Param("id") id: string,
+    @Body() input: { pinned: boolean },
+    @CurrentUser() current: AuthenticatedUser,
+  ) {
+    if (typeof input?.pinned !== "boolean" || Object.keys(input).some((key) => key !== "pinned"))
+      throw new BadRequestException("Informe a opção de fixação.");
+    const visibility = await this.visibilityWhere(current);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(
+        Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${"pins:" + current.tenantId + ":" + current.membershipId},0))::text AS locked`,
+      );
+      const actor = await tx.tenantMembership.findFirst({
+        where: {
+          id: current.membershipId,
+          tenantId: current.tenantId,
+          userId: current.userId,
+          status: "ACTIVE",
+          user: { status: "ACTIVE" },
+          role: { active: true },
+        },
+      });
+      if (!actor) throw new ForbiddenException("Vínculo indisponível.");
+      const conversation = await tx.conversation.findFirst({
+        where: {
+          AND: [
+            { id, tenantId: current.tenantId, archivedAt: null },
+            visibility,
+            pendingLeadVisibilityWhere(current),
+          ],
+        },
+        select: { id: true },
+      });
+      if (!conversation) throw new NotFoundException("Conversa indisponível.");
+      if (input.pinned) {
+        await tx.$executeRaw(
+          Prisma.sql`UPDATE trixus_chat_workspace.pins p SET active=false WHERE p.tenant_id=${current.tenantId} AND p.membership_id=${current.membershipId} AND p.active=true AND EXISTS(SELECT 1 FROM public.conversations c WHERE c."tenantId"=p.tenant_id AND c.id=p.conversation_id AND c.status='FECHADA')`,
+        );
+        const existing = await tx.$queryRaw<Array<{ conversation_id: string }>>(
+          Prisma.sql`SELECT conversation_id FROM trixus_chat_workspace.pins WHERE tenant_id=${current.tenantId} AND membership_id=${current.membershipId} AND active=true`,
+        );
+        if (!existing.some((item) => item.conversation_id === id) && existing.length >= 5)
+          throw new BadRequestException("Você pode fixar no máximo 5 conversas.");
+        await tx.$executeRaw(
+          Prisma.sql`INSERT INTO trixus_chat_workspace.pins(tenant_id,membership_id,conversation_id) VALUES(${current.tenantId},${current.membershipId},${id}) ON CONFLICT(tenant_id,membership_id,conversation_id) DO UPDATE SET active=true,pinned_at=CURRENT_TIMESTAMP`,
+        );
+      } else {
+        await tx.$executeRaw(
+          Prisma.sql`UPDATE trixus_chat_workspace.pins SET active=false WHERE tenant_id=${current.tenantId} AND membership_id=${current.membershipId} AND conversation_id=${id}`,
+        );
+      }
+    });
+    return { pinned: input.pinned };
   }
 
   @Get("unread-total")
@@ -303,7 +376,10 @@ export class ConversationsController {
     this.profilePictures.enqueueMissing(enrichment);
     this.profilePictures.enqueuePlaceholderNames(enrichment);
     await this.populateCustomerAdditionalFields([conversation], current);
-    return this.serialize(conversation, current);
+    const pins = await this.prisma.$queryRaw<Array<{ conversation_id: string }>>(
+      Prisma.sql`SELECT conversation_id FROM trixus_chat_workspace.pins WHERE tenant_id=${current.tenantId} AND membership_id=${current.membershipId} AND conversation_id=${id} AND active=true`,
+    );
+    return { ...this.serialize(conversation, current), isPinned: pins.length > 0 };
   }
 
   @Get(":id/routing")

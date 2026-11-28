@@ -52,8 +52,11 @@ export function DashboardComponentRenderer({
   visualization,
   columns,
   valueMode,
+  labelAngle = 0,
   data,
   compact = false,
+  fillAvailableHeight = false,
+  indicatorColumns,
   preserveOrder = false,
   preserveAllItems = false,
   contactRanking = false,
@@ -65,8 +68,11 @@ export function DashboardComponentRenderer({
   visualization: DashboardVisualization;
   columns: DashboardColumnCount;
   valueMode: DashboardValueMode;
+  labelAngle?: number;
   data: DashboardVisualDatum[];
   compact?: boolean;
+  fillAvailableHeight?: boolean;
+  indicatorColumns?: 2;
   preserveOrder?: boolean;
   preserveAllItems?: boolean;
   contactRanking?: boolean;
@@ -154,12 +160,51 @@ export function DashboardComponentRenderer({
     [chartWidth, normalized],
   );
   const columnAxisLayout = React.useMemo(
-    () =>
-      dashboardColumnAxisLayout(
+    () => ({
+      ...dashboardColumnAxisLayout(
         normalized.map((item) => item.nome),
         chartWidth,
+        labelAngle,
       ),
-    [chartWidth, normalized],
+      ...(labelAngle === undefined
+        ? {}
+        : {
+            angle: labelAngle,
+            textAnchor:
+              labelAngle < 0
+                ? ("end" as const)
+                : labelAngle > 0
+                  ? ("start" as const)
+                  : ("middle" as const),
+            height:
+              Math.ceil(
+                Math.max(
+                  0,
+                  ...normalized.map((item) => {
+                    const layout = dashboardColumnAxisLayout(
+                      normalized.map((entry) => entry.nome),
+                      chartWidth,
+                      labelAngle,
+                    );
+                    const lines = dashboardColumnAxisLabelLines(item.nome, layout);
+                    const radians = (Math.abs(labelAngle) * Math.PI) / 180;
+                    const width =
+                      (Math.max(0, ...lines.map((line) => dashboardLabelWidth(line))) *
+                        layout.fontSize) /
+                      10;
+                    return (
+                      width * Math.sin(radians) +
+                      (Math.abs(labelAngle) >= 30 ? 1 : lines.length) *
+                        layout.lineHeight *
+                        Math.cos(radians)
+                    );
+                  }),
+                ),
+              ) + 4,
+            marginBottom: 0,
+          }),
+    }),
+    [chartWidth, normalized, labelAngle],
   );
 
   React.useEffect(() => {
@@ -198,7 +243,7 @@ export function DashboardComponentRenderer({
 
   return (
     <Card
-      className={`flex h-full min-w-0 flex-col ${visualization === "cards" ? "dashboard-indicator-widget" : ""}`}
+      className={`flex h-full min-w-0 flex-col !p-3 ${visualization === "cards" ? "dashboard-indicator-widget" : ""}`}
     >
       {title && (
         <p className="mb-3 text-xs uppercase tracking-widest text-muted-foreground">{title}</p>
@@ -232,12 +277,15 @@ export function DashboardComponentRenderer({
       ) : (
         <div
           ref={chartContainerRef}
-          className={`min-w-0 flex-1 ${compact ? "min-h-[200px]" : "min-h-[270px]"} ${visualization === "table" && contactRanking ? "relative" : visualization === "columns" ? "" : maximized ? "flex items-center justify-center" : ""}`}
+          className={`min-w-0 flex-1 ${fillAvailableHeight ? "min-h-0" : compact ? "min-h-[200px]" : "min-h-[270px]"} ${visualization === "table" && contactRanking ? "relative" : visualization === "columns" ? "" : maximized ? "flex items-center justify-center" : ""}`}
           data-testid={`dashboard-preview-${visualization}`}
           aria-label={`Visualização ${visualization}`}
         >
           {visualization === "columns" && (
-            <ResponsiveContainer width="100%" height={compact ? height : "100%"}>
+            <ResponsiveContainer
+              width="100%"
+              height={compact && !fillAvailableHeight ? height : "100%"}
+            >
               <BarChart
                 data={normalized}
                 margin={{
@@ -253,7 +301,7 @@ export function DashboardComponentRenderer({
                   dataKey="nome"
                   stroke="var(--muted-foreground)"
                   tick={<DashboardColumnAxisTick layout={columnAxisLayout} />}
-                  tickMargin={2}
+                  tickMargin={0}
                   fontSize={columnAxisLayout.fontSize}
                   interval={0}
                   height={columnAxisLayout.height}
@@ -292,7 +340,10 @@ export function DashboardComponentRenderer({
           )}
 
           {visualization === "bars" && (
-            <ResponsiveContainer width="100%" height={compact ? height : "100%"}>
+            <ResponsiveContainer
+              width="100%"
+              height={compact && !fillAvailableHeight ? height : "100%"}
+            >
               <BarChart
                 data={normalized}
                 layout="vertical"
@@ -305,6 +356,7 @@ export function DashboardComponentRenderer({
                 <CartesianGrid stroke="var(--border)" horizontal={false} />
                 <XAxis
                   type="number"
+                  height={18}
                   domain={[0, (dataMax: number) => Math.max(1, dataMax)]}
                   stroke="var(--muted-foreground)"
                   tick={{ fill: DASHBOARD_CHART_TEXT_COLOR }}
@@ -326,7 +378,7 @@ export function DashboardComponentRenderer({
                       )}
                     />
                   }
-                  tickMargin={2}
+                  tickMargin={0}
                   interval={0}
                   fontSize={10}
                   width={Math.min(categoryAxisLayout.width, 80)}
@@ -361,11 +413,17 @@ export function DashboardComponentRenderer({
           )}
 
           {visualization === "line" && (
-            <ResponsiveContainer width="100%" height={maximized ? "70%" : height}>
+            <ResponsiveContainer
+              width="100%"
+              height={maximized ? "70%" : compact && !fillAvailableHeight ? height : "100%"}
+            >
               <LineChart data={normalized} margin={DASHBOARD_CHART_MARGIN}>
                 <CartesianGrid stroke="var(--border)" vertical={false} />
                 <XAxis
                   dataKey="nome"
+                  angle={labelAngle}
+                  textAnchor={labelAngle && labelAngle < 0 ? "end" : "middle"}
+                  height={labelAngle ? 75 : 30}
                   stroke="var(--muted-foreground)"
                   tick={{ fill: DASHBOARD_CHART_TEXT_COLOR }}
                   fontSize={10}
@@ -392,17 +450,19 @@ export function DashboardComponentRenderer({
 
           {(visualization === "pie" || visualization === "donut") && (
             <div
-              className={`w-full min-w-0 items-center gap-2 ${
+              className={`w-full min-w-0 items-center gap-2 ${!compact && !maximized ? "h-full grid grid-rows-[minmax(0,1fr)_auto]" : ""} ${
                 columns > 1
-                  ? "grid sm:grid-cols-[minmax(0,1fr)_minmax(9rem,0.7fr)]"
-                  : "flex flex-col"
+                  ? "grid sm:grid-cols-[minmax(0,1fr)_minmax(9rem,0.7fr)] sm:grid-rows-1"
+                  : !compact && !maximized
+                    ? ""
+                    : "flex flex-col"
               }`}
-              style={{ minHeight: height }}
+              style={{ minHeight: fillAvailableHeight ? 0 : height }}
             >
               <div
-                className={`min-w-0 self-stretch ${maximized ? "h-[clamp(22rem,58dvh,42rem)]" : ""}`}
+                className={`min-h-0 min-w-0 self-stretch ${maximized ? "h-[clamp(22rem,58dvh,42rem)]" : ""}`}
               >
-                <ResponsiveContainer width="100%" height={maximized ? "100%" : height}>
+                <ResponsiveContainer width="100%" height={maximized || !compact ? "100%" : height}>
                   <PieChart>
                     <Tooltip content={<DashboardValueTooltip suffix={valueSuffix} />} />
                     <Pie
@@ -443,13 +503,13 @@ export function DashboardComponentRenderer({
           {visualization === "gauge" && (
             <DashboardGauge
               data={normalized}
-              height={maximized ? "clamp(22rem,62dvh,44rem)" : height}
+              height={maximized ? "clamp(22rem,62dvh,44rem)" : compact ? height : "100%"}
             />
           )}
 
           {visualization === "table" && (
             <div
-              className={`w-full overflow-auto rounded-lg border border-border ${contactRanking ? "absolute inset-0" : maximized ? "max-h-[72dvh]" : "max-h-[270px]"}`}
+              className={`w-full overflow-auto rounded-lg border border-border ${contactRanking ? "absolute inset-0" : maximized ? "max-h-[72dvh]" : compact ? "max-h-[270px]" : "h-full"}`}
               style={
                 contactRanking
                   ? {
@@ -458,7 +518,9 @@ export function DashboardComponentRenderer({
                   : undefined
               }
             >
-              <table className={`w-full text-left text-xs ${contactRanking ? "table-fixed" : ""}`}>
+              <table
+                className={`w-full text-left text-xs ${!compact ? "h-full" : ""} ${contactRanking ? "table-fixed" : ""}`}
+              >
                 {contactRanking && (
                   <colgroup>
                     <col />
@@ -577,7 +639,7 @@ export function DashboardComponentRenderer({
           {visualization === "cards" && (
             <div
               data-card-grid
-              className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
+              className={`grid h-full w-full gap-3 ${indicatorColumns === 2 ? "grid-cols-2" : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3"}`}
             >
               {normalized.map((item) => (
                 <IndicatorCard
@@ -817,7 +879,9 @@ type DashboardColumnAxisTickProperties = {
   x?: number;
   y?: number;
   payload?: { value?: unknown };
-  layout: ReturnType<typeof dashboardColumnAxisLayout>;
+  layout: Omit<ReturnType<typeof dashboardColumnAxisLayout>, "textAnchor"> & {
+    textAnchor: "start" | "middle" | "end";
+  };
 };
 
 export function DashboardColumnAxisTick({
@@ -828,11 +892,16 @@ export function DashboardColumnAxisTick({
 }: DashboardColumnAxisTickProperties) {
   const label = String(payload?.value ?? "");
   const lines = dashboardColumnAxisLabelLines(label, layout);
-  const endpointOffset = layout.angle
-    ? ((lines.length - 1) * layout.lineHeight * Math.SQRT1_2) / 2
-    : 0;
+  const radians = (layout.angle * Math.PI) / 180;
+  const alignWordsToAxis = Math.abs(layout.angle) >= 30;
+  // Project each word's endpoint onto the same line parallel to the category axis.
+  const endpointOffset = alignWordsToAxis
+    ? ((lines.length - 1) * layout.lineHeight) / (2 * Math.sin(radians))
+    : layout.angle
+      ? ((lines.length - 1) * layout.lineHeight * Math.sin(radians)) / 2
+      : 0;
   return (
-    <g transform={`translate(${x - endpointOffset},${y + 2})`}>
+    <g transform={`translate(${x + endpointOffset},${y + 2})`}>
       <text
         fill={DASHBOARD_CHART_TEXT_COLOR}
         fontSize={layout.fontSize}
@@ -843,7 +912,11 @@ export function DashboardColumnAxisTick({
       >
         <title>{label}</title>
         {lines.map((line, index) => (
-          <tspan key={index} x={0} dy={index === 0 ? 0 : layout.lineHeight}>
+          <tspan
+            key={index}
+            x={alignWordsToAxis ? (-index * layout.lineHeight) / Math.tan(radians) : 0}
+            dy={index === 0 ? 0 : layout.lineHeight}
+          >
             {line}
           </tspan>
         ))}

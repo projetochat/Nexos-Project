@@ -172,7 +172,26 @@ it("filters schedules by an authorized conversation on the server", async () => 
             { connectionId: { in: ["connection-a"] } },
             { departmentId: { in: ["department-a"] } },
             {
-              OR: [{ assignedMembershipId: "membership-a" }, { assignedMembershipId: null }],
+              OR: [
+                { assignedMembershipId: "membership-a" },
+                { assignedMembershipId: null },
+                {
+                  status: { not: "FECHADA" },
+                  routingState: {
+                    is: { reason: "substitution", substituteMembershipId: "membership-a" },
+                  },
+                },
+                {
+                  status: { not: "FECHADA" },
+                  routingState: {
+                    is: {
+                      reason: "substitution",
+                      preferredMembershipId: "membership-a",
+                      coverageEndsAt: { lt: expect.any(Date) },
+                    },
+                  },
+                },
+              ],
             },
           ],
         },
@@ -492,7 +511,26 @@ it("does not let an agent delete a legacy message schedule from an inaccessible 
               { connectionId: { in: [] } },
               { departmentId: { in: [] } },
               {
-                OR: [{ assignedMembershipId: "membership-a" }, { assignedMembershipId: null }],
+                OR: [
+                  { assignedMembershipId: "membership-a" },
+                  { assignedMembershipId: null },
+                  {
+                    status: { not: "FECHADA" },
+                    routingState: {
+                      is: { reason: "substitution", substituteMembershipId: "membership-a" },
+                    },
+                  },
+                  {
+                    status: { not: "FECHADA" },
+                    routingState: {
+                      is: {
+                        reason: "substitution",
+                        preferredMembershipId: "membership-a",
+                        coverageEndsAt: { lt: expect.any(Date) },
+                      },
+                    },
+                  },
+                ],
               },
             ],
           },

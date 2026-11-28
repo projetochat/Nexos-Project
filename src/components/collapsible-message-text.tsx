@@ -74,7 +74,7 @@ export function CollapsibleMessageText({
       {overflowing && (
         <button
           type="button"
-          className="mt-1 block cursor-pointer rounded-sm text-xs font-semibold underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current"
+          className="mt-2 inline-flex cursor-pointer items-center rounded-md border border-current/10 bg-gradient-to-b from-white/40 to-black/5 px-2.5 py-1 text-xs font-semibold shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current dark:from-white/10 dark:to-black/10"
           aria-expanded={expanded}
           aria-controls={bodyId}
           onClick={() => setExpanded((current) => !current)}

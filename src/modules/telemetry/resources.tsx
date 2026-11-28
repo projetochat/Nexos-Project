@@ -1,3 +1,4 @@
+import { NumberInput } from "@/components/trixus-library/typed-inputs";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { ColumnSortButton } from "@/components/trixus-library/column-sort";
 import {
@@ -1345,8 +1346,7 @@ export function ResourceForm({
                 Variáveis previstas: {"{{cliente}}, {{placa}}, {{evento}}, {{data_evento}}"}.
               </p>
               <Field label="Prazo previsto de resposta (minutos)">
-                <Input
-                  type="number"
+                <NumberInput
                   min={1}
                   max={1440}
                   disabled={readOnly || saving}
@@ -1396,8 +1396,7 @@ export function ResourceForm({
                           }
                         />
                         <Field label="Intervalo (minutos) *">
-                          <Input
-                            type="number"
+                          <NumberInput
                             min={1}
                             max={1440}
                             required
@@ -1444,9 +1443,8 @@ export function ResourceForm({
                     <Card key={index}>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <Field label="Após (minutos) *">
-                          <Input
+                          <NumberInput
                             required
-                            type="number"
                             min={1}
                             max={1440}
                             disabled={readOnly || saving}
@@ -1464,9 +1462,8 @@ export function ResourceForm({
                           />
                         </Field>
                         <Field label="Tentativas previstas *">
-                          <Input
+                          <NumberInput
                             required
-                            type="number"
                             min={1}
                             max={3}
                             disabled={readOnly || saving}

@@ -1,3 +1,4 @@
+import { ColorInput } from "@/components/trixus-library/color-input";
 import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { RecordStatusFilter } from "@/components/record-status-filter";
@@ -142,6 +143,22 @@ const PERMISSION_GROUPS: Array<{
     ],
   },
   {
+    title: "Kanban",
+    tab: "chat",
+    items: [
+      {
+        id: "kanban.access",
+        label: "Acessar Kanban",
+        description: "Permite visualizar o quadro e mover conversas entre etapas.",
+      },
+      {
+        id: "kanban.configure",
+        label: "Configurar etapas",
+        description: "Permite administrar todas as etapas do funil compartilhado.",
+      },
+    ],
+  },
+  {
     title: "Chat",
     tab: "chat",
     items: [
@@ -199,6 +216,12 @@ const PERMISSION_GROUPS: Array<{
         id: "chat.bulk_actions.execute",
         label: "Executar ações em massa",
         description: "Permite executar ações que afetam várias conversas.",
+      },
+      {
+        id: "conversations.history.configure",
+        label: "Configurar armazenamento e limpeza do histórico",
+        description:
+          "Permite configurar a retenção e excluir conversas encerradas pelo período informado.",
       },
       {
         id: "conversations.export",
@@ -1246,6 +1269,8 @@ export function PerfilForm({
   unifyGeneralChat?: boolean;
   readOnly?: boolean;
 }) {
+  const profileEditorUser = useSession((state) => state.user);
+  const showWorkday = hasCentralAccess(profileEditorUser?.permissions, profileEditorUser?.roleKey);
   const [form, setForm] = React.useState<PerfilFormData>({
     active: true,
     name: "",
@@ -1348,8 +1373,23 @@ export function PerfilForm({
     );
     setError("");
     setNameRequired(false);
-    setActiveTab(initialTab);
-  }, [clone, connections, grantablePermissionIds, initial, initialTab, open, permissionGroups]);
+    setActiveTab(
+      initialTab === "visualizacao"
+        ? "acessos"
+        : initialTab === "jornada" && !showWorkday
+          ? "geral"
+          : initialTab,
+    );
+  }, [
+    clone,
+    connections,
+    grantablePermissionIds,
+    initial,
+    initialTab,
+    open,
+    permissionGroups,
+    showWorkday,
+  ]);
 
   const submit = () => {
     if (!form.name || form.name.trim().length < 2) {
@@ -1374,7 +1414,7 @@ export function PerfilForm({
       form.controlDepartmentsByInstance &&
       chatScopes.some((scope) => scope.departmentIds.length === 0)
     ) {
-      setActiveTab("visualizacao");
+      setActiveTab("acessos");
       toast.error("Cada instância habilitada deve possuir pelo menos um departamento.");
       return;
     }
@@ -1479,7 +1519,7 @@ export function PerfilForm({
             <span>Ativo</span>
           </label>
         </fieldset>
-        <PerfilTabs active={activeTab} onChange={setActiveTab} />
+        <PerfilTabs active={activeTab} onChange={setActiveTab} showWorkday={showWorkday} />
         <fieldset disabled={readOnly} className="contents">
           {activeTab === "geral" && (
             <GeneralTab
@@ -1498,6 +1538,16 @@ export function PerfilForm({
 
           {activeTab === "acessos" && (
             <div className="space-y-6">
+              <section aria-label="Visualização do atendimento" className="space-y-3">
+                <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                  Visualização do atendimento
+                </h3>
+                <ScopeSettings
+                  form={form}
+                  connections={connections}
+                  onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
+                />
+              </section>
               <PermissionSettings
                 form={form}
                 permissionGroups={permissionGroups}
@@ -1509,15 +1559,7 @@ export function PerfilForm({
             </div>
           )}
 
-          {activeTab === "visualizacao" && (
-            <ScopeSettings
-              form={form}
-              connections={connections}
-              onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
-            />
-          )}
-
-          {activeTab === "jornada" && (
+          {showWorkday && activeTab === "jornada" && (
             <WorkScheduleEditor
               value={form.workSchedule}
               onChange={(workSchedule) => setForm((current) => ({ ...current, workSchedule }))}
@@ -1538,13 +1580,14 @@ export function OnboardingPerfilForm(
 function PerfilTabs({
   active,
   onChange,
+  showWorkday,
 }: {
   active: PerfilTab;
   onChange: (tab: PerfilTab) => void;
+  showWorkday: boolean;
 }) {
   const tabs: Array<{ id: PerfilTab; label: string }> = [
     { id: "geral", label: "Geral" },
-    { id: "visualizacao", label: "Visualização do atendimento" },
     { id: "acessos", label: "Acessos" },
     { id: "jornada", label: "Jornada de Trabalho" },
   ];
@@ -1555,23 +1598,25 @@ function PerfilTabs({
       role="tablist"
       aria-label="Seções do Perfil de Acesso"
     >
-      {tabs.map((tab) => (
-        <button
-          key={tab.id}
-          type="button"
-          role="tab"
-          aria-selected={active === tab.id}
-          onClick={() => onChange(tab.id)}
-          className={cn(
-            "shrink-0 whitespace-nowrap border-b-2 px-4 py-2 text-sm transition",
-            active === tab.id
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {tab.label}
-        </button>
-      ))}
+      {tabs
+        .filter((tab) => tab.id !== "jornada" || showWorkday)
+        .map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={active === tab.id}
+            onClick={() => onChange(tab.id)}
+            className={cn(
+              "shrink-0 whitespace-nowrap border-b-2 px-4 py-2 text-sm transition",
+              active === tab.id
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
     </div>
   );
 }
@@ -1599,20 +1644,11 @@ function GeneralTab({
           />
         </Field>
         <Field label="Cor">
-          <div className="flex min-h-10 items-center gap-1 rounded-lg border border-border bg-surface-1 px-1.5">
-            <input
-              type="color"
-              value={form.color}
-              onChange={(event) => onChange({ color: event.target.value })}
-              className="h-6 w-9 shrink-0 cursor-pointer rounded border border-border bg-transparent"
-              aria-label="Cor do perfil"
-            />
-            <Input
-              value={form.color}
-              onChange={(event) => onChange({ color: event.target.value })}
-              className="min-w-0 flex-1 border-0 bg-transparent uppercase focus:border-0 max-sm:!min-h-0 max-sm:!p-0"
-            />
-          </div>
+          <ColorInput
+            label="Cor do perfil"
+            value={form.color}
+            onChange={(value) => onChange({ color: value })}
+          />
         </Field>
       </div>
 
@@ -1656,13 +1692,8 @@ function ScopeSettings({
         : {}),
     });
   return (
-    <section className="space-y-3">
-      <div className="rounded-xl border border-info/30 bg-info/10 p-3 text-sm">
-        <Info className="mr-2 inline h-4 w-4 text-info" />
-        Estas seleções definem as instâncias, departamentos e conversas disponíveis ao perfil.
-        Favoritos são individuais em Meu Perfil.
-      </div>
-      <label className="flex items-center justify-between gap-3 rounded-xl border p-3 font-medium">
+    <div className="space-y-3">
+      <label className="flex items-center justify-end gap-3 text-sm font-medium">
         Controlar departamentos por instância
         <Switch
           checked={form.controlDepartmentsByInstance}
@@ -1683,73 +1714,82 @@ function ScopeSettings({
           }
         />
       </label>
-      {!sorted.length && <p className="p-4 text-muted-foreground">Nenhuma instância cadastrada.</p>}
-      {sorted.map((connection) => {
-        const scope = form.chatScopes.find((item) => item.connectionId === connection.id);
-        return (
-          <div key={connection.id} className="overflow-hidden rounded-xl border">
-            <label className="flex items-center justify-between gap-3 bg-primary/5 p-3">
-              <strong>{connection.name}</strong>
-              <Switch
-                aria-label={`Acesso à instância ${connection.name}`}
-                checked={!!scope}
-                onCheckedChange={(checked) =>
-                  setScopes(
-                    checked
-                      ? [
-                          ...form.chatScopes,
-                          {
-                            connectionId: connection.id,
-                            departmentIds: [],
-                            favoriteDepartmentId: null,
-                          },
-                        ]
-                      : form.chatScopes.filter((item) => item.connectionId !== connection.id),
-                  )
-                }
-              />
-            </label>
-            {form.controlDepartmentsByInstance && (
-              <div className="grid gap-2 p-3 sm:grid-cols-2">
-                {connection.departments.map((department) => (
-                  <label
-                    key={department.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border p-2"
-                  >
-                    {department.name}
-                    <Switch
-                      aria-label={`Liberar ${department.name} em ${connection.name}`}
-                      disabled={!scope}
-                      checked={!!scope?.departmentIds.includes(department.id)}
-                      onCheckedChange={(checked) =>
-                        setScopes(
-                          form.chatScopes.map((item) =>
-                            item.connectionId === connection.id
-                              ? {
-                                  ...item,
-                                  departmentIds: checked
-                                    ? [...item.departmentIds, department.id]
-                                    : item.departmentIds.filter((id) => id !== department.id),
-                                  favoriteDepartmentId: null,
-                                }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                ))}
-                {!!scope && !scope.departmentIds.length && (
-                  <p className="text-sm text-destructive sm:col-span-2">
-                    Selecione pelo menos um departamento para esta instância.
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </section>
+      <section className="space-y-3 rounded-xl border border-border bg-surface-0 p-3">
+        {!sorted.length && (
+          <p className="p-4 text-muted-foreground">Nenhuma instância cadastrada.</p>
+        )}
+        {sorted.map((connection) => {
+          const scope = form.chatScopes.find((item) => item.connectionId === connection.id);
+          return (
+            <div key={connection.id} className="overflow-hidden rounded-xl border">
+              <label className="flex items-center justify-between gap-3 bg-primary/5 p-3">
+                <strong>{connection.name}</strong>
+                <Switch
+                  aria-label={`Acesso à instância ${connection.name}`}
+                  checked={!!scope}
+                  onCheckedChange={(checked) =>
+                    setScopes(
+                      checked
+                        ? [
+                            ...form.chatScopes,
+                            {
+                              connectionId: connection.id,
+                              departmentIds: [],
+                              favoriteDepartmentId: null,
+                            },
+                          ]
+                        : form.chatScopes.filter((item) => item.connectionId !== connection.id),
+                    )
+                  }
+                />
+              </label>
+              {form.controlDepartmentsByInstance && (
+                <div className="grid gap-2 p-3 sm:grid-cols-2">
+                  {connection.departments.map((department) => (
+                    <label
+                      key={department.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border p-2"
+                    >
+                      {department.name}
+                      <Switch
+                        aria-label={`Liberar ${department.name} em ${connection.name}`}
+                        disabled={!scope}
+                        checked={!!scope?.departmentIds.includes(department.id)}
+                        onCheckedChange={(checked) =>
+                          setScopes(
+                            form.chatScopes.map((item) =>
+                              item.connectionId === connection.id
+                                ? {
+                                    ...item,
+                                    departmentIds: checked
+                                      ? [...item.departmentIds, department.id]
+                                      : item.departmentIds.filter((id) => id !== department.id),
+                                    favoriteDepartmentId: null,
+                                  }
+                                : item,
+                            ),
+                          )
+                        }
+                      />
+                    </label>
+                  ))}
+                  {!!scope && !scope.departmentIds.length && (
+                    <p className="text-sm text-destructive sm:col-span-2">
+                      Selecione pelo menos um departamento para esta instância.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        <div className="rounded-xl border border-info/30 bg-info/10 p-3 text-sm">
+          <Info className="mr-2 inline h-4 w-4 text-info" />
+          Estas seleções definem as instâncias, departamentos e conversas disponíveis ao perfil.
+        </div>
+      </section>
+    </div>
   );
 }
 

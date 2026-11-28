@@ -22,14 +22,14 @@ describe("dashboard component preferences", () => {
       })),
     ).toEqual([
       { id: "messages", visible: true, visualization: "line", columns: 2 },
-      { id: "ticketRequesterRanking", visible: true, visualization: "table", columns: 1 },
+      { id: "agent", visible: true, visualization: "columns", columns: 1 },
+      { id: "department", visible: true, visualization: "pie", columns: 1 },
+      { id: "customer", visible: true, visualization: "bars", columns: 1 },
       { id: "tag", visible: true, visualization: "columns", columns: 1 },
       { id: "distribution", visible: true, visualization: "donut", columns: 1 },
-      { id: "agent", visible: true, visualization: "columns", columns: 1 },
-      { id: "customer", visible: true, visualization: "bars", columns: 1 },
       { id: "recent", visible: true, visualization: "table", columns: 1 },
       { id: "connection", visible: false, visualization: "columns", columns: 1 },
-      { id: "department", visible: false, visualization: "bars", columns: 1 },
+      { id: "ticketRequesterRanking", visible: false, visualization: "table", columns: 1 },
     ]);
   });
 
@@ -127,7 +127,9 @@ describe("dashboard component preferences", () => {
   });
 
   it("reorders component instances without mutating the source", () => {
-    const source = DEFAULT_DASHBOARD_COMPONENTS.slice(0, 5);
+    const source = ["counters", "messages", "ticketRequesterRanking", "tag", "distribution"].map(
+      (id) => DEFAULT_DASHBOARD_COMPONENTS.find((item) => item.id === id)!,
+    );
     const reordered = reorderDashboardComponents(source, "distribution", "counters");
 
     expect(reordered.map((item) => item.id)).toEqual([
@@ -211,7 +213,7 @@ const legacyNativeContactRanking = {
 
 describe("conversation contact ranking revision 5", () => {
   it("uses the stable native id for conversation contacts and exposes the new grouping", () => {
-    expect(DASHBOARD_NATIVE_REVISION).toBe(6);
+    expect(DASHBOARD_NATIVE_REVISION).toBe(7);
     expect(
       DEFAULT_DASHBOARD_COMPONENTS.find((item) => item.id === "ticketRequesterRanking"),
     ).toMatchObject({
@@ -386,4 +388,25 @@ it.each([
   expect(
     parseDashboardPreferences({ version: 2, nativeRevision: 1, components: [repurposed] }),
   ).toEqual([repurposed]);
+});
+
+it("restores all native widths and zero label rotation without overwriting custom components", () => {
+  const changed = DEFAULT_DASHBOARD_COMPONENTS.map((item) => ({
+    ...item,
+    columns: 3 as const,
+    labelAngle: 45,
+  }));
+  const restored = restoreNativeDashboardComponents(changed);
+  expect(restored.map((item) => [item.id, item.columns])).toEqual(
+    DEFAULT_DASHBOARD_COMPONENTS.map((item) => [item.id, item.columns]),
+  );
+  expect(
+    restored
+      .filter((item) => ["columns", "line"].includes(item.visualization))
+      .every((item) => item.labelAngle === 0),
+  ).toBe(true);
+  expect(restored.find((item) => item.id === "distribution")).toMatchObject({
+    dataSource: "records",
+    groupBy: "queue",
+  });
 });

@@ -1,3 +1,4 @@
+import { ColorInput } from "@/components/trixus-library/color-input";
 import { conversationAuthorizationScope } from "@/lib/conversation-query-authorization";
 import * as React from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
@@ -262,20 +263,22 @@ export function ChatKanban({ onBack }: { onBack: () => void }) {
           <div key={s.id} className="mb-2 flex gap-2">
             <Input
               aria-label="Nome da etapa"
+              className="min-w-0 flex-1"
               maxLength={80}
               value={s.name}
               onChange={(e) =>
                 setDraft((d) => d.map((x) => (x.id === s.id ? { ...x, name: e.target.value } : x)))
               }
             />
-            <input
-              aria-label="Cor da etapa"
-              type="color"
-              value={s.color}
-              onChange={(e) =>
-                setDraft((d) => d.map((x) => (x.id === s.id ? { ...x, color: e.target.value } : x)))
-              }
-            />
+            <div className="w-32 shrink-0">
+              <ColorInput
+                label="Cor da etapa"
+                value={s.color}
+                onChange={(color) =>
+                  setDraft((d) => d.map((x) => (x.id === s.id ? { ...x, color } : x)))
+                }
+              />
+            </div>
             <Button
               variant="outline"
               aria-label="Mover etapa para cima"

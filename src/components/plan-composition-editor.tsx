@@ -1,3 +1,4 @@
+import { NumberInput } from "@/components/trixus-library/typed-inputs";
 import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import * as React from "react";
 import { Plus, Trash2 } from "lucide-react";
@@ -184,9 +185,8 @@ export function PlanCompositionEditor({
                 <CatalogIcon name={item.icon} className="h-5 w-5 sm:h-6 sm:w-6 shrink-0" />
                 {item.itemName}
               </span>
-              <Input
+              <NumberInput
                 className="min-w-0 !w-full sm:!w-[77%] !min-h-0 !h-[27.2px] sm:!h-8 !py-0.5 justify-self-center px-1 !text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                type="number"
                 min={0}
                 max={item.kind === "TENANT_LICENSE" ? 1 : undefined}
                 step={1}

@@ -71,6 +71,19 @@ function setup(
   } = {},
 ) {
   const tx = {
+    $queryRaw: vi.fn(async (query) => {
+      const sql = query.strings.join("?");
+      if (sql.includes("FROM conversations"))
+        return [
+          {
+            assignedMembershipId: "membership-a",
+            status: "EM_ANDAMENTO",
+            conversationType: "DIRECT",
+          },
+        ];
+      if (sql.includes("FROM conversation_routing_states")) return [];
+      throw new Error("Unexpected scheduled-message routing query");
+    }),
     // Positive fixtures include the frozen legacy contract already required by connection licensing.
     tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
     message: {

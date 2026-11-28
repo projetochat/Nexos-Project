@@ -3,7 +3,12 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { ConnectionMigrationModal } from "./connection-migration-modal";
-const api = vi.hoisted(() => ({ previewMigration: vi.fn(), migrate: vi.fn() }));
+const api = vi.hoisted(() => ({
+  removalSummary: vi.fn(),
+  startRemoval: vi.fn(),
+  removalProgress: vi.fn(),
+  pendingRemoval: vi.fn().mockResolvedValue(null),
+}));
 vi.mock("@/lib/trixus-api", () => ({ connectionsApi: api }));
 vi.mock("@/lib/unified-session-runtime", () => ({
   captureUnifiedSessionRequestGuard: () => () => {},
@@ -63,132 +68,89 @@ afterEach(async () => {
   host?.remove();
   vi.clearAllMocks();
 });
-it("loads counts automatically and puts optional deletion after counts without typed confirmation", async () => {
-  api.previewMigration.mockResolvedValue({
-    token: "review-token",
-    counts: {
-      contacts: 7,
-      ongoingConversations: 5,
-      closedConversations: 9,
-      tasks: 4,
-      campaigns: 2,
-      accessProfiles: 3,
-    },
-    blockedReasons: [],
+it("requires explicit confirmation and keeps progress open until the server confirms completion", async () => {
+  api.removalSummary.mockResolvedValue({ counts: { contacts: 7, ongoingConversations: 5 } });
+  api.startRemoval.mockResolvedValue({ id: "operation" });
+  api.removalProgress.mockResolvedValue({
+    status: "running",
+    percent: 65,
+    phase: "Conferindo vínculos restantes",
+    error: null,
   });
-  api.migrate.mockResolvedValue({ sourceDeleted: true });
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  const source = { id: "a", name: "Origem", providerType: "whatsapp" },
-    target = { id: "b", name: "Destino", providerType: "whatsapp", status: "connected" };
+  const onMigrated = vi.fn();
   await React.act(async () => {
     root.render(
       <ConnectionMigrationModal
-        source={source as never}
-        items={[source, target] as never}
-        canDeleteSource
+        source={{ id: "a", name: "Origem", providerType: "evolution" } as never}
+        items={[]}
+        canMigrate
+        onClose={() => {}}
+        onMigrated={onMigrated}
+      />,
+    );
+  });
+  expect(host.textContent).toContain("Histórico de Registros");
+  expect(api.startRemoval).not.toHaveBeenCalled();
+  await React.act(async () => {
+    [...host.querySelectorAll("button")]
+      .find((item) => item.textContent === "Excluir instância")!
+      .click();
+  });
+  expect(host.querySelector('[role="alertdialog"]')?.textContent).toContain("irreversível");
+  expect(api.startRemoval).not.toHaveBeenCalled();
+  await React.act(async () => {
+    [...host.querySelectorAll("button")]
+      .find((item) => item.textContent === "Confirmar exclusão")!
+      .click();
+  });
+  expect(api.startRemoval).toHaveBeenCalledWith("a", expect.any(String), undefined);
+  expect(host.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("65");
+  expect(host.textContent).toContain("65 de 100%");
+  expect(onMigrated).not.toHaveBeenCalled();
+  expect([...host.querySelectorAll("button")].some((item) => item.textContent === "Cancelar")).toBe(
+    false,
+  );
+});
+it("shows the required destination only after opting into migration and clears it when disabled", async () => {
+  api.removalSummary.mockResolvedValue({ counts: { contacts: 0 } });
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await React.act(async () =>
+    root.render(
+      <ConnectionMigrationModal
+        source={{ id: "a", name: "Origem", providerType: "evolution" } as never}
+        items={[
+          { id: "b", name: "Destino", providerType: "evolution", status: "connected" } as never,
+        ]}
+        canMigrate
         onClose={() => {}}
         onMigrated={() => {}}
       />,
-    );
-  });
-  expect(api.previewMigration).toHaveBeenCalledWith("a", "b");
-  expect(api.migrate).not.toHaveBeenCalled();
-  expect([...host.querySelectorAll("dt")].map((x) => x.textContent)).toEqual([
-    "Contatos",
-    "Conversas em andamento",
-    "Histórico de conversas",
-    "Agendamentos",
-    "Campanhas",
-    "Perfis de acesso",
-    "Grupos",
-    "Fluxos de Bot",
-  ]);
-  expect([...host.querySelectorAll("dd")].map((x) => x.textContent)).toEqual([
-    "7",
-    "5",
-    "9",
-    "4",
-    "2",
-    "3",
-    "0",
-    "0",
-  ]);
-  const counts = host.querySelector("dl")!,
-    toggle = host.querySelector("[data-migration-delete-origin]")!;
-  expect(counts.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(host.textContent).not.toContain("REMOVER");
-  expect(host.textContent).not.toContain("Conferir");
-  await React.act(async () => {
-    (toggle.querySelector("input") as HTMLInputElement).click();
-  });
-  await React.act(async () => {
-    [...host.querySelectorAll("button")]
-      .find((b) => b.textContent === "Migrar e excluir origem")!
-      .click();
-  });
-  expect(api.migrate).not.toHaveBeenCalled();
-  expect(host.querySelector('[role="alertdialog"]')?.textContent).toContain("irreversível");
-  await React.act(async () => {
-    [...host.querySelectorAll("button")].find((b) => b.textContent === "Voltar")!.click();
-  });
-  expect(api.migrate).not.toHaveBeenCalled();
-  await React.act(async () => {
-    [...host.querySelectorAll("button")]
-      .find((b) => b.textContent === "Migrar e excluir origem")!
-      .click();
-  });
-  await React.act(async () => {
-    [...host.querySelectorAll("button")]
-      .find((b) => b.textContent === "Confirmar exclusão")!
-      .click();
-  });
-  expect(api.migrate).toHaveBeenCalledWith("a", "review-token", { deleteSource: true });
-});
-
-it("closes the form while the confirmed migration/deletion continues in the background", async () => {
-  let finish!: (value: unknown) => void;
-  api.previewMigration.mockResolvedValue({ token: "token", counts: {}, blockedReasons: [] });
-  api.migrate.mockImplementation(
-    () =>
-      new Promise((r) => {
-        finish = r;
-      }),
+    ),
   );
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  const close = vi.fn(),
-    done = vi.fn();
-  const source = { id: "background-source", name: "Origem", providerType: "whatsapp" },
-    target = { id: "target", providerType: "whatsapp", status: "connected" };
+  expect(host.querySelector("select")).toBeNull();
+  const toggle = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  const remove = () =>
+    [...host.querySelectorAll("button")].find((b) => b.textContent === "Excluir instância")!;
+  await React.act(async () => toggle.click());
+  const select = host.querySelector("select")!;
+  expect(select.required).toBe(true);
+  expect(
+    select.compareDocumentPosition(host.querySelector("h3")!) & Node.DOCUMENT_POSITION_PRECEDING,
+  ).toBeTruthy();
+  expect(remove().disabled).toBe(true);
   await React.act(async () => {
-    root.render(
-      <ConnectionMigrationModal
-        source={source as never}
-        items={[source, target] as never}
-        canDeleteSource
-        onClose={close}
-        onMigrated={done}
-      />,
-    );
+    select.value = "b";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  await React.act(async () => {
-    (host.querySelector("[data-migration-delete-origin] input") as HTMLInputElement).click();
-  });
-  await React.act(async () => {
-    [...host.querySelectorAll("button")]
-      .find((b) => b.textContent === "Migrar e excluir origem")!
-      .click();
-  });
-  await React.act(async () => {
-    [...host.querySelectorAll("button")]
-      .find((b) => b.textContent === "Confirmar exclusão")!
-      .click();
-  });
-  expect(close).toHaveBeenCalledOnce();
-  expect(done).not.toHaveBeenCalled();
-  await React.act(async () => finish({ sourceDeleted: true }));
-  expect(done).toHaveBeenCalledOnce();
+  expect(remove().disabled).toBe(false);
+  await React.act(async () => toggle.click());
+  expect(host.querySelector("select")).toBeNull();
+  await React.act(async () => toggle.click());
+  expect(host.querySelector("select")!.value).toBe("");
+  expect(api.startRemoval).not.toHaveBeenCalled();
 });

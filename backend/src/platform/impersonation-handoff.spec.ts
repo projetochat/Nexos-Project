@@ -22,6 +22,9 @@ function fixture() {
     tenant: { id: "tenant-1", slug: "tenant", name: "Tenant" },
   };
   const prisma = {
+    tenantMembership: {
+      findMany: vi.fn().mockResolvedValue([{ userId: "platform-1", presentationName: "Platform" }]),
+    },
     user: {
       findUnique: vi.fn().mockResolvedValue({ platformRole: "ADMIN" }),
     },
@@ -42,7 +45,7 @@ function fixture() {
     prisma as never,
     {} as never,
     {} as never,
-    {} as never,
+    { get: () => "11111111-1111-4111-8111-111111111111" } as never,
     {} as never,
     {} as never,
     {} as never,

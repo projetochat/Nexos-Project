@@ -27,6 +27,7 @@ it.each(["tenant_admin", "agent"])(
     });
     const count = vi.fn(async () => 0);
     const db = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       conversation: { findMany, count },
       $transaction: async (values: Promise<unknown>[]) => Promise.all(values),
     };

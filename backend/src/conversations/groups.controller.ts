@@ -881,7 +881,7 @@ function serializeGroup(group: GroupConversation) {
       externalParticipantId: participant.externalParticipantId,
       isAdmin: participant.isAdmin,
       isSuperAdmin: participant.isSuperAdmin,
-      isCurrentInstance: participantMatchesConnection(participant, group.connection),
+      isCurrentInstance: currentInstanceParticipant(group) === participant,
       active: participant.active,
       lastSeenAt: participant.lastSeenAt,
     })),
@@ -909,12 +909,8 @@ function groupCanManageParticipants(group: {
   participants: ParticipantIdentity[];
   connection: ConnectionIdentity;
 }) {
-  return group.participants.some(
-    (participant) =>
-      participant.active &&
-      participantMatchesConnection(participant, group.connection) &&
-      (participant.isAdmin || participant.isSuperAdmin),
-  );
+  const participant = currentInstanceParticipant(group);
+  return Boolean(participant && (participant.isAdmin || participant.isSuperAdmin));
 }
 
 function assertParticipantTargetsCanBeManaged(group: GroupConversation, participantIds: string[]) {
@@ -928,9 +924,32 @@ function assertParticipantTargetsCanBeManaged(group: GroupConversation, particip
   if (targets.some((participant) => participant.isSuperAdmin)) {
     throw new ForbiddenException("O criador do grupo não pode ser removido ou rebaixado.");
   }
-  if (targets.some((participant) => participantMatchesConnection(participant, group.connection))) {
+  if (targets.some((participant) => participant === currentInstanceParticipant(group))) {
     throw new ForbiddenException("A própria conta de suporte não pode ser alterada por esta ação.");
   }
+}
+
+function currentInstanceParticipant(group: {
+  participants: ParticipantIdentity[];
+  connection: ConnectionIdentity;
+}) {
+  if (!group.connection) return null;
+  const participants = group.participants.filter((item) => item.active);
+  const owner = group.connection.ownerExternalId?.trim().toLowerCase();
+  const exact = owner
+    ? participants.filter((item) => item.externalParticipantId.trim().toLowerCase() === owner)
+    : [];
+  if (exact.length === 1) return exact[0];
+  if (exact.length > 1) return null;
+  const aliases = owner
+    ? participants.filter((item) => item.lid?.trim().toLowerCase() === owner)
+    : [];
+  if (aliases.length === 1) return aliases[0];
+  if (aliases.length > 1) return null;
+  const candidates = participants.filter((item) =>
+    participantMatchesConnection(item, group.connection),
+  );
+  return candidates.length === 1 ? candidates[0] : null;
 }
 
 function participantMatchesConnection(

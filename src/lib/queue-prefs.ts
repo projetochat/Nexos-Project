@@ -93,3 +93,11 @@ export const QUEUE_ICON_COLOR: Record<QueueId, string> = {
   fila: "text-yellow-500",
   leads: "text-purple-800 dark:text-purple-400",
 };
+
+/** Canonical BI series colors matching the Chat queue controls. */
+export const QUEUE_CHART_COLOR: Record<QueueId, string> = {
+  ativas: "#16a34a",
+  standby: "#dc2626",
+  fila: "#eab308",
+  leads: "#6b21a8",
+};

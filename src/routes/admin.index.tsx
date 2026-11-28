@@ -417,6 +417,7 @@ function PlatformDashboardBody({
       visualization={config.visualization}
       columns={config.columns}
       valueMode={config.valueMode}
+      labelAngle={config.labelAngle}
       data={resolvePlatformData(config, data)}
       onDrillDown={onDrillDown}
       preserveAllItems={config.groupBy === "clientVolume" || config.groupBy === "clientPercentage"}

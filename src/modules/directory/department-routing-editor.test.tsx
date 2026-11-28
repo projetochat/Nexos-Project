@@ -41,9 +41,9 @@ it("delegates pending distribution to the modal footer without a separate Save b
     expect(
       [...host.querySelectorAll("button")].some((b) => b.textContent === "Salvar distribuição"),
     ).toBe(false);
-    const manual = [...host.querySelectorAll<HTMLButtonElement>("button[role=radio]")].find((b) =>
-      b.textContent?.includes("Manual / Fila"),
-    )!;
+    const manual = [...host.querySelectorAll<HTMLLabelElement>("label")]
+      .find((b) => b.textContent?.includes("Manual / Fila"))!
+      .querySelector<HTMLInputElement>('input[type="radio"]')!;
     await React.act(async () => manual.click());
     expect(api.save).not.toHaveBeenCalled();
     await React.act(async () => {

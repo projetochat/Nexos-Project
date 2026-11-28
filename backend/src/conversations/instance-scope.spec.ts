@@ -58,7 +58,24 @@ describe("chat instance isolation", () => {
         { connectionId: { in: ["vocical"] } },
         { departmentId: { in: ["department-a"] } },
         {
-          OR: [{ assignedMembershipId: "member-a" }, { assignedMembershipId: null }],
+          OR: [
+            { assignedMembershipId: "member-a" },
+            { assignedMembershipId: null },
+            {
+              status: { not: "FECHADA" },
+              routingState: { is: { reason: "substitution", substituteMembershipId: "member-a" } },
+            },
+            {
+              status: { not: "FECHADA" },
+              routingState: {
+                is: {
+                  reason: "substitution",
+                  preferredMembershipId: "member-a",
+                  coverageEndsAt: { lt: expect.any(Date) },
+                },
+              },
+            },
+          ],
         },
       ],
     });

@@ -1,3 +1,7 @@
+import { ListConversationTransfer } from "./list-conversation-transfer";
+import { useSelectorDismiss } from "@/components/trixus-library/use-selector-dismiss";
+import { SwipeRow } from "@/components/trixus-library/swipe-row";
+import { requestConversationAction } from "@/lib/conversation-action-intent";
 import { useChatKanbanPreference } from "@/lib/chat-view-preference";
 import { ChatKanban } from "./kanban";
 import { FilterGrid } from "@/components/trixus-library";
@@ -37,7 +41,6 @@ import {
   ChevronLeft,
   ChevronRight,
   MoreVertical,
-  Columns3,
   Image as ImageIcon,
   Mic,
   CalendarClock,
@@ -45,6 +48,7 @@ import {
   UsersRound,
   ArrowLeftRight,
   CircleCheck,
+  Pin,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShellFull } from "@/components/app-shell";
@@ -75,7 +79,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { connectionDisplayLabel, connectionInstanceValue } from "@/lib/connection-options";
@@ -188,7 +191,7 @@ export function InboxLayout({
   const queuePrefs = useQueuePrefs();
   const perms = useChatPerms();
   const user = useSession((state) => state.user);
-  const [kanban, setKanban] = useChatKanbanPreference(user?.id, user?.empresaId);
+  const [kanban] = useChatKanbanPreference(user?.id, user?.empresaId);
   const permissions = user?.permissions ?? [];
   const filterConfiguration = useChatFilterConfiguration();
   const configuredFilters = filterConfiguration.data?.configuration ?? {
@@ -205,6 +208,7 @@ export function InboxLayout({
     unread: true,
   };
   const conversationScope = conversationAuthorizationScope(user);
+  const [transferConversationId, setTransferConversationId] = React.useState<string | null>(null);
   const {
     catalog: contactCatalog,
     fields: contactFields,
@@ -230,11 +234,16 @@ export function InboxLayout({
     enabled: !!activeId && !!user,
     retry: false,
     staleTime: 30_000,
+    placeholderData: (previous) => previous,
   });
   // The conversation status chooses the initial tab in conversation.tsx only.
   // Once the user selects a tab, keep that selection even while a conversation
   // remains open; otherwise the open conversation overrides every click.
-  const isResolvingActiveTab = !!activeId && activeConversationForTab.isLoading && !locatedTab;
+  const hasCachedInboxList = qc
+    .getQueriesData({ queryKey: ["trixus", "conversations", conversationScope] })
+    .some(([, data]) => data !== undefined);
+  const isResolvingActiveTab =
+    !!activeId && activeConversationForTab.isLoading && !locatedTab && !hasCachedInboxList;
   const conversationTab: InboxTabId | undefined = activeConversationForTab.data
     ? activeConversationForTab.data.status === "em_andamento"
       ? "ativas"
@@ -385,6 +394,8 @@ export function InboxLayout({
       }),
     refetchInterval: realtime.status === "connected" ? false : 30_000,
     enabled: !isResolvingActiveTab,
+    staleTime: 30_000,
+    refetchOnMount: false,
   });
   React.useEffect(() => {
     if (listError) setBulkAction(null);
@@ -454,7 +465,7 @@ export function InboxLayout({
   return (
     <AppShellFull fitMobileViewport>
       {kanban ? (
-        <ChatKanban onBack={() => setKanban(false)} />
+        <ChatKanban />
       ) : (
         <div data-chat-spacing-exempt className="flex h-full min-h-0 w-full">
           <aside
@@ -549,16 +560,8 @@ export function InboxLayout({
                           <CircleCheck className="h-4 w-4 text-red-600 dark:text-red-400" />
                           {"Encerrar Conversas em Massa"}
                         </DropdownMenuItem>
-                        <DropdownMenuSeparator />
                       </>
                     )}
-                    <DropdownMenuItem
-                      onSelect={() => setKanban(true)}
-                      className="cursor-pointer hover:!bg-emerald-50 focus:!bg-emerald-50 focus:text-foreground data-[highlighted]:!bg-emerald-50 data-[highlighted]:text-foreground dark:hover:!bg-emerald-950 dark:focus:!bg-emerald-950 dark:data-[highlighted]:!bg-emerald-950 focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-0"
-                    >
-                      <Columns3 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                      {" Kanban"}
-                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
@@ -749,78 +752,182 @@ export function InboxLayout({
                       data-conversation-selected={active || undefined}
                       className={`flex w-full border-b border-border/60 ${active ? "bg-surface-2" : ""}`}
                     >
-                      <Link
-                        to="/chat/$conversationId"
-                        params={{ conversationId: c.id }}
-                        className={`flex w-full min-w-0 flex-1 gap-3 px-[10px] py-2 transition ${active ? "bg-surface-2" : "hover:bg-surface-1"}`}
+                      <SwipeRow
+                        executeOnFullSwipe
+                        primaryActionLabel={
+                          tab === "ativas"
+                            ? "Encerrar"
+                            : tab === "standby"
+                              ? "Retomar"
+                              : tab === "fila" || tab === "leads"
+                                ? "Iniciar"
+                                : undefined
+                        }
+                        actions={[
+                          ...((tab === "fila" || tab === "leads" || tab === "standby") &&
+                          permissions.includes("messages.send")
+                            ? [
+                                {
+                                  label: tab === "standby" ? "Retomar" : "Iniciar",
+                                  icon: <Play className="h-4 w-4" />,
+                                  onClick: () => {
+                                    requestConversationAction(conversationScope, c.id, "start");
+                                    void navigate({
+                                      to: "/chat/$conversationId",
+                                      params: { conversationId: c.id },
+                                    });
+                                  },
+                                },
+                              ]
+                            : []),
+                          ...(tab === "ativas" && permissions.includes("conversations.assign")
+                            ? [
+                                {
+                                  label: "Transferir",
+                                  tone: "warning" as const,
+                                  icon: <ArrowLeftRight className="h-4 w-4" />,
+                                  onClick: () => {
+                                    setTransferConversationId(c.id);
+                                  },
+                                },
+                              ]
+                            : []),
+                          ...(tab !== "standby" && permissions.includes("messages.send")
+                            ? [
+                                {
+                                  label: "Encerrar",
+                                  tone: "danger" as const,
+                                  icon: <CircleCheck className="h-4 w-4" />,
+                                  onClick: () => {
+                                    void conversationApi
+                                      .updateStatus(c.id, "fechada")
+                                      .then(async () => {
+                                        await qc.invalidateQueries({
+                                          queryKey: ["trixus", "conversations"],
+                                        });
+                                        toast.success(
+                                          `Conversa de ${c.contact?.nome || "Contato"} encerrada`,
+                                        );
+                                      })
+                                      .catch((error) =>
+                                        toast.error(
+                                          error instanceof Error
+                                            ? error.message
+                                            : "Não foi possível encerrar a conversa.",
+                                        ),
+                                      );
+                                  },
+                                },
+                              ]
+                            : []),
+                          ...(tab === "ativas"
+                            ? [
+                                {
+                                  label: c.isPinned ? "Desfixar" : "Fixar",
+                                  icon: <Pin className="h-4 w-4" />,
+                                  onClick: () => {
+                                    void conversationApi
+                                      .pin(c.id, !c.isPinned)
+                                      .then(() =>
+                                        qc.invalidateQueries({
+                                          queryKey: ["trixus", "conversations"],
+                                        }),
+                                      )
+                                      .catch((error) =>
+                                        toast.error(
+                                          error instanceof Error
+                                            ? error.message
+                                            : "Não foi possível fixar.",
+                                        ),
+                                      );
+                                  },
+                                },
+                              ]
+                            : []),
+                        ]}
                       >
-                        <div className="relative shrink-0 self-center">
-                          <Avatar
-                            name={c.contact?.nome ?? "?"}
-                            size={38}
-                            src={c.contact?.avatar_url}
-                          />
-                          {u > 0 && (
-                            <span
-                              aria-label={`${u} mensagens não lidas`}
-                              className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-surface-1 bg-success px-1 font-mono text-[10px] font-bold leading-none text-white shadow-card"
-                            >
-                              {u > 99 ? "99+" : u}
-                            </span>
-                          )}
-                        </div>
-                        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2">
-                          <div className="min-w-0">
-                            <p
-                              className={`truncate text-sm ${u > 0 ? "font-semibold" : "font-medium"}`}
-                            >
-                              {c.contact?.nome ?? "Contato"}
-                              {c.is_group && (
-                                <span className="ml-1 text-[10px] text-muted-foreground">
-                                  {"· grupo"}
-                                </span>
-                              )}
-                            </p>
-                            {metadataLabel && (
-                              <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                                {metadataLabel}
-                              </p>
-                            )}
-                            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                        <Link
+                          to="/chat/$conversationId"
+                          params={{ conversationId: c.id }}
+                          className={`flex w-full min-w-0 flex-1 gap-3 px-[10px] py-2 transition ${active ? "bg-surface-2" : "hover:bg-surface-1"}`}
+                        >
+                          <div className="relative shrink-0 self-center">
+                            <Avatar
+                              name={c.contact?.nome ?? "?"}
+                              size={38}
+                              src={c.contact?.avatar_url}
+                            />
+                            {u > 0 && (
                               <span
-                                className="h-2 w-2 shrink-0 rounded-full"
-                                style={{
-                                  backgroundColor: c.connection?.color ?? "var(--muted-foreground)",
-                                }}
-                                aria-hidden="true"
-                              />
-                              <span className="truncate">
-                                {[
-                                  instanceLabel || "Sem instância",
-                                  c.department?.nome,
-                                  c.agent?.nome || "sem atendente",
-                                ]
-                                  .filter(Boolean)
-                                  .join(" - ")}
+                                aria-label={`${u} mensagens não lidas`}
+                                className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-surface-1 bg-success px-1 font-mono text-[10px] font-bold leading-none text-white shadow-card"
+                              >
+                                {u > 99 ? "99+" : u}
                               </span>
+                            )}
+                          </div>
+                          <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2">
+                            <div className="min-w-0">
+                              <p
+                                className={`truncate text-sm ${u > 0 ? "font-semibold" : "font-medium"}`}
+                              >
+                                {c.contact?.nome ?? "Contato"}
+                                {c.is_group && (
+                                  <span className="ml-1 text-[10px] text-muted-foreground">
+                                    {"· grupo"}
+                                  </span>
+                                )}
+                              </p>
+                              {metadataLabel && (
+                                <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                                  {metadataLabel}
+                                </p>
+                              )}
+                              <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                                <span
+                                  className="h-2 w-2 shrink-0 rounded-full"
+                                  style={{
+                                    backgroundColor:
+                                      c.connection?.color ?? "var(--muted-foreground)",
+                                  }}
+                                  aria-hidden="true"
+                                />
+                                <span className="truncate">
+                                  {[
+                                    instanceLabel || "Sem instância",
+                                    c.department?.nome,
+                                    c.agent?.nome || "sem atendente",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" - ")}
+                                </span>
+                              </div>
+                              <div
+                                className={`mt-0.5 truncate text-xs ${u > 0 ? "font-medium text-foreground" : "text-muted-foreground"}`}
+                              >
+                                <ConversationMessagePreview
+                                  value={c.lastMessagePreview}
+                                  type={c.lastMessageType}
+                                  durationMs={c.lastMessageDurationMs}
+                                />
+                              </div>
                             </div>
-                            <div
-                              className={`mt-0.5 truncate text-xs ${u > 0 ? "font-medium text-foreground" : "text-muted-foreground"}`}
-                            >
-                              <ConversationMessagePreview
-                                value={c.lastMessagePreview}
-                                type={c.lastMessageType}
-                                durationMs={c.lastMessageDurationMs}
+                            <div className="flex flex-col items-end gap-1">
+                              <ConversationListTimestamp
+                                value={c.last_message_at}
+                                unread={u > 0}
+                                hasPendingScheduledMessage={Boolean(c.hasPendingScheduledMessage)}
                               />
+                              {c.isPinned && (
+                                <Pin
+                                  className="h-3 w-3 self-center text-muted-foreground"
+                                  aria-label="Conversa fixada"
+                                />
+                              )}
                             </div>
                           </div>
-                          <ConversationListTimestamp
-                            value={c.last_message_at}
-                            unread={u > 0}
-                            hasPendingScheduledMessage={Boolean(c.hasPendingScheduledMessage)}
-                          />
-                        </div>
-                      </Link>
+                        </Link>
+                      </SwipeRow>
                     </li>
                   );
                 })}
@@ -853,6 +960,12 @@ export function InboxLayout({
         </div>
       )}
 
+      {transferConversationId && (
+        <ListConversationTransfer
+          conversationId={transferConversationId}
+          onClose={() => setTransferConversationId(null)}
+        />
+      )}
       {canStartConversation && <NewConversationModal open={newConv.open} onClose={newConv.hide} />}
       {canBulkActions && !listError && !isLoading && !refreshing && bulkAction && (
         <BulkConversationActionModal
@@ -1472,14 +1585,7 @@ function MultiSelect({
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
 
-  React.useEffect(() => {
-    if (!open) return;
-    const onDoc = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open]);
+  useSelectorDismiss(open, [ref], () => setOpen(false));
 
   const toggle = (id: string) => {
     const next = new Set(selected);

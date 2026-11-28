@@ -206,3 +206,17 @@ it("omits the client name from the user menu while preserving account details", 
   expect(host.textContent).toContain("Último login:");
   expect(host.textContent).not.toContain("Cliente que não deve aparecer");
 });
+
+it("treats the Kanban route as a screen rather than a conversation identifier", async () => {
+  state.pathname = "/chat/kanban";
+  state.pending = false;
+  state.error = false;
+  state.features = { chat: true };
+  state.user.permissions = ["conversations.read", "kanban.access"];
+  const { conversationApi } = await import("@/lib/trixus-api");
+  vi.mocked(conversationApi.get).mockClear();
+  await render();
+  expect(conversationApi.get).not.toHaveBeenCalled();
+  expect(host.textContent).not.toContain("Conversa indisponível");
+  expect(host.textContent).toContain("Kanban");
+});

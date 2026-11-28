@@ -161,6 +161,7 @@ it("fits real Recharts columns to 350/1200px with 2, 4, 7 and 12 categories", as
       root.render(
         <DashboardComponentRenderer
           compact
+          labelAngle={-45}
           preserveAllItems
           visualization="columns"
           columns={4}
@@ -187,10 +188,16 @@ it("fits real Recharts columns to 350/1200px with 2, 4, 7 and 12 categories", as
         text.parentElement!.getAttribute("transform")!.match(/translate\(([^,]+)/)![1],
       );
       const lineHeight = Number(lines[1].getAttribute("dy"));
+      // All word endpoints meet the same horizontal reference after rotation.
+      [...lines].forEach((line, index) => {
+        const projectedY =
+          Number(line.getAttribute("x")) * -Math.SQRT1_2 + index * lineHeight * Math.SQRT1_2;
+        expect(projectedY).toBeCloseTo(0);
+      });
       const tickX = Number(
         text.closest(".recharts-cartesian-axis-tick")!.querySelector("line")!.getAttribute("x1"),
       );
-      expect(x + ((lines.length - 1) * lineHeight * Math.SQRT1_2) / 2).toBeCloseTo(tickX);
+      expect(x + ((lines.length - 1) * lineHeight) / (2 * Math.SQRT1_2)).toBeCloseTo(tickX);
       expect(text.querySelector("title")!.textContent).toContain("AGUARDANDO RETORNO");
       const displayed = [...lines].map((line) => line.textContent).join(" ");
       expect(displayed).not.toBe(text.getAttribute("aria-label"));

@@ -1,3 +1,8 @@
+import { PlanEntitlementService } from "../platform/plan-entitlement.service";
+import { AudioTranscriptionController } from "./audio-transcription.controller";
+import { AudioTranscriptionService } from "./audio-transcription.service";
+import { HistoryRetentionController } from "./history-retention.controller";
+import { HistoryRetentionService } from "./history-retention.service";
 import { ChatWaitingController } from "./chat-waiting.controller";
 import { ChatWaitingService } from "./chat-waiting.service";
 import { Module } from "@nestjs/common";
@@ -16,6 +21,8 @@ import { MessageMediaRecoveryService } from "./message-media-recovery.service";
 @Module({
   imports: [AuthModule, PrismaModule, MessagingModule, RealtimeModule],
   controllers: [
+    AudioTranscriptionController,
+    HistoryRetentionController,
     ChatWaitingController,
     ConversationsController,
     ContactActionsController,
@@ -23,6 +30,9 @@ import { MessageMediaRecoveryService } from "./message-media-recovery.service";
     GroupsController,
   ],
   providers: [
+    PlanEntitlementService,
+    AudioTranscriptionService,
+    HistoryRetentionService,
     ChatWaitingService,
     MessagesService,
     ConversationPurgeService,

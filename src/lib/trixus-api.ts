@@ -586,6 +586,7 @@ export type ApiAgendaImportPreview = {
 export type ApiConversationStatus = "aberta" | "em_andamento" | "aguardando" | "fechada";
 
 export type ApiConversation = {
+  isPinned?: boolean;
   id: string;
   tenantId: string;
   contact_id: string;
@@ -1989,6 +1990,7 @@ export const organizationApi = {
       capabilities: {
         canAssignAdministratorProfile?: boolean;
         canEditAdministratorEmail?: boolean;
+        originalAdministratorMembershipId?: string | null;
       };
     }>("/me"),
   menu: () => apiRequest<ApiTenantMenu>("/company/menu"),
@@ -2710,6 +2712,11 @@ export type ApiConversationRouting = {
   coverageEndsAt: string | null;
 };
 export const conversationApi = {
+  pin: (id: string, pinned: boolean) =>
+    apiRequest<{ pinned: boolean }>(`/conversations/${id}/pin`, {
+      method: "POST",
+      body: JSON.stringify({ pinned }),
+    }),
   routing: (id: string) =>
     contextualResponse<ApiConversationRouting | null>(
       `/conversations/${id}/routing`,
@@ -3007,7 +3014,24 @@ export type ConnectionMigrationResult = {
   sourceDeletionError?: string;
   unavailableHistoricalMediaCount?: number;
 };
+export type ConnectionRemovalProgress = {
+  status: "running" | "completed" | "failed";
+  percent: number;
+  phase: string;
+  error: string | null;
+};
 export const connectionsApi = {
+  pendingRemoval: (id: string) =>
+    apiRequest<{ id: string } | null>(`/messaging/connections/${id}/removal-operation`),
+  removalSummary: (id: string) =>
+    apiRequest<{ counts: Record<string, number> }>(`/messaging/connections/${id}/removal-summary`),
+  startRemoval: (id: string, requestId: string, destinationId?: string) =>
+    apiRequest<{ id: string }>(`/messaging/connections/${id}/removal-operation`, {
+      method: "POST",
+      body: JSON.stringify({ requestId, destinationId, confirmation: "REMOVER" }),
+    }),
+  removalProgress: (id: string) =>
+    apiRequest<ConnectionRemovalProgress>(`/messaging/connections/removal-operations/${id}`),
   previewMigration: (id: string, destinationId: string) =>
     apiRequest<ConnectionMigrationPreview>(`/messaging/connections/${id}/migration/preview`, {
       method: "POST",
@@ -4929,3 +4953,53 @@ export function downloadFinancialAttachment(entryId: string, attachmentId: strin
     (response) => response.blob(),
   );
 }
+
+export const passwordRecoveryApi = {
+  request: (email: string) =>
+    apiRequest<{ ok: boolean }>("/auth/password/forgot", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  reset: (token: string, password: string) =>
+    apiRequest<{ ok: boolean }>("/auth/password/reset", {
+      method: "POST",
+      body: JSON.stringify({ token, password }),
+    }),
+};
+
+export type HistoryRetentionConfiguration = { enabled: boolean; days: number; revision: number };
+export const historyRetentionApi = {
+  get: () => apiRequest<HistoryRetentionConfiguration>("/chat/history-retention"),
+  save: (configuration: HistoryRetentionConfiguration) =>
+    apiRequest<HistoryRetentionConfiguration>("/chat/history-retention", {
+      method: "PATCH",
+      body: JSON.stringify(configuration),
+    }),
+  preview: (days: number) =>
+    apiRequest<{ count: number; cutoff: string }>("/chat/history-retention/preview", {
+      method: "POST",
+      body: JSON.stringify({ days }),
+    }),
+  clean: (days: number, cutoff: string, cursor?: string) =>
+    apiRequest<{ deleted: number; preserved: number; hasMore: boolean; cursor?: string }>(
+      "/chat/history-retention/clean",
+      { method: "POST", body: JSON.stringify({ days, cutoff, cursor, confirmed: true }) },
+    ),
+};
+
+export type ApiAudioTranscription = {
+  status: "processing" | "ready" | "failed";
+  content: string | null;
+  error: string | null;
+};
+export const audioTranscriptionApi = {
+  status: (conversationId: string, messageId: string) =>
+    apiRequest<ApiAudioTranscription | null>(
+      `/conversations/${conversationId}/messages/${messageId}/transcription`,
+    ),
+  start: (conversationId: string, messageId: string) =>
+    apiRequest<ApiAudioTranscription | null>(
+      `/conversations/${conversationId}/messages/${messageId}/transcription`,
+      { method: "POST" },
+    ),
+};

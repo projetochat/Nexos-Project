@@ -306,6 +306,7 @@ function TelemetryDashboardWorkspace({
                             visualization={component.visualization}
                             columns={component.columns}
                             valueMode={component.valueMode}
+                            labelAngle={component.labelAngle}
                             data={values}
                             onDrillDown={
                               data?.drillDownSupported &&

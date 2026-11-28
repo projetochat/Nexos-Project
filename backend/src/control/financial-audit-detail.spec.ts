@@ -8,6 +8,7 @@ describe("financial audit identity", () => {
   it("returns persisted entry creation/edit dates and resolves only recorded actors", async () => {
     const findFirst = vi.fn().mockResolvedValue({
       id: "entry",
+      ownerTenantId: owner,
       createdAt,
       updatedAt,
       history: [
@@ -16,16 +17,17 @@ describe("financial audit identity", () => {
       ],
     });
     const findMany = vi.fn().mockResolvedValue([
-      { id: "creator", name: "Creator" },
-      { id: "editor", name: "Editor" },
+      { userId: "creator", presentationName: "Creator" },
+      { userId: "editor", presentationName: "Editor" },
     ]);
     const service = new FinancialLedgerService(
-      { financialEntry: { findFirst }, user: { findMany } } as never,
+      { financialEntry: { findFirst }, tenantMembership: { findMany } } as never,
       { get: () => owner } as never,
     );
     const result = await service.detail("entry", { tenantId: owner } as never);
     expect(findFirst.mock.calls[0][0].where).toEqual({ id: "entry", ownerTenantId: owner });
-    expect(findMany.mock.calls[0][0].select).toEqual({ id: true, name: true });
+    expect(findMany.mock.calls[0][0].where.tenantId).toBe(owner);
+    expect(findMany.mock.calls[0][0].select).toEqual({ userId: true, presentationName: true });
     expect(result.audit).toEqual({
       createdAt,
       updatedAt,
@@ -38,9 +40,11 @@ describe("financial audit identity", () => {
     const service = new FinancialLedgerService(
       {
         financialEntry: {
-          findFirst: vi.fn().mockResolvedValue({ createdAt, updatedAt, history: [] }),
+          findFirst: vi
+            .fn()
+            .mockResolvedValue({ ownerTenantId: owner, createdAt, updatedAt, history: [] }),
         },
-        user: { findMany: vi.fn().mockResolvedValue([]) },
+        tenantMembership: { findMany: vi.fn().mockResolvedValue([]) },
       } as never,
       { get: () => owner } as never,
     );
@@ -56,12 +60,12 @@ describe("financial audit identity", () => {
       invoice: { findUnique: vi.fn().mockResolvedValue({ id: "invoice", createdAt, updatedAt }) },
       platformAuditLog: {
         findMany: vi.fn().mockResolvedValue([
-          { id: "create", action: "invoice.created", createdAt, actor: { name: "Creator" } },
+          { id: "create", action: "invoice.created", createdAt, actorUserId: "creator" },
           {
             id: "status",
             action: "invoice.status.changed",
             createdAt: new Date("2026-11-17T11:00:00Z"),
-            actor: { name: "Status editor" },
+            actorUserId: "status-editor",
           },
         ]),
       },
@@ -72,13 +76,19 @@ describe("financial audit identity", () => {
             { id: "edit", action: "UPDATED", createdAt: updatedAt, actorUserId: "editor" },
           ]),
       },
-      user: { findMany: vi.fn().mockResolvedValue([{ id: "editor", name: "Editor" }]) },
+      tenantMembership: {
+        findMany: vi.fn().mockResolvedValue([
+          { userId: "editor", presentationName: "Editor" },
+          { userId: "creator", presentationName: "Creator" },
+          { userId: "status-editor", presentationName: "Status editor" },
+        ]),
+      },
     };
     const service = new PlatformService(
       db as never,
       {} as never,
       {} as never,
-      {} as never,
+      { get: () => owner } as never,
       {} as never,
       {} as never,
       {} as never,

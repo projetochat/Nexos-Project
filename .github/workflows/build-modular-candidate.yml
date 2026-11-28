@@ -3,7 +3,7 @@ name: Build modular candidate without deployment
 on:
   workflow_dispatch:
   push:
-    branches: [codex/hml-development2-20261126, codex/release-20261127-current]
+    branches: [codex/release-20261128-current]
 
 permissions:
   contents: read
@@ -32,7 +32,7 @@ jobs:
           const manifest = JSON.parse(readFileSync('backend/services.manifest.json'));
           if (manifest.schemaVersion !== 1 || manifest.activationApproved !== false) throw Error('REVIEWED_PREPARED_MANIFEST_REQUIRED');
           const names = Object.keys(manifest.services);
-          if (!names.length || names.some(name => !/^[a-z][a-z0-9-]{1,40}$/.test(name))) throw Error('INVALID_SERVICE_INVENTORY');
+          if (names.length !== 24 || names.some(name => !/^[a-z][a-z0-9-]{1,40}$/.test(name))) throw Error('INVALID_SERVICE_INVENTORY');
           appendFileSync(process.env.GITHUB_OUTPUT, 'services=' + JSON.stringify(names) + '\n');
           JS
 
@@ -94,6 +94,14 @@ jobs:
 
   ui-candidate:
     needs: quality
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - environment: hml
+            public-config: scripts/architecture/public-runtime-hml.json
+          - environment: production
+            public-config: scripts/architecture/public-runtime-production.json
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -111,16 +119,13 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          if [ "$GITHUB_REF" = refs/heads/codex/hml-development2-20261126 ] || [ "$GITHUB_REF" = refs/heads/codex/release-20261127-current ]; then
-            node scripts/architecture/build-ui-candidate.mjs 1.1.1180 scripts/architecture/public-runtime-hml.json .release-artifacts/ui-candidate
-          else
-            node scripts/architecture/build-ui-candidate.mjs 1.0.0 scripts/architecture/public-runtime-example.json .release-artifacts/ui-candidate
-          fi
+          test "$GITHUB_REF" = refs/heads/codex/release-20261128-current
+          node scripts/architecture/build-ui-candidate.mjs 1.1.1181 "${{ matrix.public-config }}" ".release-artifacts/ui-candidate-${{ matrix.environment }}"
       - name: Preserve public candidate code and checksums
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: modular-ui-${{ github.run_id }}
-          path: .release-artifacts/ui-candidate/
+          name: modular-ui-${{ matrix.environment }}-${{ github.run_id }}
+          path: .release-artifacts/ui-candidate-${{ matrix.environment }}/
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 7

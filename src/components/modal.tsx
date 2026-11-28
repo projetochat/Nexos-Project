@@ -1,3 +1,4 @@
+import { useModalSelectorBoundary } from "./trixus-library/use-modal-selector-boundary";
 import { emphasizeQuotedNames } from "@/lib/quoted-name";
 import { WIZARD_MODAL } from "./wizard-library/styles";
 import { WizardAppearanceContext } from "./wizard-library/context";
@@ -33,6 +34,7 @@ export function Modal({
   dismissible?: boolean;
   layerClassName?: string;
 }) {
+  useModalSelectorBoundary(open);
   const wizardAppearance = React.useContext(WizardAppearanceContext);
   const dialogRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
@@ -47,8 +49,14 @@ export function Modal({
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
-      if (dismissible && e.key === "Escape" && dialogs[dialogs.length - 1] === dialogRef.current)
+      if (
+        dismissible &&
+        !e.defaultPrevented &&
+        e.key === "Escape" &&
+        dialogs[dialogs.length - 1] === dialogRef.current
+      ) {
         onClose();
+      }
     };
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -70,29 +78,12 @@ export function Modal({
 
   if (typeof document === "undefined") return null;
 
-  const handleBackdropClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    const activeElement = document.activeElement;
-    if (
-      activeElement instanceof HTMLInputElement &&
-      activeElement.type === "color" &&
-      dialogRef.current?.contains(activeElement)
-    ) {
-      // Native color pickers live outside the DOM. A click used to dismiss the
-      // picker can therefore reach this backdrop; consume that click and only
-      // release the color input's focus, keeping the parent modal open.
-      event.preventDefault();
-      activeElement.blur();
-      return;
-    }
-    onClose();
-  };
-
   return createPortal(
     <div className={`fixed inset-0 flex items-center justify-center p-2 sm:p-4 ${layerClassName}`}>
       <div
         data-modal-backdrop
         className="absolute inset-0 bg-black/[0.4165875]"
-        onClick={dismissible && closeOnBackdrop ? handleBackdropClick : undefined}
+        onClick={dismissible && closeOnBackdrop ? onClose : undefined}
       />
       <div
         data-wizard-library={wizardAppearance || undefined}

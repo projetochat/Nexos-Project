@@ -1,3 +1,5 @@
+import { strictDto } from "../common/dto-validation";
+import { RemoveConnectionOperationDto } from "./dto/remove-connection-operation.dto";
 import {
   PlanConnectionMigrationDto,
   ApplyConnectionMigrationDto,
@@ -224,6 +226,34 @@ export class MessagingConnectionsController {
       throw new ForbiddenException("Seu perfil não permite excluir instâncias.");
     }
     return this.connections.applyMigration(id, dto.token, current, dto.deleteSource === true);
+  }
+
+  @Get(":id/removal-summary")
+  @RequirePermissions("connections.delete")
+  removalSummary(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
+    return this.connections.removalSummary(id, current);
+  }
+  @Get(":id/removal-operation")
+  @RequirePermissions("connections.delete")
+  pendingRemovalOperation(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
+    return this.connections.pendingRemovalOperation(id, current);
+  }
+  @Post(":id/removal-operation")
+  @RequirePermissions("connections.delete")
+  removalOperationStart(
+    @Param("id") id: string,
+    @Body(strictDto(RemoveConnectionOperationDto)) input: RemoveConnectionOperationDto,
+    @CurrentUser() current: AuthenticatedUser,
+  ) {
+    return this.connections.startRemovalOperation(id, input, current);
+  }
+  @Get("removal-operations/:operationId")
+  @RequirePermissions("connections.delete")
+  removalOperationStatus(
+    @Param("operationId") id: string,
+    @CurrentUser() current: AuthenticatedUser,
+  ) {
+    return this.connections.removalOperation(id, current);
   }
 
   @Delete(":id")

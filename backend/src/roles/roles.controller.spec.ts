@@ -14,76 +14,16 @@ const current = {
 };
 
 describe("RolesController permission delegation", () => {
-  it("persists one onboarding favorite in the current Administrator scope without touching permissions", async () => {
-    const baseRole = {
-      id: "role-admin",
-      tenantId: "tenant-a",
-      key: "tenant_admin",
-      name: "Administrador",
-      description: null,
-      metadata: { preserved: true },
-      system: true,
-      active: true,
-      createdAt: new Date("2026-10-01T12:00:00.000Z"),
-      updatedAt: new Date("2026-10-01T12:00:00.000Z"),
-      permissions: [{ permissionId: "roles.update" }],
-    };
-    const update = vi.fn(async ({ data }) => ({
-      ...baseRole,
-      metadata: data.metadata,
-      updatedAt: new Date("2026-10-20T12:00:00.000Z"),
-    }));
-    const prisma = {
-      role: { findFirst: vi.fn().mockResolvedValue(baseRole), update },
-      department: { findFirst: vi.fn().mockResolvedValue({ id: "department-new" }) },
-      messagingConnection: {
-        findMany: vi.fn().mockResolvedValue([
-          {
-            id: "connection-a",
-            departments: [{ departmentId: "department-old" }, { departmentId: "department-new" }],
-          },
-          {
-            id: "connection-b",
-            departments: [{ departmentId: "department-old" }],
-          },
-        ]),
-      },
-    };
-    const controller = new RolesController(prisma as never, {} as never);
-
-    await controller.setFavoriteDepartment("role-admin", { departmentId: "department-new" }, {
-      ...current,
-      roleId: "role-admin",
-      roleKey: "tenant_admin",
-      permissions: ["roles.update"],
-    } as never);
-
-    expect(update).toHaveBeenCalledTimes(1);
-    expect(update.mock.calls[0]?.[0]).toMatchObject({
-      where: { id: "role-admin" },
-      data: {
-        metadata: {
-          preserved: true,
-          onboardingFavoriteDepartmentId: "department-new",
-          connectionIds: ["connection-a", "connection-b"],
-          departmentIds: ["department-old", "department-new"],
-          chatScopes: [
-            {
-              connectionId: "connection-a",
-              departmentIds: ["department-old", "department-new"],
-              favoriteDepartmentId: "department-new",
-            },
-            {
-              connectionId: "connection-b",
-              departmentIds: ["department-old"],
-              favoriteDepartmentId: null,
-            },
-          ],
-        },
-      },
-      include: { permissions: true },
-    });
-    expect(update.mock.calls[0]?.[0]?.data).not.toHaveProperty("permissions");
+  it("rejects legacy shared favorites even for the current Administrator without changing the role", async () => {
+    const update = vi.fn();
+    const controller = new RolesController({ role: { update } } as never, {} as never);
+    await expect(
+      controller.setFavoriteDepartment("role-admin", { departmentId: "department-a" }, {
+        ...current,
+        roleKey: "tenant_admin",
+      } as never),
+    ).rejects.toThrow("O departamento favorito é individual. Configure-o em Meu Perfil.");
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("does not use the favorite action to mutate another or non-Administrator profile", async () => {
@@ -110,7 +50,7 @@ describe("RolesController permission delegation", () => {
         roleKey: "tenant_admin",
         permissions: ["roles.update"],
       } as never),
-    ).rejects.toThrow("próprio perfil Administrador");
+    ).rejects.toThrow("O departamento favorito é individual. Configure-o em Meu Perfil.");
     expect(update).not.toHaveBeenCalled();
   });
 
@@ -454,11 +394,14 @@ describe("RolesController permission delegation", () => {
             {
               id: "department-a",
               name: "Atendimento",
-              description: null,
-              color: "#3B82F6",
-              icon: "department",
             },
           ],
+        },
+        {
+          id: "connection-without-departments",
+          name: "WhatsApp sem departamento",
+          status: "connected",
+          departments: [],
         },
       ],
       departments: [{ id: "department-a", name: "Atendimento" }],
@@ -467,7 +410,8 @@ describe("RolesController permission delegation", () => {
       expect.objectContaining({
         where: expect.objectContaining({
           id: { in: ["connection-a"] },
-          providerType: "EVOLUTION",
+          tenantId: "tenant-a",
+          archivedAt: null,
         }),
       }),
     );
@@ -478,96 +422,89 @@ describe("RolesController permission delegation", () => {
     );
   });
 
-  it("rejects a favorite that is not among the allowed departments", async () => {
+  it("rejects an enabled instance without departments only when department control is enabled", async () => {
     const controller = new RolesController({} as never, {} as never);
-
     await expect(
-      controller.create(
+      controller["assertChatScopes"](
         {
-          name: "Atendimento",
-          permissionIds: ["contacts.read"],
-          metadata: {
-            chatScopes: [
-              {
-                connectionId: "connection-a",
-                departmentIds: ["department-a"],
-                favoriteDepartmentId: "department-b",
-              },
-            ],
-          },
+          controlDepartmentsByInstance: true,
+          chatScopes: [{ connectionId: "connection-a", departmentIds: [] }],
         },
-        current as never,
-      ),
-    ).rejects.toThrow("O departamento favorito precisa estar liberado.");
-  });
-
-  it("rejects an enabled instance without an allowed department", async () => {
-    const controller = new RolesController({} as never, {} as never);
-
-    await expect(
-      controller.create(
-        {
-          name: "Escopo vazio",
-          permissionIds: ["contacts.read"],
-          metadata: {
-            chatScopes: [
-              {
-                connectionId: "connection-outside-scope",
-                departmentIds: [],
-                favoriteDepartmentId: null,
-              },
-            ],
-          },
-        },
+        {},
         current as never,
       ),
     ).rejects.toThrow("deve possuir pelo menos um departamento liberado");
   });
 
-  it("rejects a legacy enabled instance without departments", async () => {
-    const prisma = {
-      messagingConnection: { count: vi.fn().mockResolvedValue(1) },
-      departmentConnection: { count: vi.fn() },
-    };
-    const controller = new RolesController(prisma as never, {} as never);
-
+  it("accepts a tenant department independently of any retired instance link", async () => {
+    const departmentCount = vi.fn().mockResolvedValue(1);
+    const connectionCount = vi.fn().mockResolvedValue(1);
+    const controller = new RolesController(
+      {
+        department: { count: departmentCount },
+        messagingConnection: { count: connectionCount },
+      } as never,
+      {} as never,
+    );
     await expect(
-      controller.create(
+      controller["assertChatScopes"](
         {
-          name: "Escopo legado vazio",
-          permissionIds: ["contacts.read"],
-          metadata: { connectionIds: ["connection-a"], departmentIds: [] },
+          controlDepartmentsByInstance: true,
+          chatScopes: [{ connectionId: "connection-a", departmentIds: ["department-a"] }],
         },
+        {},
         current as never,
       ),
-    ).rejects.toThrow("deve possuir pelo menos um departamento liberado");
-    expect(prisma.departmentConnection.count).not.toHaveBeenCalled();
+    ).resolves.toBeUndefined();
+    expect(departmentCount).toHaveBeenCalledWith({
+      where: { tenantId: "tenant-a", id: { in: ["department-a"] }, active: true },
+    });
+    expect(connectionCount).toHaveBeenCalledWith({
+      where: { tenantId: "tenant-a", id: "connection-a", archivedAt: null },
+    });
   });
 
-  it("rejects a department that is not linked to the selected instance", async () => {
-    const prisma = {
-      departmentConnection: { count: vi.fn().mockResolvedValue(0) },
-    };
-    const controller = new RolesController(prisma as never, {} as never);
-
+  it("rejects an unavailable department using tenant scoped validation", async () => {
+    const controller = new RolesController(
+      {
+        department: { count: vi.fn().mockResolvedValue(0) },
+        messagingConnection: { count: vi.fn().mockResolvedValue(1) },
+      } as never,
+      {} as never,
+    );
     await expect(
-      controller.create(
+      controller["assertChatScopes"](
         {
-          name: "Atendimento",
-          permissionIds: ["contacts.read"],
-          metadata: {
-            chatScopes: [
-              {
-                connectionId: "connection-a",
-                departmentIds: ["department-a"],
-                favoriteDepartmentId: null,
-              },
-            ],
-          },
+          controlDepartmentsByInstance: true,
+          chatScopes: [{ connectionId: "connection-a", departmentIds: ["department-a"] }],
         },
+        {},
         current as never,
       ),
-    ).rejects.toThrow("não está vinculado à instância selecionada");
+    ).rejects.toThrow("Há uma instância ou departamento indisponível neste perfil.");
+  });
+
+  it("allows all departments when control is off without granting beyond the author's scope", async () => {
+    const controller = new RolesController(
+      {
+        department: { count: vi.fn().mockResolvedValue(0) },
+        messagingConnection: { count: vi.fn().mockResolvedValue(1) },
+      } as never,
+      {} as never,
+    );
+    const metadata = {
+      controlDepartmentsByInstance: false,
+      chatScopes: [{ connectionId: "connection-a", departmentIds: [] }],
+    };
+    await expect(
+      controller["assertChatScopes"](metadata, {}, {
+        ...current,
+        roleKey: "tenant_admin",
+      } as never),
+    ).resolves.toBeUndefined();
+    await expect(controller["assertChatScopes"](metadata, {}, current as never)).rejects.toThrow(
+      "Você não pode conceder acesso irrestrito aos departamentos.",
+    );
   });
 
   it("rejects removing a permission the author does not own", async () => {
@@ -613,7 +550,8 @@ describe("RolesController permission delegation", () => {
 
   it("allows an edit to preserve a previously archived instance reference", async () => {
     const prisma = {
-      messagingConnection: { count: vi.fn() },
+      messagingConnection: { count: vi.fn().mockResolvedValue(1) },
+      department: { count: vi.fn().mockResolvedValue(0) },
     };
     const controller = new RolesController(prisma as never, {} as never);
 
@@ -632,7 +570,41 @@ describe("RolesController permission delegation", () => {
         { connectionIds: ["archived-connection"] },
       ),
     ).resolves.toBeUndefined();
-    expect(prisma.messagingConnection.count).not.toHaveBeenCalled();
+    expect(prisma.messagingConnection.count).toHaveBeenCalledWith({
+      where: { tenantId: "tenant-a", id: "archived-connection" },
+    });
+  });
+
+  it("rejects new archived instances and department expansion on a preserved archived instance", async () => {
+    const count = vi.fn().mockResolvedValue(0);
+    const controller = new RolesController(
+      {
+        messagingConnection: { count },
+        department: { count: vi.fn().mockResolvedValue(1) },
+      } as never,
+      {} as never,
+    );
+    for (const existing of [
+      {},
+      {
+        controlDepartmentsByInstance: true,
+        chatScopes: [{ connectionId: "archived-connection", departmentIds: [] }],
+      },
+    ]) {
+      await expect(
+        controller["assertChatScopes"](
+          {
+            controlDepartmentsByInstance: true,
+            chatScopes: [{ connectionId: "archived-connection", departmentIds: ["department-a"] }],
+          },
+          existing,
+          { ...current, roleKey: "tenant_admin" } as never,
+        ),
+      ).rejects.toThrow("Há uma instância ou departamento indisponível neste perfil.");
+      expect(count).toHaveBeenLastCalledWith({
+        where: { tenantId: "tenant-a", id: "archived-connection", archivedAt: null },
+      });
+    }
   });
 
   it("requires the read permission when an access profile enables a child action", async () => {

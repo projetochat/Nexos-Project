@@ -7,6 +7,7 @@ function serviceWith(overrides: Record<string, unknown> = {}) {
     country: { findMany: vi.fn() },
     administrativeDivision: { findMany: vi.fn() },
     city: { findMany: vi.fn(), count: vi.fn(), findFirst: vi.fn() },
+    $queryRaw: vi.fn().mockResolvedValue([{ id: "city-1" }]),
     $transaction: vi.fn(async (queries: unknown[]) => Promise.all(queries)),
     ...overrides,
   };
@@ -53,7 +54,11 @@ describe("LocationsService", () => {
     });
     expect(prisma.city.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ normalizedName: { contains: "goiania" } }),
+        where: {
+          active: true,
+          country: { code: "BR", active: true },
+          AND: [{ OR: [{ normalizedName: { contains: "goiania" } }, { id: { in: ["city-1"] } }] }],
+        },
       }),
     );
   });

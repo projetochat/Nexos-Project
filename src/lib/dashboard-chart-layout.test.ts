@@ -135,3 +135,16 @@ describe("dashboard chart layout", () => {
       }
   });
 });
+
+it("uses the available rotated slot before abbreviating Em Atendimento", () => {
+  const labels = [
+    "Aguardando Retorno",
+    "Em Atendimento",
+    "Fechado",
+    "Novo Cliente",
+    "Problema Técnico",
+  ];
+  const layout = dashboardColumnAxisLayout(labels, 292);
+  expect(layout.angle).toBe(-45);
+  expect(dashboardColumnAxisLabelLines("Em Atendimento", layout)).toEqual(["Em", "Atendimento"]);
+});

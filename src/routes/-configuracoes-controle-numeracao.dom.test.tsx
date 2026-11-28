@@ -50,8 +50,8 @@ const initial = (
   sequenceState: "opaque-state",
 });
 const field = (section: Element, text: string) => {
-  const label = [...section.querySelectorAll("label")].find(
-    (el) => el.firstElementChild?.textContent === text,
+  const label = [...section.querySelectorAll("label")].find((el) =>
+    el.firstElementChild?.textContent?.includes(text),
   );
   if (!label) throw new Error(`Missing field ${text}`);
   return label;

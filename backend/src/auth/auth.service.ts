@@ -1,3 +1,4 @@
+import { TransactionalEmailService } from "../email/transactional-email.service";
 import { recordMembershipAccess } from "./membership-last-access";
 import { reserveOriginalAdministratorProducts } from "../control/original-administrator-products.participant";
 import {
@@ -21,6 +22,7 @@ import {
   HttpStatus,
   Inject,
   Injectable,
+  Optional,
   UnauthorizedException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
@@ -75,6 +77,9 @@ export class AuthService {
     private readonly jwt: JwtService,
     @Inject(ConfigService)
     private readonly config: ConfigService,
+    @Optional()
+    @Inject(TransactionalEmailService)
+    private readonly email?: TransactionalEmailService,
   ) {}
 
   async login(dto: LoginDto) {
@@ -924,8 +929,17 @@ export class AuthService {
 
   async requestPasswordReset(emailInput: string) {
     const email = emailInput.toLowerCase().trim();
+    this.assertLoginRateLimit("password-reset:" + email);
+    this.recordFailedLogin("password-reset:" + email);
     const user = await this.prisma.user.findUnique({ where: { email } });
     if (!user || user.status !== "ACTIVE") return { ok: true };
+    if (
+      await this.prisma.passwordResetToken.findFirst({
+        where: { userId: user.id, createdAt: { gt: new Date(Date.now() - 5 * 60_000) } },
+        select: { id: true },
+      })
+    )
+      return { ok: true };
     const pendingInitialPassword = await this.prisma.userInvitation.findFirst({
       where: { email, status: "PENDING" },
       select: { id: true },
@@ -940,12 +954,19 @@ export class AuthService {
         expiresAt: new Date(Date.now() + 60 * 60_000),
       },
     });
-    return {
-      ok: true,
-      ...(this.exposeLocalTokens()
-        ? { resetUrl: `${this.tenantAppUrl()}/login?reset=${token}` }
-        : {}),
-    };
+    try {
+      await this.email?.sendPasswordReset(
+        user.email,
+        `${this.tenantAppUrl()}/login?reset=${encodeURIComponent(token)}`,
+      );
+    } catch {
+      // Public responses never disclose whether an account exists or whether delivery failed.
+      await this.prisma.passwordResetToken.updateMany({
+        where: { tokenHash: hashToken(token), usedAt: null },
+        data: { usedAt: new Date() },
+      });
+    }
+    return { ok: true };
   }
 
   async resetPassword(token: string, password: string) {
@@ -968,20 +989,29 @@ export class AuthService {
         message: "Conclua a troca obrigatória da senha temporária pelo primeiro acesso.",
       });
     }
-    await this.prisma.$transaction([
-      this.prisma.user.update({
-        where: { id: record.userId },
-        data: { passwordHash: await hash(password, 12) },
-      }),
-      this.prisma.passwordResetToken.update({
-        where: { id: record.id },
+    const passwordHash = await hash(password, 12);
+    await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.passwordResetToken.updateMany({
+        where: {
+          id: record.id,
+          usedAt: null,
+          expiresAt: { gt: new Date() },
+          user: { status: "ACTIVE" },
+        },
         data: { usedAt: new Date() },
-      }),
-      this.prisma.authSession.updateMany({
+      });
+      if (claimed.count !== 1)
+        throw new UnauthorizedException("Token de redefinição inválido ou expirado.");
+      await tx.user.update({ where: { id: record.userId }, data: { passwordHash } });
+      await tx.passwordResetToken.updateMany({
+        where: { userId: record.userId, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      await tx.authSession.updateMany({
         where: { userId: record.userId, revokedAt: null },
         data: { revokedAt: new Date() },
-      }),
-    ]);
+      });
+    });
     return { ok: true };
   }
 

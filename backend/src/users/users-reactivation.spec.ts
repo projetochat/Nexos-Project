@@ -96,7 +96,25 @@ function setup(
     },
   };
   const prisma = {
-    tenantMembership: { findFirst: vi.fn(async () => structuredClone(state)) },
+    platformSetting: {
+      findMany: vi.fn().mockResolvedValue([]),
+      findUnique: vi.fn().mockResolvedValue(
+        options.master
+          ? {
+              value: {
+                version: 1,
+                tenantId: "tenant-a",
+                membershipId: "membership-a",
+                userId: "user-a",
+              },
+            }
+          : null,
+      ),
+    },
+    tenantMembership: {
+      findFirst: vi.fn(async () => structuredClone(state)),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     role: {
       findFirst: vi.fn().mockResolvedValue({
         id: "role-b",
@@ -251,7 +269,7 @@ describe("atendente reactivation without password", () => {
     expect(test.state().user.name).toBe("Teste");
     expect(test.state().user.passwordHash).toBe(oldHash);
     const master = setup({ master: true });
-    await expect(master.controller.activate("membership-a", current)).rejects.toThrow("master");
+    await expect(master.controller.deactivate("membership-a", current)).rejects.toThrow("master");
     expect(master.prisma.$transaction).not.toHaveBeenCalled();
   });
 

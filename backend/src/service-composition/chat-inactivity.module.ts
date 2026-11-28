@@ -1,3 +1,5 @@
+import { HistoryRetentionService } from "../conversations/history-retention.service";
+import { HistoryRetentionWorker } from "../conversations/history-retention.worker";
 import { Module, Injectable } from "@nestjs/common";
 import { DepartmentInactivityClosureService } from "../departments/department-inactivity-closure.service";
 
@@ -11,6 +13,10 @@ class PreparedWorker extends DepartmentInactivityClosureService {
 }
 @Module({
   imports: [ChatPortsModule],
-  providers: [{ provide: DepartmentInactivityClosureService, useClass: PreparedWorker }],
+  providers: [
+    HistoryRetentionService,
+    HistoryRetentionWorker,
+    { provide: DepartmentInactivityClosureService, useClass: PreparedWorker },
+  ],
 })
 export class ChatInactivityModule {}

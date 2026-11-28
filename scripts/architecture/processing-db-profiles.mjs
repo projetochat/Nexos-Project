@@ -122,11 +122,23 @@ export function processingProfileStatements({
       entry.purpose === "chat-bot-runtime" &&
       botTables[service]?.includes(entry.table);
     const workspace =
-      service === "chat" &&
+      ["chat", "chat-inactivity"].includes(service) &&
       entry.schema === "trixus_chat_workspace" &&
       entry.logicalOwner === "chat" &&
-      entry.purpose === "personal-chat-workspace" &&
-      ["responses", "boards", "cards"].includes(entry.table);
+      ((service === "chat" &&
+        entry.purpose === "personal-chat-workspace" &&
+        entry.table === "responses") ||
+        (service === "chat" &&
+          entry.purpose === "tenant-shared-kanban" &&
+          ["boards", "cards"].includes(entry.table)) ||
+        (service === "chat" &&
+          entry.purpose === "connection-removal-progress" &&
+          entry.table === "connection_operations") ||
+        (entry.purpose === "personal-chat-pins" && entry.table === "pins" && service === "chat") ||
+        (entry.purpose === "closed-history-retention" && entry.table === "history_retention") ||
+        (service === "chat" &&
+          entry.purpose === "manual-local-audio-transcription" &&
+          entry.table === "audio_transcriptions"));
     const metaTables = {
       chat: ["apps", "bindings", "oauth_states", "template_requests", "audit"],
       "evolution-ingress": ["apps", "bindings"],

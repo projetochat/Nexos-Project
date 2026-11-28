@@ -1,10 +1,19 @@
+import { normalizeSystemLogLabel, useConversationDocuments } from "./conversation-documents";
+import { TransferModal } from "./transfer-modal";
+import {
+  takeConversationAction,
+  subscribeConversationAction,
+  conversationActionRevision,
+  type ConversationActionIntent,
+} from "@/lib/conversation-action-intent";
+import { AudioTranscription } from "@/components/audio-transcription";
+import { ColorInput } from "@/components/trixus-library/color-input";
 import {
   InteractiveMessageFooter,
   interactiveMessageActionClassName,
 } from "@/components/trixus-library/interactive-message-footer";
 import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { selectedInteractiveOption } from "@/lib/interactive-answer";
-import { formatPrintedMessage } from "./print-message-format";
 import { MetaTemplatePicker } from "@/components/meta-template-picker";
 import { ConversationWorkspace } from "./conversation-workspace";
 import { CONVERSATION_REFRESHED_EVENT } from "@/lib/refresh-inbox";
@@ -16,7 +25,6 @@ import {
 } from "@/lib/unified-session-runtime";
 import { ScrollToLatestButton } from "@/components/scroll-to-latest-button";
 import { useChatFilterConfiguration } from "@/hooks/use-chat-filter-configuration";
-import { createStoredZip } from "@/lib/stored-zip";
 import * as React from "react";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -53,6 +61,8 @@ import {
   Image as ImageIcon,
   AlertTriangle,
   Search,
+  Pin,
+  PinOff,
   ChevronUp,
   ChevronDown,
 } from "lucide-react";
@@ -297,52 +307,6 @@ function isContactCardMessage(message: Message) {
   return message.type === "document" && (mimeType === "text/vcard" || /\.vcf$/i.test(fileName));
 }
 
-function formatExportDate(value: string) {
-  return displayDateTime(value, { dateStyle: "short", timeStyle: "short" }, "Não informado");
-}
-
-function fallbackMediaName(message: Message) {
-  const mime = message.media_data?.mime_type?.split(";", 1)[0].toLowerCase() ?? "";
-  const extension =
-    mime === "image/jpeg"
-      ? ".jpg"
-      : mime === "image/png"
-        ? ".png"
-        : mime === "image/webp"
-          ? ".webp"
-          : mime === "image/gif"
-            ? ".gif"
-            : mime === "application/pdf"
-              ? ".pdf"
-              : mime.startsWith("video/")
-                ? `.${mime.slice(6)}`
-                : mime.startsWith("audio/")
-                  ? `.${mime.slice(6)}`
-                  : "";
-  return `${message.type}-${message.id.slice(0, 8)}${extension}`;
-}
-
-function safeArchiveFileName(value: string) {
-  const safe = Array.from(value, (character) =>
-    character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127 ? "_" : character,
-  )
-    .join("")
-    .replace(/[<>:"|?*\\/]/g, "_")
-    .replace(/\s+/g, " ")
-    .replace(/^\.+|[. ]+$/g, "")
-    .trim();
-  const encoder = new TextEncoder();
-  let normalized = "";
-  for (const character of safe || "anexo") {
-    if (encoder.encode(normalized + character).length > 200) break;
-    normalized += character;
-  }
-  normalized ||= "anexo";
-  return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(normalized)
-    ? `_${normalized}`
-    : normalized;
-}
-
 function isSafeDocumentPreviewMimeType(value: string | undefined) {
   const mimeType = value?.split(";", 1)[0].trim().toLowerCase();
   return ["application/pdf", "text/plain", "text/csv"].includes(mimeType ?? "");
@@ -438,7 +402,6 @@ function unescapeVCard(value: string) {
 
 export function ConversationPage({ conversationId }: { conversationId: string }) {
   const isMobile = useIsMobile();
-  const chatPrintSettings = useChatFilterConfiguration();
   const inboxTab = React.useSyncExternalStore(subscribeInboxTab, getInboxTab, getInboxTab);
   const user = useSession((s) => s.user);
   const canPrintExportConversations = user?.permissions?.includes("conversations.export") ?? false;
@@ -910,370 +873,23 @@ export function ConversationPage({ conversationId }: { conversationId: string })
     </React.Fragment>
   );
 
-  const printConversation = React.useCallback(async () => {
-    if (typeof window === "undefined" || !conv || !canPrintExportConversations) return;
-    const popup = window.open("", "_blank");
-    if (!popup) {
-      systemToast.error("Permita a abertura de uma nova janela para imprimir a conversa.");
-      return;
-    }
-    popup.opener = null;
-    let printConfiguration = chatPrintSettings.data?.configuration;
-    let includeSystemLogs = printConfiguration?.printLogs === true;
-    if (!chatPrintSettings.data) {
-      try {
-        printConfiguration = (await chatPrintSettings.refetch()).data?.configuration;
-        includeSystemLogs = printConfiguration?.printLogs === true;
-      } catch {
-        // A missing/unavailable preference preserves the agreed safe default: logs stay hidden.
-      }
-    }
-    const printableMessages = includeSystemLogs
-      ? orderedMessages
-      : orderedMessages.filter(
-          (message) => message.type !== "system" && message.direction !== "system",
-        );
-    const escapeHtml = (value: unknown) =>
-      String(value ?? "").replace(
-        /[&<>"']/g,
-        (character) =>
-          ({
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#39;",
-          })[character]!,
-      );
-    const fmt = (value?: string | null) =>
-      value
-        ? displayDateTime(value, { dateStyle: "short", timeStyle: "short" }, "Não informado")
-        : "Não informado";
-    const imageDataByMessageId = new Map<string, string>();
-    await Promise.all(
-      printableMessages
-        .filter(
-          (message) =>
-            message.type === "image" &&
-            (!message.media_data?.state || message.media_data.state === "ready"),
-        )
-        .map(async (message) => {
-          try {
-            const blob = await messageApi.downloadMedia(message.conversation_id, message.id, true);
-            if (!blob.type.startsWith("image/")) return;
-            const dataUrl = await new Promise<string>((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = () =>
-                typeof reader.result === "string"
-                  ? resolve(reader.result)
-                  : reject(new Error("Imagem inválida"));
-              reader.onerror = () =>
-                reject(reader.error ?? new Error("Não foi possível ler a imagem"));
-              reader.readAsDataURL(blob);
-            });
-            imageDataByMessageId.set(message.id, dataUrl);
-          } catch {
-            // Se a mídia não puder ser lida, o relatório mantém o nome do anexo como alternativa.
-          }
-        }),
-    );
-    const entries = printableMessages
-      .map((message) => {
-        const isSystem = message.direction === "system" || message.type === "system";
-        const isContact = !isSystem && message.direction === "inbound";
-        const isExternalSender =
-          message.direction === "outbound" && message.outbound_origin === "external";
-        const kind = isSystem
-          ? "Registro do sistema"
-          : isContact
-            ? conv.is_group
-              ? message.participant?.name?.trim() ||
-                conv.contact?.nome?.trim() ||
-                conv.group_name?.trim() ||
-                "Contato"
-              : conv.contact?.nome?.trim() || message.participant?.name?.trim() || "Contato"
-            : isExternalSender
-              ? conv.connection?.name || "Sistema externo"
-              : message.author_name?.trim() || conv.connection?.name?.trim() || "Atendente Trixus";
-        // External channel origin still represents a non-contact, outbound message in the
-        // Trixus transcript. Keep the sender marker blue; reserve green for inbound contacts.
-        const messageClass = isSystem ? "system" : isContact ? "contact" : "trixus";
-        if (isSystem) {
-          const timestamp = new Date(message.created_at).getTime();
-          const normalizedContent = normalizeSystemLogLabel(message.content);
-          const legacyPassiveOpening = /nova conversa.*passiva/i.test(normalizedContent);
-          const displayContent = legacyPassiveOpening
-            ? (conv.originated_as_lead ?? conv.is_lead)
-              ? "Novo Lead"
-              : "Nova conversa"
-            : normalizedContent.replace(/\s*\(passiva\)\s*/i, "");
-          const isClosing = /encerra/i.test(normalizedContent);
-          const isAttendantClosing = /^Conversa encerrada(?:\s*-\s*protocolo\s+[^.]+)?\.?$/i.test(
-            normalizedContent,
-          );
-          const isLead = /nov[ao] lead/i.test(displayContent);
-          const isConversationOpening = /nova conversa/i.test(displayContent);
-          const isStarted = /atendimento iniciado|conversa iniciada/i.test(normalizedContent);
-          const eventAuthorName =
-            message.author_name?.trim() ||
-            conv.agent?.nome ||
-            conv.assigned_membership_name_snapshot ||
-            "Não informado";
-          const startedParts = normalizedContent.match(
-            /^Atendimento iniciado \((passivo|passiva|ativo|ativa)\)(?:\s*-\s*protocolo:\s*(.+?))?\.?$/i,
-          );
-          const tone = isClosing
-            ? "closed"
-            : isLead || isConversationOpening
-              ? "opening"
-              : isStarted
-                ? "started"
-                : "other";
-          const logLines = isAttendantClosing
-            ? [`ATENDIMENTO ENCERRADO — ${fmtLogStamp(timestamp)}`, `ATENDENTE: ${eventAuthorName}`]
-            : startedParts
-              ? [
-                  `ATENDIMENTO INICIADO — ${fmtLogStamp(timestamp)}`,
-                  `TIPO: ${/^passiv[oa]$/i.test(startedParts[1]) ? "PASSIVO" : "ATIVO"} — PROTOCOLO: ${startedParts[2]?.trim() || "NÃO INFORMADO"}`,
-                  `ATENDENTE: ${eventAuthorName}`,
-                ]
-              : [`${displayContent.toLocaleUpperCase("pt-BR")} — ${fmtLogStamp(timestamp)}`];
-          const linesVisible = isClosing || isLead || isConversationOpening || isStarted;
-          return `<div class="system-log ${tone}${linesVisible ? " with-lines" : ""}"><span class="system-log-line"></span><div class="system-log-pill">${logLines.map((line) => `<span>${escapeHtml(line)}</span>`).join("")}</div><span class="system-log-line"></span></div>`;
-        }
-        const identityIcon = isContact
-          ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.5-3.4 2.8-5.2 6.5-5.2s6 1.8 6.5 5.2"/></svg>'
-          : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3.5" y="12" width="4" height="6" rx="1.5"/><rect x="16.5" y="12" width="4" height="6" rx="1.5"/><path d="M18.5 18c-.5 1.5-1.8 2.3-4 2.3H13"/></svg>';
-        const identityAvatarUrl = isContact
-          ? conv.contact?.avatar_url
-          : isExternalSender
-            ? conv.connection?.logo_url
-            : message.author_avatar_url;
-        const attachment = message.media_data?.file_name
-          ? `<p class="attachment">Anexo: ${escapeHtml(message.media_data.file_name)}${message.media_data.mime_type ? ` · ${escapeHtml(message.media_data.mime_type)}` : ""}</p>`
-          : "";
-        const quote = message.quoted?.content_preview
-          ? `<blockquote>${formatPrintedMessage(message.quoted.content_preview)}</blockquote>`
-          : "";
-        const choices =
-          message.interactive_data?.kind === "list"
-            ? message.interactive_data.sections
-                .flatMap((section) => section.options.map((option) => option.title))
-                .join(" · ")
-            : message.interactive_data?.kind === "quick-reply"
-              ? message.interactive_data.options.map((option) => option.text).join(" · ")
-              : "";
-        const identity = isSystem
-          ? `<strong>${escapeHtml(kind)}</strong>`
-          : `<span class="identity"><span class="identity-icon">${identityIcon}${identityAvatarUrl ? `<img src="${escapeHtml(identityAvatarUrl)}" alt="" onerror="this.remove()">` : ""}</span><strong>${escapeHtml(kind)}</strong></span>`;
-        return `<article class="message ${messageClass}"><div class="message-card"><div class="message-head">${identity}<time>${escapeHtml(fmt(message.created_at))}</time></div>${quote}<div class="message-body">${formatPrintedMessage(message.content)}</div>${choices ? `<p class="attachment">Opções: ${escapeHtml(choices)}</p>` : ""}${attachment}</div></article>`;
-      })
-      .join("");
-    const imageMessages = printableMessages.filter((message) => message.type === "image");
-    const imageGallery = imageMessages.length
-      ? `<section class="image-section"><h2 class="body-title">Imagens</h2><div class="image-gallery">${imageMessages
-          .map((message) => {
-            const name = message.media_data?.file_name || "Imagem sem nome";
-            const dataUrl = imageDataByMessageId.get(message.id);
-            return `<figure class="image-item"><figcaption><strong>${escapeHtml(name)}</strong><time>${escapeHtml(fmt(message.created_at))}</time></figcaption>${dataUrl ? `<img src="${escapeHtml(dataUrl)}" alt="${escapeHtml(name)}">` : `<div class="image-unavailable">Imagem indisponível para inclusão no relatório</div>`}</figure>`;
-          })
-          .join("")}</div></section>`
-      : "";
-    const corporateContact = conv.contact;
-    const corporateEntries =
-      printConfiguration?.printCorporateData === true
-        ? [
-            ["Cliente do Contato", corporateContact?.customer?.nome],
-            ["Filial do Contato", corporateContact?.customerBranch?.name],
-            [
-              "Departamento do Contato",
-              corporateContact?.effectiveDepartment?.name ??
-                corporateContact?.customerDepartment?.name ??
-                corporateContact?.departamento ??
-                corporateContact?.contactDepartment?.nome,
-            ],
-            [
-              "Perfil do Contato",
-              corporateContact?.contactProfile?.nome ?? corporateContact?.nivel_gerencia,
-            ],
-          ].filter(([, value]) => typeof value === "string" && value.trim())
-        : [];
-    const corporateHeader = corporateEntries.length
-      ? `<dl class="metadata corporate-metadata">${corporateEntries.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}</dl>`
-      : "";
-    const logo = `${window.location.origin}/trixus-logo-wordmark.png`;
-    const contactName = conv.contact?.nome?.trim() || conv.group_name?.trim() || "Contato";
-    const start = conv.created_at;
-    const end = conv.closed_at ?? null;
-    const generatedAt = displayDateTime(new Date(), { dateStyle: "short", timeStyle: "short" });
-    const footerIdSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="12" viewBox="0 0 1000 12"><text x="0" y="10" font-family="Arial, sans-serif" font-size="10.6667" fill="#334155"><tspan font-weight="700">ID da Conversa:</tspan><tspan dx="4" font-weight="400">${escapeHtml(conv.id)}</tspan></text></svg>`;
-    const footerIdSvgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(footerIdSvg)}`;
-    popup.document
-      .write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Histórico de atendimento</title><style>
-      @page { size: A4; margin: 18mm 15mm 20mm; @top-left { content:"${escapeHtml(generatedAt)}"; vertical-align:middle; color:#64748b; font:8pt Arial,sans-serif; } @top-center { content:""; } @top-right { content:""; } @bottom-left { content:url("${footerIdSvgUrl}"); width:75%; height:8mm; vertical-align:middle; padding-top:0; border-top:1px solid #cbd5e1; } @bottom-right { content:"Página " counter(page) " de " counter(pages); width:25%; height:8mm; vertical-align:middle; padding-top:0; text-align:right; color:#334155; font:8pt Arial,sans-serif; border-top:1px solid #cbd5e1; } }
-      * { box-sizing:border-box; } body { margin:0; color:#172033; font:10pt Arial,sans-serif; line-height:1.45; }
-      header { display:flex; align-items:center; justify-content:space-between; gap:18px; border-bottom:2px solid #dbe3ee; padding:0 0 14px; margin-bottom:16px; }
-      header img { width:132px; height:auto; object-fit:contain; } h1 { margin:0; font-size:17pt; } .eyebrow { color:#64748b; font-size:8pt; letter-spacing:.08em; text-transform:uppercase; } .protocol-line { margin-top:2px; color:#475569; font-size:8.5pt; }
-      .metadata { display:grid; grid-template-columns:1fr 1fr; gap:8px 18px; margin:0 0 16px; } .metadata div { min-width:0; } .metadata dt { color:#64748b; font-size:8pt; margin-bottom:2px; } .metadata dd { margin:0; overflow-wrap:anywhere; font-weight:600; }
-      .body-title { border-top:1px solid #cbd5e1; padding-top:12px; margin:0 0 10px; font-size:11pt; } .message { display:flex; break-inside:avoid; margin:0 0 8px; } .message-card { width:100%; border:1px solid #b8c4d4; border-radius:10px; padding:9px 11px; background:#fff; }
-      .message.contact, .message.trixus, .message.external, .message.system { justify-content:flex-start; } .message.contact .message-card { border-left:4px solid #16a34a !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; } .message.trixus .message-card { border-right:4px solid #1d4ed8 !important; background:#f8fbff; -webkit-print-color-adjust:exact; print-color-adjust:exact; } .message.external .message-card { border-right:3px solid #94a3b8; }
-      .message.system .message-card { background:#f8fafc; border-left:3px solid #94a3b8; } .message-head { display:flex; align-items:center; justify-content:space-between; gap:10px; color:#334155; margin-bottom:5px; font-size:8.5pt; } .identity { display:inline-flex; align-items:center; gap:6px; } .message.contact .identity { color:#15803d; } .message.trixus .identity { color:#1d4ed8; } .identity-icon { position:relative; display:inline-flex; width:20px; height:20px; align-items:center; justify-content:center; flex:none; border:1px solid currentColor; border-radius:50%; background:#fff; color:inherit; overflow:hidden; -webkit-print-color-adjust:exact; print-color-adjust:exact; } .message.external .identity-icon { color:#64748b; } .identity-icon svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; } .identity-icon img { position:absolute; inset:0; width:100%; height:100%; border-radius:50%; object-fit:cover; background:#fff; } .message.contact .message-body, .message.trixus .message-body, .message.external .message-body, .message.contact blockquote, .message.trixus blockquote, .message.external blockquote, .message.contact .attachment, .message.trixus .attachment, .message.external .attachment { margin-left:26px; } time { white-space:nowrap; color:#64748b; }
-      .system-log { display:flex; align-items:center; gap:8px; margin:0 0 8px; width:100%; break-inside:avoid; text-align:center; } .system-log-line { height:1px; flex:1 1 auto; background:transparent; } .system-log.with-lines .system-log-line { background:#a7f3d0; -webkit-print-color-adjust:exact; print-color-adjust:exact; } .system-log-pill { display:flex; flex:0 1 auto; max-width:88%; flex-direction:column; align-items:center; justify-content:center; border:1px solid transparent; border-radius:999px; padding:5px 12px; color:#475569; background:transparent; font-size:7.5pt; font-weight:600; line-height:1.4; letter-spacing:.08em; overflow-wrap:anywhere; -webkit-print-color-adjust:exact; print-color-adjust:exact; } .system-log.started .system-log-pill { border-color:#6ee7b7; color:#059669; background:#ecfdf5; } .system-log.closed .system-log-pill { border-color:#fca5a5; color:#dc2626; background:#fef2f2; } .system-log.opening .system-log-pill { border-color:#93c5fd; color:#2563eb; background:#eff6ff; } .system-log.other .system-log-pill { border-color:#fcd34d; color:#b45309; background:#fffbeb; }
-      .message-body pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:4px 0; } .message-body { overflow-wrap:anywhere; white-space:normal; } .attachment { margin:6px 0 0; color:#475569; font-size:8.5pt; } .image-section { break-before:page; } .image-gallery { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } .image-item { min-width:0; margin:0; padding:8px; border:1px solid #b8c4d4; border-radius:8px; break-inside:avoid; } .image-item figcaption { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:6px; color:#334155; font-size:8pt; overflow-wrap:anywhere; } .image-item time { font-size:7pt; } .image-item img { display:block; width:100%; height:auto; max-height:105mm; object-fit:contain; } .image-unavailable { padding:20px 8px; border:1px dashed #cbd5e1; color:#64748b; text-align:center; font-size:8pt; } blockquote { border-left:2px solid #94a3b8; color:#64748b; margin:0 0 6px; padding-left:8px; font-size:8.5pt; }
-      @media screen { body { max-width:210mm; margin:14mm auto; padding:0 15mm; } }
-    </style></head><body><header><div><div class="eyebrow">Histórico de atendimento</div><h1>Conversa</h1><div class="protocol-line"><strong>Nº do protocolo:</strong> ${conv.protocolo ? `#${escapeHtml(conv.protocolo)}` : "Não informado"}</div></div><img src="${escapeHtml(logo)}" alt="Trixus"></header>${corporateHeader}
-      <dl class="metadata"><div><dt>Contato</dt><dd>${escapeHtml(contactName)}</dd></div><div><dt>Atendente</dt><dd>${escapeHtml(conv.agent?.nome ?? conv.assigned_membership_name_snapshot ?? "Não atribuído")}</dd></div><div><dt>Início</dt><dd>${escapeHtml(fmt(start))}</dd></div><div><dt>Fim</dt><dd>${escapeHtml(end ? fmt(end) : conv.status === "fechada" ? "Não informado" : "Em andamento")}</dd></div><div><dt>Instância</dt><dd>${escapeHtml(conv.connection?.name ?? "Não informada")}</dd></div><div><dt>Situação</dt><dd>${escapeHtml(conv.status)}</dd></div></dl>
-      <h2 class="body-title">Mensagens e registros</h2>${entries || "<p>Nenhuma mensagem registrada.</p>"}${imageGallery}
-      <script>window.onafterprint=()=>window.close();const ready=Promise.all(Array.from(document.images,image=>image.complete?Promise.resolve():new Promise(resolve=>{image.onload=resolve;image.onerror=resolve;})));Promise.race([ready,new Promise(resolve=>setTimeout(resolve,1500))]).then(()=>setTimeout(()=>window.print(),100));</script></body></html>`);
-    popup.document.close();
-  }, [canPrintExportConversations, chatPrintSettings, conv, orderedMessages]);
+  const { printConversation, exportConversation } = useConversationDocuments(
+    conv,
+    orderedMessages,
+    canPrintExportConversations,
+  );
 
-  const exportConversation = React.useCallback(async () => {
-    if (!conv || typeof window === "undefined" || !canPrintExportConversations) return;
-    const assertCurrent = captureUnifiedSessionRequestGuard();
-    try {
-      const allMessages: Message[] = [];
-      const seenCursors = new Set<string>();
-      let cursor: string | undefined;
-      for (let page = 0; page < 1000; page += 1) {
-        const result = await messageApi.list(conversationId, {
-          limit: 100,
-          ...(cursor ? { cursor } : {}),
-        });
-        assertCurrent();
-        allMessages.push(...result.items);
-        if (allMessages.length > 100_000)
-          throw new Error(
-            "A conversa excede o limite seguro de mensagens para uma única exportação.",
-          );
-        const next = result.nextCursor ?? undefined;
-        if (!next) break;
-        if (seenCursors.has(next))
-          throw new Error("A paginação do histórico retornou um cursor repetido.");
-        seenCursors.add(next);
-        cursor = next;
-        if (page === 999)
-          throw new Error("A conversa excede o limite seguro de páginas para exportação.");
-      }
-
-      const chronological = orderConversationMessages(allMessages);
-      const files: Array<{ name: string; data: Uint8Array<ArrayBuffer>; date: Date }> = [];
-      const attachmentReferences = new Map<string, string>();
-      const unavailable: string[] = [];
-      let totalBytes = 0;
-      const maxExportBytes = 256 * 1024 * 1024;
-      for (const message of chronological) {
-        const media = message.media_data;
-        if (!media) continue;
-        const originalName = media.file_name?.trim() || fallbackMediaName(message);
-        if (media.state && media.state !== "ready") {
-          const reason = media.state === "failed" ? "mídia indisponível" : "mídia ainda não pronta";
-          attachmentReferences.set(message.id, `${originalName} (${reason})`);
-          unavailable.push(originalName);
-          continue;
-        }
-        try {
-          const blob = await messageApi.downloadMedia(message.conversation_id, message.id);
-          assertCurrent();
-          if (totalBytes + blob.size > maxExportBytes) {
-            throw new Error(
-              "A exportação ultrapassou o limite local de 256 MB. Divida a conversa antes de exportar.",
-            );
-          }
-          const data = new Uint8Array(await blob.arrayBuffer()) as Uint8Array<ArrayBuffer>;
-          totalBytes += data.length;
-          const index = String(files.length + 2).padStart(2, "0");
-          const zipName = `${index}. ${safeArchiveFileName(originalName)}`;
-          files.push({ name: zipName, data, date: new Date(message.created_at) });
-          attachmentReferences.set(message.id, zipName);
-        } catch (error) {
-          if ((error as Error).message.includes("limite local")) throw error;
-          attachmentReferences.set(message.id, `${originalName} (não foi possível baixar)`);
-          unavailable.push(originalName);
-        }
-      }
-
-      const lines = [
-        `01. conversa id: ${conv.id}`,
-        `Contato: ${conv.contact?.nome?.trim() || conv.group_name?.trim() || "Contato"}`,
-        `Protocolo: ${conv.protocolo ? `#${conv.protocolo}` : "Não informado"}`,
-        `Início: ${formatExportDate(conv.created_at)}`,
-        `Fim: ${conv.closed_at ? formatExportDate(conv.closed_at) : conv.status === "fechada" ? "Não informado" : "Em andamento"}`,
-        `Instância: ${conv.connection?.name || "Não informada"}`,
-        "",
-        "Mensagens e registros",
-        "=====================",
-      ];
-      for (const message of chronological) {
-        const system = message.type === "system" || message.direction === "system";
-        const isContact = !system && message.direction === "inbound";
-        const sender = system
-          ? "Registro do sistema"
-          : isContact
-            ? conv.contact?.nome?.trim() || message.participant?.name?.trim() || "Contato"
-            : message.author_name?.trim() || conv.connection?.name?.trim() || "Atendente Trixus";
-        lines.push(
-          "",
-          `${formatExportDate(message.created_at)} · ${sender}`,
-          message.content || (message.deleted_for_everyone ? "Mensagem apagada" : ""),
-        );
-        if (message.quoted?.content_preview)
-          lines.push(`Em resposta a: ${message.quoted.content_preview}`);
-        if (message.interactive_data?.kind === "list") {
-          lines.push(
-            "Opções:",
-            ...message.interactive_data.sections.flatMap((section) =>
-              section.options.map(
-                (option) =>
-                  `• ${option.title}${option.description ? ` — ${option.description}` : ""}`,
-              ),
-            ),
-          );
-        } else if (message.interactive_data?.kind === "quick-reply") {
-          lines.push(
-            "Opções:",
-            ...message.interactive_data.options.map((option) => `• ${option.text}`),
-          );
-        }
-        const reference = attachmentReferences.get(message.id);
-        if (reference) lines.push(`Anexo: ${reference}`);
-      }
-      if (unavailable.length) {
-        lines.push(
-          "",
-          "Anexos não incluídos",
-          "===================",
-          ...unavailable.map((name) => `• ${name}`),
-        );
-      }
-      const textFile = new TextEncoder().encode(lines.join("\n")) as Uint8Array<ArrayBuffer>;
-      const zip = createStoredZip([
-        { name: `01. conversa id - ${conv.id}.txt`, data: textFile, date: new Date() },
-        ...files,
-      ]);
-      assertCurrent();
-      const url = URL.createObjectURL(zip);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = `conversa-${conv.id}.zip`;
-      document.body.append(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      systemToast[unavailable.length ? "warning" : "success"]?.(
-        unavailable.length
-          ? `ZIP criado com ${files.length} anexo(s). ${unavailable.length} não puderam ser incluídos; a lista está no TXT.`
-          : `Conversa exportada com ${files.length} anexo(s).`,
-      );
-    } catch (error) {
-      try {
-        assertCurrent();
-        systemToast.error((error as Error).message || "Não foi possível exportar a conversa.");
-      } catch {
-        // The session changed while the export was running.
-      }
-    }
-  }, [canPrintExportConversations, conv, conversationId]);
+  const intentRevision = React.useSyncExternalStore(
+    subscribeConversationAction,
+    conversationActionRevision,
+    () => 0,
+  );
+  const intentHandler = React.useRef<((action: ConversationActionIntent) => void) | null>(null);
+  React.useEffect(() => {
+    if (!conv) return;
+    const action = takeConversationAction(conversationScope, conv.id);
+    if (action) intentHandler.current?.(action);
+  }, [conv, conversationScope, intentRevision]);
 
   if (!conv) {
     return (
@@ -1408,36 +1024,44 @@ export function ConversationPage({ conversationId }: { conversationId: string })
     setTicketEditorOpen(true);
   };
 
+  intentHandler.current = (action) => {
+    if (action === "start" && canSendMessages) void handleAssume();
+    else if (action === "transfer" && canAssignConversations) transferModal.show();
+    else if (action === "close" && canSendMessages) setClosing(true);
+  };
+
   return (
     <InboxLayout>
       <ConversationWorkspace key="conversation-workspace" sidebar={contactPanel}>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface-1 px-5 py-3">
+          <header className="grid grid-cols-[32px_38px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 border-b border-border bg-surface-1 px-3 py-3 md:flex md:flex-wrap md:gap-x-3 md:gap-y-2 md:px-5">
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="md:hidden"
+              className="row-span-2 md:hidden"
               aria-label="Voltar para a lista de conversas"
               onClick={() => navigate({ to: "/chat" })}
             >
               <ArrowLeft className="h-4 w-4" />
             </Button>
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              <MessageAvatar
-                name={conv.contact?.nome ?? "?"}
-                size={38}
-                src={conv.contact?.avatar_url}
-              />
+            <div className="contents md:flex md:min-w-0 md:flex-1 md:items-center md:gap-3">
+              <div className="row-span-2">
+                <MessageAvatar
+                  name={conv.contact?.nome ?? "?"}
+                  size={38}
+                  src={conv.contact?.avatar_url}
+                />
+              </div>
               <button
                 type="button"
                 onClick={() => setPanelOpen((v) => !v)}
                 aria-expanded={panelOpen}
                 aria-label="Abrir informações do contato"
-                className="flex min-h-[42px] min-w-0 flex-1 items-center gap-3 rounded-lg px-1 py-0.5 text-left transition hover:bg-surface-2/60 focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="contents text-left md:flex md:min-h-[42px] md:min-w-0 md:flex-1 md:items-center md:gap-3 md:rounded-lg md:px-1 md:py-0.5 md:transition md:hover:bg-surface-2/60 md:focus:outline-none md:focus:ring-2 md:focus:ring-primary/40"
               >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                <div className="contents md:block md:min-w-0">
+                  <div className="col-start-3 col-end-5 row-start-1 flex min-w-0 items-center gap-2">
                     <p className="truncate text-sm font-semibold">
                       {conv.contact?.nome ?? "Contato"}
                       {conv.is_group && (
@@ -1445,25 +1069,28 @@ export function ConversationPage({ conversationId }: { conversationId: string })
                       )}
                     </p>
                   </div>
-                  <div className="flex min-w-0 items-center gap-1 whitespace-nowrap text-[11px] text-muted-foreground">
+                  <div className="col-start-3 row-start-2 flex min-w-0 flex-col items-start gap-0.5 whitespace-nowrap text-[11px] text-muted-foreground md:flex-row md:items-center md:gap-1">
                     {perms.visualiza_numero && conv.contact?.telefone && (
                       <span className="shrink-0">
                         {maskBrazilPhone(formatPhoneVariable(conv.contact.telefone))}
                       </span>
                     )}
                     {perms.visualiza_numero && conv.contact?.telefone && conv.protocolo && (
-                      <span aria-hidden="true">-</span>
+                      <span aria-hidden="true" className="hidden sm:inline">
+                        -
+                      </span>
                     )}
                     {conv.protocolo && (
                       <span className="truncate">
-                        Protocolo: <span className="font-mono">#{conv.protocolo}</span>
+                        <span className="hidden md:inline">Protocolo: </span>
+                        <span className="font-mono">#{conv.protocolo}</span>
                       </span>
                     )}
                   </div>
                 </div>
               </button>
             </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+            <div className="col-start-4 row-start-2 flex shrink-0 items-center gap-1 md:flex-wrap md:gap-1.5">
               <Button
                 variant="ghost"
                 size="icon"
@@ -1473,6 +1100,28 @@ export function ConversationPage({ conversationId }: { conversationId: string })
               >
                 <Search className="h-4 w-4" />
               </Button>
+              <span className="hidden md:inline-flex">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  title={conv.isPinned ? "Desfixar conversa" : "Fixar conversa"}
+                  aria-label={conv.isPinned ? "Desfixar conversa" : "Fixar conversa"}
+                  onClick={async () => {
+                    try {
+                      await conversationApi.pin(conv.id, !conv.isPinned);
+                      await qc.invalidateQueries({ queryKey: ["trixus", "conversations"] });
+                    } catch (error) {
+                      systemToast.error(
+                        error instanceof Error
+                          ? error.message
+                          : "Não foi possível alterar a fixação.",
+                      );
+                    }
+                  }}
+                >
+                  {conv.isPinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+                </Button>
+              </span>
               {canSend && (
                 <ConversationCallButton
                   enabled
@@ -2314,7 +1963,7 @@ function StartedServiceLog({
   timestamp: number;
 }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className="my-4 flex items-center gap-3 sm:my-2">
       <span className="h-0.5 flex-1 bg-success/40" />
       <div
         data-service-start-log
@@ -2339,7 +1988,7 @@ function ClosedServiceLog({
   timestamp: number;
 }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className="my-4 flex items-center gap-3 sm:my-2">
       <span className="h-0.5 flex-1 bg-destructive/40" />
       <div
         data-service-closed-log
@@ -2815,13 +2464,15 @@ export function MessageBubble({
                 (!mediaAccessAllowed ? (
                   <div className="px-3 py-2 text-xs opacity-80">{mediaStartRequiredMessage}</div>
                 ) : mediaUrl ? (
-                  <AudioPlayer
-                    src={mediaUrl}
-                    durationMs={m.duration_ms}
-                    mine={mine}
-                    avatarName={mine ? outboundAvatarName : avatarName}
-                    avatarUrl={mine ? outboundAvatarUrl : contactAvatarUrl}
-                  />
+                  <div>
+                    <AudioPlayer
+                      src={mediaUrl}
+                      durationMs={m.duration_ms}
+                      mine={mine}
+                      avatarName={mine ? outboundAvatarName : avatarName}
+                      avatarUrl={mine ? outboundAvatarUrl : contactAvatarUrl}
+                    />
+                  </div>
                 ) : (
                   <div
                     className={`mb-2 rounded-lg px-3 py-2 text-xs ${
@@ -2980,6 +2631,16 @@ export function MessageBubble({
           </div>
         )}
         <InteractiveMessageFooter
+          leading={
+            !mine &&
+            isAudioMessage &&
+            m.media_data &&
+            mediaAccessAllowed &&
+            mediaUrl &&
+            !m.deleted_for_everyone ? (
+              <AudioTranscription conversationId={m.conversation_id} messageId={m.id} />
+            ) : undefined
+          }
           timestamp={
             <span
               className={`flex shrink-0 items-center justify-end whitespace-nowrap text-right font-mono text-[10px] leading-4 ${mine ? "text-slate-600" : "text-muted-foreground"}`}
@@ -3089,10 +2750,6 @@ function MessageAvatar({
       </Modal>
     </>
   );
-}
-
-function normalizeSystemLogLabel(content: string) {
-  return content.trim().replace(/[.\s]+$/g, "");
 }
 
 function removeQuickReplyOptionsFromContent(content: string, options: Array<{ text: string }>) {
@@ -3815,7 +3472,8 @@ function Composer({
     (disabledReason === "lead" ||
       disabledReason === "standby" ||
       disabledReason === "not-mine" ||
-      disabledReason === "inactive");
+      disabledReason === "inactive" ||
+      disabledReason === "closed");
 
   type PendingMedia = {
     id: string;
@@ -5011,8 +4669,8 @@ export function ContactPanel({
   // Keep the authorized contact action in place during a same-contact protocol load.
   // Its execution remains disabled until the destination capability is resolved.
   const lastBlockCapability = React.useRef(false);
-  if (canBlock !== undefined) lastBlockCapability.current = canBlock;
-  const showBlockAction = canBlock ?? lastBlockCapability.current;
+  if (canBlock === true) lastBlockCapability.current = true;
+  const showBlockAction = canBlock === true || lastBlockCapability.current;
 
   const { data: contact } = useQuery({
     queryKey: ["trixus", "contacts", contactId, conversationScope],
@@ -5133,10 +4791,11 @@ export function ContactPanel({
               variant="ghost"
               size="sm"
               className="w-full justify-start text-destructive"
-              disabled={blocking || blocked || canBlock !== true}
+              disabled={blocking || blocked}
               onClick={() => setConfirmingBlock(true)}
             >
-              <Ban className="h-3.5 w-3.5" /> {blocked ? "Contato bloqueado" : "Bloquear contato"}
+              <Ban className="h-3.5 w-3.5 text-red-600" />{" "}
+              {blocked ? "Contato bloqueado" : "Bloquear contato"}
             </Button>
           )}
           <section>
@@ -5432,12 +5091,7 @@ function TagsModal({
             <Input value={newName} onChange={(e) => setNewName(e.target.value)} />
           </Field>
           <Field label="Cor">
-            <input
-              type="color"
-              value={newColor}
-              onChange={(e) => setNewColor(e.target.value)}
-              className="h-9 w-16 rounded-md border border-border bg-surface-1"
-            />
+            <ColorInput label="Cor da etiqueta" value={newColor} onChange={setNewColor} />
           </Field>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={() => setCreating(false)}>
@@ -5449,182 +5103,6 @@ function TagsModal({
           </div>
         </div>
       ) : null}
-    </Modal>
-  );
-}
-
-/* -------- Unified Transfer modal (departamento, atendente ou status) -------- */
-function TransferModal({
-  open,
-  onClose,
-  onSubmitAgent,
-  onSubmitDepartment,
-  onSubmitStatus,
-  currentStatus,
-  agents,
-  departments,
-  administrativeIntervention = false,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onSubmitAgent: (id: string, interventionReason?: string) => void | Promise<void>;
-  administrativeIntervention?: boolean;
-  onSubmitDepartment: (id: string) => void | Promise<void>;
-  onSubmitStatus: (status: "fila" | "standby") => void | Promise<void>;
-  currentStatus: TransferQueue | null;
-  agents: { id: string; nome: string }[];
-  departments: { id: string; nome: string }[];
-}) {
-  const [mode, setMode] = React.useState<"department" | "agent" | "status">("department");
-  const [selectedAgent, setSelectedAgent] = React.useState("");
-  const [interventionReason, setInterventionReason] = React.useState("");
-  const [selectedDept, setSelectedDept] = React.useState("");
-  const [selectedStatus, setSelectedStatus] = React.useState<TransferQueue | "">("");
-  const queuePrefs = useQueuePrefs();
-  const filaLabel = queuePrefs.find((p) => p.id === "fila")?.label ?? "Fila";
-  const standbyLabel = queuePrefs.find((p) => p.id === "standby")?.label ?? "Stand By";
-  const filaEnabled = queuePrefs.find((p) => p.id === "fila")?.enabled ?? true;
-  const standbyEnabled = queuePrefs.find((p) => p.id === "standby")?.enabled ?? true;
-  const statusOptions = React.useMemo(() => {
-    const enabledOptions = (["fila", "standby"] as const)
-      .map((id) => {
-        const preference = queuePrefs.find((queue) => queue.id === id);
-        return {
-          id,
-          label: id === "fila" ? filaLabel : standbyLabel,
-          enabled: preference?.enabled ?? true,
-        };
-      })
-      .filter((option) => option.enabled);
-    return availableTransferQueues(enabledOptions, currentStatus);
-  }, [currentStatus, filaLabel, queuePrefs, standbyLabel]);
-  React.useEffect(() => {
-    if (open) {
-      setMode("department");
-      setInterventionReason("");
-      setSelectedAgent(agents[0]?.id ?? "");
-      setSelectedDept(departments[0]?.id ?? "");
-      setSelectedStatus(statusOptions[0]?.id ?? "");
-    }
-  }, [open, agents, departments, statusOptions]);
-
-  const handleSubmit = () => {
-    if (mode === "agent") {
-      if (!selectedAgent) return toast.error("Selecione um atendente.");
-      return onSubmitAgent(selectedAgent, interventionReason.trim() || undefined);
-    }
-    if (mode === "department") {
-      if (!selectedDept) return toast.error("Selecione um departamento.");
-      return onSubmitDepartment(selectedDept);
-    }
-    if (!selectedStatus || selectedStatus === currentStatus) {
-      return toast.error("Selecione um status diferente do atual.");
-    }
-    const enabled = selectedStatus === "fila" ? filaEnabled : standbyEnabled;
-    if (!enabled) return toast.error("Essa fila está desativada.");
-    return onSubmitStatus(selectedStatus);
-  };
-
-  const tabBtn = (id: "department" | "agent" | "status", label: string) => (
-    <button
-      key={id}
-      type="button"
-      onClick={() => setMode(id)}
-      className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${mode === id ? "bg-surface-2 text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-    >
-      {label}
-    </button>
-  );
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Transferir Atendimento"
-      footer={
-        <>
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleSubmit}
-            disabled={mode === "status" && !selectedStatus}
-          >
-            Transferir
-          </Button>
-        </>
-      }
-    >
-      <div className="mb-4 inline-flex rounded-lg border border-border bg-surface-1 p-1">
-        {tabBtn("department", "Departamento")}
-        {tabBtn("agent", "Atendente")}
-        {tabBtn("status", "Status")}
-      </div>
-
-      {mode === "department" && (
-        <Field label="Departamento">
-          <Select value={selectedDept} onChange={(e) => setSelectedDept(e.target.value)}>
-            {sortByOptionLabel(departments, (d) => d.nome).map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.nome}
-              </option>
-            ))}
-            {departments.length === 0 && <option value="">Nenhum outro departamento</option>}
-          </Select>
-        </Field>
-      )}
-      {mode === "agent" && (
-        <Field label="Novo atendente">
-          <Select value={selectedAgent} onChange={(e) => setSelectedAgent(e.target.value)}>
-            {sortByOptionLabel(agents, (a) => a.nome).map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.nome}
-              </option>
-            ))}
-            {agents.length === 0 && <option value="">Nenhum outro atendente</option>}
-          </Select>
-        </Field>
-      )}
-      {mode === "agent" && administrativeIntervention && (
-        <div className="mt-4">
-          <Field label="Justificativa da intervenção administrativa">
-            <Input
-              value={interventionReason}
-              maxLength={1000}
-              onChange={(event) => setInterventionReason(event.target.value)}
-            />
-            <p className="mt-1 text-xs text-muted-foreground">
-              Obrigatória ao transferir para outro atendente fora da preferência ou suplência
-              autorizada. A intervenção será registrada no histórico.
-            </p>
-          </Field>
-        </div>
-      )}
-      {mode === "status" &&
-        (() => {
-          return (
-            <Field label="Novo status">
-              {statusOptions.length === 0 ? (
-                <div className="text-sm text-muted-foreground">
-                  Nenhuma fila ativa. Ative uma em Configurações › Geral.
-                </div>
-              ) : (
-                <Select
-                  value={selectedStatus}
-                  onChange={(e) => setSelectedStatus(e.target.value as TransferQueue)}
-                >
-                  {statusOptions.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-          );
-        })()}
     </Modal>
   );
 }

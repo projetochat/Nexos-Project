@@ -3,14 +3,20 @@ import type { ReactNode } from "react";
 /** Shared presentation for old and new messages; contains no transport or selection rules. */
 export function InteractiveMessageFooter({
   timestamp,
+  leading,
   actions,
 }: {
   timestamp: ReactNode;
+  leading?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
     <>
-      <div data-message-timestamp className="mt-1 flex items-center justify-end">
+      <div
+        data-message-timestamp
+        className={`mt-1 flex gap-x-3 gap-y-1 [&:has([data-transcription-ready])]:flex-wrap [&:has([data-transcription-ready])>span]:ml-auto ${leading ? "items-end justify-between border-t border-current/10 pt-2" : "items-center justify-end"}`}
+      >
+        {leading}
         {timestamp}
       </div>
       {actions && (

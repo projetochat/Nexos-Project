@@ -193,7 +193,9 @@
         "BotFlowController",
         "ChatKanbanController",
         "MetaConfigurationController",
-        "MetaOAuthCallbackController"
+        "MetaOAuthCallbackController",
+        "AudioTranscriptionController",
+        "HistoryRetentionController"
       ],
       "module": "service-composition/chat.module.js",
       "moduleExport": "ChatApiModule",

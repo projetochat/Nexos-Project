@@ -1,4 +1,4 @@
-import type { Prisma } from "../generated/prisma";
+import { Prisma } from "../generated/prisma";
 import { ConflictException } from "@nestjs/common";
 
 /** Tickets owns the referential unlink; caller owns deletion and the transaction. */
@@ -78,4 +78,56 @@ export async function detachTicketReferencesForMessagingRemoval(
     })),
   });
   return ticketLinks.length;
+}
+
+/** Retention removes conversation history, never the business ticket. Audit the referential unlink atomically. */
+export async function detachTicketReferencesForHistoryRetention(
+  tx: Pick<Prisma.TransactionClient, "ticket" | "ticketHistory" | "$queryRaw">,
+  input: {
+    tenantId: string;
+    conversationIds: string[];
+    aiExecutionIds: string[];
+    actorMembershipId?: string;
+  },
+) {
+  const links = await tx.$queryRaw<
+    Array<{ id: string; conversationId: string | null; aiExecutionId: string | null }>
+  >(
+    Prisma.sql`SELECT id,"conversationId","aiExecutionId" FROM public.tickets
+      WHERE "tenantId"=${input.tenantId} AND
+      ("conversationId" IN (${Prisma.join(input.conversationIds.length ? input.conversationIds : [""])}) OR
+       "aiExecutionId" IN (${Prisma.join(input.aiExecutionIds.length ? input.aiExecutionIds : [""])}))
+      ORDER BY id FOR UPDATE`,
+  );
+  for (const item of links) {
+    const next = {
+      conversationId:
+        item.conversationId && input.conversationIds.includes(item.conversationId)
+          ? null
+          : item.conversationId,
+      aiExecutionId:
+        item.aiExecutionId && input.aiExecutionIds.includes(item.aiExecutionId)
+          ? null
+          : item.aiExecutionId,
+    };
+    await tx.ticket.updateMany({
+      where: { tenantId: input.tenantId, id: item.id },
+      data: next,
+    });
+    await tx.ticketHistory.createMany({
+      data: [
+        {
+          tenantId: input.tenantId,
+          ticketId: item.id,
+          actorMembershipId: input.actorMembershipId ?? null,
+          event: "ticket.conversation_history_removed",
+          fromValue: JSON.stringify({
+            conversationId: item.conversationId,
+            aiExecutionId: item.aiExecutionId,
+          }),
+          toValue: JSON.stringify(next),
+        },
+      ],
+    });
+  }
 }

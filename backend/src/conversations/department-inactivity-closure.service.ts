@@ -20,7 +20,7 @@ import { OutboxDispatcherService } from "../queue/outbox-dispatcher.service";
 import { OUTBOX_MESSAGING_OUTBOUND_REQUESTED } from "../queue/messaging-outbound.queue";
 import { RealtimePublisher } from "../realtime/realtime.publisher";
 
-const OPEN_SERVICE_STATUSES = [ConversationStatus.EM_ANDAMENTO, ConversationStatus.AGUARDANDO];
+const OPEN_SERVICE_STATUSES = [ConversationStatus.EM_ANDAMENTO];
 
 @Injectable()
 export class DepartmentInactivityClosureService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -73,6 +73,7 @@ export class DepartmentInactivityClosureService implements OnApplicationBootstra
           tenantId: department.tenantId,
           departmentId: department.id,
           status: { in: OPEN_SERVICE_STATUSES },
+          assignedMembershipId: { not: null },
           isGroup: false,
           conversationType: ConversationType.DIRECT,
           NOT: { externalChatId: { endsWith: "@g.us", mode: "insensitive" } },
@@ -145,6 +146,7 @@ export class DepartmentInactivityClosureService implements OnApplicationBootstra
           tenantId,
           departmentId,
           status: { in: OPEN_SERVICE_STATUSES },
+          assignedMembershipId: { not: null },
           isGroup: false,
           conversationType: ConversationType.DIRECT,
           NOT: { externalChatId: { endsWith: "@g.us", mode: "insensitive" } },

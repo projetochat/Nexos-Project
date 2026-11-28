@@ -1,3 +1,4 @@
+import { NumberInput, EmailInput } from "@/components/trixus-library/typed-inputs";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { loadPlatformPages } from "@/lib/load-platform-pages";
 import { ColumnSortButton } from "@/components/trixus-library/column-sort";
@@ -1034,8 +1035,7 @@ function LegacyTenantConfigurationModal({
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {TENANT_LIMIT_FIELDS.map(([key, label]) => (
                 <Field key={key} label={label}>
-                  <Input
-                    type="number"
+                  <NumberInput
                     min={0}
                     step={1}
                     value={limits[key] ?? ""}
@@ -1245,8 +1245,7 @@ export function TenantCredentialsModal({
           />
         </Field>
         <Field label="E-mail do responsável *">
-          <Input
-            type="email"
+          <EmailInput
             value={responsibleEmail}
             onChange={(event) => setResponsibleEmail(event.target.value.toLocaleLowerCase("en-US"))}
             disabled={saving || loadingAdministrator}

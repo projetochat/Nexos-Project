@@ -1,3 +1,5 @@
+import { PostalCodeInput } from "@/components/trixus-library/typed-inputs";
+import { PhoneInput, EmailInput } from "@/components/trixus-library/typed-inputs";
 import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { loadPlatformPages } from "@/lib/load-platform-pages";
@@ -1520,9 +1522,8 @@ function GeneralForm({
               compact
               embedded
             />
-            <Input
+            <PhoneInput
               ref={phoneInputRef}
-              type="tel"
               inputMode="tel"
               aria-invalid={Boolean(errors.phone)}
               value={form.countryCode === "55" ? maskBrazilPhone(form.phone) : form.phone}
@@ -1544,8 +1545,7 @@ function GeneralForm({
         <Field
           label={company ? `E-mail${isProspect ? "" : " *"}` : `E-mail${isProspect ? "" : " *"}`}
         >
-          <Input
-            type="email"
+          <EmailInput
             value={form.email}
             aria-invalid={Boolean(errors.email)}
             className={validationBorder("email")}
@@ -1588,7 +1588,7 @@ function GeneralForm({
                       setCepHelpOpen(false);
                   }}
                 >
-                  <Input
+                  <PostalCodeInput
                     value={maskZipCode(form.zipCode)}
                     aria-invalid={Boolean(errors.zipCode)}
                     onChange={(event) => set("zipCode", maskZipCode(event.target.value))}
@@ -2882,8 +2882,7 @@ function ContactFormModal({
                 compact
                 embedded
               />
-              <Input
-                type="tel"
+              <PhoneInput
                 inputMode="tel"
                 aria-invalid={validationAttempted && onlyDigits(phone).length < 10}
                 value={countryCode === "55" ? maskBrazilPhone(phone) : phone}
@@ -2900,8 +2899,7 @@ function ContactFormModal({
             </div>
           </Field>
           <Field label="E-mail *">
-            <Input
-              type="email"
+            <EmailInput
               value={email}
               aria-invalid={validationAttempted && (!email.trim() || !isValidEmail(email.trim()))}
               onChange={(event) => setEmail(event.target.value.toLocaleLowerCase("en-US"))}

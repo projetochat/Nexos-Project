@@ -1,346 +1,333 @@
 import * as React from "react";
+import { Switch } from "@/components/ui/switch";
 import {
   CalendarClock,
   UserPlus,
-  TriangleAlert,
   Workflow,
   History,
   Megaphone,
   MessagesSquare,
   ShieldCheck,
+  TriangleAlert,
 } from "lucide-react";
 import { UserGroupIcon } from "@/components/user-group-icon";
-import { toast } from "sonner";
 import { Button, Field, Modal, Select, ConfirmDialog } from "@/components/trixus-library";
-import { Switch } from "@/components/ui/switch";
+import { toast } from "sonner";
 import {
   connectionsApi,
   type ApiMessagingConnection,
-  type ConnectionMigrationPreview,
+  type ConnectionRemovalProgress,
 } from "@/lib/trixus-api";
 import { captureUnifiedSessionRequestGuard } from "@/lib/unified-session-runtime";
 
-const pendingSourceDeletions = new Set<string>();
+const summaryFields = [
+  { key: "contacts", label: "Contatos", Icon: UserPlus },
+  { key: "ongoingConversations", label: "Conversas em andamento", Icon: MessagesSquare },
+  { key: "closedConversations", label: "Histórico de conversas", Icon: History },
+  { key: "tasks", label: "Agendamentos", Icon: CalendarClock },
+  { key: "campaigns", label: "Campanhas", Icon: Megaphone },
+  { key: "accessProfiles", label: "Perfis de acesso", Icon: ShieldCheck },
+  { key: "groups", label: "Grupos", Icon: UserGroupIcon },
+  { key: "botFlows", label: "Fluxos de Bot", Icon: Workflow },
+];
 
 export function ConnectionMigrationModal({
   source,
   items,
-  canDeleteSource,
+  canMigrate,
   onClose,
   onMigrated,
 }: {
   source: ApiMessagingConnection | null;
   items: ApiMessagingConnection[];
-  canDeleteSource: boolean;
+  canMigrate: boolean;
   onClose: () => void;
   onMigrated: () => void;
 }) {
+  const [migrationEnabled, setMigrationEnabled] = React.useState(false);
   const [destination, setDestination] = React.useState("");
-  const [preview, setPreview] = React.useState<ConnectionMigrationPreview | null>(null);
-  const [deleteSource, setDeleteSource] = React.useState(false);
-  const [confirmDeletion, setConfirmDeletion] = React.useState(false);
-  const [busy, setBusy] = React.useState(false);
-  const [previewLoading, setPreviewLoading] = React.useState(false);
-  const [retry, setRetry] = React.useState(0);
+  const [counts, setCounts] = React.useState<Record<string, number> | null>(null);
   const [error, setError] = React.useState("");
-  const request = React.useRef(0);
+  const [confirm, setConfirm] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const [operation, setOperation] = React.useState<string | null>(null);
+  const [progress, setProgress] = React.useState<ConnectionRemovalProgress | null>(null);
+  const [retry, setRetry] = React.useState(0);
+  const requestId = React.useRef("");
   const sourceId = source?.id;
-  const sourceProvider = source?.providerType;
-  const destinations = React.useMemo(
-    () =>
-      items.filter(
-        (item) =>
-          item.id !== sourceId && item.providerType === sourceProvider && item.status !== "removed",
-      ),
-    [items, sourceId, sourceProvider],
-  );
   React.useEffect(() => {
-    request.current++;
-    setDestination(destinations.length === 1 ? destinations[0].id : "");
-    setPreview(null);
-    setConfirmDeletion(false);
-    setDeleteSource(false);
+    setDestination("");
+    setMigrationEnabled(false);
+    setCounts(null);
     setError("");
+    setConfirm(false);
     setBusy(false);
-  }, [sourceId, destinations]);
+    setOperation(null);
+    setProgress(null);
+    requestId.current = crypto.randomUUID();
+  }, [sourceId]);
   React.useEffect(() => {
-    const current = ++request.current;
-    setPreview(null);
-    if (!sourceId || !destination) {
-      setPreviewLoading(false);
-      return;
-    }
-    let cancelled = false;
+    if (!sourceId) return;
+    let active = true;
     const guard = captureUnifiedSessionRequestGuard();
-    setPreviewLoading(true);
     setError("");
     void connectionsApi
-      .previewMigration(sourceId, destination)
+      .pendingRemoval(sourceId)
+      .then((pending) => {
+        guard();
+        if (active && pending) {
+          setBusy(true);
+          setOperation(pending.id);
+        }
+      })
+      .catch(() => {});
+    void connectionsApi
+      .removalSummary(sourceId)
       .then((result) => {
         guard();
-        if (!cancelled && current === request.current) setPreview(result);
+        if (active) setCounts(result.counts);
       })
-      .catch((error) => {
-        if (!cancelled && current === request.current)
-          setError(error instanceof Error ? error.message : "Não foi possível carregar o resumo.");
-      })
-      .finally(() => {
-        if (!cancelled && current === request.current) setPreviewLoading(false);
+      .catch((reason) => {
+        try {
+          guard();
+        } catch {
+          if (active) onClose();
+          return;
+        }
+        if (active)
+          setError(
+            reason instanceof Error ? reason.message : "Não foi possível carregar os registros.",
+          );
       });
     return () => {
-      cancelled = true;
+      active = false;
     };
-  }, [sourceId, destination, retry]);
-  const summaryFields = [
-    { key: "contacts", label: "Contatos", Icon: UserPlus },
-    { key: "ongoingConversations", label: "Conversas em andamento", Icon: MessagesSquare },
-    { key: "closedConversations", label: "Histórico de conversas", Icon: History },
-    { key: "tasks", label: "Agendamentos", Icon: CalendarClock },
-    { key: "campaigns", label: "Campanhas", Icon: Megaphone },
-    { key: "accessProfiles", label: "Perfis de acesso", Icon: ShieldCheck },
-    { key: "groups", label: "Grupos", Icon: UserGroupIcon },
-    { key: "botFlows", label: "Fluxos de Bot", Icon: Workflow },
-  ];
-  const close = () => {
-    if (!busy) {
-      request.current++;
-      onClose();
-    }
-  };
-  const migrate = async () => {
-    if (
-      !source ||
-      !destination ||
-      !preview ||
-      previewLoading ||
-      busy ||
-      preview.blockedReasons.length ||
-      pendingSourceDeletions.has(source.id)
-    )
-      return;
-    const current = ++request.current;
+  }, [sourceId, retry, onClose]);
+  React.useEffect(() => {
+    if (!operation) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
     const guard = captureUnifiedSessionRequestGuard();
-    const removeOrigin = canDeleteSource && deleteSource;
+    const poll = async () => {
+      try {
+        const result = await connectionsApi.removalProgress(operation);
+        guard();
+        if (!active) return;
+        setProgress(result);
+        setError("");
+        if (result.status === "completed") {
+          setBusy(false);
+          setOperation(null);
+          onMigrated();
+          toast.success("Instância removida.");
+          return;
+        }
+        if (result.status === "failed") {
+          setBusy(false);
+          setOperation(null);
+          requestId.current = crypto.randomUUID();
+          setError(result.error || "A operação não foi concluída.");
+          return;
+        }
+      } catch {
+        try {
+          guard();
+        } catch {
+          active = false;
+          setBusy(false);
+          setOperation(null);
+          onClose();
+          return;
+        }
+        if (!active) return;
+        setError("Aguardando reconexão para conferir o andamento. A operação não será reenviada.");
+      }
+      if (active) timer = setTimeout(poll, 1500);
+    };
+    void poll();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [operation, onMigrated, onClose]);
+  const close = () => {
+    if (!busy) onClose();
+  };
+  const execute = async () => {
+    if (!source || busy || !counts || (migrationEnabled && (!canMigrate || !destination))) return;
+    setConfirm(false);
     setBusy(true);
     setError("");
-    const sourceId = source.id;
-    if (removeOrigin) {
-      pendingSourceDeletions.add(sourceId);
-      setConfirmDeletion(false);
-      onClose();
-      toast.info("Migração e exclusão em andamento. Você pode continuar usando o sistema.");
-    }
+    setProgress({ status: "running", percent: 0, phase: "Preparando operação", error: null });
+    const guard = captureUnifiedSessionRequestGuard();
     try {
-      const result = await connectionsApi.migrate(source.id, preview.token, {
-        deleteSource: removeOrigin,
-      });
+      const result = await connectionsApi.startRemoval(
+        source.id,
+        requestId.current,
+        migrationEnabled && canMigrate ? destination : undefined,
+      );
       guard();
-      if (!removeOrigin && current !== request.current) return;
-      if (result.sourceDeleted === true)
-        toast.success(
-          "Histórico migrado e instância de origem excluída. Nenhuma mensagem foi reenviada.",
-        );
-      else if (removeOrigin)
-        toast.error(
-          `Histórico migrado. A origem permaneceu: ${result.sourceDeletionError ?? "a exclusão não foi confirmada."}`,
-        );
-      else toast.success("Histórico e vínculos migrados. Nenhuma mensagem foi reenviada.");
-      if (result.unavailableHistoricalMediaCount)
-        toast.warning(
-          `Migração concluída. ${result.unavailableHistoricalMediaCount} arquivo(s) antigo(s) já estavam indisponíveis no provedor. Os registros foram preservados.`,
-          { duration: 12000 },
-        );
-      onMigrated();
-    } catch (error) {
+      setOperation(result.id);
+    } catch (reason) {
       try {
         guard();
       } catch {
+        setBusy(false);
+        onClose();
         return;
       }
-      if (removeOrigin)
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : "Não foi possível confirmar a conclusão da migração. Atualize a lista para conferir o resultado.",
-        );
-      else if (current === request.current) {
-        setError(error instanceof Error ? error.message : "Não foi possível migrar.");
-        setPreview(null);
-      }
-    } finally {
-      pendingSourceDeletions.delete(sourceId);
-      if (current === request.current) setBusy(false);
+      setBusy(false);
+      setError(reason instanceof Error ? reason.message : "Não foi possível iniciar a operação.");
     }
   };
   return (
     <>
       <Modal
         open={!!source}
+        title={busy ? "Removendo instância" : "Excluir instância"}
         onClose={close}
-        title="Migrar histórico e vínculos"
+        dismissible={!busy}
+        closeOnBackdrop={!busy}
         size="lg"
         footer={
-          <>
-            <Button variant="secondary" disabled={busy} onClick={close}>
-              Cancelar
-            </Button>
-            <Button
-              size="sm"
-              variant={canDeleteSource && deleteSource ? "destructive" : "primary"}
-              disabled={busy || previewLoading || !preview || preview.blockedReasons.length > 0}
-              onClick={() => {
-                if (canDeleteSource && deleteSource) setConfirmDeletion(true);
-                else void migrate();
-              }}
-            >
-              {busy
-                ? deleteSource
-                  ? "Migrando e excluindo..."
-                  : "Migrando..."
-                : canDeleteSource && deleteSource
-                  ? "Migrar e excluir origem"
-                  : "Migrar"}
-            </Button>
-          </>
+          busy ? undefined : (
+            <>
+              <Button size="sm" variant="secondary" onClick={close}>
+                Cancelar
+              </Button>
+              <Button
+                size="sm"
+                variant="destructive"
+                disabled={!counts || (migrationEnabled && (!canMigrate || !destination))}
+                onClick={() => setConfirm(true)}
+              >
+                Excluir instância
+              </Button>
+            </>
+          )
         }
       >
-        <div className="space-y-4">
-          <p className="text-sm">
-            Origem: <strong>{source?.name}</strong>
-          </p>
-          <Field label="Instância de destino *">
-            <Select
-              value={destination}
-              disabled={busy}
-              onChange={(event) => {
-                request.current++;
-                setDestination(event.target.value);
-                setPreview(null);
-                setError("");
-              }}
+        {busy ? (
+          <div className="space-y-4" aria-live="polite">
+            <p>{progress?.phase ?? "Preparando operação"}</p>
+            <div
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progress?.percent ?? 0}
+              aria-label="Progresso da remoção"
+              className="h-3 overflow-hidden rounded-full bg-surface-2"
             >
-              <option value="">Selecione</option>
-              {destinations.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <h3 className="text-sm font-semibold">Histórico de Registros</h3>
-          {previewLoading && (
-            <p role="status" className="text-sm text-muted-foreground">
-              Carregando resumo de registros...
+              <div
+                className="h-full bg-primary transition-[width]"
+                style={{ width: `${progress?.percent ?? 0}%` }}
+              />
+            </div>
+            <p className="text-center font-medium">{progress?.percent ?? 0} de 100%</p>
+            <p className="text-sm text-muted-foreground">Aguarde a conclusão da operação.</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <p>
+              Instância: <strong>"{source?.name}"</strong>
             </p>
-          )}
-          {!destination && (
-            <p className="text-sm text-muted-foreground">
-              Selecione a instância de destino para exibir os registros.
-            </p>
-          )}
-          {preview && (
-            <>
-              <dl className="grid grid-cols-2 gap-2 text-sm" aria-label="Resumo de registros">
-                {summaryFields.map(({ key, label, Icon }) => {
-                  const count = preview.counts[key] ?? 0;
-                  return (
-                    <div
-                      key={key}
-                      className="rounded-lg border border-border p-2"
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "18px minmax(0, 1fr)",
-                        columnGap: "8px",
-                      }}
-                    >
-                      <Icon
-                        className="text-muted-foreground"
-                        style={{
-                          width: "18px",
-                          height: "18px",
-                          gridRow: "1 / 3",
-                          alignSelf: "center",
-                        }}
-                        aria-hidden="true"
-                      />
-                      <dt className="text-xs text-muted-foreground">{label}</dt>
-                      <dd style={{ margin: 0 }}>{count}</dd>
+            <h3 className="font-semibold">Histórico de Registros</h3>
+            {counts ? (
+              <div className="grid grid-cols-2 gap-2">
+                {summaryFields.map(({ key, label, Icon }) => (
+                  <div
+                    key={key}
+                    className="flex items-center gap-3 rounded-xl border border-border p-3"
+                  >
+                    <Icon className="h-[18px] w-[18px] shrink-0 text-muted-foreground" />
+                    <div className="min-w-0">
+                      <div className="text-xs text-muted-foreground">{label}</div>
+                      <div>{counts[key] ?? 0}</div>
                     </div>
-                  );
-                })}
-              </dl>
-              {preview.blockedReasons.length > 0 && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
-                >
-                  <ul className="list-disc pl-4">
-                    {preview.blockedReasons.map((reason) => (
-                      <li key={reason}>{reason}</li>
-                    ))}
-                  </ul>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              !error && <p>Carregando registros...</p>
+            )}
+            {canMigrate && (
+              <div className="space-y-3 rounded-xl border border-border p-3">
+                <div className="flex items-center justify-between gap-3">
+                  <label htmlFor="migrate-instance-records" className="text-sm font-medium">
+                    Migrar registros para outra instância
+                  </label>
+                  <Switch
+                    id="migrate-instance-records"
+                    checked={migrationEnabled}
+                    onCheckedChange={(checked) => {
+                      setMigrationEnabled(checked);
+                      setDestination("");
+                    }}
+                  />
                 </div>
-              )}
-            </>
-          )}
-          {error && (
-            <div
-              role="alert"
-              className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
-            >
-              <p>{error}</p>
-              {!preview && !busy && destination && (
-                <Button
-                  variant="secondary"
-                  disabled={previewLoading}
-                  onClick={() => setRetry((value) => value + 1)}
-                >
-                  Tentar novamente
-                </Button>
-              )}
-            </div>
-          )}
-          {canDeleteSource && (
-            <div
-              className="rounded-xl border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950/30"
-              data-migration-delete-origin
-            >
-              <label className="flex items-center justify-between gap-4 text-sm font-medium">
-                <span className="flex items-center gap-2">
-                  <TriangleAlert className="h-4 w-4 shrink-0 text-red-500" aria-hidden="true" />
-                  Excluir instância de origem após migração
-                </span>
-                <Switch
-                  checked={deleteSource}
-                  disabled={busy}
-                  aria-label="Excluir instância de origem após migração"
-                  onCheckedChange={setDeleteSource}
-                />
-              </label>
-            </div>
-          )}
-        </div>
+                {migrationEnabled && (
+                  <Field label="Instância de destino *">
+                    <Select
+                      aria-label="Instância de destino"
+                      required
+                      value={destination}
+                      onChange={(event) => setDestination(event.target.value)}
+                    >
+                      <option value="">Selecione a instância</option>
+                      {items
+                        .filter(
+                          (item) =>
+                            item.id !== sourceId &&
+                            item.providerType === source?.providerType &&
+                            item.status !== "removed",
+                        )
+                        .map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))}
+                    </Select>
+                  </Field>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        {error && (
+          <div
+            role="alert"
+            className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+          >
+            {error}
+            {!busy && !counts && (
+              <Button size="sm" variant="secondary" onClick={() => setRetry((value) => value + 1)}>
+                Tentar novamente
+              </Button>
+            )}
+          </div>
+        )}
       </Modal>
       <ConfirmDialog
-        open={confirmDeletion && !!source}
-        title="Confirmar migração e exclusão"
+        open={confirm}
+        title="Confirmar exclusão da instância"
+        onClose={() => setConfirm(false)}
+        onConfirm={execute}
+        confirmLabel="Confirmar"
         destructive
         description={
-          <>
-            <strong>A exclusão da instância de origem é irreversível.</strong>
-            <p className="mt-2">
-              O histórico e os vínculos serão migrados para a instância de destino. Depois da
-              migração, a instância <strong>"{source?.name}"</strong> será excluída. Se houver falha
-              na remoção, a origem será mantida para proteger os dados.
+          <div className="space-y-3">
+            <TriangleAlert className="h-6 w-6 text-red-600" />
+            <p>
+              A exclusão da instância <strong>"{source?.name}"</strong> é irreversível.
             </p>
-            <p className="mt-2">Deseja continuar?</p>
-          </>
+            <p>
+              {migrationEnabled && destination
+                ? "Os registros e vínculos serão migrados para o destino. Depois da conferência, a origem será desconectada e excluída por último."
+                : "As conversas, mensagens e demais registros vinculados serão excluídos permanentemente, sem migração."}
+            </p>
+            <p>Deseja continuar?</p>
+          </div>
         }
-        confirmLabel="Confirmar"
-        cancelLabel="Cancelar"
-        pendingLabel="Migrando e excluindo..."
-        onClose={() => setConfirmDeletion(false)}
-        onConfirm={migrate}
       />
     </>
   );

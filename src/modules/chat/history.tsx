@@ -1,3 +1,5 @@
+import { HistoryRetentionModal } from "./history-retention-modal";
+import { Settings, Printer, Download } from "lucide-react";
 import { useChatFilterConfiguration } from "@/hooks/use-chat-filter-configuration";
 import { useConfiguredContactFilters } from "@/hooks/use-configured-contact-filters";
 import { ContactListFilter } from "@/components/chat-contact-list-filter";
@@ -32,6 +34,7 @@ import { usePresentedSession as useSession } from "@/lib/unified-session-runtime
 import { conversationApi, messageApi, operationsApi } from "@/lib/trixus-api";
 import { onRealtimeEvent } from "@/lib/realtime/client";
 import { ContactPanel, MessageBubble } from "./conversation";
+import { useConversationDocuments } from "./conversation-documents";
 import { orderHistoryMessages } from "@/lib/history-message-order";
 import { chatBackgroundStyle } from "@/lib/chat-appearance";
 
@@ -101,6 +104,7 @@ function loadHistoryFilters(storageKey: string): HistoryFiltersMemory {
 }
 
 export function HistoricoPage({ initialConversationId }: { initialConversationId?: string }) {
+  const [retentionOpen, setRetentionOpen] = React.useState(false);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const user = useSession((state) => state.user);
@@ -189,17 +193,8 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
       q: search.trim() || undefined,
       page,
       pageSize: PAGE_SIZE,
-      ...(initialConversationId ? { conversationId: initialConversationId } : {}),
     }),
-    [
-      initialConversationId,
-      page,
-      reportFilters,
-      search,
-      contactFilters,
-      chatFilters.instances,
-      chatFilters.customers,
-    ],
+    [page, reportFilters, search, contactFilters, chatFilters.instances, chatFilters.customers],
   );
 
   React.useEffect(() => {
@@ -222,6 +217,8 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
   }, [filterConfiguration.data, chatFilters.instances, chatFilters.customers]);
   const history = useQuery({
     queryKey: ["operations", "history", conversationScope, filters],
+    staleTime: 30_000,
+    refetchOnMount: false,
     queryFn: () => operationsApi.history(filters),
   });
   const conversations = React.useMemo(
@@ -231,9 +228,12 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
 
   // Derive the fallback without an effect that can overwrite a user's click
   // when the list is refreshed or temporarily has no cached data.
-  const activeId = conversations.some((conversation) => conversation.id === selectedId)
-    ? selectedId
-    : (conversations[0]?.id ?? null);
+  const activeId = selectedId ?? conversations[0]?.id ?? null;
+  const selectedDetail = useQuery({
+    queryKey: ["history-selected-conversation", conversationScope, activeId],
+    queryFn: () => conversationApi.get(activeId!),
+    enabled: !!activeId && !conversations.some((item) => item.id === activeId),
+  });
 
   React.useEffect(
     () =>
@@ -248,7 +248,9 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
     [activeId, queryClient],
   );
 
-  const active = conversations.find((conversation) => conversation.id === activeId) ?? null;
+  const active =
+    conversations.find((conversation) => conversation.id === activeId) ??
+    (selectedDetail.data?.status === "fechada" ? selectedDetail.data : null);
   const [conversationRequest, setConversationRequest] =
     React.useState<ActiveConversationRequest | null>(null);
   const conversationRequestKey = React.useRef(0);
@@ -263,6 +265,13 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
   const orderedMessages = React.useMemo(
     () => orderHistoryMessages(messages.data?.pages.flatMap((page) => page.items) ?? []),
     [messages.data],
+  );
+
+  const canPrintExport = user?.permissions?.includes("conversations.export") ?? false;
+  const { printConversation, exportConversation } = useConversationDocuments(
+    active,
+    orderedMessages,
+    canPrintExport,
   );
 
   const handleNewConversation = () => {
@@ -282,6 +291,15 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
 
   return (
     <AppShellFull>
+      {user?.permissions?.includes("conversations.history.configure") && (
+        <HistoryRetentionModal
+          open={retentionOpen}
+          onClose={() => setRetentionOpen(false)}
+          onCleaned={() => {
+            void queryClient.invalidateQueries({ queryKey: ["operations", "history"] });
+          }}
+        />
+      )}
       <div
         className={`${PAGE_WIDTH_CLASS} flex h-full min-h-0 flex-col gap-3 ${PAGE_VERTICAL_CLASS}`}
       >
@@ -298,6 +316,12 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
                 : historyTotalLabel(history.data?.total ?? 0)}
             </p>
           </div>
+          {user?.permissions?.includes("conversations.history.configure") && (
+            <Button variant="secondary" size="sm" onClick={() => setRetentionOpen(true)}>
+              <Settings className="h-4 w-4" />
+              Configurar
+            </Button>
+          )}
         </header>
 
         <DashboardFiltersBar
@@ -503,12 +527,12 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
             {active ? (
               <>
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
+                  <header className="grid grid-cols-[32px_40px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 border-b border-border px-3 py-3 md:flex md:flex-wrap md:justify-between md:gap-3 md:px-4">
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="lg:hidden"
+                      className="row-span-2 lg:hidden"
                       aria-label="Voltar para a lista do histórico"
                       onClick={() => {
                         setActiveId(null);
@@ -523,42 +547,74 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
                       onClick={() => active.contact && setPanelOpen((current) => !current)}
                       aria-expanded={panelOpen}
                       aria-label="Abrir informações do contato"
-                      className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1 py-0.5 text-left transition hover:bg-surface-2/60 focus:outline-none focus:ring-2 focus:ring-primary/40"
+                      className="contents text-left md:flex md:min-w-0 md:flex-1 md:items-center md:gap-3 md:rounded-lg md:px-1 md:py-0.5 md:transition md:hover:bg-surface-2/60 md:focus:outline-none md:focus:ring-2 md:focus:ring-primary/40"
                     >
-                      <Avatar
-                        name={conversationDisplayName(active)}
-                        size={40}
-                        src={active.contact?.avatar_url}
-                      />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                      <span className="row-span-2">
+                        <Avatar
+                          name={conversationDisplayName(active)}
+                          size={40}
+                          src={active.contact?.avatar_url}
+                        />
+                      </span>
+                      <div className="contents md:block md:min-w-0">
+                        <div className="col-start-3 col-end-5 row-start-1 flex min-w-0 items-center gap-2">
                           <p className="truncate text-sm font-semibold">
                             {conversationDisplayName(active)}
                           </p>
                         </div>
-                        <p className="truncate text-[11px] text-muted-foreground">
-                          {canViewPhone && active.contact?.telefone
-                            ? formatHistoryPhone(active.contact.telefone)
-                            : ""}
-                          {active.protocolo ? ` - #${active.protocolo}` : ""}
-                          {active.department?.nome ? ` - ${active.department.nome}` : ""}
-                          {active.agent?.nome ? ` - ${active.agent.nome}` : ""}
-                        </p>
+                        <div className="col-start-3 row-start-2 min-w-0">
+                          <p className="truncate text-[11px] text-muted-foreground">
+                            {canViewPhone && active.contact?.telefone
+                              ? formatHistoryPhone(active.contact.telefone)
+                              : ""}
+                          </p>
+                          {active.protocolo && (
+                            <p className="text-[11px] text-muted-foreground">#{active.protocolo}</p>
+                          )}
+                        </div>
                       </div>
                     </button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="record-action-button hover:!border-primary hover:!bg-primary hover:!text-primary-foreground focus-visible:!border-primary focus-visible:!bg-primary focus-visible:!text-primary-foreground"
-                      onClick={handleNewConversation}
-                      disabled={!canStartConversation || (active.is_group && !canOpenGroup)}
-                      data-emphasized-new-conversation="history"
-                      aria-label="Nova conversa"
-                      title="Nova conversa"
-                    >
-                      <MessageSquarePlus className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Nova conversa</span>
-                    </Button>
+                    <div className="col-start-4 row-start-2 flex shrink-0 items-center justify-end gap-2 md:gap-3">
+                      {canPrintExport && (
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="max-sm:w-8 max-sm:px-0"
+                            aria-label="Imprimir conversa"
+                            title="Imprimir conversa"
+                            onClick={printConversation}
+                          >
+                            <Printer className="h-4 w-4" aria-hidden="true" />
+                            <span className="hidden sm:inline">Imprimir conversa</span>
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="max-sm:w-8 max-sm:px-0"
+                            aria-label="Exportar conversa"
+                            title="Exportar conversa"
+                            onClick={exportConversation}
+                          >
+                            <Download className="h-5 w-5" aria-hidden="true" />
+                            <span className="hidden sm:inline">Exportar conversa</span>
+                          </Button>
+                        </>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="record-action-button hover:!border-primary hover:!bg-primary hover:!text-primary-foreground focus-visible:!border-primary focus-visible:!bg-primary focus-visible:!text-primary-foreground"
+                        onClick={handleNewConversation}
+                        disabled={!canStartConversation || (active.is_group && !canOpenGroup)}
+                        data-emphasized-new-conversation="history"
+                        aria-label="Nova conversa"
+                        title="Nova conversa"
+                      >
+                        <MessageSquarePlus className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Nova conversa</span>
+                      </Button>
+                    </div>
                   </header>
 
                   <div

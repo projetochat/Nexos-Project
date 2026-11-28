@@ -1,3 +1,4 @@
+import { NumberInput } from "@/components/trixus-library/typed-inputs";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { loadPlatformPages } from "@/lib/load-platform-pages";
 import { ColumnSortButton } from "@/components/trixus-library/column-sort";
@@ -1109,9 +1110,8 @@ function CommercialForm({ kind, existing, scope, pending, close, submit }: FormP
                           {product.items?.find((productItem) => productItem.id === item.itemId)
                             ?.name ?? "Item histórico"}
                         </span>
-                        <Input
+                        <NumberInput
                           aria-label="Quantidade"
-                          type="number"
                           min={0}
                           max={1000000}
                           required

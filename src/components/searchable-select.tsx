@@ -1,3 +1,4 @@
+import { useSelectorDismiss } from "@/components/trixus-library/use-selector-dismiss";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
@@ -20,6 +21,7 @@ export function SearchableSelect({
   emptyLabel,
   footer,
   fixedFooter = false,
+  closeOnFooterClick = false,
   className = "",
   invalid = false,
   portal = false,
@@ -42,6 +44,8 @@ export function SearchableSelect({
   emptyLabel?: string;
   footer?: React.ReactNode;
   fixedFooter?: boolean;
+  /** Opt in when a footer action opens another dialog instead of loading more options. */
+  closeOnFooterClick?: boolean;
   className?: string;
   invalid?: boolean;
   portal?: boolean;
@@ -54,12 +58,17 @@ export function SearchableSelect({
   const [chosen, setChosen] = React.useState<Option | null>(null);
   const id = React.useId();
   const anchor = React.useRef<HTMLDivElement>(null);
+  const popupRef = React.useRef<HTMLDivElement>(null);
   const [position, setPosition] = React.useState<React.CSSProperties>();
   const selected =
     options.find((row) => row.id === value)?.name ??
     selectedName ??
     (chosen?.id === value ? chosen.name : "");
   const visible = open && !disabled;
+  useSelectorDismiss(visible, [anchor, popupRef], () => {
+    setOpen(false);
+    onQuery("");
+  });
   const choose = (row: Option) => {
     setChosen(row);
     onChange(row.id);
@@ -98,6 +107,7 @@ export function SearchableSelect({
   }, [portal, visible]);
   const popup = visible && (
     <div
+      ref={popupRef}
       style={portal ? { ...position, visibility: position ? "visible" : "hidden" } : undefined}
       className={`${portal ? "fixed" : "absolute mt-1"} z-50 max-h-64 w-full ${fixedFooter ? "flex flex-col overflow-hidden" : "overflow-y-auto"} rounded-xl border border-border bg-card ${fixedFooter ? "p-0" : "p-1"} shadow-lg`}
       onMouseDown={(event) => event.preventDefault()}
@@ -139,7 +149,21 @@ export function SearchableSelect({
           ))
         )}
       </div>
-      {fixedFooter && footer ? <div className="shrink-0 bg-control">{footer}</div> : footer}
+      {footer ? (
+        <div
+          className={fixedFooter ? "shrink-0 bg-control" : undefined}
+          onClick={
+            closeOnFooterClick
+              ? () => {
+                  setOpen(false);
+                  onQuery("");
+                }
+              : undefined
+          }
+        >
+          {footer}
+        </div>
+      ) : null}
     </div>
   );
   return (

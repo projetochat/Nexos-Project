@@ -21,6 +21,7 @@ const current = {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.useRealTimers();
 });
 
 describe("TicketsService tenant-wide temporary access policy", () => {
@@ -1909,6 +1910,8 @@ describe("TicketsService PACK 11 workflow", () => {
   });
 
   it("revokes portal access without removing the contact from the customer", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-28T12:00:00.000Z"));
     const prisma = prismaMock();
     prisma.customerPortalAccess.findFirst.mockResolvedValue({
       id: "access-a",
@@ -1969,21 +1972,21 @@ describe("TicketsService PACK 11 workflow", () => {
     });
     expect(prisma.conversation.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
-        protocol: "000042",
-        lastMessagePreview: "Conversa encerrada - protocolo 000042.",
+        protocol: "2026.042",
+        lastMessagePreview: "Conversa encerrada - protocolo 2026.042.",
       }),
       select: { id: true },
     });
     expect(prisma.message.createMany).toHaveBeenCalledWith({
       data: [
-        expect.objectContaining({ content: "Conversa iniciada - protocolo 000042." }),
-        expect.objectContaining({ content: "Conversa encerrada - protocolo 000042." }),
+        expect.objectContaining({ content: "Conversa iniciada - protocolo 2026.042." }),
+        expect.objectContaining({ content: "Conversa encerrada - protocolo 2026.042." }),
       ],
     });
     expect(result).toMatchObject({
       revoked: true,
       contactId: "contact-a",
-      delivery: { provider: "whatsapp", queued: true, protocol: "000042" },
+      delivery: { provider: "whatsapp", queued: true, protocol: "2026.042" },
     });
   });
 
@@ -2257,6 +2260,8 @@ describe("TicketsService PACK 11 workflow", () => {
   });
 
   it("queues a generic-login invitation by WhatsApp in its own closed conversation", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-28T12:00:00.000Z"));
     vi.stubEnv("TRIXUS_TENANT_APP_URL", "https://hom.trixus.com.br/");
     const prisma = prismaMock();
     const email = {
@@ -2317,7 +2322,7 @@ describe("TicketsService PACK 11 workflow", () => {
         contactId: "contact-a",
         connectionId: "connection-a",
         status: "FECHADA",
-        protocol: "000042",
+        protocol: "2026.042",
         closedAt: expect.any(Date),
       }),
       select: { id: true },
@@ -2327,12 +2332,12 @@ describe("TicketsService PACK 11 workflow", () => {
         expect.objectContaining({
           direction: "SYSTEM",
           type: "SYSTEM",
-          content: "Conversa iniciada - protocolo 000042.",
+          content: "Conversa iniciada - protocolo 2026.042.",
         }),
         expect.objectContaining({
           direction: "SYSTEM",
           type: "SYSTEM",
-          content: "Conversa encerrada - protocolo 000042.",
+          content: "Conversa encerrada - protocolo 2026.042.",
         }),
       ],
     });
@@ -2361,7 +2366,7 @@ describe("TicketsService PACK 11 workflow", () => {
         queued: true,
         provider: "whatsapp",
         conversationId: "conversation-invitation",
-        protocol: "000042",
+        protocol: "2026.042",
       },
     });
   });

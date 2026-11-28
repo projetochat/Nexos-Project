@@ -1,3 +1,5 @@
+import { EmailInput } from "@/components/trixus-library/typed-inputs";
+import { passwordRecoveryApi } from "@/lib/trixus-api";
 import { authenticationErrorMessage } from "@/lib/auth-error-message";
 import { publicAssetUrl } from "@/lib/public-runtime-config";
 import * as React from "react";
@@ -36,12 +38,26 @@ import { currentAppSurface } from "@/lib/app-surface";
 
 export const Route = createFileRoute("/login")({
   head: () => ({ meta: [{ title: "Trixus | App" }] }),
+  validateSearch: (search): { invite?: string; portal?: string | number; reset?: string } => ({
+    invite: typeof search.invite === "string" ? search.invite : undefined,
+    portal:
+      typeof search.portal === "string" || typeof search.portal === "number"
+        ? search.portal
+        : undefined,
+    reset: typeof search.reset === "string" ? search.reset : undefined,
+  }),
   component: LoginPage,
 });
 
 function LoginPage() {
   const navigate = useNavigate();
   const { invite, portal } = Route.useSearch() as { invite?: string; portal?: string | number };
+  const resetToken = Route.useSearch().reset;
+  const [recoveryOpen, setRecoveryOpen] = React.useState(Boolean(resetToken));
+  const [recoveryBusy, setRecoveryBusy] = React.useState(false);
+  const [recoveryMessage, setRecoveryMessage] = React.useState("");
+  const [recoveryPassword, setRecoveryPassword] = React.useState("");
+  const [recoveryConfirmation, setRecoveryConfirmation] = React.useState("");
   const user = useSession((s) => s.user);
   const surface = currentAppSurface();
   const surfaceLabel = surface === "platform" ? "Platform" : surface === "tenant" ? "Chat" : null;
@@ -584,6 +600,105 @@ function LoginPage() {
                 )}
               </button>
             </form>
+            {!invite && (
+              <button
+                type="button"
+                className="mt-3 text-sm text-blue-700 hover:underline"
+                onClick={() => {
+                  setRecoveryMessage("");
+                  setRecoveryOpen(true);
+                }}
+              >
+                Esqueci minha senha
+              </button>
+            )}
+            <Modal
+              open={recoveryOpen}
+              onClose={() => {
+                if (!recoveryBusy) setRecoveryOpen(false);
+              }}
+              title={resetToken ? "Redefinir senha" : "Esqueci minha senha"}
+            >
+              <form
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  if (recoveryBusy) return;
+                  if (resetToken && recoveryPassword !== recoveryConfirmation) {
+                    setRecoveryMessage("As senhas não conferem.");
+                    return;
+                  }
+                  setRecoveryBusy(true);
+                  try {
+                    if (resetToken) {
+                      await passwordRecoveryApi.reset(resetToken, recoveryPassword);
+                      setRecoveryMessage("Senha redefinida. Você já pode entrar com a nova senha.");
+                      setRecoveryPassword("");
+                      setRecoveryConfirmation("");
+                    } else {
+                      await passwordRecoveryApi.request(email);
+                      setRecoveryMessage(
+                        "Se houver uma conta elegível para este e-mail, você receberá as instruções de recuperação.",
+                      );
+                    }
+                  } catch (error) {
+                    setRecoveryMessage(
+                      error instanceof Error ? error.message : "Não foi possível concluir agora.",
+                    );
+                  } finally {
+                    setRecoveryBusy(false);
+                  }
+                }}
+                className="space-y-3"
+              >
+                {resetToken ? (
+                  <>
+                    <Field label="Nova senha *">
+                      <Input
+                        type="password"
+                        minLength={8}
+                        maxLength={72}
+                        required
+                        autoComplete="new-password"
+                        value={recoveryPassword}
+                        onChange={(e) => setRecoveryPassword(e.target.value)}
+                      />
+                    </Field>
+                    <Field label="Confirmar senha *">
+                      <Input
+                        type="password"
+                        required
+                        autoComplete="new-password"
+                        value={recoveryConfirmation}
+                        onChange={(e) => setRecoveryConfirmation(e.target.value)}
+                      />
+                    </Field>
+                  </>
+                ) : (
+                  <Field label="E-mail *">
+                    <EmailInput
+                      required
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </Field>
+                )}
+                {recoveryMessage && (
+                  <p role="status" className="text-sm">
+                    {recoveryMessage}
+                  </p>
+                )}
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={recoveryBusy}>
+                    {recoveryBusy
+                      ? "Aguarde..."
+                      : resetToken
+                        ? "Redefinir senha"
+                        : "Enviar instruções"}
+                  </Button>
+                </div>
+              </form>
+            </Modal>
             <p className="mt-5 border-t border-slate-200 pt-4 text-center text-[11px] font-semibold tracking-[0.16em] text-slate-400">
               V 1.0
             </p>

@@ -1,3 +1,4 @@
+import { NumberInput, EmailInput } from "@/components/trixus-library/typed-inputs";
 import { TriangleAlert, Mail } from "lucide-react";
 import { PasswordVisibilityInput } from "@/components/trixus-library/password-input";
 import { Switch } from "@/components/ui/switch";
@@ -476,8 +477,7 @@ export function TaskSettingsPanel({
                   />
                 </Field>
                 <Field label="Porta *">
-                  <Input
-                    type="number"
+                  <NumberInput
                     min={1}
                     max={65535}
                     value={form.port}
@@ -504,8 +504,7 @@ export function TaskSettingsPanel({
                 </Field>
 
                 <Field label="E-mail *">
-                  <Input
-                    type="email"
+                  <EmailInput
                     aria-invalid={requiredAttempted && !form.email.trim()}
                     value={form.email}
                     onChange={(event) => setForm({ ...form, email: event.target.value })}
@@ -643,8 +642,7 @@ export function TaskSettingsPanel({
               </Select>
             </Field>
             <Field label="Antecedência padrão (minutos)">
-              <Input
-                type="number"
+              <NumberInput
                 min={0}
                 value={preferences.defaultLeadMinutes}
                 onChange={(event) =>
@@ -738,10 +736,9 @@ export function TaskSettingsPanel({
           confirmar.
         </p>
         <Field label="Destinatário do teste *">
-          <Input
+          <EmailInput
             data-smtp-test-recipient
             ref={testRecipientRef}
-            type="email"
             required
             autoComplete="email"
             aria-label="Destinatário do e-mail de teste"

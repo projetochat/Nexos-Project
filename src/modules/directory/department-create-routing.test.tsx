@@ -26,7 +26,9 @@ async function mount() {
   await act(async () =>
     root.render(<DepartamentoForm open onClose={() => {}} onSubmit={save} departments={[]} />),
   );
-  const input = host.querySelector<HTMLInputElement>("input")!;
+  const input = host.querySelector<HTMLInputElement>(
+    'input:not([type="radio"]):not([type="checkbox"])',
+  )!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
       input,
@@ -41,14 +43,14 @@ describe("new department distribution", () => {
     const f = await mount();
     try {
       const tab = Array.from(f.host.querySelectorAll<HTMLButtonElement>('button[role="tab"]')).find(
-        (b) => b.textContent === "Configuração",
+        (b) => b.textContent === "Distribuição",
       )!;
       await act(async () => tab.click());
       expect(tab.getAttribute("aria-selected")).toBe("true");
-      const choices = f.host.querySelectorAll<HTMLButtonElement>('button[role="radio"]');
+      const choices = f.host.querySelectorAll<HTMLInputElement>('input[type="radio"]');
       expect(choices).toHaveLength(4);
       await act(async () => choices[1].click());
-      expect(choices[1].getAttribute("aria-checked")).toBe("true");
+      expect(choices[1].checked).toBe(true);
       const online = Array.from(f.host.querySelectorAll("label"))
         .find((label) => label.textContent?.includes("Apenas atendentes online"))!
         .querySelector<HTMLButtonElement>('button[role="switch"]')!;

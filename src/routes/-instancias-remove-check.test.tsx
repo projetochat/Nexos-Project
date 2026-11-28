@@ -9,17 +9,36 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   status: vi.fn(),
   remove: vi.fn(),
+  removalSummary: vi.fn(),
+  pendingRemoval: vi.fn(),
+  startRemoval: vi.fn(),
+  removalProgress: vi.fn(),
   error: vi.fn(),
 }));
-vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => options }));
+vi.mock("@tanstack/react-router", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-router")>()),
+  createFileRoute: () => (options: unknown) => options,
+}));
 vi.mock("@/lib/trixus-api", async (original) => ({
   ...(await original<typeof import("@/lib/trixus-api")>()),
-  connectionsApi: { list: mocks.list, status: mocks.status, remove: mocks.remove },
+  connectionsApi: {
+    list: mocks.list,
+    status: mocks.status,
+    remove: mocks.remove,
+    removalSummary: mocks.removalSummary,
+    pendingRemoval: mocks.pendingRemoval,
+    startRemoval: mocks.startRemoval,
+    removalProgress: mocks.removalProgress,
+  },
   crmApi: { listContactCustomFields: async () => [] },
 }));
 vi.mock("@/lib/session", () => ({
   useSession: (select: (state: unknown) => unknown) =>
     select({ user: { permissions: ["connections.read", "connections.delete"] } }),
+}));
+vi.mock("@/lib/unified-session-runtime", async (original) => ({
+  ...(await original<typeof import("@/lib/unified-session-runtime")>()),
+  captureUnifiedSessionRequestGuard: () => () => {},
 }));
 vi.mock("sonner", () => ({ toast: { error: mocks.error, success: vi.fn() } }));
 vi.mock("@/components/app-shell", () => ({
@@ -27,7 +46,24 @@ vi.mock("@/components/app-shell", () => ({
   PageContainer: ({ children }: React.PropsWithChildren) => <main>{children}</main>,
 }));
 vi.mock("@/components/modal", () => ({
-  ConfirmDialog: () => null,
+  ConfirmDialog: ({
+    open,
+    description,
+    onConfirm,
+    onClose,
+  }: {
+    open: boolean;
+    description: React.ReactNode;
+    onConfirm: () => void;
+    onClose: () => void;
+  }) =>
+    open ? (
+      <section role="alertdialog">
+        {description}
+        <button onClick={onClose}>Voltar</button>
+        <button onClick={onConfirm}>Confirmar exclusão</button>
+      </section>
+    ) : null,
   Modal: ({
     open,
     title,
@@ -79,6 +115,26 @@ async function clickRemove() {
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.removalSummary.mockResolvedValue({
+    counts: {
+      contacts: 7,
+      ongoingConversations: 3,
+      closedConversations: 2,
+      tasks: 0,
+      campaigns: 0,
+      accessProfiles: 1,
+      groups: 1,
+      botFlows: 0,
+    },
+  });
+  mocks.pendingRemoval.mockResolvedValue(null);
+  mocks.startRemoval.mockResolvedValue({ id: "operation-a" });
+  mocks.removalProgress.mockResolvedValue({
+    status: "running",
+    percent: 65,
+    phase: "Conferindo vínculos",
+    error: null,
+  });
   vi.stubGlobal(
     "fetch",
     vi.fn(() => {
@@ -100,82 +156,84 @@ afterEach(async () => {
   expect(fetch).not.toHaveBeenCalled();
   vi.unstubAllGlobals();
 });
-describe("Remoção de instância: prévia real de status com APIs isoladas", () => {
-  it("bloqueia conectada no status atualizado mesmo quando listada desconectada", async () => {
-    mocks.status.mockResolvedValue(connection("connected"));
-    await mount();
-    await clickRemove();
-    await vi.waitFor(() =>
-      expect(mocks.error).toHaveBeenCalledWith("Desconecte a instância antes de removê-la."),
-    );
-    expect(mocks.status).toHaveBeenCalledExactlyOnceWith("isolated-instance");
-    expect(dialog()).toBeNull();
-    expect(mocks.remove).not.toHaveBeenCalled();
-  });
-  it("abre confirmação somente após status desconectado e exige REMOVER antes do DELETE", async () => {
-    mocks.status.mockResolvedValue(connection("disconnected"));
-    await mount(connection("connected"));
-    await clickRemove();
-    await vi.waitFor(() => expect(dialog()).not.toBeNull());
-    const confirm = host.querySelector<HTMLButtonElement>("[data-confirm-action]")!;
-    expect(confirm.disabled).toBe(true);
-    await act(async () => confirm.click());
-    expect(mocks.remove).not.toHaveBeenCalled();
-    const input = host.querySelector<HTMLInputElement>("[data-remove-confirmation]")!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
-        input,
-        "REMOVER",
-      );
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    expect(confirm.disabled).toBe(false);
-    expect(mocks.remove).not.toHaveBeenCalled();
-    mocks.remove.mockResolvedValue({});
-    await act(async () => confirm.click());
-    await vi.waitFor(() =>
-      expect(mocks.remove).toHaveBeenCalledExactlyOnceWith("isolated-instance"),
-    );
-  });
-  it.each(["connecting", "error", "disconnected"] as const)(
-    "permite confirmar remoção no estado %s sem DELETE antecipado",
+describe("Remoção de instância: resumo e confirmação com APIs isoladas", () => {
+  it.each(["connected", "connecting", "error", "disconnected"] as const)(
+    "abre resumo no estado %s sem remoção antecipada ou bloqueio por status",
     async (status) => {
-      mocks.status.mockResolvedValue(connection(status));
       await mount(connection(status));
       await clickRemove();
-      await vi.waitFor(() => expect(dialog()).not.toBeNull());
+      await vi.waitFor(() => expect(dialog()?.textContent).toContain("Histórico de Registros"));
+      expect(mocks.removalSummary).toHaveBeenCalledExactlyOnceWith("isolated-instance");
+      expect(mocks.status).not.toHaveBeenCalled();
       expect(mocks.remove).not.toHaveBeenCalled();
+      expect(mocks.startRemoval).not.toHaveBeenCalled();
     },
   );
-  it("falha fechada se a consulta de status falhar", async () => {
-    mocks.status.mockRejectedValue(new Error("Status indisponível"));
+  it("exige confirmação explícita e acompanha a operação sem DELETE legado", async () => {
+    await mount(connection("connected"));
+    await clickRemove();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain("Histórico de Registros"));
+    const exclude = [...host.querySelectorAll<HTMLButtonElement>("button")].find(
+      (b) => b.textContent === "Excluir instância",
+    )!;
+    expect(exclude.disabled).toBe(false);
+    await act(async () => exclude.click());
+    expect(host.querySelector('[role="alertdialog"]')?.textContent).toContain("irreversível");
+    expect(mocks.startRemoval).not.toHaveBeenCalled();
+    await act(async () =>
+      [...host.querySelectorAll<HTMLButtonElement>("button")]
+        .find((b) => b.textContent === "Confirmar exclusão")!
+        .click(),
+    );
+    await vi.waitFor(() =>
+      expect(mocks.startRemoval).toHaveBeenCalledExactlyOnceWith(
+        "isolated-instance",
+        expect.any(String),
+        undefined,
+      ),
+    );
+    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(host.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("65");
+    expect(host.textContent).toContain("65 de 100%");
+  });
+  it("falha fechada se o resumo não puder ser carregado", async () => {
+    mocks.removalSummary.mockRejectedValue(new Error("Resumo indisponível"));
     await mount();
     await clickRemove();
-    await vi.waitFor(() => expect(mocks.error).toHaveBeenCalledWith("Status indisponível"));
-    expect(dialog()).toBeNull();
+    await vi.waitFor(() => expect(host.textContent).toContain("Resumo indisponível"));
+    const exclude = [...host.querySelectorAll<HTMLButtonElement>("button")].find(
+      (b) => b.textContent === "Excluir instância",
+    )!;
+    expect(exclude.disabled).toBe(true);
+    expect(mocks.startRemoval).not.toHaveBeenCalled();
     expect(mocks.remove).not.toHaveBeenCalled();
   });
-  it("desabilita remoção enquanto aguarda status sem executar DELETE", async () => {
-    let resolve!: (value: ApiMessagingConnection) => void;
-    mocks.status.mockReturnValue(
-      new Promise<ApiMessagingConnection>((done) => {
+  it("desabilita confirmação enquanto aguarda resumo sem executar operação", async () => {
+    let resolve!: (value: { counts: Record<string, number> }) => void;
+    mocks.removalSummary.mockReturnValue(
+      new Promise<{ counts: Record<string, number> }>((done) => {
         resolve = done;
       }),
     );
     await mount();
     await clickRemove();
-    await vi.waitFor(() => expect(removeButton().disabled).toBe(true));
-    expect(dialog()).toBeNull();
-    expect(mocks.remove).not.toHaveBeenCalled();
-    await act(async () => resolve(connection("disconnected")));
-    await vi.waitFor(() => expect(dialog()).not.toBeNull());
-    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(dialog()).toBeTruthy();
+    const exclude = [...host.querySelectorAll<HTMLButtonElement>("button")].find(
+      (b) => b.textContent === "Excluir instância",
+    )!;
+    expect(exclude.disabled).toBe(true);
+    expect(mocks.startRemoval).not.toHaveBeenCalled();
+    await act(async () => resolve({ counts: { contacts: 0 } }));
+    expect(exclude.disabled).toBe(false);
+    expect(mocks.startRemoval).not.toHaveBeenCalled();
   });
-  it("permite retomar remoção parcial desabilitada sem chamar status ou DELETE antecipadamente", async () => {
+  it("retoma operação pendente sem repetir a solicitação de remoção", async () => {
+    mocks.pendingRemoval.mockResolvedValue({ id: "pending-operation" });
     await mount(connection("error", { serviceEnabled: false }));
     await clickRemove();
-    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    await vi.waitFor(() => expect(mocks.removalProgress).toHaveBeenCalledWith("pending-operation"));
     expect(mocks.status).not.toHaveBeenCalled();
+    expect(mocks.startRemoval).not.toHaveBeenCalled();
     expect(mocks.remove).not.toHaveBeenCalled();
   });
 });

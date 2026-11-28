@@ -230,14 +230,18 @@ describe("contact additional fields access", () => {
     "reorderContactCustomFields",
     "updateContactCustomField",
     "deleteContactCustomField",
-  ] as const)(
-    "requires the specific read permission before returning definitions from %s",
-    (method) => {
-      expect(Reflect.getMetadata("permissions", CrmController.prototype[method])).toContain(
+  ] as const)("requires the catalog policy before returning definitions from %s", (method) => {
+    if (method === "listContactCustomFields") {
+      expect(Reflect.getMetadata("any-permissions", CrmController.prototype[method])).toEqual([
+        "settings.manage",
         "contacts.additional_fields.read",
-      );
-    },
-  );
+      ]);
+    } else {
+      expect(Reflect.getMetadata("permissions", CrmController.prototype[method])).toEqual([
+        "settings.manage",
+      ]);
+    }
+  });
 
   it("preserves hidden additional fields when editing only common contact data", async () => {
     const update = vi.fn().mockResolvedValue({ ...contact, name: "Nome atualizado" });

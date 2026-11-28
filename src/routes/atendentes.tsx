@@ -1,3 +1,5 @@
+import { useSelectorDismiss } from "@/components/trixus-library/use-selector-dismiss";
+import { EmailInput } from "@/components/trixus-library/typed-inputs";
 import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { ReadonlySection, ReadonlyRecordModal } from "@/components/trixus-library";
@@ -318,57 +320,67 @@ export function AtendentesPage() {
             </Badge>
           </div>
         </RecordCardSection>
-        {(canView ||
-          ((a.perfilKey !== "tenant_admin" || (isCurrentUser && canAssignAdministrator)) &&
-            (canCreate || canUpdate || canDelete))) && (
+        {
           <RecordCardFooter
             data-record-actions
             className="mx-4 flex justify-end gap-1 border-t border-border py-2"
           >
             <RecordActionGroup>
-              {canView && (
+              {
                 <RecordAction
                   icon={<Eye />}
                   label="Visualizar"
+                  disabled={!canView}
                   ariaLabel={`Visualizar ${a.nome}`}
                   onClick={() => setViewing(a)}
                   success
                 />
-              )}
-              {(a.perfilKey !== "tenant_admin" || (isCurrentUser && canAssignAdministrator)) &&
-                canCreate && (
-                  <RecordAction
-                    icon={<Copy />}
-                    label="Duplicar"
-                    ariaLabel={`Duplicar ${a.nome}`}
-                    onClick={() => setDuplicating(a)}
-                  />
-                )}
-              {(a.perfilKey !== "tenant_admin" || (isCurrentUser && canAssignAdministrator)) &&
-                canUpdate && (
-                  <RecordAction
-                    icon={<Pencil />}
-                    label="Editar"
-                    ariaLabel={`Editar ${a.nome}`}
-                    onClick={() => setEditing(a)}
-                    className="action-hover-warning"
-                  />
-                )}
-              {((a.perfilKey === "tenant_admin" && canView) || (canDelete && !isCurrentUser)) && (
+              }
+              {
+                <RecordAction
+                  icon={<Copy />}
+                  label="Duplicar"
+                  disabled={
+                    !canCreate ||
+                    (a.perfilKey === "tenant_admin" && sessionUser?.roleKey !== "tenant_admin")
+                  }
+                  ariaLabel={`Duplicar ${a.nome}`}
+                  onClick={() => setDuplicating(a)}
+                />
+              }
+              {
+                <RecordAction
+                  icon={<Pencil />}
+                  label="Editar"
+                  disabled={
+                    !canUpdate ||
+                    (a.perfilKey === "tenant_admin" && sessionUser?.roleKey !== "tenant_admin")
+                  }
+                  ariaLabel={`Editar ${a.nome}`}
+                  onClick={() => setEditing(a)}
+                  className="action-hover-warning"
+                />
+              }
+              {
                 <RecordAction
                   icon={<Trash2 />}
                   label="Excluir"
                   ariaLabel={`Excluir ${a.nome}`}
-                  disabled={a.perfilKey === "tenant_admin"}
+                  disabled={
+                    !canDelete ||
+                    isCurrentUser ||
+                    (a.id === userCapabilities?.capabilities.originalAdministratorMembershipId &&
+                      !canAssignAdministrator)
+                  }
                   onClick={() => {
-                    if (a.perfilKey !== "tenant_admin") setRemoving(a);
+                    setRemoving(a);
                   }}
                   danger
                 />
-              )}
+              }
             </RecordActionGroup>
           </RecordCardFooter>
-        )}
+        }
       </RecordCard>
     );
   };
@@ -682,58 +694,68 @@ export function AtendentesPage() {
                             </Badge>
                           </DataTableCell>
                           <DataTableCell className="px-2 py-3">
-                            {(canView ||
-                              ((a.perfilKey !== "tenant_admin" ||
-                                (isCurrentUser && canAssignAdministrator)) &&
-                                (canCreate || canUpdate || canDelete))) && (
+                            {
                               <div className="mx-auto flex w-full max-w-[156px] justify-end gap-1">
                                 <RecordActionGroup>
-                                  {canView && (
+                                  {
                                     <RecordAction
                                       icon={<Eye />}
                                       label="Visualizar"
+                                      disabled={!canView}
                                       ariaLabel={`Visualizar ${a.nome}`}
                                       onClick={() => setViewing(a)}
                                       success
                                     />
-                                  )}
-                                  {(a.perfilKey !== "tenant_admin" ||
-                                    (isCurrentUser && canAssignAdministrator)) &&
-                                    canCreate && (
-                                      <RecordAction
-                                        icon={<Copy />}
-                                        label="Duplicar"
-                                        ariaLabel="Duplicar"
-                                        onClick={() => setDuplicating(a)}
-                                      />
-                                    )}
-                                  {(a.perfilKey !== "tenant_admin" ||
-                                    (isCurrentUser && canAssignAdministrator)) &&
-                                    canUpdate && (
-                                      <RecordAction
-                                        icon={<Pencil />}
-                                        label="Editar"
-                                        ariaLabel="Editar"
-                                        onClick={() => setEditing(a)}
-                                        className="action-hover-warning"
-                                      />
-                                    )}
-                                  {((a.perfilKey === "tenant_admin" && canView) ||
-                                    (canDelete && !isCurrentUser)) && (
+                                  }
+                                  {
+                                    <RecordAction
+                                      icon={<Copy />}
+                                      label="Duplicar"
+                                      disabled={
+                                        !canCreate ||
+                                        (a.perfilKey === "tenant_admin" &&
+                                          sessionUser?.roleKey !== "tenant_admin")
+                                      }
+                                      ariaLabel="Duplicar"
+                                      onClick={() => setDuplicating(a)}
+                                    />
+                                  }
+                                  {
+                                    <RecordAction
+                                      icon={<Pencil />}
+                                      label="Editar"
+                                      disabled={
+                                        !canUpdate ||
+                                        (a.perfilKey === "tenant_admin" &&
+                                          sessionUser?.roleKey !== "tenant_admin")
+                                      }
+                                      ariaLabel="Editar"
+                                      onClick={() => setEditing(a)}
+                                      className="action-hover-warning"
+                                    />
+                                  }
+                                  {
                                     <RecordAction
                                       icon={<Trash2 />}
                                       label="Excluir"
                                       ariaLabel={`Excluir ${a.nome}`}
-                                      disabled={a.perfilKey === "tenant_admin"}
+                                      disabled={
+                                        !canDelete ||
+                                        isCurrentUser ||
+                                        (a.id ===
+                                          userCapabilities?.capabilities
+                                            .originalAdministratorMembershipId &&
+                                          !canAssignAdministrator)
+                                      }
                                       onClick={() => {
-                                        if (a.perfilKey !== "tenant_admin") setRemoving(a);
+                                        setRemoving(a);
                                       }}
                                       danger
                                     />
-                                  )}
+                                  }
                                 </RecordActionGroup>
                               </div>
-                            )}
+                            }
                           </DataTableCell>
                         </DataTableRow>
                       );
@@ -766,7 +788,7 @@ export function AtendentesPage() {
             onSubmit={(data) => create.mutate(data)}
           />
         )}
-        {canView && (
+        {
           <AtendenteForm
             open={!!viewing}
             atendentes={atendentes}
@@ -785,7 +807,7 @@ export function AtendentesPage() {
             onClose={() => setViewing(null)}
             onSubmit={() => undefined}
           />
-        )}
+        }
         {canUpdate && (
           <AtendenteForm
             open={!!editing}
@@ -930,6 +952,9 @@ export function AtendenteForm({
               nome: `${initial.nome} - Cópia`,
               email: initial.email.toLocaleLowerCase("en-US"),
               senha: "",
+              perfilId: perfis.some((p) => p.id === initial.perfilId)
+                ? initial.perfilId
+                : undefined,
             }
           : { ...initial, email: initial.email.toLocaleLowerCase("en-US"), senha: "" }
         : {
@@ -1221,8 +1246,7 @@ export function AtendenteForm({
                   label="E-mail (login) *"
                   error={errors.email?.startsWith("Já existe") ? errors.email : undefined}
                 >
-                  <Input
-                    type="email"
+                  <EmailInput
                     disabled={administratorEmailProtected}
                     title={
                       administratorEmailProtected
@@ -1246,8 +1270,23 @@ export function AtendenteForm({
                     className={requiredFieldClassName(Boolean(errors.email))}
                   />
                 </Field>
-                <Field label={passwordRequired ? "Senha *" : "Senha"} asLabel={false}>
-                  <div className="relative">
+                <Field
+                  label={passwordRequired ? "Senha *" : "Senha"}
+                  asLabel={false}
+                  labelSuffix={
+                    <span
+                      className="ml-1 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border text-[10px]"
+                      title="Clique no cadeado p/ alterar a senha"
+                      aria-label="Clique no cadeado p/ alterar a senha"
+                    >
+                      i
+                    </span>
+                  }
+                >
+                  <div
+                    className="relative"
+                    title={isEditing ? "Clique no cadeado p/ alterar a senha" : undefined}
+                  >
                     <Input
                       ref={passwordRef}
                       type={showPassword ? "text" : "password"}
@@ -1413,17 +1452,7 @@ function FloatingPhotoMenu({
     };
   }, [anchorRef, open]);
 
-  React.useEffect(() => {
-    if (!open) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (menuRef.current?.contains(target) || anchorRef.current?.contains(target)) return;
-      onClose();
-    };
-
-    document.addEventListener("pointerdown", handlePointerDown);
-    return () => document.removeEventListener("pointerdown", handlePointerDown);
-  }, [anchorRef, onClose, open]);
+  useSelectorDismiss(open, [menuRef, anchorRef], onClose);
 
   if (!open || typeof document === "undefined") return null;
 

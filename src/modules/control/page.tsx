@@ -1,3 +1,4 @@
+import { NumberInput } from "@/components/trixus-library/typed-inputs";
 import { registrationSaveLabel } from "@/lib/registration-button";
 import { Switch } from "@/components/ui/switch";
 import { Navigate } from "@tanstack/react-router";
@@ -98,9 +99,8 @@ function EntitlementFields({
       <div className="grid gap-3 sm:grid-cols-2">
         {CONTROL_LIMITS.map((key) => (
           <Field key={key} label={limitLabels[key]}>
-            <Input
+            <NumberInput
               required
-              type="number"
               min={0}
               max={Number.MAX_SAFE_INTEGER}
               step={1}

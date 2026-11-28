@@ -1,3 +1,4 @@
+import { EmailInput } from "@/components/trixus-library/typed-inputs";
 import { registrationSaveLabel } from "@/lib/registration-button";
 import { dashboardAccess, firstAllowedDashboard } from "@/lib/dashboard-access";
 import { useTenantEntitlements, tenantModules } from "@/hooks/use-tenant-entitlements";
@@ -1737,8 +1738,7 @@ function UsersStep({ onServerChange }: { onServerChange: () => Promise<unknown> 
                   />
                 </Field>
                 <Field label="E-mail *">
-                  <Input
-                    type="email"
+                  <EmailInput
                     value={form.email}
                     onChange={(e) => {
                       const email = e.target.value.toLocaleLowerCase("en-US");

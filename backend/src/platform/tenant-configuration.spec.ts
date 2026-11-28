@@ -154,14 +154,7 @@ describe("tenant configuration", () => {
       prisma.tenant.findUnique.mock.invocationCallOrder[0],
     );
     expect(prisma.plan.update).not.toHaveBeenCalled();
-    expect(prisma.rolePermission.deleteMany).toHaveBeenCalledWith({
-      where: {
-        role: { tenantId: "tenant-a" },
-        permissionId: {
-          in: ["campaigns.read", "campaigns.create", "campaigns.update", "campaigns.delete"],
-        },
-      },
-    });
+    expect(prisma.rolePermission.deleteMany).not.toHaveBeenCalled();
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ tenantId: "tenant-a", action: "tenant.configuration.updated" }),
     );
@@ -274,10 +267,6 @@ describe("tenant configuration", () => {
         role: { tenantId: "tenant-a" },
         permissionId: {
           in: [
-            "campaigns.read",
-            "campaigns.create",
-            "campaigns.update",
-            "campaigns.delete",
             "tickets.read",
             "tickets.create",
             "tickets.update",
@@ -426,7 +415,7 @@ describe("tenant configuration", () => {
     );
 
     await expect(
-      service.updateTenantConfiguration("tenant-a", { modules: { campaigns: false } }, actor),
+      service.updateTenantConfiguration("tenant-a", { modules: { tickets: false } }, actor),
     ).rejects.toBe(failure);
     expect(audit.record).not.toHaveBeenCalled();
   });

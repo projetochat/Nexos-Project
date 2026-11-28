@@ -1,3 +1,7 @@
+import {
+  publicAssetUrl as shareAssetUrl,
+  publicSetting as shareSetting,
+} from "@/lib/public-runtime-config";
 import { AuthenticatedWorkspaceWarmup } from "@/components/authenticated-workspace-warmup";
 import { tenantModules, useTenantEntitlements } from "@/hooks/use-tenant-entitlements";
 import { conversationApi } from "@/lib/trixus-api";
@@ -116,6 +120,23 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "Centralize conversas, organize equipes e escale seu atendimento com inteligência.",
       },
       { property: "og:type", content: "website" },
+      {
+        property: "og:image",
+        content: new URL(
+          shareAssetUrl("/trixus-logo.png"),
+          shareSetting("VITE_TRIXUS_TENANT_APP_URL", import.meta.env.VITE_TRIXUS_TENANT_APP_URL) ||
+            "http://localhost:3000/",
+        ).toString(),
+      },
+      { property: "og:image:alt", content: "Trixus — Soluções que conectam" },
+      {
+        name: "twitter:image",
+        content: new URL(
+          shareAssetUrl("/trixus-logo.png"),
+          shareSetting("VITE_TRIXUS_TENANT_APP_URL", import.meta.env.VITE_TRIXUS_TENANT_APP_URL) ||
+            "http://localhost:3000/",
+        ).toString(),
+      },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [

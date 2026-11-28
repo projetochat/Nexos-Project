@@ -1081,7 +1081,7 @@ describe("AuthService session hydration", () => {
 
   it("revokes all active sessions atomically with a password reset", async () => {
     const userUpdate = vi.fn().mockResolvedValue({});
-    const tokenUpdate = vi.fn().mockResolvedValue({});
+    const tokenUpdate = vi.fn().mockResolvedValue({ count: 1 });
     const sessionUpdate = vi.fn().mockResolvedValue({ count: 3 });
     const prisma = {
       passwordResetToken: {
@@ -1090,12 +1090,14 @@ describe("AuthService session hydration", () => {
           userId: "user-a",
           user: { status: "ACTIVE", email: "user@example.test" },
         }),
-        update: tokenUpdate,
+        updateMany: tokenUpdate,
       },
       userInvitation: { findFirst: vi.fn().mockResolvedValue(null) },
       user: { update: userUpdate },
       authSession: { updateMany: sessionUpdate },
-      $transaction: vi.fn(async (operations: Promise<unknown>[]) => Promise.all(operations)),
+      $transaction: vi.fn(async (operation: (tx: unknown) => Promise<unknown>) =>
+        operation(prisma),
+      ),
     };
     const service = new AuthService(prisma as never, {} as never, {} as never);
 

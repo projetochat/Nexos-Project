@@ -1,3 +1,4 @@
+import { QUEUE_CHART_COLOR } from "@/lib/queue-prefs";
 import { WaitingCustomersCard } from "@/components/chat-waiting-alerts";
 import { DashboardGrid } from "@/components/trixus-library/dashboard-grid";
 import { DashboardDrillScroll } from "@/components/trixus-library/dashboard-drill-scroll";
@@ -561,6 +562,14 @@ export function Dashboard({ navigation }: { navigation?: React.ReactNode } = {})
   const visibleComponents = dashboardComponents.filter((component) => component.visible);
   const resolveDashboardData = (component: DashboardComponentConfig): DashboardVisualDatum[] => {
     if (component.dataSource === "records") {
+      if (component.groupBy === "queue" && component.visualization !== "cards") {
+        return (["ativas", "standby", "fila", "leads"] as const).map((id) => ({
+          id,
+          nome: { ativas: "Ativas", standby: "Stand By", fila: "Fila", leads: "Leads" }[id],
+          cor: QUEUE_CHART_COLOR[id],
+          total: kpiValue(kpis[queueKpiById[id][0]] ?? kpis[queueKpiById[id][1]]),
+        }));
+      }
       if (component.groupBy === "ticketRequesterContact") {
         return remoteDataByGroup.get(component.groupBy) ?? [];
       }
@@ -800,6 +809,7 @@ export function Dashboard({ navigation }: { navigation?: React.ReactNode } = {})
                         contactsTotal={data?.charts.messageContactsTotal ?? 0}
                         columns={component.columns}
                         isMobile={isMobile}
+                        labelAngle={component.labelAngle ?? 0}
                       />
                     ) : component.dataSource === "activity" &&
                       component.groupBy === "recent" &&
@@ -878,25 +888,42 @@ export function Dashboard({ navigation }: { navigation?: React.ReactNode } = {})
                         visualization={component.visualization}
                         columns={component.columns}
                         valueMode={component.valueMode}
+                        labelAngle={component.labelAngle}
                         data={resolveDashboardData(component)}
                         onDrillDown={
                           canDrill &&
-                          component.dataSource === "conversations" &&
-                          component.visualization !== "cards" &&
-                          component.visualization !== "line" &&
-                          component.groupBy !== "recent"
-                            ? (item, context) => {
-                                if (item.id)
-                                  setDrillSelection({
-                                    groupBy: component.groupBy,
-                                    segment: item.id,
-                                    title: `${component.title} — ${item.nome}`,
-                                    page: 1,
-                                    componentId: component.id,
-                                    inline: !!context?.maximized,
+                          component.dataSource === "records" &&
+                          component.groupBy === "queue" &&
+                          component.visualization !== "cards"
+                            ? (item) => {
+                                if (
+                                  item.id &&
+                                  ["ativas", "standby", "fila", "leads"].includes(item.id)
+                                )
+                                  void navigate({
+                                    to: "/chat",
+                                    search: {
+                                      locate: item.id as "ativas" | "standby" | "fila" | "leads",
+                                    },
                                   });
                               }
-                            : undefined
+                            : canDrill &&
+                                component.dataSource === "conversations" &&
+                                component.visualization !== "cards" &&
+                                component.visualization !== "line" &&
+                                component.groupBy !== "recent"
+                              ? (item, context) => {
+                                  if (item.id)
+                                    setDrillSelection({
+                                      groupBy: component.groupBy,
+                                      segment: item.id,
+                                      title: `${component.title} — ${item.nome}`,
+                                      page: 1,
+                                      componentId: component.id,
+                                      inline: !!context?.maximized,
+                                    });
+                                }
+                              : undefined
                         }
                         drillDown={
                           drillSelection?.inline && drillSelection.componentId === component.id ? (
@@ -918,6 +945,7 @@ export function Dashboard({ navigation }: { navigation?: React.ReactNode } = {})
                         }
                         preserveOrder={
                           component.dataSource === "activity" ||
+                          (component.dataSource === "records" && component.groupBy === "queue") ||
                           (component.dataSource === "conversations" &&
                             component.groupBy === "conversationContact")
                         }
@@ -966,7 +994,10 @@ export function Dashboard({ navigation }: { navigation?: React.ReactNode } = {})
                 visualization={component.visualization}
                 columns={component.columns}
                 valueMode={component.valueMode}
+                labelAngle={component.labelAngle}
                 data={resolveDashboardData(component)}
+                fillAvailableHeight
+                indicatorColumns={2}
                 contactRanking
                 preserveOrder
                 preserveAllItems
@@ -981,6 +1012,7 @@ export function Dashboard({ navigation }: { navigation?: React.ReactNode } = {})
                 contactsTotal={data?.charts.messageContactsTotal ?? 0}
                 columns={component.columns}
                 isMobile={isMobile}
+                labelAngle={component.labelAngle ?? 0}
               />
             ) : undefined
           }

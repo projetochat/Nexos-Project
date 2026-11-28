@@ -35,6 +35,8 @@ describe("ConversationsController DI metadata", () => {
       "RealtimePublisher",
       "ContactProfilePictureSyncService",
       "ConversationPurgeService",
+      "PlanEntitlementService",
+      "BotFlowRuntime",
     ]);
     expect(paramTypes[0]).toBe(PrismaService);
     expect(paramTypes[1]).toBe(MessagesService);

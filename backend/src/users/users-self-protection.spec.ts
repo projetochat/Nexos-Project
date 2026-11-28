@@ -35,7 +35,15 @@ function setup() {
   };
   const update = vi.fn();
   const prisma = {
-    tenantMembership: { findFirst: vi.fn().mockResolvedValue(membership), update },
+    platformSetting: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    tenantMembership: {
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(membership),
+      update,
+    },
   };
   return { controller: new UsersController(prisma as never, {} as never), update };
 }

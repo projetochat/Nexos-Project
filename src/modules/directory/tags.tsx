@@ -1,3 +1,4 @@
+import { ColorInput } from "@/components/trixus-library/color-input";
 import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { ReadonlySection, ReadonlyRecordModal } from "@/components/trixus-library";
@@ -518,21 +519,11 @@ export function EtiquetaForm({
             />
           </Field>
           <Field label="Cor">
-            <div className="flex min-h-10 items-center gap-1 rounded-lg border border-border bg-surface-1 px-1.5 transition focus-within:border-primary">
-              <input
-                type="color"
-                value={completeHexColor(color)}
-                onChange={(event) => setColor(normalizeHexColor(event.target.value))}
-                className="h-6 w-9 shrink-0 cursor-pointer rounded border border-border bg-transparent"
-              />
-              <Input
-                value={color}
-                onChange={(event) => setColor(normalizeHexColor(event.target.value))}
-                placeholder={completeHexColor("#3B82F6")}
-                maxLength={7}
-                className="min-w-0 flex-1 border-0 bg-transparent font-mono text-sm uppercase focus:border-0 max-sm:!min-h-0 max-sm:!p-0"
-              />
-            </div>
+            <ColorInput
+              label="Cor da etiqueta"
+              value={color}
+              onChange={(value) => setColor(normalizeHexColor(value))}
+            />
           </Field>
         </div>
         <Field label="Descrição">
@@ -545,7 +536,8 @@ export function EtiquetaForm({
           />
         </Field>
         <label className="mt-3 flex min-h-7 items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-100">
-          <span>
+          <Volume2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <span className="flex-1">
             <span className="block font-medium">Aviso sonoro em nova conversa</span>
             <span className="block text-xs text-blue-700 dark:text-blue-300">
               Toca uma única vez quando esta etiqueta estiver em uma nova conversa passiva.

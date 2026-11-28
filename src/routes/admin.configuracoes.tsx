@@ -1,3 +1,4 @@
+import { NumberInput } from "@/components/trixus-library/typed-inputs";
 import { settingsTabs, type SettingsTab, normalizeTab } from "@/lib/platform-settings-tab";
 import { registrationSaveLabel } from "@/lib/registration-button";
 import { SettingsBackLink } from "@/components/settings-hub";
@@ -95,8 +96,7 @@ export function PlatformSettingsContent() {
         </p>
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
           <Field label="Dias de trial padrão">
-            <Input
-              type="number"
+            <NumberInput
               min={1}
               max={90}
               disabled={loading}
@@ -107,8 +107,7 @@ export function PlatformSettingsContent() {
             />
           </Field>
           <Field label="Dias do período padrão">
-            <Input
-              type="number"
+            <NumberInput
               min={1}
               max={366}
               disabled={loading}

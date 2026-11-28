@@ -622,6 +622,7 @@ function TicketsDashboardWorkspace({
                         visualization={component.visualization}
                         columns={component.columns}
                         valueMode={component.valueMode}
+                        labelAngle={component.labelAngle}
                         data={ticketComponentData(component, data)}
                         onDrillDown={
                           data.drillDownSupported &&

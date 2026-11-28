@@ -1234,7 +1234,7 @@
       "profile": "identity",
       "file": "scripts/architecture/identity-db-profile.json",
       "pointer": "",
-      "sha256": "f19efd29b9677832712639958c735f47d9faf478ee8bbc4f7beaee81d2c55108"
+      "sha256": "e811e199fac94128f92b92600726a5cb9667acafa1a032c7c3d6350bc1cd5acb"
     },
     "control": {
       "profile": "control-admin-experimental",
@@ -1276,7 +1276,7 @@
       "profile": "processing:chat-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/chat",
-      "sha256": "a42c919eac819ae8a12aaf59fd4bf0159ea917b240250a91e90ac02d6635e6d5"
+      "sha256": "a3e020f31bf4b8a683e58602602a0f6d47b6e7b86124b7dab6adee678efc50c8"
     },
     "campaigns": {
       "profile": "processing:campaigns-experimental",
@@ -1330,7 +1330,7 @@
       "profile": "processing:chat-inactivity-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/chat-inactivity",
-      "sha256": "a1bc5f6060bf355173fa9e6051ad38a055aaa3714d4607367a2c79161b73bec9"
+      "sha256": "8d448b1eec0401352d8d03a5542d35df2f2b43a40412405ec11faf5cceee1587"
     },
     "evolution-maintenance": {
       "profile": "processing:evolution-maintenance-experimental",
@@ -1400,7 +1400,9 @@
         "file": "backend/prisma/migrations/20261113110000_telemetry_vehicle_identification/migration.sql",
         "sha256": "8efc68d3907a5f78f288788f338e58f6f5f557f8b038769706166494064e8e04"
       },
-      "lifecycleConsumers": ["control"],
+      "lifecycleConsumers": [
+        "control"
+      ],
       "previousMigrations": [
         {
           "file": "backend/prisma/migrations/20261113050000_telemetry_operations/migration.sql",
@@ -1415,7 +1417,11 @@
     {
       "schema": "trixus_chat_waiting",
       "logicalOwner": "chat",
-      "tables": ["configuration", "popup_checkpoints", "alert_receipts"],
+      "tables": [
+        "configuration",
+        "popup_checkpoints",
+        "alert_receipts"
+      ],
       "migration": {
         "file": "backend/prisma/migrations/20261118190000_chat_waiting_monitoring/migration.sql",
         "sha256": "411c4b1080f697f05626c0b09f534c695d2f9ed9967e421c129cdadd5d04e78e"
@@ -1425,18 +1431,32 @@
     {
       "schema": "trixus_chat_bot",
       "logicalOwner": "chat",
-      "tables": ["flows", "releases", "bindings", "runs", "events", "audit"],
+      "tables": [
+        "flows",
+        "releases",
+        "bindings",
+        "runs",
+        "events",
+        "audit"
+      ],
       "migration": {
         "file": "backend/prisma/migrations/20261118210000_chat_bot_flows/migration.sql",
         "sha256": "ca3094587a0d8d0f58ee410aa3d519252515d12ac7ffce8b27f5967dd82d40d2"
       },
       "lifecycleConsumers": [],
-      "runtimeConsumers": ["evolution-ingress", "chat-outbound"]
+      "runtimeConsumers": [
+        "evolution-ingress",
+        "chat-outbound"
+      ]
     },
     {
       "schema": "trixus_chat_workspace",
       "logicalOwner": "chat",
-      "tables": ["responses", "boards", "cards"],
+      "tables": [
+        "responses",
+        "boards",
+        "cards"
+      ],
       "migration": {
         "file": "backend/prisma/migrations/20261123230000_chat_queue_updates/migration.sql",
         "sha256": "8b5f63dc65d794ed2ed5901bfd24dfd9f26cca6b7b03385e37cc7fe5d388bb72"
@@ -1446,13 +1466,73 @@
     {
       "schema": "trixus_meta_cloud",
       "logicalOwner": "chat",
-      "tables": ["apps", "bindings", "oauth_states", "template_requests", "audit"],
+      "tables": [
+        "apps",
+        "bindings",
+        "oauth_states",
+        "template_requests",
+        "audit"
+      ],
       "migration": {
         "file": "backend/prisma/migrations/20261124043000_meta_cloud/migration.sql",
         "sha256": "3e0b90589db29103b71cbe7b7cc8b549087fb8915154dc1e737b1dd19cf5d325"
       },
       "lifecycleConsumers": [],
-      "runtimeConsumers": ["evolution-ingress", "chat-outbound"]
+      "runtimeConsumers": [
+        "evolution-ingress",
+        "chat-outbound"
+      ]
+    },
+    {
+      "schema": "trixus_chat_workspace",
+      "logicalOwner": "chat",
+      "tables": [
+        "connection_operations"
+      ],
+      "migration": {
+        "file": "backend/prisma/migrations/20261128121000_chat_operation_progress/migration.sql",
+        "sha256": "198295b015ceb59e4926c2adbc171c83d38f88aab93dc5dbc611cbd8a2d234de"
+      },
+      "lifecycleConsumers": []
+    },
+    {
+      "schema": "trixus_chat_workspace",
+      "logicalOwner": "chat",
+      "tables": [
+        "pins"
+      ],
+      "migration": {
+        "file": "backend/prisma/migrations/20261128122000_personal_conversation_pins/migration.sql",
+        "sha256": "21f1b234907474b4b3637135b8eefa35bdf795581d24430586a831c64089109c"
+      },
+      "lifecycleConsumers": []
+    },
+    {
+      "schema": "trixus_chat_workspace",
+      "logicalOwner": "chat",
+      "tables": [
+        "history_retention"
+      ],
+      "migration": {
+        "file": "backend/prisma/migrations/20261128123000_history_retention/migration.sql",
+        "sha256": "e2e23d83146851cda064530cad338213a6fc8c69771d877149c06f657560a6e6"
+      },
+      "lifecycleConsumers": [],
+      "runtimeConsumers": [
+        "chat-inactivity"
+      ]
+    },
+    {
+      "schema": "trixus_chat_workspace",
+      "logicalOwner": "chat",
+      "tables": [
+        "audio_transcriptions"
+      ],
+      "migration": {
+        "file": "backend/prisma/migrations/20261128124000_audio_transcription/migration.sql",
+        "sha256": "2d78485d18eecc7409686a802a2916eddac16ea1bc2cb1eb8edff1dcc7956596"
+      },
+      "lifecycleConsumers": []
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { formatBrazilPhoneWithDdi } from "../common/phone-display";
 import { brandedEmail, emailAction, emailDetailPanel, escapeEmailHtml } from "./branded-email";
 import { Inject, Injectable, Logger, ServiceUnavailableException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
@@ -155,7 +156,12 @@ export class TransactionalEmailService {
     }
     const instanceName = escapeHtml(input.instanceName);
     const administratorName = escapeHtml(input.administratorName);
-    const phone = input.phone?.trim() ? escapeHtml(input.phone.trim()) : null;
+    const displayPhone = input.phone?.trim() ? formatBrazilPhoneWithDdi(input.phone) : null;
+    const phone = displayPhone ? escapeHtml(displayPhone) : null;
+    const base =
+      this.config.get<string>("TRIXUS_PUBLIC_APP_URL")?.trim() ||
+      this.config.get<string>("TRIXUS_TENANT_APP_URL")?.trim() ||
+      "http://localhost:3000/";
     const disconnectedAt = escapeHtml(formatExpiration(input.disconnectedAt));
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -170,14 +176,15 @@ export class TransactionalEmailService {
         text: [
           `Olá, ${input.administratorName}.`,
           "",
-          `A instância ${input.instanceName}${input.phone ? ` (${input.phone})` : ""} foi desconectada em ${formatExpiration(input.disconnectedAt)}.`,
+          `A instância ${input.instanceName}${displayPhone ? ` (${displayPhone})` : ""} foi desconectada em ${formatExpiration(input.disconnectedAt)}.`,
           "Verifique a conexão e realize a reconexão pelo TRIXUS.",
+          `Base: ${base}`,
         ].join("\n"),
         html: brandedEmail({
           category: "ALERTA DE CONEXÃO",
           title: "Instância desconectada",
           logoUrl: this.invitationBrandAssets("").logoUrl,
-          bodyHtml: `<p>Olá, ${administratorName}.</p><p>A instância <strong>${instanceName}</strong>${phone ? ` (${phone})` : ""} foi desconectada em <strong>${disconnectedAt}</strong>.</p><p>Verifique a conexão e realize a reconexão pelo TRIXUS.</p>`,
+          bodyHtml: `<p>Olá, ${administratorName}.</p><p>A instância <strong>${instanceName}</strong>${phone ? ` (${phone})` : ""} foi desconectada em <strong>${disconnectedAt}</strong>.</p><p>Verifique a conexão e realize a reconexão pelo TRIXUS.</p>${emailDetailPanel([["Base", base]])}`,
           note: "Mensagem automática de alerta.",
         }),
       }),
@@ -193,6 +200,23 @@ export class TransactionalEmailService {
     }
     const result = (await response.json()) as { id?: string };
     return { delivered: true, provider: "resend" as const, messageId: result.id ?? null };
+  }
+
+  async sendPasswordReset(to: string, resetUrl: string) {
+    if (!this.isResendConfigured()) return { delivered: false, provider: "local-preview" as const };
+    const base = new URL(resetUrl).origin;
+    return this.sendPreparedCustomerPortalInvitation({
+      from: this.fromAddress(),
+      to: [to],
+      subject: "TRIXUS | Redefinir senha",
+      text: `Solicitação de redefinição de senha. O link expira em 1 hora e pode ser usado uma única vez.\n${resetUrl}\nBase: ${base}\nSe não solicitou, ignore esta mensagem.`,
+      html: brandedEmail({
+        category: "SEGURANÇA",
+        title: "Redefinir senha",
+        logoUrl: this.invitationBrandAssets(resetUrl).logoUrl,
+        bodyHtml: `<p>Recebemos uma solicitação para redefinir sua senha. O link expira em 1 hora e pode ser utilizado uma única vez.</p>${emailAction("Redefinir senha", resetUrl)}${emailDetailPanel([["Base", base]])}<p>Se não solicitou, ignore esta mensagem. Sua senha permanece inalterada.</p>`,
+      }),
+    });
   }
 
   private isResendConfigured() {

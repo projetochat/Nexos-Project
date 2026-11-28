@@ -379,6 +379,10 @@ export class UsersController {
       permissions,
       capabilities: {
         canAssignAdministratorProfile: await canAssignAdministratorProfile(this.prisma, current),
+        originalAdministratorMembershipId: await readOriginalAdministratorMembershipId(
+          this.prisma,
+          current.tenantId,
+        ),
         canEditAdministratorEmail: await isRegisteredRootTenant(this.prisma, current.tenantId),
         canManageTenant:
           permissions.includes("users.create") || permissions.includes("users.update"),
@@ -1179,7 +1183,8 @@ export class UsersController {
     this.assertPlatformIdentityProtected(existing, ownCredentialsValidated ? {} : dto);
     await this.assertCentralAccountAuthority(this.prisma, existing.roleId, dto, current);
     this.assertSelfAccessPreserved(existing, dto, current);
-    if (dto.roleId) await this.assertAssignableRole(dto.roleId, current);
+    if (dto.roleId && dto.roleId !== existing.roleId)
+      await this.assertAssignableRole(dto.roleId, current);
     if (dto.departmentIds)
       await this.assertDepartmentsInTenant(dto.departmentIds, current.tenantId);
     const avatarUrl = normalizeAvatarUrl(dto.avatarUrl);
@@ -1204,7 +1209,8 @@ export class UsersController {
       );
       this.assertPlatformIdentityProtected(latest, ownCredentialsValidated ? {} : dto);
       await this.assertCentralAccountAuthority(tx, latest.roleId, dto, current);
-      if (dto.roleId) await this.assertAssignableRole(dto.roleId, current, tx, true);
+      if (dto.roleId && dto.roleId !== latest.roleId)
+        await this.assertAssignableRole(dto.roleId, current, tx, true);
       this.assertSelfAccessPreserved(latest, dto, current);
       const reactivating =
         (latest.status !== "ACTIVE" && dto.membershipStatus === "ACTIVE") ||
@@ -1413,6 +1419,21 @@ export class UsersController {
           id: membership.userId,
           platformRole: "USER",
           memberships: { none: {} },
+          customerPortalAccesses: { none: {} },
+          NOT: {
+            email: {
+              in: (
+                await tx.userInvitation.findMany({
+                  where: {
+                    email: membership.user.email,
+                    status: "PENDING",
+                    expiresAt: { gt: new Date() },
+                  },
+                  select: { email: true },
+                })
+              ).map((i) => i.email),
+            },
+          },
         },
       });
       await appendPlatformAudit(tx, {
@@ -1538,7 +1559,7 @@ export class UsersController {
     status: "ACTIVE" | "DISABLED",
   ) {
     const membership = await this.findMembershipOrThrow(id, current.tenantId);
-    this.assertMasterMembershipProtected(membership);
+    await this.assertMasterMembershipProtected(membership);
     await this.assertCentralAccountAuthority(
       this.prisma,
       membership.roleId,
@@ -1643,16 +1664,19 @@ export class UsersController {
     const historicalAuthorshipCount =
       createdTickets + ticketComments + requestedApprovals + ticketAttachments + createdCampaigns;
     const name = membership.presentationName?.trim() || membership.user.email;
+    const originalId = await readOriginalAdministratorMembershipId(db, current.tenantId);
     const blockedReason =
-      membership.role.key === "tenant_admin"
-        ? "O usuário administrador da tenant não pode ser excluído."
-        : membership.id === current.membershipId || membership.userId === current.userId
-          ? "Você não pode excluir o próprio acesso."
-          : openConversations > 0
-            ? `Este atendente possui ${openConversations} conversa(s) em andamento. Transfira ou encerre os atendimentos antes de excluir.`
-            : routingReferences > 0
-              ? "Este atendente possui regras ou histórico de distribuição. Inative o acesso para preservar essas referências."
-              : undefined;
+      membership.id === originalId && current.membershipId !== originalId
+        ? "O administrador master não pode ser excluído por outro administrador."
+        : membership.role.key === "tenant_admin" && current.roleKey !== "tenant_admin"
+          ? "Somente administradores podem excluir outro administrador."
+          : membership.id === current.membershipId || membership.userId === current.userId
+            ? "Você não pode excluir o próprio acesso."
+            : openConversations > 0
+              ? `Este atendente possui ${openConversations} conversa(s) em andamento. Transfira ou encerre os atendimentos antes de excluir.`
+              : routingReferences > 0
+                ? "Este atendente possui regras ou histórico de distribuição. Inative o acesso para preservar essas referências."
+                : undefined;
     const dependencies = [
       {
         id: "routing-references",
@@ -1757,16 +1781,14 @@ export class UsersController {
     current: AuthenticatedUser,
   ) {
     if (membership.role.key !== "tenant_admin") return;
-    if (membership.id !== current.membershipId || membership.userId !== current.userId) {
-      this.assertMasterMembershipProtected(membership);
-    }
-    await assertOriginalAdministratorActor(db, current);
+    if (current.roleKey !== "tenant_admin")
+      throw new ForbiddenException("Somente administradores podem editar outro administrador.");
   }
 
-  private assertMasterMembershipProtected(membership: { role: { key: string } }) {
-    if (membership.role.key === "tenant_admin") {
-      throw new BadRequestException("O usuário master não pode ser alterado por esta tela.");
-    }
+  private async assertMasterMembershipProtected(membership: { id: string; tenantId: string }) {
+    const original = await readOriginalAdministratorMembershipId(this.prisma, membership.tenantId);
+    if (original === membership.id)
+      throw new BadRequestException("O administrador master não pode ser desativado.");
   }
 
   private async assertAdministratorEmailChange(

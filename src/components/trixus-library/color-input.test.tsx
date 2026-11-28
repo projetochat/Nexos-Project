@@ -14,12 +14,12 @@ it("keeps color preview and hexadecimal in one control and accepts incomplete ty
     const inputs = host.querySelectorAll("input");
     expect(inputs).toHaveLength(2);
     expect(inputs[0].parentElement).toBe(inputs[1].parentElement);
-    expect(inputs[0].value).toBe("#ffffff");
+    expect(inputs[0].value).toBe("#FFFFFF");
     expect(inputs[1].value).toBe("#12");
     await React.act(() =>
       root.render(<ColorInput label="Cor" value="#AABBCC" onChange={change} />),
     );
-    expect(inputs[0].value).toBe("#aabbcc");
+    expect(inputs[0].value).toBe("#AABBCC");
     expect(inputs[1].value).toBe("#AABBCC");
   } finally {
     await React.act(() => root.unmount());

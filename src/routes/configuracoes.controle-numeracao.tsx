@@ -381,7 +381,7 @@ function ProtocolModuleCard({
               return (
                 <label
                   key={option.value}
-                  className={`cursor-pointer rounded-lg border p-2.5 transition hover:border-primary/60 ${
+                  className={`cursor-pointer rounded-lg border p-2.5 pr-1 sm:pr-2.5 transition hover:border-primary/60 ${
                     selected ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border"
                   }`}
                 >
@@ -488,7 +488,7 @@ function ProtocolModuleCard({
               </div>
             </Field>
           )}
-          <Field label="Visualização do próximo protocolo">
+          <Field label="Visualização do próximo protocolo" mobileLabel="Próximo protocolo">
             <Input value={protocolPreview(item)} readOnly className="font-mono" />
           </Field>
         </div>

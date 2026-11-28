@@ -78,7 +78,11 @@ vi.mock("@/lib/trixus-api", () => ({
   messageApi: { list: vi.fn() },
   conversationApi: {},
 }));
-vi.mock("./conversation", () => ({ ContactPanel: () => null, MessageBubble: () => null }));
+vi.mock("./conversation", () => ({
+  ContactPanel: () => null,
+  useConversationDocuments: () => ({ printConversation: () => {}, exportConversation: () => {} }),
+  MessageBubble: () => null,
+}));
 import { HistoricoPage } from "./history";
 it("applies the shared native/additional selection to History server queries and clears it without saving configuration", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

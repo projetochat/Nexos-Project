@@ -1,3 +1,5 @@
+import { snapDashboardAngle } from "@/lib/dashboard-angle";
+import { NumberInput } from "@/components/trixus-library/typed-inputs";
 import { toast } from "sonner";
 import { settingsRestoredMessage } from "@/lib/settings-restored-message";
 import { registrationSaveLabel } from "@/lib/registration-button";
@@ -552,6 +554,7 @@ function DashboardComponentConfigModal({
   onClose: () => void;
 }) {
   const [draft, setDraft] = React.useState<DashboardComponentConfig | null>(value);
+  const anglePointerDragging = React.useRef(false);
   const [error, setError] = React.useState("");
 
   React.useEffect(() => {
@@ -585,7 +588,7 @@ function DashboardComponentConfigModal({
       onClose={onClose}
       title="Configurar Componente"
       size="xl"
-      className="md:max-w-[57.6rem]"
+      className="md:max-w-[57.6rem] [&>div:nth-child(2)]:!pb-3"
       footer={
         <>
           <Button variant="ghost" size="sm" onClick={onClose}>
@@ -609,153 +612,152 @@ function DashboardComponentConfigModal({
         </>
       }
     >
-      <div className="mb-3 flex items-center gap-3 rounded-lg border border-info/25 bg-info/10 px-3 py-2 text-xs text-info">
-        <Info className="h-[30px] w-[30px] shrink-0" />
-        <span>Todos os componentes criados respeitam o painel de filtro do dashboard.</span>
-      </div>
-
-      <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:gap-3">
-        <div className="min-w-0" data-dashboard-component-title-field>
-          <Field label="Título do componente *">
-            <Input
-              required
-              aria-invalid={!!error}
-              className={requiredFieldClassName(Boolean(error))}
-              value={draft.title}
-              onChange={(event) => {
-                patch({ title: event.target.value });
-                if (error) setError("");
-              }}
-            />
-          </Field>
-        </div>
-        <label
-          className="flex min-h-10 flex-col items-start justify-end gap-1 pb-0.5 text-sm font-medium text-foreground sm:flex-row sm:items-center sm:gap-2"
-          data-dashboard-mobile-visibility-control
-        >
-          <span className="sm:order-2">Visível</span>
-          <Switch
-            className="sm:order-1"
-            aria-label={`Alterar visibilidade de ${draft.title}`}
-            checked={draft.visible}
-            onCheckedChange={(visible) => patch({ visible })}
-          />
-        </label>
-      </div>
-
-      <fieldset className="mb-3">
-        <legend className="mb-2 text-xs font-medium text-muted-foreground">
-          Tipo de visualização
-        </legend>
-        <div className="grid grid-cols-4 gap-1.5 lg:grid-cols-8">
-          {DASHBOARD_VISUALIZATIONS.map((visualization) => {
-            const Icon = VISUALIZATION_ICONS[visualization];
-            const selected = draft.visualization === visualization;
-            return (
-              <button
-                key={visualization}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => patch({ visualization })}
-                className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-[10px] transition sm:text-xs ${
-                  selected
-                    ? "border-primary bg-primary/10 text-primary shadow-sm"
-                    : "border-border bg-surface-1 text-muted-foreground hover:border-primary/50 hover:text-foreground"
-                }`}
-              >
-                <Icon className="h-5 w-5" />
-                {VISUALIZATION_LABELS[visualization]}
-              </button>
-            );
-          })}
-        </div>
-      </fieldset>
-
-      <div className="grid min-w-0 gap-3 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <div
-          className="grid min-w-0 grid-cols-2 gap-3 lg:block lg:space-y-3"
-          data-dashboard-mobile-config-grid
-        >
-          <div className="min-w-0">
-            <Field label="Quantidade de colunas">
-              <Select
-                value={draft.columns}
-                onChange={(event) =>
-                  patch({ columns: Number(event.target.value) as 1 | 2 | 3 | 4 })
-                }
-              >
-                <option value={1}>1 coluna (25%)</option>
-                <option value={2}>2 colunas (50%)</option>
-                <option value={3}>3 colunas (75%)</option>
-                <option value={4}>4 colunas (100%)</option>
-              </Select>
-            </Field>
-          </div>
-
-          <div className="min-w-0">
-            <Field label="Fonte de dados">
-              <Select
-                value={draft.dataSource}
-                onChange={(event) => chooseSource(event.target.value as DashboardDataSource)}
-              >
-                {sourceOptions.map((source) => (
-                  <option key={source.value} value={source.value}>
-                    {source.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-
-          <div className="min-w-0">
-            <Field
-              label="Campo agrupador"
-              error={groupAvailable ? undefined : "Este campo não está mais disponível."}
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2" data-dashboard-half-layout>
+        <div className="min-w-0" data-dashboard-config-column>
+          <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:gap-3">
+            <div className="min-w-0" data-dashboard-component-title-field>
+              <Field label="Título do componente *">
+                <Input
+                  required
+                  aria-invalid={!!error}
+                  className={requiredFieldClassName(Boolean(error))}
+                  value={draft.title}
+                  onChange={(event) => {
+                    patch({ title: event.target.value });
+                    if (error) setError("");
+                  }}
+                />
+              </Field>
+            </div>
+            <label
+              className="flex min-h-10 flex-col items-center justify-end gap-1 pb-0.5 text-sm font-medium text-foreground"
+              data-dashboard-mobile-visibility-control
             >
-              <Select
-                value={draft.groupBy}
-                onChange={(event) => patch({ groupBy: event.target.value })}
-              >
-                {!groupAvailable && (
-                  <option value={draft.groupBy} disabled>
-                    Campo indisponível
-                  </option>
-                )}
-                <optgroup label="Campos nativos">
-                  {nativeOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
+              <span>Visível</span>
+              <Switch
+                aria-label={`Alterar visibilidade de ${draft.title}`}
+                checked={draft.visible}
+                onCheckedChange={(visible) => patch({ visible })}
+              />
+            </label>
+          </div>
+
+          <fieldset className="mb-3">
+            <legend className="mb-2 text-xs font-medium text-muted-foreground">
+              Tipo de visualização
+            </legend>
+            <div className="grid grid-cols-4 gap-1.5">
+              {DASHBOARD_VISUALIZATIONS.map((visualization) => {
+                const Icon = VISUALIZATION_ICONS[visualization];
+                const selected = draft.visualization === visualization;
+                return (
+                  <button
+                    key={visualization}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() =>
+                      patch({
+                        visualization,
+                        ...(["columns", "line"].includes(visualization) ? { labelAngle: 0 } : {}),
+                      })
+                    }
+                    className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-[10px] transition sm:text-xs ${
+                      selected
+                        ? "border-primary bg-primary/10 text-primary shadow-sm"
+                        : "border-border bg-surface-1 text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" />
+                    {VISUALIZATION_LABELS[visualization]}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          <div className="grid min-w-0 grid-cols-2 gap-3" data-dashboard-mobile-config-grid>
+            <div className="min-w-0">
+              <Field label="Quantidade de colunas">
+                <Select
+                  value={draft.columns}
+                  onChange={(event) =>
+                    patch({ columns: Number(event.target.value) as 1 | 2 | 3 | 4 })
+                  }
+                >
+                  <option value={1}>1 coluna (25%)</option>
+                  <option value={2}>2 colunas (50%)</option>
+                  <option value={3}>3 colunas (75%)</option>
+                  <option value={4}>4 colunas (100%)</option>
+                </Select>
+              </Field>
+            </div>
+
+            <div className="min-w-0">
+              <Field label="Fonte de dados">
+                <Select
+                  value={draft.dataSource}
+                  onChange={(event) => chooseSource(event.target.value as DashboardDataSource)}
+                >
+                  {sourceOptions.map((source) => (
+                    <option key={source.value} value={source.value}>
+                      {source.label}
                     </option>
                   ))}
-                </optgroup>
-                {customOptions.length > 0 && (
-                  <optgroup label="Campos personalizados">
-                    {customOptions.map((option) => (
+                </Select>
+              </Field>
+            </div>
+
+            <div className="min-w-0">
+              <Field
+                label="Campo agrupador"
+                error={groupAvailable ? undefined : "Este campo não está mais disponível."}
+              >
+                <Select
+                  value={draft.groupBy}
+                  onChange={(event) => patch({ groupBy: event.target.value })}
+                >
+                  {!groupAvailable && (
+                    <option value={draft.groupBy} disabled>
+                      Campo indisponível
+                    </option>
+                  )}
+                  <optgroup label="Campos nativos">
+                    {nativeOptions.map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
                       </option>
                     ))}
                   </optgroup>
-                )}
-              </Select>
-            </Field>
-          </div>
+                  {customOptions.length > 0 && (
+                    <optgroup label="Campos personalizados">
+                      {customOptions.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </Select>
+              </Field>
+            </div>
 
-          <div className="min-w-0">
-            <Field label="Campo p/ valor">
-              <Select
-                value={draft.valueMode}
-                onChange={(event) => patch({ valueMode: event.target.value as DashboardValueMode })}
-              >
-                <option value="count">Quantidade (∑)</option>
-                <option value="percentage">Percentual (%)</option>
-              </Select>
-            </Field>
+            <div className="min-w-0">
+              <Field label="Campo p/ valor">
+                <Select
+                  value={draft.valueMode}
+                  onChange={(event) =>
+                    patch({ valueMode: event.target.value as DashboardValueMode })
+                  }
+                >
+                  <option value="count">Quantidade (∑)</option>
+                  <option value="percentage">Percentual (%)</option>
+                </Select>
+              </Field>
+            </div>
           </div>
         </div>
-
         <section
-          className="grid h-80 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-xl border border-border bg-surface-1 p-3 lg:h-auto"
+          className="grid max-h-[60dvh] min-h-80 min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-xl border border-border bg-surface-1 p-3 lg:min-h-0 lg:max-h-none lg:[contain:size]"
           aria-label="Preview"
           data-dashboard-mobile-preview
         >
@@ -763,15 +765,82 @@ function DashboardComponentConfigModal({
           <div className="min-h-0 min-w-0 overflow-auto">
             {renderPreview?.(draft) ?? (
               <DashboardComponentRenderer
+                title={draft.title}
                 visualization={draft.visualization}
                 columns={draft.columns}
                 valueMode={draft.valueMode}
+                labelAngle={draft.labelAngle}
                 data={previewData}
-                compact
+                fillAvailableHeight
+                indicatorColumns={2}
+                preserveOrder={draft.dataSource === "records" && draft.groupBy === "queue"}
               />
             )}
           </div>
+          <div className="px-2 pt-1.5 [&>label>span:first-child]:text-center [&>label>span:first-child]:!text-[11px] [&>label>span:first-child]:!mb-0.5">
+            {" "}
+            {["columns", "line"].includes(draft.visualization) && (
+              <Field label="Inclinação dos rótulos (graus)">
+                <div className="relative flex items-start justify-center">
+                  <div className="w-1/2 min-w-0">
+                    <input
+                      type="range"
+                      min={-90}
+                      max={90}
+                      step={1}
+                      value={draft.labelAngle ?? 0}
+                      aria-label="Inclinação dos rótulos (graus)"
+                      aria-valuetext={`${draft.labelAngle ?? 0} graus`}
+                      className="block h-4 w-full min-w-0 cursor-pointer accent-primary"
+                      onPointerDown={() => {
+                        anglePointerDragging.current = true;
+                      }}
+                      onPointerUp={() => {
+                        anglePointerDragging.current = false;
+                      }}
+                      onPointerCancel={() => {
+                        anglePointerDragging.current = false;
+                      }}
+                      onKeyDown={() => {
+                        anglePointerDragging.current = false;
+                      }}
+                      onChange={(event) => {
+                        const angle = Number(event.target.value);
+                        patch({
+                          labelAngle: anglePointerDragging.current
+                            ? snapDashboardAngle(angle)
+                            : angle,
+                        });
+                      }}
+                    />
+                    <div
+                      className="relative mx-[7px] h-5 text-[9px] text-muted-foreground"
+                      aria-hidden="true"
+                    >
+                      {[-90, -45, 0, 45, 90].map((angle) => (
+                        <span
+                          key={angle}
+                          className="absolute top-0 flex -translate-x-1/2 flex-col items-center"
+                          style={{ left: `${((angle + 90) / 180) * 100}%` }}
+                        >
+                          <span className="h-1 border-l border-muted-foreground/70" />
+                          <span>{angle}°</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <output className="absolute left-3/4 top-0 ml-2 text-[11px] tabular-nums">
+                    {draft.labelAngle ?? 0}°
+                  </output>
+                </div>
+              </Field>
+            )}
+          </div>
         </section>
+      </div>
+      <div className="mt-3 flex items-center gap-3 rounded-lg border border-info/25 bg-info/10 px-3 py-2 text-xs text-info">
+        <Info className="h-[30px] w-[30px] shrink-0" />
+        <span>Todos os componentes criados respeitam o painel de filtro do dashboard.</span>
       </div>
     </Modal>
   );

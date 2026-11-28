@@ -27,7 +27,7 @@ describe("bulk conversation actions", () => {
     const rows = Array.from({ length: 125 }, (_, index) => ({ id: `conversation-${index}` }));
     const findMany = vi.fn().mockResolvedValue(rows);
     const subject = new ConversationsController(
-      { conversation: { findMany } } as never,
+      { conversation: { findMany }, $queryRaw: vi.fn().mockResolvedValue([]) } as never,
       {} as never,
       {} as never,
       {} as never,

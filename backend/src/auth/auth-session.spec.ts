@@ -100,7 +100,10 @@ describe("server-side auth sessions", () => {
     const guard = new JwtAuthGuard(f.service, {
       $queryRaw: vi.fn().mockResolvedValue([]),
     } as never);
-    const request = { headers: { authorization: "Bearer access-token" } } as never;
+    const request = {
+      path: "/conversations",
+      headers: { authorization: "Bearer access-token" },
+    } as never;
     const context = {
       switchToHttp: () => ({ getRequest: () => request }),
     } as never;

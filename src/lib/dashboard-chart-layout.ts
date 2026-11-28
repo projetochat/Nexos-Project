@@ -124,20 +124,35 @@ export function dashboardColumnLabelMetrics(value: unknown) {
   };
 }
 
-export function dashboardColumnAxisLayout(labels: unknown[], containerWidth: number) {
+export function dashboardColumnAxisLayout(
+  labels: unknown[],
+  containerWidth: number,
+  configuredAngle?: number,
+) {
   const availableWidth = containerWidth > 0 ? containerWidth : 480;
   const categoryCount = Math.max(1, labels.length);
   const slotWidth = Math.max(1, (availableWidth - 40) / categoryCount);
   const metrics = labels.map(dashboardColumnLabelMetrics);
   const longestWidth = Math.max(0, ...metrics.map((item) => item.width));
-  const angle = categoryCount >= 5 && longestWidth + 4 > slotWidth ? -45 : 0;
+  const angle = configuredAngle ?? (categoryCount >= 5 && longestWidth + 4 > slotWidth ? -45 : 0);
   const fontSize = angle ? 9 : 10;
   const lineHeight = (13 * fontSize) / 10;
-  // At 45°, both text width and the line separation consume category space.
+  // At 45°, reserve the separation between the two lines once.
+  // The previous double reservation abbreviated words that still fit their slot.
   const maxLabelWidth = angle
-    ? Math.max(5, Math.min(72, (slotWidth - 4) / Math.SQRT1_2 - 2 * lineHeight))
+    ? Math.max(5, (slotWidth - 2) / Math.SQRT1_2 - lineHeight)
     : Math.max(5, slotWidth - 8);
-  const height = angle ? Math.ceil((maxLabelWidth + 2 * lineHeight) * Math.SQRT1_2 + 6) : 32;
+  const renderedWidth = Math.max(
+    0,
+    ...labels.flatMap((label) =>
+      dashboardColumnAxisLabelLines(label, { maxLabelWidth, fontSize }).map(
+        (line) => (dashboardLabelWidth(line) * fontSize) / 10,
+      ),
+    ),
+  );
+  // Rotated word endpoints share the axis reference: reserve the actual text
+  // projection, not the maximum slot width or a second stacked line height.
+  const height = angle ? Math.ceil((renderedWidth + lineHeight) * Math.SQRT1_2 + 4) : 32;
   return {
     angle,
     textAnchor: angle ? ("end" as const) : ("middle" as const),
@@ -156,7 +171,7 @@ export function dashboardColumnAxisLayout(labels: unknown[], containerWidth: num
 /** Apply word grouping first, then abbreviate only the lines that exceed their slot. */
 export function dashboardColumnAxisLabelLines(
   value: unknown,
-  layout: ReturnType<typeof dashboardColumnAxisLayout>,
+  layout: Pick<ReturnType<typeof dashboardColumnAxisLayout>, "maxLabelWidth" | "fontSize">,
 ) {
   return dashboardColumnLabelLines(value).map((line) =>
     (layout.maxLabelWidth * 10) / layout.fontSize < dashboardLabelWidth("...")

@@ -28,6 +28,7 @@ function permissionModule(id: string, fallback: string): AccessModule {
       "connections.",
       "groups.",
       "chat.",
+      "kanban.",
       "schedules.",
       "bot_flows.",
       "automations.",

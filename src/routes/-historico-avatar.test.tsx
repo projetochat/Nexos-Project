@@ -26,6 +26,12 @@ vi.mock("@/lib/trixus-api", () => ({
 }));
 vi.mock("@/modules/chat/conversation", () => ({
   ContactPanel: () => null,
+  useConversationDocuments: () => ({
+    printConversation: vi.fn(),
+    exportConversation: vi.fn(),
+    printing: false,
+    exporting: false,
+  }),
   MessageBubble: (props: { m: { content: string } }) => {
     api.bubble(props);
     return <div>{props.m.content}</div>;

@@ -1,3 +1,4 @@
+import { NumberInput } from "@/components/trixus-library/typed-inputs";
 import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
 import { loadPlatformPages } from "@/lib/load-platform-pages";
@@ -825,8 +826,7 @@ export function PlanForm({
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3">
         <Field label="Dias de trial">
-          <Input
-            type="number"
+          <NumberInput
             min={0}
             max={90}
             step={1}
@@ -879,8 +879,7 @@ function LimitField({
       </span>
       <span className="min-w-0 flex-1">
         <span className="mb-1.5 block text-xs font-medium text-muted-foreground">{label}</span>
-        <Input
-          type="number"
+        <NumberInput
           min={0}
           step={1}
           value={value}

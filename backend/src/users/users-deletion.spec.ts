@@ -58,11 +58,17 @@ function fixture(counts: Partial<Record<string, number>> = {}) {
       Promise.resolve(where.status === "EM_ANDAMENTO" ? values.open : values.conversations),
     );
   const tx = {
+    platformSetting: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     tenantMembership: {
+      findMany: vi.fn().mockResolvedValue([]),
       findFirst: vi.fn().mockResolvedValue(membership()),
       count: vi.fn().mockImplementation(() => Promise.resolve(values.otherMemberships)),
       delete: vi.fn().mockResolvedValue({}),
     },
+    userInvitation: { findMany: vi.fn().mockResolvedValue([]) },
     user: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
     conversation: {
       count: conversationCount,
@@ -163,6 +169,15 @@ describe("physical attendant deletion", () => {
   ])("blocks %s", async (_label, overrides, expected) => {
     const { prisma } = fixture();
     prisma.tenantMembership.findFirst.mockResolvedValue(membership(overrides));
+    if (_label === "the tenant administrator")
+      prisma.platformSetting.findUnique.mockResolvedValue({
+        value: {
+          version: 1,
+          tenantId: "tenant-a",
+          membershipId: "membership-agent",
+          userId: "user-agent",
+        },
+      });
     const controller = new UsersController(prisma as never, {} as never);
 
     const impact = await controller.deletionPreview("membership-agent", current as never);
@@ -306,6 +321,8 @@ describe("physical attendant deletion", () => {
         id: "user-agent",
         platformRole: "USER",
         memberships: { none: {} },
+        customerPortalAccesses: { none: {} },
+        NOT: { email: { in: [] } },
       },
     });
     expect(tx.platformAuditLog.create).toHaveBeenCalledWith(

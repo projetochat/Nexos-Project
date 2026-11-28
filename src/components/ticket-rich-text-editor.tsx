@@ -1,3 +1,4 @@
+import { NativeColorInput } from "@/components/trixus-library/native-color-input";
 import { hydrateTicketImages } from "../lib/ticket-image-dom";
 import * as React from "react";
 import { toast } from "sonner";
@@ -242,8 +243,7 @@ export function RichTextEditor({
             <span className="font-semibold">A</span>
             <span className="h-1 w-4 rounded-sm" style={{ backgroundColor: fontColor }} />
             <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-            <input
-              type="color"
+            <NativeColorInput
               value={fontColor}
               onMouseDown={saveSelection}
               onChange={(event) => {

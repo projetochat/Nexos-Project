@@ -93,7 +93,7 @@ for (const [name, capability, fail] of [
 }
 
 for (const allowed of [true, false]) {
-  it(`allows original own edit and duplicate only with server capability: ${allowed}`, async () => {
+  it(`keeps administrator edit/duplicate enabled without granting assignment capability: ${allowed}`, async () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     f.capability = allowed;
     f.fail = false;
@@ -130,8 +130,14 @@ for (const allowed of [true, false]) {
       const labels = [...host.querySelectorAll("button")].map(
         (b) => b.getAttribute("aria-label") || "",
       );
-      expect(labels.some((l) => l.startsWith("Editar"))).toBe(allowed);
-      expect(labels.some((l) => l.startsWith("Duplicar"))).toBe(allowed);
+      expect(labels.some((l) => l.startsWith("Editar"))).toBe(true);
+      expect(labels.some((l) => l.startsWith("Duplicar"))).toBe(true);
+      expect(
+        host.querySelector<HTMLButtonElement>('button[aria-label="Editar Original"]')?.disabled,
+      ).toBe(false);
+      expect(
+        host.querySelector<HTMLButtonElement>('button[aria-label="Duplicar Original"]')?.disabled,
+      ).toBe(false);
       const deleteButton = host.querySelector<HTMLButtonElement>(
         'button[aria-label="Excluir Original"]',
       );

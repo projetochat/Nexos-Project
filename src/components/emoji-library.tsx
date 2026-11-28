@@ -46,6 +46,9 @@ export function EmojiLibrary({
           },
         }) as unknown as HTMLElement;
         node.style.maxWidth = "100%";
+        const style = document.createElement("style");
+        style.textContent = `input[type=search]{font-size:16px!important;transform:none!important;box-shadow:none!important} .search input:focus{outline:1px solid #6366f1!important;outline-offset:0!important;box-shadow:none!important} .search button.delete{width:18px!important;height:18px!important;border-radius:999px!important;background:#fee2e2!important;color:#dc2626!important;opacity:1!important} .search button.delete:hover{background:#fecaca!important}`;
+        node.shadowRoot?.appendChild(style);
         host.current.appendChild(node);
         setLoading(false);
       })

@@ -57,7 +57,7 @@ describe("profile permission enforcement", () => {
         {
           connectionId: "connection-a",
           departmentIds: ["department-a"],
-          favoriteDepartmentId: "department-a",
+          favoriteDepartmentId: null,
         },
       ],
     });

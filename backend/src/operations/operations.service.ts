@@ -1185,7 +1185,7 @@ function validateDashboardConfiguration(value: unknown) {
   }
   const nativeRevision =
     candidate.nativeRevision === undefined ? 1 : Number(candidate.nativeRevision);
-  if (!Number.isInteger(nativeRevision) || nativeRevision < 1 || nativeRevision > 6) {
+  if (!Number.isInteger(nativeRevision) || nativeRevision < 1 || nativeRevision > 7) {
     throw new BadRequestException("Revisão da configuração do dashboard inválida.");
   }
   if (candidate.components.length > 100) {
@@ -1209,6 +1209,10 @@ function validateDashboardConfiguration(value: unknown) {
       ![1, 2, 3, 4].includes(Number(component.columns)) ||
       !DASHBOARD_DATA_SOURCES.has(String(component.dataSource)) ||
       typeof component.groupBy !== "string" ||
+      (component.labelAngle !== undefined &&
+        (typeof component.labelAngle !== "number" ||
+          !Number.isFinite(component.labelAngle) ||
+          Math.abs(component.labelAngle) > 90)) ||
       !["count", "percentage"].includes(String(component.valueMode))
     ) {
       throw new BadRequestException("Propriedades do componente do dashboard inválidas.");
@@ -1222,6 +1226,7 @@ function validateDashboardConfiguration(value: unknown) {
       dataSource: component.dataSource,
       groupBy: component.groupBy,
       valueMode: component.valueMode,
+      ...(component.labelAngle === undefined ? {} : { labelAngle: component.labelAngle }),
     };
     if (
       nativeRevision < 3 &&
@@ -1248,9 +1253,17 @@ function validateDashboardConfiguration(value: unknown) {
             : title,
       };
     }
+    if (
+      nativeRevision < 7 &&
+      id === "distribution" &&
+      normalized.dataSource === "conversations" &&
+      normalized.groupBy === "status"
+    ) {
+      normalized = { ...normalized, dataSource: "records", groupBy: "queue" };
+    }
     return normalized;
   });
-  return { version: 2, nativeRevision: 6, components };
+  return { version: 2, nativeRevision: 7, components };
 }
 
 function conversationWhere(

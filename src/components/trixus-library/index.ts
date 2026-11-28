@@ -103,3 +103,12 @@ export {
   InteractiveMessageFooter,
   interactiveMessageActionClassName,
 } from "./interactive-message-footer";
+
+export { NativeColorInput } from "./native-color-input";
+
+export { NumberInput, EmailInput, PhoneInput, PostalCodeInput } from "./typed-inputs";
+
+export { TagMultiSelect } from "./tag-multi-select";
+export { useSelectorDismiss } from "./use-selector-dismiss";
+
+export { useModalSelectorBoundary } from "./use-modal-selector-boundary";

@@ -30,10 +30,10 @@ describe("platform admin seed policy", () => {
     ).resolves.toBe("created");
 
     expect(create).toHaveBeenCalledOnce();
+    expect(create.mock.calls[0]?.[0].data).not.toHaveProperty("name");
     expect(create.mock.calls[0]?.[0]).toMatchObject({
       data: {
         email: "platform@trixus.app",
-        name: "Platform Admin",
         status: "ACTIVE",
         platformRole: PlatformRole.ADMIN,
       },

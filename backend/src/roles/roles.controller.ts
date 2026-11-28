@@ -650,13 +650,25 @@ export class RolesController {
     if (new Set(connectionIds).size !== connectionIds.length) {
       throw new BadRequestException("Cada instância pode aparecer apenas uma vez no perfil.");
     }
+    const existingScopes = parse(existingValue, existingMetadata);
     for (const scope of requested) {
+      const preserved = existingScopes.some(
+        (previous) =>
+          previous.connectionId === scope.connectionId &&
+          previous.allDepartments === scope.allDepartments &&
+          previous.departmentIds.length === scope.departmentIds.length &&
+          previous.departmentIds.every((id) => scope.departmentIds.includes(id)),
+      );
       const [linked, connection] = await Promise.all([
         this.prisma.department.count({
           where: { tenantId: current.tenantId, id: { in: scope.departmentIds }, active: true },
         }),
         this.prisma.messagingConnection.count({
-          where: { tenantId: current.tenantId, id: scope.connectionId, archivedAt: null },
+          where: {
+            tenantId: current.tenantId,
+            id: scope.connectionId,
+            ...(preserved ? {} : { archivedAt: null }),
+          },
         }),
       ]);
       if (connection !== 1 || linked !== new Set(scope.departmentIds).size)
