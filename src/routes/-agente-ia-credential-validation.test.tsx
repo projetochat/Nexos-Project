@@ -22,6 +22,10 @@ vi.mock("@/lib/trixus-api", () => ({
     updateAgent: api.updateAgent,
     createAgent: api.createAgent,
     providerModels: vi.fn().mockResolvedValue([]),
+    capabilities: vi
+      .fn()
+      .mockResolvedValue({ modules: [{ module: "TICKETS", functionalities: ["SUMMARY"] }] }),
+    operationCatalog: vi.fn().mockResolvedValue([]),
   },
 }));
 import { ConnectionEditor, AgentEditor } from "./agente-ia";

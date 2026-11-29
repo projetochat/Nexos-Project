@@ -200,7 +200,7 @@ it("exibe subabas por módulo e mantém as escolhas ao alternar entre elas", asy
   );
 });
 
-it("mantém o Agente de IA no grupo Chat conforme sua posição na navegação", async () => {
+it("mantém cadastro universal de IA em Geral sem duplicá-lo em Chat e Chamados", async () => {
   await React.act(() =>
     root.render(
       <OnboardingPerfilForm
@@ -219,7 +219,11 @@ it("mantém o Agente de IA no grupo Chat conforme sua posição na navegação",
   const headings = [...panel.querySelectorAll(":scope > div > div:first-child > p")].map(
     (heading) => heading.textContent,
   );
-  expect(headings).toContain("Agente de IA");
+  expect(headings).not.toContain("Agente de IA");
+  await React.act(() => document.querySelector<HTMLButtonElement>("#access-module-geral")!.click());
+  expect(document.querySelector("#access-module-panel-geral")?.textContent).toContain(
+    "Agente de IA",
+  );
   expect(document.querySelector("#access-module-chamados")).not.toBeNull();
   await React.act(() =>
     document.querySelector<HTMLButtonElement>("#access-module-chamados")!.click(),

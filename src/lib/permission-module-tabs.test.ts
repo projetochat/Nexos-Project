@@ -56,7 +56,7 @@ it("mantém permissões do Agente de IA para tenant com Chat e sem Chamados", ()
     "ai_agents.read",
   ]);
 });
-it("mantém campanha e Agente de IA em Chat, e telemetria no catálogo", () => {
+it("separa cadastro universal de IA em Geral, campanha em Chat e telemetria", () => {
   expect(
     permissionModuleTabs([
       {
@@ -65,7 +65,7 @@ it("mantém campanha e Agente de IA em Chat, e telemetria no catálogo", () => {
         items: [{ id: "campaigns.read" }, { id: "ai_agents.read" }, { id: "telemetry.read" }],
       },
     ]).map((t) => t.label),
-  ).toEqual(["Chat", "Telemetria"]);
+  ).toEqual(["Geral", "Chat", "Telemetria"]);
   expect(permissionModuleTabs([])).toEqual([]);
 });
 

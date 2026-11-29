@@ -88,7 +88,7 @@ it("posiciona Gerenciar Grupos imediatamente depois de Contatos quando somente C
 
 it("separa Instâncias e Agente de IA em Conexões no final somente para Chat exclusivo", () => {
   const regs = [
-    { to: "/cadastros/agente-ia", label: "Agente de IA" },
+    { to: "/cadastros/agentes-ia", label: "Agente de IA" },
     { to: "/cadastros/contatos", label: "Contatos" },
     { to: "/cadastros/instancias", label: "Instâncias" },
   ];
@@ -119,7 +119,7 @@ it("deixa Atendentes e Perfis de Acesso no final de Cadastros para Chat exclusiv
 it("move Automações para a última posição de Conexões no Chat exclusivo", () => {
   const regs = [
     { to: "/cadastros/automacoes", label: "Automações" },
-    { to: "/cadastros/agente-ia", label: "Agente de IA" },
+    { to: "/cadastros/agentes-ia", label: "Agente de IA" },
     { to: "/cadastros/contatos", label: "Contatos" },
     { to: "/cadastros/instancias", label: "Instâncias" },
   ];

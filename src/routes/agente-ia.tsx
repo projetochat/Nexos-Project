@@ -3736,7 +3736,13 @@ export function AgentEditor({
                     ? "COPILOT"
                     : agent.behavior)),
           settings: {
-            ...agent.settings!,
+            automaticEnabled: false,
+            inactivityMinutes: 5,
+            automaticInstructions: "",
+            connectionIds: [],
+            summaryOnClose: false,
+            summaryBlocks: ["reason", "situation", "sentiment", "pending"],
+            ...agent.settings,
             suggestionEnabled:
               agent.settings?.suggestionEnabled || agent.functionality === "SUGGESTION",
             summaryEnabled: agent.settings?.summaryEnabled || agent.functionality === "SUMMARY",
