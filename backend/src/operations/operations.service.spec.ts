@@ -95,7 +95,7 @@ describe("tenant dashboard configuration", () => {
     expect(prisma.$queryRaw).toHaveBeenCalledOnce();
     expect(result.configuration).toEqual({
       version: 2,
-      nativeRevision: 7,
+      nativeRevision: 8,
       components: [
         {
           ...ranking,
@@ -938,7 +938,7 @@ describe("native contact ranking revision five", () => {
     const result = await normalize([ranking]);
     expect(result.configuration).toEqual({
       version: 2,
-      nativeRevision: 7,
+      nativeRevision: 8,
       components: [
         {
           ...ranking,
@@ -961,7 +961,28 @@ describe("native contact ranking revision five", () => {
       labelAngle: 0,
     };
     const result = await normalize([restored], 7);
-    expect(result.configuration).toEqual({ version: 2, nativeRevision: 7, components: [restored] });
+    expect(result.configuration).toEqual({ version: 2, nativeRevision: 8, components: [restored] });
+  });
+  it("migrates native zero defaults once and persists later manual zero", async () => {
+    const tag = {
+      ...ranking,
+      id: "tag",
+      title: "Conversas por etiqueta",
+      visualization: "columns",
+      dataSource: "conversations",
+      groupBy: "tag",
+      labelAngle: 0,
+    };
+    const migrated = await normalize([tag], 7);
+    expect(migrated.configuration.nativeRevision).toBe(8);
+    expect(migrated.configuration.components[0]).not.toHaveProperty("labelAngle");
+    const manual = await normalize([tag], 8);
+    expect(manual.configuration.components[0]).toHaveProperty("labelAngle", 0);
+    const traffic = await normalize(
+      [{ ...tag, id: "messages", visualization: "line", dataSource: "messages", groupBy: "hour" }],
+      7,
+    );
+    expect(traffic.configuration.components[0]).toHaveProperty("labelAngle", -45);
   });
   it("migrates the native distribution to Chat queues", async () => {
     const result = await normalize(
@@ -1016,7 +1037,7 @@ describe("native contact ranking revision five", () => {
   });
 
   it("rejects revisions newer than supported", async () => {
-    await expect(normalize([ranking], 8)).rejects.toThrow("Revisão da configuração");
+    await expect(normalize([ranking], 9)).rejects.toThrow("Revisão da configuração");
   });
 });
 

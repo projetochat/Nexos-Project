@@ -1,4 +1,4 @@
-import { QUEUE_CHART_COLOR } from "@/lib/queue-prefs";
+import { chatDistributionData } from "@/lib/dashboard-chat-distribution";
 import { WaitingCustomersCard } from "@/components/chat-waiting-alerts";
 import { DashboardGrid } from "@/components/trixus-library/dashboard-grid";
 import { DashboardDrillScroll } from "@/components/trixus-library/dashboard-drill-scroll";
@@ -54,6 +54,8 @@ import { onRealtimeEvent } from "@/lib/realtime/client";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   DASHBOARD_NATIVE_REVISION,
+  MESSAGE_TRAFFIC_LABEL_ANGLE,
+  usesAutomaticDashboardLabelAngle,
   DEFAULT_DASHBOARD_COMPONENTS,
   dashboardColumnClass,
   parseDashboardPreferences,
@@ -547,7 +549,7 @@ export function Dashboard({ navigation }: { navigation?: React.ReactNode } = {})
       value: kpiValue(kpis[queueKpiById[queue.id][0]] ?? kpis[queueKpiById[queue.id][1]]),
       Icon: queueIconById[queue.id],
     }));
-  const closedConversations = kpiValue(kpis.conversasEncerradas ?? kpis.contadorFechadasAtuais);
+  const closedConversations = kpiValue(kpis.contadorFechadasAtuais ?? kpis.conversasEncerradas);
   const totalConversations =
     queueCards.reduce((total, queue) => total + queue.value, 0) + closedConversations;
   const messageTraffic = data?.charts.messagesByHour ?? [];
@@ -563,12 +565,15 @@ export function Dashboard({ navigation }: { navigation?: React.ReactNode } = {})
   const resolveDashboardData = (component: DashboardComponentConfig): DashboardVisualDatum[] => {
     if (component.dataSource === "records") {
       if (component.groupBy === "queue" && component.visualization !== "cards") {
-        return (["ativas", "standby", "fila", "leads"] as const).map((id) => ({
-          id,
-          nome: { ativas: "Ativas", standby: "Stand By", fila: "Fila", leads: "Leads" }[id],
-          cor: QUEUE_CHART_COLOR[id],
-          total: kpiValue(kpis[queueKpiById[id][0]] ?? kpis[queueKpiById[id][1]]),
-        }));
+        return chatDistributionData({
+          ...Object.fromEntries(
+            (["ativas", "standby", "fila", "leads"] as const).map((id) => [
+              id,
+              kpiValue(kpis[queueKpiById[id][0]] ?? kpis[queueKpiById[id][1]]),
+            ]),
+          ),
+          fechadas: closedConversations,
+        });
       }
       if (component.groupBy === "ticketRequesterContact") {
         return remoteDataByGroup.get(component.groupBy) ?? [];
@@ -809,7 +814,7 @@ export function Dashboard({ navigation }: { navigation?: React.ReactNode } = {})
                         contactsTotal={data?.charts.messageContactsTotal ?? 0}
                         columns={component.columns}
                         isMobile={isMobile}
-                        labelAngle={component.labelAngle ?? 0}
+                        labelAngle={component.labelAngle ?? MESSAGE_TRAFFIC_LABEL_ANGLE}
                       />
                     ) : component.dataSource === "activity" &&
                       component.groupBy === "recent" &&
@@ -889,6 +894,10 @@ export function Dashboard({ navigation }: { navigation?: React.ReactNode } = {})
                         columns={component.columns}
                         valueMode={component.valueMode}
                         labelAngle={component.labelAngle}
+                        autoLabelAngle={usesAutomaticDashboardLabelAngle(component)}
+                        showLegendCounts={
+                          component.dataSource === "records" && component.groupBy === "queue"
+                        }
                         data={resolveDashboardData(component)}
                         onDrillDown={
                           canDrill &&
@@ -896,6 +905,13 @@ export function Dashboard({ navigation }: { navigation?: React.ReactNode } = {})
                           component.groupBy === "queue" &&
                           component.visualization !== "cards"
                             ? (item) => {
+                                if (item.id === "fechadas") {
+                                  void navigate({
+                                    to: "/chat/historico-conversas",
+                                    search: { conversationId: undefined },
+                                  });
+                                  return;
+                                }
                                 if (
                                   item.id &&
                                   ["ativas", "standby", "fila", "leads"].includes(item.id)
@@ -995,6 +1011,7 @@ export function Dashboard({ navigation }: { navigation?: React.ReactNode } = {})
                 columns={component.columns}
                 valueMode={component.valueMode}
                 labelAngle={component.labelAngle}
+                autoLabelAngle={usesAutomaticDashboardLabelAngle(component)}
                 data={resolveDashboardData(component)}
                 fillAvailableHeight
                 indicatorColumns={2}
@@ -1012,7 +1029,7 @@ export function Dashboard({ navigation }: { navigation?: React.ReactNode } = {})
                 contactsTotal={data?.charts.messageContactsTotal ?? 0}
                 columns={component.columns}
                 isMobile={isMobile}
-                labelAngle={component.labelAngle ?? 0}
+                labelAngle={component.labelAngle ?? MESSAGE_TRAFFIC_LABEL_ANGLE}
               />
             ) : undefined
           }

@@ -134,7 +134,7 @@ export function dashboardColumnAxisLayout(
   const slotWidth = Math.max(1, (availableWidth - 40) / categoryCount);
   const metrics = labels.map(dashboardColumnLabelMetrics);
   const longestWidth = Math.max(0, ...metrics.map((item) => item.width));
-  const angle = configuredAngle ?? (categoryCount >= 5 && longestWidth + 4 > slotWidth ? -45 : 0);
+  const angle = configuredAngle ?? (longestWidth + 8 > slotWidth ? -45 : 0);
   const fontSize = angle ? 9 : 10;
   const lineHeight = (13 * fontSize) / 10;
   // At 45°, reserve the separation between the two lines once.

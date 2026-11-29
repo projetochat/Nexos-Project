@@ -37,7 +37,20 @@ export type DashboardPreferencesV2 = {
   components: DashboardComponentConfig[];
 };
 
-export const DASHBOARD_NATIVE_REVISION = 7;
+export const DASHBOARD_NATIVE_REVISION = 8;
+
+export const MESSAGE_TRAFFIC_LABEL_ANGLE = -45;
+const AUTOMATIC_COLUMN_IDS = new Set(["agent", "tag", "connection"]);
+
+export function usesAutomaticDashboardLabelAngle(component: DashboardComponentConfig) {
+  return (
+    component.visualization === "columns" &&
+    AUTOMATIC_COLUMN_IDS.has(component.id) &&
+    component.dataSource === "conversations" &&
+    component.groupBy === component.id &&
+    component.labelAngle === undefined
+  );
+}
 
 export type DashboardGroupingOption = {
   value: string;
@@ -308,6 +321,24 @@ function migrateNativeDashboardRevision(
     ) {
       migrated = { ...migrated, dataSource: "records", groupBy: "queue" };
     }
+    if (nativeRevision < 8 && (migrated.labelAngle === undefined || migrated.labelAngle === 0)) {
+      if (
+        migrated.id === "messages" &&
+        migrated.visualization === "line" &&
+        migrated.dataSource === "messages" &&
+        migrated.groupBy === "hour"
+      ) {
+        migrated = { ...migrated, labelAngle: MESSAGE_TRAFFIC_LABEL_ANGLE };
+      } else if (
+        migrated.visualization === "columns" &&
+        AUTOMATIC_COLUMN_IDS.has(migrated.id) &&
+        migrated.dataSource === "conversations" &&
+        migrated.groupBy === migrated.id
+      ) {
+        migrated = { ...migrated };
+        delete migrated.labelAngle;
+      }
+    }
     return migrated;
   });
 }
@@ -412,7 +443,13 @@ function component(
     dataSource,
     groupBy,
     valueMode,
-    ...(["columns", "line"].includes(visualization) ? { labelAngle: 0 } : {}),
+    ...(id === "messages"
+      ? { labelAngle: MESSAGE_TRAFFIC_LABEL_ANGLE }
+      : visualization === "columns" && AUTOMATIC_COLUMN_IDS.has(id)
+        ? {}
+        : ["columns", "line"].includes(visualization)
+          ? { labelAngle: 0 }
+          : {}),
   };
 }
 

@@ -1,3 +1,4 @@
+import { MESSAGE_TRAFFIC_LABEL_ANGLE } from "@/lib/dashboard-components";
 import {
   CartesianGrid,
   Line,
@@ -32,7 +33,7 @@ export function MessageTrafficWidget({
   contactsTotal,
   columns,
   isMobile,
-  labelAngle = 0,
+  labelAngle = MESSAGE_TRAFFIC_LABEL_ANGLE,
 }: {
   title: string;
   data: MessageTrafficDatum[];

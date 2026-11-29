@@ -40,6 +40,7 @@ import {
 } from "@/lib/dashboard-chart-layout";
 import {
   dashboardPieLegendItems,
+  dashboardPieLegendValue,
   normalizeDashboardData,
   type DashboardVisualDatum,
 } from "@/lib/dashboard-visual-data";
@@ -53,6 +54,8 @@ export function DashboardComponentRenderer({
   columns,
   valueMode,
   labelAngle = 0,
+  autoLabelAngle = false,
+  showLegendCounts = false,
   data,
   compact = false,
   fillAvailableHeight = false,
@@ -69,6 +72,8 @@ export function DashboardComponentRenderer({
   columns: DashboardColumnCount;
   valueMode: DashboardValueMode;
   labelAngle?: number;
+  autoLabelAngle?: boolean;
+  showLegendCounts?: boolean;
   data: DashboardVisualDatum[];
   compact?: boolean;
   fillAvailableHeight?: boolean;
@@ -159,21 +164,22 @@ export function DashboardComponentRenderer({
       ),
     [chartWidth, normalized],
   );
+  const configuredLabelAngle = autoLabelAngle ? undefined : labelAngle;
   const columnAxisLayout = React.useMemo(
     () => ({
       ...dashboardColumnAxisLayout(
         normalized.map((item) => item.nome),
         chartWidth,
-        labelAngle,
+        configuredLabelAngle,
       ),
-      ...(labelAngle === undefined
+      ...(configuredLabelAngle === undefined
         ? {}
         : {
-            angle: labelAngle,
+            angle: configuredLabelAngle,
             textAnchor:
-              labelAngle < 0
+              configuredLabelAngle < 0
                 ? ("end" as const)
-                : labelAngle > 0
+                : configuredLabelAngle > 0
                   ? ("start" as const)
                   : ("middle" as const),
             height:
@@ -184,17 +190,17 @@ export function DashboardComponentRenderer({
                     const layout = dashboardColumnAxisLayout(
                       normalized.map((entry) => entry.nome),
                       chartWidth,
-                      labelAngle,
+                      configuredLabelAngle,
                     );
                     const lines = dashboardColumnAxisLabelLines(item.nome, layout);
-                    const radians = (Math.abs(labelAngle) * Math.PI) / 180;
+                    const radians = (Math.abs(configuredLabelAngle) * Math.PI) / 180;
                     const width =
                       (Math.max(0, ...lines.map((line) => dashboardLabelWidth(line))) *
                         layout.fontSize) /
                       10;
                     return (
                       width * Math.sin(radians) +
-                      (Math.abs(labelAngle) >= 30 ? 1 : lines.length) *
+                      (Math.abs(configuredLabelAngle) >= 30 ? 1 : lines.length) *
                         layout.lineHeight *
                         Math.cos(radians)
                     );
@@ -204,7 +210,7 @@ export function DashboardComponentRenderer({
             marginBottom: 0,
           }),
     }),
-    [chartWidth, normalized, labelAngle],
+    [chartWidth, normalized, configuredLabelAngle],
   );
 
   React.useEffect(() => {
@@ -493,6 +499,7 @@ export function DashboardComponentRenderer({
               </div>
               <DashboardPieLegend
                 data={normalized}
+                showCounts={showLegendCounts}
                 besideChart={columns > 1}
                 centered={maximized}
                 onDrillDown={onDrillDown ? drill : undefined}
@@ -661,11 +668,13 @@ export function DashboardComponentRenderer({
 function DashboardPieLegend({
   data,
   besideChart,
+  showCounts,
   centered,
   onDrillDown,
 }: {
   data: Array<DashboardVisualDatum & { valor: number; cor: string }>;
   besideChart: boolean;
+  showCounts: boolean;
   centered: boolean;
   onDrillDown?: (datum: DashboardVisualDatum) => void;
 }) {
@@ -696,10 +705,12 @@ function DashboardPieLegend({
                 onClick={() => onDrillDown(item)}
               >
                 {item.nome}
+                {showCounts ? ` (${dashboardPieLegendValue(item, "count")})` : ""}
               </button>
             ) : (
               <span className="truncate text-muted-foreground" title={item.nome}>
                 {item.nome}
+                {showCounts ? ` (${dashboardPieLegendValue(item, "count")})` : ""}
               </span>
             )}
           </li>

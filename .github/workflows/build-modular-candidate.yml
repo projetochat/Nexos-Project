@@ -3,7 +3,7 @@ name: Build modular candidate without deployment
 on:
   workflow_dispatch:
   push:
-    branches: [codex/release-20261128-current]
+    branches: [codex/bi-final-20261129]
 
 permissions:
   contents: read
@@ -119,8 +119,8 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$GITHUB_REF" = refs/heads/codex/release-20261128-current
-          node scripts/architecture/build-ui-candidate.mjs 1.1.1181 "${{ matrix.public-config }}" ".release-artifacts/ui-candidate-${{ matrix.environment }}"
+          test "$GITHUB_REF" = refs/heads/codex/bi-final-20261129
+          node scripts/architecture/build-ui-candidate.mjs 1.1.1182 "${{ matrix.public-config }}" ".release-artifacts/ui-candidate-${{ matrix.environment }}"
       - name: Preserve public candidate code and checksums
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

@@ -1185,7 +1185,7 @@ function validateDashboardConfiguration(value: unknown) {
   }
   const nativeRevision =
     candidate.nativeRevision === undefined ? 1 : Number(candidate.nativeRevision);
-  if (!Number.isInteger(nativeRevision) || nativeRevision < 1 || nativeRevision > 7) {
+  if (!Number.isInteger(nativeRevision) || nativeRevision < 1 || nativeRevision > 8) {
     throw new BadRequestException("Revisão da configuração do dashboard inválida.");
   }
   if (candidate.components.length > 100) {
@@ -1261,9 +1261,29 @@ function validateDashboardConfiguration(value: unknown) {
     ) {
       normalized = { ...normalized, dataSource: "records", groupBy: "queue" };
     }
+    if (
+      nativeRevision < 8 &&
+      (normalized.labelAngle === undefined || normalized.labelAngle === 0)
+    ) {
+      if (
+        id === "messages" &&
+        normalized.visualization === "line" &&
+        normalized.dataSource === "messages" &&
+        normalized.groupBy === "hour"
+      ) {
+        normalized = { ...normalized, labelAngle: -45 };
+      } else if (
+        normalized.visualization === "columns" &&
+        ["agent", "tag", "connection"].includes(id) &&
+        normalized.dataSource === "conversations" &&
+        normalized.groupBy === id
+      ) {
+        delete normalized.labelAngle;
+      }
+    }
     return normalized;
   });
-  return { version: 2, nativeRevision: 7, components };
+  return { version: 2, nativeRevision: 8, components };
 }
 
 function conversationWhere(

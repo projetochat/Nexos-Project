@@ -29,6 +29,7 @@ import { Switch } from "@/components/ui/switch";
 import { Button, Field, Input, Select } from "@/components/ui-kit";
 import {
   DASHBOARD_SOURCE_OPTIONS,
+  usesAutomaticDashboardLabelAngle,
   DASHBOARD_VISUALIZATIONS,
   DEFAULT_DASHBOARD_COMPONENTS,
   createDashboardComponent,
@@ -655,12 +656,13 @@ function DashboardComponentConfigModal({
                     key={visualization}
                     type="button"
                     aria-pressed={selected}
-                    onClick={() =>
-                      patch({
-                        visualization,
-                        ...(["columns", "line"].includes(visualization) ? { labelAngle: 0 } : {}),
-                      })
-                    }
+                    onClick={() => {
+                      if (!selected)
+                        patch({
+                          visualization,
+                          ...(["columns", "line"].includes(visualization) ? { labelAngle: 0 } : {}),
+                        });
+                    }}
                     className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-[10px] transition sm:text-xs ${
                       selected
                         ? "border-primary bg-primary/10 text-primary shadow-sm"
@@ -770,6 +772,8 @@ function DashboardComponentConfigModal({
                 columns={draft.columns}
                 valueMode={draft.valueMode}
                 labelAngle={draft.labelAngle}
+                autoLabelAngle={usesAutomaticDashboardLabelAngle(draft)}
+                showLegendCounts={draft.dataSource === "records" && draft.groupBy === "queue"}
                 data={previewData}
                 fillAvailableHeight
                 indicatorColumns={2}

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_DASHBOARD_COMPONENTS,
+  usesAutomaticDashboardLabelAngle,
+  MESSAGE_TRAFFIC_LABEL_ANGLE,
   DASHBOARD_NATIVE_REVISION,
   dashboardColumnClass,
   dashboardGroupingOptions,
@@ -213,7 +215,7 @@ const legacyNativeContactRanking = {
 
 describe("conversation contact ranking revision 5", () => {
   it("uses the stable native id for conversation contacts and exposes the new grouping", () => {
-    expect(DASHBOARD_NATIVE_REVISION).toBe(7);
+    expect(DASHBOARD_NATIVE_REVISION).toBe(8);
     expect(
       DEFAULT_DASHBOARD_COMPONENTS.find((item) => item.id === "ticketRequesterRanking"),
     ).toMatchObject({
@@ -390,7 +392,7 @@ it.each([
   ).toEqual([repurposed]);
 });
 
-it("restores all native widths and zero label rotation without overwriting custom components", () => {
+it("restores native widths and current automatic/native traffic rotation without overwriting custom components", () => {
   const changed = DEFAULT_DASHBOARD_COMPONENTS.map((item) => ({
     ...item,
     columns: 3 as const,
@@ -400,13 +402,49 @@ it("restores all native widths and zero label rotation without overwriting custo
   expect(restored.map((item) => [item.id, item.columns])).toEqual(
     DEFAULT_DASHBOARD_COMPONENTS.map((item) => [item.id, item.columns]),
   );
+  expect(restored.find((item) => item.id === "messages")?.labelAngle).toBe(
+    MESSAGE_TRAFFIC_LABEL_ANGLE,
+  );
   expect(
     restored
-      .filter((item) => ["columns", "line"].includes(item.visualization))
-      .every((item) => item.labelAngle === 0),
+      .filter((item) => item.visualization === "columns")
+      .every(usesAutomaticDashboardLabelAngle),
   ).toBe(true);
   expect(restored.find((item) => item.id === "distribution")).toMatchObject({
     dataSource: "records",
     groupBy: "queue",
+  });
+});
+
+describe("current BI rotation policy", () => {
+  it("migrates only legacy native defaults and preserves manual choices on reload", () => {
+    const native = DEFAULT_DASHBOARD_COMPONENTS.find((item) => item.id === "tag")!;
+    const old = { ...native, labelAngle: 0 };
+    const migrated = parseDashboardPreferences({
+      version: 2,
+      nativeRevision: 7,
+      components: [old],
+    })[0];
+    expect(usesAutomaticDashboardLabelAngle(migrated)).toBe(true);
+    expect(
+      parseDashboardPreferences({
+        version: 2,
+        nativeRevision: 8,
+        components: [{ ...migrated, labelAngle: 0 }],
+      })[0].labelAngle,
+    ).toBe(0);
+    expect(
+      parseDashboardPreferences({
+        version: 2,
+        nativeRevision: 7,
+        components: [{ ...old, labelAngle: 30 }],
+      })[0].labelAngle,
+    ).toBe(30);
+  });
+  it("new cards start at zero while traffic uses its shared 45 degree default", () => {
+    expect(createDashboardComponent("new-custom").labelAngle).toBe(0);
+    expect(DEFAULT_DASHBOARD_COMPONENTS.find((item) => item.id === "messages")?.labelAngle).toBe(
+      -45,
+    );
   });
 });
