@@ -8200,6 +8200,513 @@
       "classification": "explicit-service-composition",
       "semanticApproval": true,
       "review": "2026-11-28: scoped instance-removal revalidation; manual local transcription and closed-history retention compositions, no new unscoped authority."
+    },
+    {
+      "from": "ai/ai-control.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai-control.ts",
+      "to": "auth/connection-access",
+      "symbols": [
+        "roleChatDepartmentIds",
+        "roleChatScopes",
+        "roleConnectionIds"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai-control.ts",
+      "to": "auth/effective-permissions",
+      "symbols": [
+        "moduleAwarePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai-runtime.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai-runtime.service.ts",
+      "to": "auth/connection-access",
+      "symbols": [
+        "departmentForConnectionAccess",
+        "departmentIdAccess"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai-runtime.service.ts",
+      "to": "departments/department-conversation-lock",
+      "symbols": [
+        "lockActiveDepartmentForConversation"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai-runtime.service.ts",
+      "to": "platform/product-connection-license.service",
+      "symbols": [
+        "assertProductConnectionUse"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai-runtime.service.ts",
+      "to": "realtime/realtime.publisher",
+      "symbols": [
+        "RealtimePublisher"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai.service.ts",
+      "to": "auth/connection-access",
+      "symbols": [
+        "departmentForConnectionAccess",
+        "departmentIdAccess"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai.service.ts",
+      "to": "auth/effective-permissions",
+      "symbols": [
+        "moduleAwarePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "service-composition/chat-inactivity.module.ts",
+      "to": "ai/ai-runtime.module",
+      "symbols": [
+        "AiRuntimeModule"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "service-composition/chat-inactivity.module.ts",
+      "to": "ai/ai-runtime.worker",
+      "symbols": [
+        "AiRuntimeWorker"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "ai/ai-runtime.module",
+      "symbols": [
+        "AiRuntimeModule"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai-control.ts",
+      "to": "platform/product-connection-license.service",
+      "symbols": [
+        "assertProductConnectionUse"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "calls/native-call.controller.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/native-call.controller.ts",
+      "to": "auth/current-user.decorator",
+      "symbols": [
+        "CurrentUser"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/native-call.controller.ts",
+      "to": "auth/jwt-auth.guard",
+      "symbols": [
+        "JwtAuthGuard"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/native-call.controller.ts",
+      "to": "auth/permissions.decorator",
+      "symbols": [
+        "RequirePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/native-call.controller.ts",
+      "to": "auth/permissions.guard",
+      "symbols": [
+        "PermissionsGuard"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/native-call.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/native-call.service.ts",
+      "to": "auth/connection-access",
+      "symbols": [
+        "roleChatDepartmentIds",
+        "roleChatScopes",
+        "roleConnectionIds"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/native-call.service.ts",
+      "to": "auth/effective-permissions",
+      "symbols": [
+        "moduleAwarePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/native-call.service.ts",
+      "to": "platform/product-connection-license.service",
+      "symbols": [
+        "assertProductConnectionUse"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "calls/native-call.controller",
+      "symbols": [
+        "NativeCallController",
+        "NativeCallPublicController"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "calls/native-call.service",
+      "symbols": [
+        "NativeCallService"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/call-transcription.controller.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/call-transcription.controller.ts",
+      "to": "auth/current-user.decorator",
+      "symbols": [
+        "CurrentUser"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/call-transcription.controller.ts",
+      "to": "auth/jwt-auth.guard",
+      "symbols": [
+        "JwtAuthGuard"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/call-transcription.controller.ts",
+      "to": "auth/permissions.decorator",
+      "symbols": [
+        "RequirePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/call-transcription.controller.ts",
+      "to": "auth/permissions.guard",
+      "symbols": [
+        "PermissionsGuard"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/call-transcription.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "calls/call-transcription.controller",
+      "symbols": [
+        "CallHistoryController",
+        "CallTranscriptionController",
+        "CallTranscriptionPublicController",
+        "CallTranscriptionSettingsController"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "calls/call-transcription.service",
+      "symbols": [
+        "CallTranscriptionService"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "calls/group/group-call-transcription.service",
+      "symbols": [
+        "GroupCallTranscriptionService"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "calls/group/group-call.controller",
+      "symbols": [
+        "GroupCallController",
+        "GroupCallPublicController"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "calls/group/group-call.service",
+      "symbols": [
+        "GroupCallService"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/group/group-call-transcription.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/group/group-call.controller.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/group/group-call.controller.ts",
+      "to": "auth/current-user.decorator",
+      "symbols": [
+        "CurrentUser"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/group/group-call.controller.ts",
+      "to": "auth/jwt-auth.guard",
+      "symbols": [
+        "JwtAuthGuard"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/group/group-call.controller.ts",
+      "to": "auth/permissions.decorator",
+      "symbols": [
+        "RequirePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/group/group-call.controller.ts",
+      "to": "auth/permissions.guard",
+      "symbols": [
+        "PermissionsGuard"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/group/group-call.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "calls/group/media-authority.controller",
+      "symbols": [
+        "CallMediaAuthorityController"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "operations/operations.service.ts",
+      "to": "conversations/conversation-queue-scope",
+      "symbols": [
+        "ConversationQueueTab",
+        "conversationQueueScope"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-selective-history-and-dashboard-detail",
+      "semanticApproval": true,
+      "decision": "User 2026-11-29: reuse Inbox queue predicate for BI drilldown; selective history cleanup preserves conversation and audit, reuse durable media deletion contract."
     }
   ]
 }

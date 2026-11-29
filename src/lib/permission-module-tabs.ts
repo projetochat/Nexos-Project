@@ -10,6 +10,7 @@ export const ACCESS_MODULES = [
 export type AccessModule = (typeof ACCESS_MODULES)[number]["id"];
 function permissionModule(id: string, fallback: string): AccessModule {
   if (id === "central.access" || id.startsWith("platform.")) return "central";
+  if (id.startsWith("ai_agents.")) return "geral";
   if (id.startsWith("tickets.")) return "chamados";
   if (id.startsWith("subscriptions.")) return "assinaturas";
   if (id.startsWith("telemetry.")) return "telemetria";

@@ -93,7 +93,14 @@ export function modulePermissionGroups<T extends { items: Array<{ id: string }> 
         if (!modules.subscriptions && id.startsWith("subscriptions.")) return false;
         if (!modules.telemetry && id.startsWith("telemetry.")) return false;
         if (!modules.tickets && id.startsWith("tickets.")) return false;
-        if (!modules.chat && id.startsWith("ai_agents.")) return false;
+        if (
+          !modules.chat &&
+          !modules.tickets &&
+          !modules.telemetry &&
+          !modules.subscriptions &&
+          id.startsWith("ai_agents.")
+        )
+          return false;
         return true;
       }),
     }))

@@ -17,6 +17,16 @@ const allowedEnvironmentExamples = new Set([
 const allowedSqlRoots = ["backend/prisma/migrations/", "supabase/migrations/"];
 // Reviewed fixtures/examples with intentional dummy credentials. Any content change invalidates the exception.
 const credentialFixtureHashes = new Map([
+  ["backend/src/calls/group/group-call.service.spec.ts", "4cb3ba5e05f6c03ced96115d203354be9997b332a28bc791111e892a46b705d3"],
+  // Reviewed 29/11: synthetic rejected credential-bearing URLs and test-only HMAC keys.
+  [
+    "backend/src/calls/native-call-policy.spec.ts",
+    "011e990f089a8fde4dee39f2e4943c1dcc8320ca07c4e7590fdbd6e31491e792",
+  ],
+  [
+    "backend/src/calls/group/sfu-policy.spec.ts",
+    "039fecdb01e7e2c009189f7882a6ade45b7a2330a87f63b4d3f76c0d4a72960c",
+  ],
   // Reviewed 28/11/2026: exact synthetic fixtures; all patterns and gates preserved.
   [
     "backend/scripts/verify-chat-processes-isolated.ts",

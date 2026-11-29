@@ -57,6 +57,26 @@ export function assertServiceDataBoundary(service, contract = serviceDataOwnersh
             service === "chat-inactivity" &&
             table.table === "history_retention" &&
             table.purpose === "closed-history-retention") ||
+          (x.schema === "trixus_chat_workspace" &&
+            x.logicalOwner === "chat" &&
+            x.runtimeConsumers?.includes(service) &&
+            service === "chat-inactivity" &&
+            ["message_content_retention", "audio_transcriptions"].includes(table.table) &&
+            table.purpose === "selective-history-content") ||
+          (x.schema === "trixus_chat_workspace" &&
+            x.logicalOwner === "chat" &&
+            x.runtimeConsumers?.includes(service) &&
+            service === "chat-inactivity" &&
+            ["group_call_transcripts", "group_call_participants"].includes(table.table) &&
+            table.purpose === "native-group-calls" &&
+            Object.keys(table.grants).every((g) => g === "SELECT")) ||
+          (x.schema === "trixus_chat_workspace" &&
+            x.logicalOwner === "chat" &&
+            x.runtimeConsumers?.includes(service) &&
+            service === "chat-inactivity" &&
+            table.table === "call_transcription_chunks" &&
+            table.purpose === "participant-consented-call-transcription" &&
+            Object.keys(table.grants).every((g) => g === "SELECT")) ||
           (x.schema === "trixus_meta_cloud" &&
             x.logicalOwner === "chat" &&
             x.runtimeConsumers?.includes(service) &&

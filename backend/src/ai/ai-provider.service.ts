@@ -94,6 +94,7 @@ export class AiProviderService {
     organization?: string | null;
     prompt: string;
     images: AiImageInput[];
+    includeUsage?: boolean;
   }): Promise<unknown> {
     if (!PROVIDER_MODELS[input.provider].includes(input.model)) {
       throw new BadRequestException({
@@ -117,7 +118,10 @@ export class AiProviderService {
           `${providerLabel(input.provider)} respondeu, mas o conteúdo recebido não pôde ser lido. Tente novamente.`,
         );
       }
-      return extractJson(input.provider, payload);
+      const output = extractJson(input.provider, payload);
+      return input.includeUsage && output && typeof output === "object" && !Array.isArray(output)
+        ? { ...output, __trixusUsage: providerUsage(input.provider, payload) }
+        : output;
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
         throw new RequestTimeoutException({
@@ -621,4 +625,32 @@ function hasInvalidGoogleKeyReason(payload: unknown): boolean {
       "reason" in detail &&
       ["API_KEY_INVALID", "API_KEY_EXPIRED"].includes(String(detail.reason)),
   );
+}
+
+function providerUsage(provider: AiProvider, payload: unknown) {
+  if (!payload || typeof payload !== "object") return null;
+  const row = payload as Record<string, unknown>;
+  const usage = (provider === AiProvider.GEMINI ? row.usageMetadata : row.usage) as
+    | Record<string, unknown>
+    | undefined;
+  if (!usage || typeof usage !== "object") return null;
+  const input =
+    provider === AiProvider.GEMINI
+      ? usage.promptTokenCount
+      : provider === AiProvider.ANTHROPIC
+        ? usage.input_tokens
+        : usage.prompt_tokens;
+  const output =
+    provider === AiProvider.GEMINI
+      ? usage.candidatesTokenCount
+      : provider === AiProvider.ANTHROPIC
+        ? usage.output_tokens
+        : usage.completion_tokens;
+  const count = (v: unknown) =>
+    typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : null;
+  return {
+    inputTokens: count(input),
+    outputTokens: count(output),
+    totalTokens: count(provider === AiProvider.GEMINI ? usage.totalTokenCount : usage.total_tokens),
+  };
 }

@@ -37,6 +37,9 @@ class Handler(BaseHTTPRequestHandler):
             if len(body) != length:
                 return self.reply(400, {'error': 'incomplete'})
             # Decode incrementally: reject long/compressed input before allocating all PCM.
+            max_duration = int(self.headers.get('X-Max-Duration-Seconds', '900'))
+            if max_duration < 1 or max_duration > 900:
+                return self.reply(400, {'error': 'duration_limit'})
             samples = []
             sample_count = 0
             deadline = time.monotonic() + 15
@@ -47,19 +50,22 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply(413, {'error': 'decode_timeout'})
                     for output in resampler.resample(frame):
                         sample_count += output.samples
-                        if sample_count > 900 * 16000:
+                        if sample_count > max_duration * 16000:
                             return self.reply(413, {'error': 'duration'})
                         samples.append(output.to_ndarray().flatten())
                 for output in resampler.resample(None):
                     sample_count += output.samples
-                    if sample_count > 900 * 16000:
+                    if sample_count > max_duration * 16000:
                         return self.reply(413, {'error': 'duration'})
                     samples.append(output.to_ndarray().flatten())
             if not samples:
                 return self.reply(422, {'error': 'empty_audio'})
             audio = np.concatenate(samples).astype(np.float32) / 32768.0
             del samples, body
-            segments, info = model.transcribe(audio, beam_size=1, vad_filter=True)
+            language = self.headers.get('X-Transcription-Language', 'auto')
+            if language not in ('pt', 'en', 'es', 'auto'):
+                return self.reply(400, {'error': 'language'})
+            segments, info = model.transcribe(audio, beam_size=1, vad_filter=True, language=None if language == 'auto' else language)
             text = ' '.join(segment.text.strip() for segment in segments).strip()
             self.reply(200, {'text': text[:100000], 'language': info.language})
         except Exception:

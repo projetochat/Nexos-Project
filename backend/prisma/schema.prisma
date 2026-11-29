@@ -572,6 +572,9 @@ model AiAgent {
   description  String
   instructions String
   behavior     AiAgentBehavior
+  functionality String @default("SUMMARY")
+  settingsJson Json? @map("settings_json")
+  configuredByMembershipId String? @map("configured_by_membership_id")
   active       Boolean         @default(true)
   archivedAt   DateTime?       @map("archived_at")
   createdAt    DateTime        @default(now()) @map("created_at")
@@ -585,6 +588,7 @@ model AiAgent {
   @@unique([tenantId, name])
   @@index([tenantId, active, archivedAt])
   @@index([tenantId, connectionId])
+  @@index([tenantId, module, functionality], map: "ai_agents_tenant_module_function_idx")
   @@map("ai_agents")
 }
 
@@ -1628,6 +1632,8 @@ model ConversationProtocolCounter {
 }
 
 model Conversation {
+  calls NativeCall[]
+  aiControl AiConversationControl?
   routingState ConversationRoutingState?
   id                             String                    @id @default(uuid())
   tenantId                       String
@@ -3186,4 +3192,73 @@ model MessageExternalOrigin {
   @@index([tenantId, currentConnectionId])
   @@index([providerType, externalReference])
   @@map("message_external_origins")
+}
+
+model AiConversationControl {
+  tenantId String
+  conversationId String
+  controller String @default("HUMAN")
+  revision Int @default(0)
+  agentId String?
+  actorMembershipId String?
+  automaticSuspended Boolean @default(false)
+  lastProcessedMessageId String?
+  idleAttemptMessageId String?
+  respondImmediately Boolean @default(false)
+  failureCount Int @default(0)
+  nextAttemptAt DateTime?
+  pendingToken String?
+  pendingUntil DateTime?
+  alertJson Json?
+  updatedAt DateTime @updatedAt
+  conversation Conversation @relation(fields: [tenantId, conversationId], references: [tenantId,id], onDelete: Cascade)
+  @@id([tenantId, conversationId])
+  @@map("ai_conversation_controls")
+}
+
+// Native two-party WebRTC rooms. SDP/ICE is short-lived and never chat content.
+model NativeCall {
+  id String @id @default(uuid())
+  tenantId String
+  conversationId String
+  contactId String
+  hostMembershipId String
+  hostSessionId String
+  hostName String
+  guestName String
+  mode String
+  status String @default("WAITING")
+  inviteTokenHash String @unique
+  guestTokenHash String? @unique
+  inviteExpiresAt DateTime
+  expiresAt DateTime
+  inviteMessageId String?
+  inviteLoggedAt DateTime?
+  hostJoinedAt DateTime?
+  guestJoinedAt DateTime?
+  hostSeenAt DateTime?
+  guestSeenAt DateTime?
+  startedAt DateTime?
+  endedAt DateTime?
+  endReason String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  conversation Conversation @relation(fields: [tenantId, conversationId], references: [tenantId, id], onDelete: Cascade)
+  signals NativeCallSignal[]
+  @@unique([tenantId, id])
+  @@index([tenantId, conversationId, createdAt])
+  @@index([endedAt, expiresAt])
+  @@map("native_calls")
+}
+model NativeCallSignal {
+  id String @id @default(uuid())
+  position Int
+  tenantId String
+  callId String
+  sender String
+  payload Json
+  createdAt DateTime @default(now())
+  call NativeCall @relation(fields: [tenantId, callId], references: [tenantId, id], onDelete: Cascade)
+  @@unique([tenantId, callId, position])
+  @@map("native_call_signals")
 }

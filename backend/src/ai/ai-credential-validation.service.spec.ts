@@ -15,7 +15,10 @@ afterEach(() => {
   expect(fetch).not.toHaveBeenCalled();
   vi.unstubAllGlobals();
 });
-const current = { tenantId: "tenant-a" } as never;
+const current = {
+  tenantId: "tenant-a",
+  permissions: ["conversations.read", "tickets.read", "ai_agents.read"],
+} as never;
 const newConnection = {
   name: "Synthetic connection",
   provider: AiProvider.OPENAI,
@@ -57,6 +60,8 @@ function fixture() {
   };
   const agent = {
     ...newAgent,
+    functionality: "ATTENDANT",
+    settingsJson: null,
     id: "agent-a",
     tenantId: "tenant-a",
     active: true,
@@ -77,9 +82,17 @@ function fixture() {
       create: vi.fn().mockImplementation(async ({ data }) => ({ ...agent, ...data })),
       update: vi.fn().mockImplementation(async ({ data }) => ({ ...agent, ...data })),
     },
+    aiConversationControl: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     aiAgentUsage: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
   };
   const prisma = {
+    tenant: { findUnique: vi.fn().mockResolvedValue({ featureOverrides: {} }) },
+    tenantSubscription: {
+      findFirst: vi.fn().mockResolvedValue({
+        featuresSnapshot: { chat: true, tickets: true },
+        compositionSnapshot: null,
+      }),
+    },
     aiConnection: {
       findFirst: vi.fn().mockResolvedValue(connection),
       create: vi.fn().mockImplementation(async ({ data }) => ({ ...connection, ...data })),
@@ -363,4 +376,13 @@ describe("AI credentials must validate before saving", () => {
       }),
     );
   });
+});
+
+it("does not offer a licensed module without the user's module permission", async () => {
+  const f = fixture();
+  const result = await f.service.capabilities({
+    tenantId: "tenant-a",
+    permissions: ["tickets.read", "ai_agents.read"],
+  } as never);
+  expect(result.modules.some((module) => module.module === "CHAT")).toBe(false);
 });

@@ -82,23 +82,25 @@ export function FinanceiroSettings() {
               />
             </Field>
           </div>
-          <Field label="Período">
-            <div className="relative">
-              <CalendarDays className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Select
-                value={period}
-                onChange={(event) => setPeriod(event.target.value)}
-                className="pl-9"
-              >
-                <option value="all">Todos os períodos</option>
-                {periods.map((item) => (
-                  <option key={item} value={item}>
-                    {formatReference(`${item}-01T00:00:00.000Z`)}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          </Field>
+          <div className="col-span-2 md:col-span-1">
+            <Field label="Período">
+              <div className="relative">
+                <CalendarDays className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Select
+                  value={period}
+                  onChange={(event) => setPeriod(event.target.value)}
+                  className="pl-9"
+                >
+                  <option value="all">Todos os períodos</option>
+                  {periods.map((item) => (
+                    <option key={item} value={item}>
+                      {formatReference(`${item}-01T00:00:00.000Z`)}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </Field>
+          </div>
           {hasFilters && (
             <div className="flex items-end">
               <ClearFiltersButton onClick={clearFilters} />

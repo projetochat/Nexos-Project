@@ -3,7 +3,7 @@ name: Build modular candidate without deployment
 on:
   workflow_dispatch:
   push:
-    branches: [codex/hml-recent-20261129]
+    branches: [codex/hml-ai-calls-20261129]
 
 permissions:
   contents: read

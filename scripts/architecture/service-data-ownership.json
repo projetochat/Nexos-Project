@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "databaseModel": "shared-primary",
-  "schemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+  "schemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
   "logicalOwnershipOnly": true,
   "sqlTenantIsolationProvided": false,
   "closureEligible": false,
@@ -1227,6 +1227,36 @@
         "file": "backend/prisma/schema.prisma",
         "line": 3174
       }
+    },
+    {
+      "model": "AiConversationControl",
+      "table": "ai_conversation_controls",
+      "logicalOwner": "chat",
+      "basis": "Explicit autonomous AI control revision and retake arbitration; cascade follows the owning conversation.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 3196
+      }
+    },
+    {
+      "model": "NativeCall",
+      "table": "native_calls",
+      "logicalOwner": "chat",
+      "basis": "Chat owns native call admission, lifecycle, participant capabilities and bounded signaling. Media itself uses WebRTC.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 3220
+      }
+    },
+    {
+      "model": "NativeCallSignal",
+      "table": "native_call_signals",
+      "logicalOwner": "chat",
+      "basis": "Chat owns native call admission, lifecycle, participant capabilities and bounded signaling. Media itself uses WebRTC.",
+      "schemaEvidence": {
+        "file": "backend/prisma/schema.prisma",
+        "line": 3253
+      }
     }
   ],
   "profiles": {
@@ -1234,145 +1264,145 @@
       "profile": "identity",
       "file": "scripts/architecture/identity-db-profile.json",
       "pointer": "",
-      "sha256": "e811e199fac94128f92b92600726a5cb9667acafa1a032c7c3d6350bc1cd5acb"
+      "sha256": "47366780e7efab26d784946472be5c64eb7cede4b7a96a6dec7ace8a74a5402f"
     },
     "control": {
       "profile": "control-admin-experimental",
       "file": "scripts/architecture/control-admin-db-profile.json",
       "pointer": "",
-      "sha256": "1411b30406b8af126f741f067d6e26c4ba30194362f817e3a6b529174a5afbfd"
+      "sha256": "88381bdeb6721ffc4b6967a58b14405b4b82e55a7acaa02613db58ffa9dc6dfa"
     },
     "directory": {
       "profile": "directory-complete-experimental",
       "file": "scripts/architecture/directory-complete-db-profile.json",
       "pointer": "",
-      "sha256": "8bc71af340bf12df9364d546d7099786f121c575ed8f4e4cd34176c4f4204700"
+      "sha256": "06135cc71f318df70eea50b6d42bb94795f9613628cdac260076b248895f0c3f"
     },
     "subscriptions": {
       "profile": "subscriptions",
       "file": "scripts/architecture/subscriptions-db-profile.json",
       "pointer": "",
-      "sha256": "96233d74dc41e72cfbde15453f790b6aaa12824f2abcd8e0658a4d5a7ebd0ccf"
+      "sha256": "2e5af4cefc72a74a807b44324a1f6cfaf6af6a21404e569ef28f0eafd6d492fd"
     },
     "tickets": {
       "profile": "tickets-experimental",
       "file": "scripts/architecture/tickets-db-profile.json",
       "pointer": "",
-      "sha256": "56483e8134f1a52d27498c1dbb02ba2cc93adcbe470f7c5a0a0fb92b6886ed27"
+      "sha256": "6129fc183c802ae61d3e684e6dfc5847313f1b651e53b291c48997f13cc56ccb"
     },
     "identity-maintenance": {
       "profile": "identity-maintenance-experimental",
       "file": "scripts/architecture/identity-maintenance-db-profile.json",
       "pointer": "",
-      "sha256": "ae0c62cc2921fb664770a9e4c47c60843ce6768c9f382843a4a68562eaa7b550"
+      "sha256": "b2fbec127ef0459c0d3706da3e78164ef3ce30734093ed72597ceba039692008"
     },
     "tickets-processor": {
       "profile": "tickets-processor-experimental",
       "file": "scripts/architecture/tickets-processor-db-profile.json",
       "pointer": "",
-      "sha256": "fb2e0e4a484c826c54513cc4c89e8193103eff195bb3b3f22561db66fda15de7"
+      "sha256": "1376fe02ea8ccfc9324ad1f4f66af5c59334cb5475538f2afbc661630c14109e"
     },
     "chat": {
       "profile": "processing:chat-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/chat",
-      "sha256": "a3e020f31bf4b8a683e58602602a0f6d47b6e7b86124b7dab6adee678efc50c8"
+      "sha256": "0a2727c197bc1c4e3f8c4c33dcf3f081eaa2994f633bb699b61fe3188b6d03e5"
     },
     "campaigns": {
       "profile": "processing:campaigns-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/campaigns",
-      "sha256": "68434f68be0c64fa85b0e5a6badb97d120a3a5e8d6ad45f95544aeb288061068"
+      "sha256": "4744654551cfd24732665cacdf03727eaf981b4f29b935d41fb3e461e040b01e"
     },
     "evolution-ingress": {
       "profile": "processing:evolution-ingress-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/evolution-ingress",
-      "sha256": "1987e17b080aa1ab15acdc35748d7f4c2f5a337aa4d45b8e8b19a708389427de"
+      "sha256": "74bda087f9bac265fa2e110c376810c2e7aa4cc4d081517ddf3ddfce5c1412e5"
     },
     "realtime": {
       "profile": "processing:realtime-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/realtime",
-      "sha256": "d378b981a128835afd782bf8f43fa112ad7a1829ca33809f95151b99c25089b3"
+      "sha256": "4ce761fc9981c448869f04b9502b54c037a0bf4cff73a47b77197506648d9df1"
     },
     "realtime-processor": {
       "profile": "processing:realtime-processor-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/realtime-processor",
-      "sha256": "a9d32a06849e0304bca35e123034f91215d0db4cb9fa20fb2ccba6bdb8a725da"
+      "sha256": "bea1fbc617e7677a7cc8d9334830c302ff2b9a15ed05387263fb1abeada6db94"
     },
     "chat-outbound": {
       "profile": "processing:chat-outbound-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/chat-outbound",
-      "sha256": "4960e45fe20ba467a1b0319c32c65d45c7f5b1cd84f6ebadc6f8bd6b3135b893"
+      "sha256": "1020da62ebcb17c680328741fc2751f617d0d925511687059c0a4ee3005b4554"
     },
     "chat-maintenance": {
       "profile": "processing:chat-maintenance-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/chat-maintenance",
-      "sha256": "2b8607a42f1f5eb6a0fd979e01da432b6131fa6f52451a1ee3b85db9b3d5f9c8"
+      "sha256": "7a1e3105c7f9ad0570968ff758ea07ce901138c7454fa8e7cce48fa28c858be0"
     },
     "campaigns-processor": {
       "profile": "processing:campaigns-processor-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/campaigns-processor",
-      "sha256": "74c619afd334723cd6cdb9518a76207c45f405510c045960991e421b3b558016"
+      "sha256": "af63cc7d51439bc8665c7ee598d82abb87f74c00849ce00be32f7d7370b4287f"
     },
     "chat-schedules": {
       "profile": "processing:chat-schedules-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/chat-schedules",
-      "sha256": "48e6821fa5b29da863165a1b3533e9ef1a735aad710fe09129968bb1a7aa757a"
+      "sha256": "5e9b6d5c545d05102e308b84e6db05abbeadfb6179aeb34493a96718d0432b47"
     },
     "chat-inactivity": {
       "profile": "processing:chat-inactivity-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/chat-inactivity",
-      "sha256": "8d448b1eec0401352d8d03a5542d35df2f2b43a40412405ec11faf5cceee1587"
+      "sha256": "8b189e983598a71573fb0244c10b8bf4b657730106f08de1e6ea6968ace3cb87"
     },
     "evolution-maintenance": {
       "profile": "processing:evolution-maintenance-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/evolution-maintenance",
-      "sha256": "910812aaab1584cfce662914864f3b359dd019ce96c8f8687b309716dc43de28"
+      "sha256": "17bb0f6dd4c627560415f8593a74b6fc1f57be27077fd1928a78459982d97532"
     },
     "directory-events": {
       "profile": "processing:directory-events-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/directory-events",
-      "sha256": "a36bc58ccb143cb92f57e65c5db02871e2948be17abbd24c09243b23b9dc4c08"
+      "sha256": "22004395e24667f80cc16c2ee3feff33127dfee3f73cb50602e4a5f172587988"
     },
     "login-metrics-processor": {
       "profile": "processing:login-metrics-processor-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/login-metrics-processor",
-      "sha256": "c311ba6d314852c0db0dfae93ac7f82862ef3963b5aa1b3b5a119ad8b5a6d610"
+      "sha256": "ef2de3bf9d169b454da43e62e530528604adccce8456b38780ee5d15d3ed8c48"
     },
     "tasks-processor": {
       "profile": "processing:tasks-processor-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/tasks-processor",
-      "sha256": "c7fe9c13d9aa1c709a8ca7963af39bfdba7746aab5a25f3f45c3fca7a34ab193"
+      "sha256": "29968c682fc4317dbe6bd92bdcad695fd5bc06efd5f2b97eb5614344446d777d"
     },
     "login-metrics-collector": {
       "profile": "processing:login-metrics-collector-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/login-metrics-collector",
-      "sha256": "52f19d8709b2a7545deb22324f27eade67f5257c572b58f35103d66dc74c597c"
+      "sha256": "d364cc132f0c7e58678a52cfdc653c8bfafcf8aafdd9e417ff9c4e3a6e6d030b"
     },
     "tasks": {
       "profile": "processing:tasks-experimental",
       "file": "scripts/architecture/processing-db-profiles.json",
       "pointer": "/profiles/tasks",
-      "sha256": "3d53155fb6e118ee02b358d70eeaf0b97fdd5a9c2a702568fe1564acff914454"
+      "sha256": "bfc4912a6ac35b36da24d323591d43702a838eab97581ddec1584272e464f442"
     },
     "telemetry": {
       "profile": "telemetry",
       "file": "scripts/architecture/telemetry-db-profile.json",
       "pointer": "",
-      "sha256": "6dc25959b889e8ba2bebde151126e84dd0779d7880317fc54e4d810be396e9aa"
+      "sha256": "4b7760f5351fc757f75b590f0b7bc554a188a2abe2a87566539ce153c6155e24"
     }
   },
   "sharedPrimaryImplementation": {
@@ -1446,7 +1476,8 @@
       "lifecycleConsumers": [],
       "runtimeConsumers": [
         "evolution-ingress",
-        "chat-outbound"
+        "chat-outbound",
+        "chat-inactivity"
       ]
     },
     {
@@ -1532,7 +1563,83 @@
         "file": "backend/prisma/migrations/20261128124000_audio_transcription/migration.sql",
         "sha256": "2d78485d18eecc7409686a802a2916eddac16ea1bc2cb1eb8edff1dcc7956596"
       },
+      "lifecycleConsumers": [],
+      "runtimeConsumers": [
+        "chat-inactivity"
+      ]
+    },
+    {
+      "schema": "trixus_chat_workspace",
+      "logicalOwner": "chat",
+      "tables": [
+        "call_transcription_settings",
+        "call_transcription_states",
+        "call_transcription_chunks"
+      ],
+      "migration": {
+        "file": "backend/prisma/migrations/20261129181000_call_transcription/migration.sql",
+        "sha256": "bd3a1f330f3dfd3b8e814140edcafed47f42c10d34a00d99e742dac1439e9ee3"
+      },
+      "lifecycleConsumers": [],
+      "runtimeConsumers": [
+        "chat-inactivity"
+      ],
+      "extensions": [
+        {
+          "file": "backend/prisma/migrations/20261129183000_call_transcription_provider/migration.sql",
+          "sha256": "6c14aa193b1b59cc75cc0663feff8c534a5169f0e9fc63e7c9bf766a0b4590e9"
+        }
+      ]
+    },
+    {
+      "schema": "trixus_chat_workspace",
+      "logicalOwner": "chat",
+      "tables": [
+        "call_admissions"
+      ],
+      "migration": {
+        "file": "backend/prisma/migrations/20261129184500_call_admission/migration.sql",
+        "sha256": "499203569f21166ba431562d7d7a675f6fb8746a93450316ad1a863d37b3f8d6"
+      },
+      "lifecycleConsumers": [],
+      "extensions": [
+        {
+          "file": "backend/prisma/migrations/20261129192000_group_calls/migration.sql",
+          "sha256": "6ded340722a87059bda754bdfc539b338f73fb04a773607f0cd20c84b1f87011"
+        }
+      ]
+    },
+    {
+      "schema": "trixus_chat_workspace",
+      "logicalOwner": "chat",
+      "tables": [
+        "group_call_rooms",
+        "group_call_participants",
+        "group_call_transcripts"
+      ],
+      "migration": {
+        "file": "backend/prisma/migrations/20261129192000_group_calls/migration.sql",
+        "sha256": "6ded340722a87059bda754bdfc539b338f73fb04a773607f0cd20c84b1f87011"
+      },
+      "runtimeConsumers": [
+        "chat-inactivity"
+      ],
       "lifecycleConsumers": []
+    },
+    {
+      "schema": "trixus_chat_workspace",
+      "logicalOwner": "chat",
+      "tables": [
+        "message_content_retention"
+      ],
+      "migration": {
+        "file": "backend/prisma/migrations/20261129204500_selective_history_content/migration.sql",
+        "sha256": "4605b65e33d4da7d2ba6b7b36e25ebd7cad0798a00156b5bc0cfd70f7c3008b9"
+      },
+      "lifecycleConsumers": [],
+      "runtimeConsumers": [
+        "chat-inactivity"
+      ]
     }
   ]
 }

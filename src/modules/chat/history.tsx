@@ -1,3 +1,4 @@
+import { NativeCallHistory } from "@/modules/calls/native-call-history";
 import { HistoryRetentionModal } from "./history-retention-modal";
 import { Settings, Printer, Download } from "lucide-react";
 import { useChatFilterConfiguration } from "@/hooks/use-chat-filter-configuration";
@@ -575,6 +576,7 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
                       </div>
                     </button>
                     <div className="col-start-4 row-start-2 flex shrink-0 items-center justify-end gap-2 md:gap-3">
+                      <NativeCallHistory conversationId={active.id} canExport={canPrintExport} />
                       {canPrintExport && (
                         <>
                           <Button

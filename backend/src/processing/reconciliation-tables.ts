@@ -1,6 +1,12 @@
 // Reviewed tenant-owned schema inventory; no global credentials or geography tables.
 export const RECONCILIATION_TABLES = [
   {
+    model: "AiConversationControl",
+    table: "ai_conversation_controls",
+    owner: "tenantId",
+    keys: ["tenantId", "conversationId"],
+  },
+  {
     model: "TenantChatFilterConfiguration",
     table: "tenant_chat_filter_configurations",
     owner: "tenantId",

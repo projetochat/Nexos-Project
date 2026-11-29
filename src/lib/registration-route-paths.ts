@@ -15,7 +15,7 @@ export const SHARED_REGISTRATION_PATHS = {
   "/configuracoes/campos-contato": "/configuracoes/campos-adicionais",
   "/configuracoes/padrao-cadastros": "/configuracoes/padrao-cadastros",
   "/configuracoes/empresa": "/configuracoes/empresas",
-  "/agente-ia": "/cadastros/agente-ia",
+  "/agente-ia": "/cadastros/agentes-ia",
 } as const;
 export function sharedRegistrationSourcePath(path: string) {
   if (path === "/cadastros/perfis") return "/perfis";

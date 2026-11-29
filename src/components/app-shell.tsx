@@ -1185,6 +1185,7 @@ function useTenantAuthGate() {
   const waitingForModule =
     ((pathname.startsWith("/dashboard-") && pathname !== "/dashboard-admin") ||
       pathname === "/cadastros" ||
+      ["/cadastros/agentes-ia", "/cadastros/agente-ia", "/agente-ia"].includes(pathname) ||
       Object.values(SETTINGS_SECTIONS).some((section) => section.path === pathname) ||
       pathname.startsWith("/cadastros/assinaturas-") ||
       sourcePath === "/chat/instancias" ||

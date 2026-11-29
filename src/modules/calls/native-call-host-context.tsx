@@ -1,0 +1,132 @@
+import { createPortal } from "react-dom";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { apiRequest } from "@/lib/trixus-api";
+import {
+  NativeCallContext as Context,
+  type PreparedCallInvitation,
+  type CreatedCallInvitation,
+} from "./native-call-context";
+import { NativeCallLauncher } from "./native-call-launcher";
+/** The Chat route owns the room; preparation in the composer creates no room and sends nothing. */
+export function NativeCallHostProvider({ children }: { children: ReactNode }) {
+  const [portalHost, setPortalHost] = useState<HTMLDivElement>();
+  const [target, setTarget] = useState<{ id: string; node: HTMLElement }>();
+  const photos = useRef(new Map<string, string | null>());
+  const mount = useCallback((id: string, node: HTMLElement, contactAvatarUrl?: string | null) => {
+    photos.current.set(id, contactAvatarUrl ?? null);
+    setTarget({ id, node });
+    return () =>
+      setTarget((current) => (current?.id === id && current.node === node ? undefined : current));
+  }, []);
+  useEffect(() => {
+    const node = document.createElement("div");
+    node.className = "pointer-events-none absolute inset-0 z-[190]";
+    setPortalHost(node);
+    return () => node.remove();
+  }, []);
+  const [available, setAvailable] = useState(false),
+    [active, setActive] = useState<{ conversationId: string; room: CreatedCallInvitation }>();
+  const sending = useRef(false),
+    activeRef = useRef(active);
+  activeRef.current = active;
+  useEffect(() => {
+    let alive = true;
+    void apiRequest<{ enabled: boolean }>("/chat/calls/capabilities")
+      .then(async (c) => {
+        if (!alive) return;
+        setAvailable(c.enabled);
+        if (c.enabled) {
+          const restored = await apiRequest<
+            (CreatedCallInvitation & { conversationId: string }) | null
+          >("/chat/calls/current");
+          if (alive && restored && !activeRef.current) {
+            const current = { conversationId: restored.conversationId, room: restored };
+            activeRef.current = current;
+            setActive(current);
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const activeConversationId = active?.conversationId;
+  useLayoutEffect(() => {
+    if (!portalHost) return;
+    if (activeConversationId && target?.id === activeConversationId)
+      target.node.appendChild(portalHost);
+    else portalHost.remove();
+    return () => portalHost.remove();
+  }, [portalHost, target, activeConversationId]);
+  async function send(conversationId: string, draft: PreparedCallInvitation) {
+    if (
+      sending.current ||
+      (activeRef.current &&
+        (activeRef.current.conversationId !== conversationId ||
+          activeRef.current.room.inviteStatus === "QUEUED"))
+    )
+      throw new Error("Encerre a chamada ativa antes de enviar outro convite.");
+    sending.current = true;
+    try {
+      const room = await apiRequest<CreatedCallInvitation>("/chat/calls", {
+        method: "POST",
+        body: JSON.stringify({ conversationId, mode: "VIDEO", requestToken: draft.requestToken }),
+      });
+      setActive({ conversationId, room });
+      activeRef.current = { conversationId, room };
+    } finally {
+      sending.current = false;
+    }
+  }
+  return (
+    <Context.Provider value={{ available, send, mount }}>
+      {children}
+      {active &&
+        portalHost &&
+        createPortal(
+          <NativeCallLauncher
+            key={active.room.id}
+            conversationId={active.conversationId}
+            initialRoom={active.room}
+            contactAvatarUrl={photos.current.get(active.conversationId)}
+            onClose={() => {
+              activeRef.current = undefined;
+              setActive(undefined);
+            }}
+            onAvailable={setAvailable}
+          />,
+          portalHost,
+        )}
+    </Context.Provider>
+  );
+}
+/** The visible call belongs to its originating conversation; moving routes does not recreate its media session. */
+export function NativeCallConversationHost({
+  conversationId,
+  contactAvatarUrl,
+}: {
+  conversationId: string;
+  contactAvatarUrl?: string | null;
+}) {
+  const node = useRef<HTMLDivElement>(null),
+    { mount } = useContext(Context);
+  useLayoutEffect(() => {
+    if (node.current) return mount(conversationId, node.current, contactAvatarUrl);
+  }, [conversationId, mount, contactAvatarUrl]);
+  return (
+    <div
+      ref={node}
+      className="pointer-events-none absolute inset-0 z-[190]"
+      data-native-call-conversation={conversationId}
+    />
+  );
+}

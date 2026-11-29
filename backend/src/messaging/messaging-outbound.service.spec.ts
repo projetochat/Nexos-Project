@@ -1496,6 +1496,7 @@ describe("MessagingOutboundService", () => {
 
 function prismaMock() {
   const prisma = {
+    aiConversationControl: { findUnique: vi.fn().mockResolvedValue(null) },
     tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
     tenantMembership: {
       findFirst: vi.fn().mockResolvedValue({

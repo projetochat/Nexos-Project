@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  IsObject,
   MaxLength,
   MinLength,
 } from "class-validator";
@@ -28,6 +29,8 @@ export class UpdateAiConnectionDto {
 }
 
 export class CreateAiAgentDto {
+  @IsOptional() @IsString() functionality?: string;
+  @IsOptional() @IsObject() settings?: Record<string, unknown>;
   @IsOptional() @IsBoolean() active?: boolean;
   @IsString() @MinLength(2) @MaxLength(120) name!: string;
   @IsString() @MinLength(2) @MaxLength(80) module!: string;
@@ -39,6 +42,8 @@ export class CreateAiAgentDto {
 }
 
 export class UpdateAiAgentDto {
+  @IsOptional() @IsString() functionality?: string;
+  @IsOptional() @IsObject() settings?: Record<string, unknown>;
   @IsOptional() @IsBoolean() active?: boolean;
   @IsOptional() @IsString() @MinLength(2) @MaxLength(120) name?: string;
   @IsOptional() @IsString() @MinLength(2) @MaxLength(80) module?: string;
@@ -55,5 +60,17 @@ export class UpdateAiAgentDto {
 
 export class CreateTicketDraftDto {
   @IsUUID() conversationId!: string;
+  @IsOptional() @IsUUID() agentId?: string;
+}
+
+export class RunChatAiDto {
+  @IsUUID() conversationId!: string;
+  @IsUUID() agentId!: string;
+  @IsString() functionality!: string;
+  @IsOptional() @IsString() @MaxLength(4000) question?: string;
+}
+
+export class AiControlDto {
+  @IsString() action!: string;
   @IsOptional() @IsUUID() agentId?: string;
 }

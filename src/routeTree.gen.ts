@@ -44,6 +44,7 @@ import { Route as ChatRouteImport } from './routes/chat'
 import { Route as ChamadosRouteImport } from './routes/chamados'
 import { Route as CampanhasRouteImport } from './routes/campanhas'
 import { Route as CadastrosRouteImport } from './routes/cadastros'
+import { Route as CRouteImport } from './routes/c'
 import { Route as BiRouteImport } from './routes/bi'
 import { Route as AutomacoesRouteImport } from './routes/automacoes'
 import { Route as AuditoriaRouteImport } from './routes/auditoria'
@@ -121,6 +122,7 @@ import { Route as ChatAgendamentosRouteImport } from './routes/chat.agendamentos
 import { Route as ChatConversationIdRouteImport } from './routes/chat.$conversationId'
 import { Route as ChamadosClientesRouteImport } from './routes/chamados_.clientes'
 import { Route as ChamadosAgenteIaRouteImport } from './routes/chamados_.agente-ia'
+import { Route as ChamadaCallIdRouteImport } from './routes/chamada.$callId'
 import { Route as CadastrosPerfisAcessoRouteImport } from './routes/cadastros_.perfis-acesso'
 import { Route as CadastrosPerfisRouteImport } from './routes/cadastros_.perfis'
 import { Route as CadastrosPadraoCadastrosRouteImport } from './routes/cadastros_.padrao-cadastros'
@@ -142,6 +144,7 @@ import { Route as CadastrosAssinaturasPlanosRouteImport } from './routes/cadastr
 import { Route as CadastrosAssinaturasFaturasRouteImport } from './routes/cadastros_.assinaturas-faturas'
 import { Route as CadastrosAssinaturasContratosRouteImport } from './routes/cadastros_.assinaturas-contratos'
 import { Route as CadastrosAssinaturasRouteImport } from './routes/cadastros_.assinaturas'
+import { Route as CadastrosAgentesIaRouteImport } from './routes/cadastros_.agentes-ia'
 import { Route as CadastrosAgenteIaRouteImport } from './routes/cadastros_.agente-ia'
 import { Route as AtendimentoPerfilRouteImport } from './routes/atendimento.perfil'
 import { Route as AtendimentoInboxRouteImport } from './routes/atendimento.inbox'
@@ -350,6 +353,11 @@ const CampanhasRoute = CampanhasRouteImport.update({
 const CadastrosRoute = CadastrosRouteImport.update({
   id: '/cadastros',
   path: '/cadastros',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CRoute = CRouteImport.update({
+  id: '/c',
+  path: '/c',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BiRoute = BiRouteImport.update({
@@ -758,6 +766,11 @@ const ChamadosAgenteIaRoute = ChamadosAgenteIaRouteImport.update({
   path: '/chamados/agente-ia',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ChamadaCallIdRoute = ChamadaCallIdRouteImport.update({
+  id: '/chamada/$callId',
+  path: '/chamada/$callId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CadastrosPerfisAcessoRoute = CadastrosPerfisAcessoRouteImport.update({
   id: '/cadastros_/perfis-acesso',
   path: '/cadastros/perfis-acesso',
@@ -869,6 +882,11 @@ const CadastrosAssinaturasContratosRoute =
 const CadastrosAssinaturasRoute = CadastrosAssinaturasRouteImport.update({
   id: '/cadastros_/assinaturas',
   path: '/cadastros/assinaturas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastrosAgentesIaRoute = CadastrosAgentesIaRouteImport.update({
+  id: '/cadastros_/agentes-ia',
+  path: '/cadastros/agentes-ia',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CadastrosAgenteIaRoute = CadastrosAgenteIaRouteImport.update({
@@ -1060,6 +1078,7 @@ export interface FileRoutesByFullPath {
   '/auditoria': typeof AuditoriaRoute
   '/automacoes': typeof AutomacoesRoute
   '/bi': typeof BiRoute
+  '/c': typeof CRoute
   '/cadastros': typeof CadastrosRoute
   '/campanhas': typeof CampanhasRoute
   '/chamados': typeof ChamadosRoute
@@ -1124,6 +1143,7 @@ export interface FileRoutesByFullPath {
   '/atendimento/inbox': typeof AtendimentoInboxRoute
   '/atendimento/perfil': typeof AtendimentoPerfilRoute
   '/cadastros/agente-ia': typeof CadastrosAgenteIaRoute
+  '/cadastros/agentes-ia': typeof CadastrosAgentesIaRoute
   '/cadastros/assinaturas': typeof CadastrosAssinaturasRoute
   '/cadastros/assinaturas-contratos': typeof CadastrosAssinaturasContratosRoute
   '/cadastros/assinaturas-faturas': typeof CadastrosAssinaturasFaturasRoute
@@ -1145,6 +1165,7 @@ export interface FileRoutesByFullPath {
   '/cadastros/padrao-cadastros': typeof CadastrosPadraoCadastrosRoute
   '/cadastros/perfis': typeof CadastrosPerfisRoute
   '/cadastros/perfis-acesso': typeof CadastrosPerfisAcessoRoute
+  '/chamada/$callId': typeof ChamadaCallIdRoute
   '/chamados/agente-ia': typeof ChamadosAgenteIaRoute
   '/chamados/clientes': typeof ChamadosClientesRoute
   '/chat/$conversationId': typeof ChatConversationIdRoute
@@ -1227,6 +1248,7 @@ export interface FileRoutesByTo {
   '/auditoria': typeof AuditoriaRoute
   '/automacoes': typeof AutomacoesRoute
   '/bi': typeof BiRoute
+  '/c': typeof CRoute
   '/cadastros': typeof CadastrosRoute
   '/campanhas': typeof CampanhasRoute
   '/chamados': typeof ChamadosRoute
@@ -1289,6 +1311,7 @@ export interface FileRoutesByTo {
   '/atendimento/inbox': typeof AtendimentoInboxRoute
   '/atendimento/perfil': typeof AtendimentoPerfilRoute
   '/cadastros/agente-ia': typeof CadastrosAgenteIaRoute
+  '/cadastros/agentes-ia': typeof CadastrosAgentesIaRoute
   '/cadastros/assinaturas': typeof CadastrosAssinaturasRoute
   '/cadastros/assinaturas-contratos': typeof CadastrosAssinaturasContratosRoute
   '/cadastros/assinaturas-faturas': typeof CadastrosAssinaturasFaturasRoute
@@ -1310,6 +1333,7 @@ export interface FileRoutesByTo {
   '/cadastros/padrao-cadastros': typeof CadastrosPadraoCadastrosRoute
   '/cadastros/perfis': typeof CadastrosPerfisRoute
   '/cadastros/perfis-acesso': typeof CadastrosPerfisAcessoRoute
+  '/chamada/$callId': typeof ChamadaCallIdRoute
   '/chamados/agente-ia': typeof ChamadosAgenteIaRoute
   '/chamados/clientes': typeof ChamadosClientesRoute
   '/chat/$conversationId': typeof ChatConversationIdRoute
@@ -1394,6 +1418,7 @@ export interface FileRoutesById {
   '/auditoria': typeof AuditoriaRoute
   '/automacoes': typeof AutomacoesRoute
   '/bi': typeof BiRoute
+  '/c': typeof CRoute
   '/cadastros': typeof CadastrosRoute
   '/campanhas': typeof CampanhasRoute
   '/chamados': typeof ChamadosRoute
@@ -1458,6 +1483,7 @@ export interface FileRoutesById {
   '/atendimento/inbox': typeof AtendimentoInboxRoute
   '/atendimento/perfil': typeof AtendimentoPerfilRoute
   '/cadastros_/agente-ia': typeof CadastrosAgenteIaRoute
+  '/cadastros_/agentes-ia': typeof CadastrosAgentesIaRoute
   '/cadastros_/assinaturas': typeof CadastrosAssinaturasRoute
   '/cadastros_/assinaturas-contratos': typeof CadastrosAssinaturasContratosRoute
   '/cadastros_/assinaturas-faturas': typeof CadastrosAssinaturasFaturasRoute
@@ -1479,6 +1505,7 @@ export interface FileRoutesById {
   '/cadastros_/padrao-cadastros': typeof CadastrosPadraoCadastrosRoute
   '/cadastros_/perfis': typeof CadastrosPerfisRoute
   '/cadastros_/perfis-acesso': typeof CadastrosPerfisAcessoRoute
+  '/chamada/$callId': typeof ChamadaCallIdRoute
   '/chamados_/agente-ia': typeof ChamadosAgenteIaRoute
   '/chamados_/clientes': typeof ChamadosClientesRoute
   '/chat/$conversationId': typeof ChatConversationIdRoute
@@ -1565,6 +1592,7 @@ export interface FileRouteTypes {
     | '/auditoria'
     | '/automacoes'
     | '/bi'
+    | '/c'
     | '/cadastros'
     | '/campanhas'
     | '/chamados'
@@ -1629,6 +1657,7 @@ export interface FileRouteTypes {
     | '/atendimento/inbox'
     | '/atendimento/perfil'
     | '/cadastros/agente-ia'
+    | '/cadastros/agentes-ia'
     | '/cadastros/assinaturas'
     | '/cadastros/assinaturas-contratos'
     | '/cadastros/assinaturas-faturas'
@@ -1650,6 +1679,7 @@ export interface FileRouteTypes {
     | '/cadastros/padrao-cadastros'
     | '/cadastros/perfis'
     | '/cadastros/perfis-acesso'
+    | '/chamada/$callId'
     | '/chamados/agente-ia'
     | '/chamados/clientes'
     | '/chat/$conversationId'
@@ -1732,6 +1762,7 @@ export interface FileRouteTypes {
     | '/auditoria'
     | '/automacoes'
     | '/bi'
+    | '/c'
     | '/cadastros'
     | '/campanhas'
     | '/chamados'
@@ -1794,6 +1825,7 @@ export interface FileRouteTypes {
     | '/atendimento/inbox'
     | '/atendimento/perfil'
     | '/cadastros/agente-ia'
+    | '/cadastros/agentes-ia'
     | '/cadastros/assinaturas'
     | '/cadastros/assinaturas-contratos'
     | '/cadastros/assinaturas-faturas'
@@ -1815,6 +1847,7 @@ export interface FileRouteTypes {
     | '/cadastros/padrao-cadastros'
     | '/cadastros/perfis'
     | '/cadastros/perfis-acesso'
+    | '/chamada/$callId'
     | '/chamados/agente-ia'
     | '/chamados/clientes'
     | '/chat/$conversationId'
@@ -1898,6 +1931,7 @@ export interface FileRouteTypes {
     | '/auditoria'
     | '/automacoes'
     | '/bi'
+    | '/c'
     | '/cadastros'
     | '/campanhas'
     | '/chamados'
@@ -1962,6 +1996,7 @@ export interface FileRouteTypes {
     | '/atendimento/inbox'
     | '/atendimento/perfil'
     | '/cadastros_/agente-ia'
+    | '/cadastros_/agentes-ia'
     | '/cadastros_/assinaturas'
     | '/cadastros_/assinaturas-contratos'
     | '/cadastros_/assinaturas-faturas'
@@ -1983,6 +2018,7 @@ export interface FileRouteTypes {
     | '/cadastros_/padrao-cadastros'
     | '/cadastros_/perfis'
     | '/cadastros_/perfis-acesso'
+    | '/chamada/$callId'
     | '/chamados_/agente-ia'
     | '/chamados_/clientes'
     | '/chat/$conversationId'
@@ -2068,6 +2104,7 @@ export interface RootRouteChildren {
   AuditoriaRoute: typeof AuditoriaRoute
   AutomacoesRoute: typeof AutomacoesRoute
   BiRoute: typeof BiRoute
+  CRoute: typeof CRoute
   CadastrosRoute: typeof CadastrosRoute
   CampanhasRoute: typeof CampanhasRoute
   ChamadosRoute: typeof ChamadosRoute
@@ -2116,6 +2153,7 @@ export interface RootRouteChildren {
   AssinaturasSuporteRoute: typeof AssinaturasSuporteRoute
   AssinaturasTenantsRoute: typeof AssinaturasTenantsRoute
   CadastrosAgenteIaRoute: typeof CadastrosAgenteIaRoute
+  CadastrosAgentesIaRoute: typeof CadastrosAgentesIaRoute
   CadastrosAssinaturasRoute: typeof CadastrosAssinaturasRoute
   CadastrosAssinaturasContratosRoute: typeof CadastrosAssinaturasContratosRoute
   CadastrosAssinaturasFaturasRoute: typeof CadastrosAssinaturasFaturasRoute
@@ -2137,6 +2175,7 @@ export interface RootRouteChildren {
   CadastrosPadraoCadastrosRoute: typeof CadastrosPadraoCadastrosRoute
   CadastrosPerfisRoute: typeof CadastrosPerfisRoute
   CadastrosPerfisAcessoRoute: typeof CadastrosPerfisAcessoRoute
+  ChamadaCallIdRoute: typeof ChamadaCallIdRoute
   ChamadosAgenteIaRoute: typeof ChamadosAgenteIaRoute
   ChamadosClientesRoute: typeof ChamadosClientesRoute
   ConfiguracoesAuditoriaRoute: typeof ConfiguracoesAuditoriaRoute
@@ -2405,6 +2444,13 @@ declare module '@tanstack/react-router' {
       path: '/cadastros'
       fullPath: '/cadastros'
       preLoaderRoute: typeof CadastrosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/c': {
+      id: '/c'
+      path: '/c'
+      fullPath: '/c'
+      preLoaderRoute: typeof CRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bi': {
@@ -2946,6 +2992,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChamadosAgenteIaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/chamada/$callId': {
+      id: '/chamada/$callId'
+      path: '/chamada/$callId'
+      fullPath: '/chamada/$callId'
+      preLoaderRoute: typeof ChamadaCallIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/cadastros_/perfis-acesso': {
       id: '/cadastros_/perfis-acesso'
       path: '/cadastros/perfis-acesso'
@@ -3091,6 +3144,13 @@ declare module '@tanstack/react-router' {
       path: '/cadastros/assinaturas'
       fullPath: '/cadastros/assinaturas'
       preLoaderRoute: typeof CadastrosAssinaturasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastros_/agentes-ia': {
+      id: '/cadastros_/agentes-ia'
+      path: '/cadastros/agentes-ia'
+      fullPath: '/cadastros/agentes-ia'
+      preLoaderRoute: typeof CadastrosAgentesIaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cadastros_/agente-ia': {
@@ -3561,6 +3621,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuditoriaRoute: AuditoriaRoute,
   AutomacoesRoute: AutomacoesRoute,
   BiRoute: BiRoute,
+  CRoute: CRoute,
   CadastrosRoute: CadastrosRoute,
   CampanhasRoute: CampanhasRoute,
   ChamadosRoute: ChamadosRoute,
@@ -3609,6 +3670,7 @@ const rootRouteChildren: RootRouteChildren = {
   AssinaturasSuporteRoute: AssinaturasSuporteRoute,
   AssinaturasTenantsRoute: AssinaturasTenantsRoute,
   CadastrosAgenteIaRoute: CadastrosAgenteIaRoute,
+  CadastrosAgentesIaRoute: CadastrosAgentesIaRoute,
   CadastrosAssinaturasRoute: CadastrosAssinaturasRoute,
   CadastrosAssinaturasContratosRoute: CadastrosAssinaturasContratosRoute,
   CadastrosAssinaturasFaturasRoute: CadastrosAssinaturasFaturasRoute,
@@ -3630,6 +3692,7 @@ const rootRouteChildren: RootRouteChildren = {
   CadastrosPadraoCadastrosRoute: CadastrosPadraoCadastrosRoute,
   CadastrosPerfisRoute: CadastrosPerfisRoute,
   CadastrosPerfisAcessoRoute: CadastrosPerfisAcessoRoute,
+  ChamadaCallIdRoute: ChamadaCallIdRoute,
   ChamadosAgenteIaRoute: ChamadosAgenteIaRoute,
   ChamadosClientesRoute: ChamadosClientesRoute,
   ConfiguracoesAuditoriaRoute: ConfiguracoesAuditoriaRoute,

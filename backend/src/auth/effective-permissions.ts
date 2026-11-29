@@ -106,12 +106,16 @@ export async function moduleAwarePermissions(
         (licenses.legacy || licensedModules.has("telemetry"))
       );
     if (permission.startsWith("subscriptions.")) return features.subscriptions === true;
+    if (permission.startsWith("ai_agents."))
+      return (
+        role.key !== "customer_portal" &&
+        ((features.chat && (licenses.legacy || licensedModules.has("chat"))) ||
+          (features.tickets && (licenses.legacy || licensedModules.has("tickets"))) ||
+          (features.telemetry && (licenses.legacy || licensedModules.has("telemetry"))) ||
+          features.subscriptions === true)
+      );
     if (licenses.legacy || role.key === "customer_portal") return true;
-    if (
-      permission.startsWith("tickets.") ||
-      (features.tickets && permission.startsWith("ai_agents."))
-    )
-      return licensedModules.has("tickets");
+    if (permission.startsWith("tickets.")) return licensedModules.has("tickets");
     if (permission.startsWith("campaigns."))
       return (
         licensedModules.has("chat") && licensedModules.has(campaignLicenseModule(licenses.products))

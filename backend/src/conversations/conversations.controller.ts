@@ -1,3 +1,4 @@
+import { retakeAi } from "../ai/ai-control";
 import { foldedSearchWhere } from "../common/search-where";
 import { departmentForConnectionAccess } from "../auth/connection-access";
 import { BotFlowRuntime } from "../bot-flows/bot-flow-runtime.service";
@@ -549,6 +550,7 @@ export class ConversationsController {
           existing.connectionId,
           existing.departmentId,
         );
+        await retakeAi(tx, current.tenantId, existing.id, current.membershipId);
         const updated = await tx.conversation.update({
           where: { tenantId_id: { tenantId: current.tenantId, id: existing.id } },
           data: {
@@ -771,6 +773,7 @@ export class ConversationsController {
           departmentId,
         );
       }
+      await retakeAi(tx, current.tenantId, conversation.id, current.membershipId);
       const updated = await tx.conversation.update({
         where: { id: conversation.id },
         data: {
@@ -908,6 +911,7 @@ export class ConversationsController {
           dto.departmentId,
         );
       }
+      await retakeAi(tx, current.tenantId, conversation.id, current.membershipId);
       const saved = await tx.conversation.update({
         where: { id: conversation.id },
         data: {
@@ -1303,6 +1307,7 @@ export class ConversationsController {
         );
       }
 
+      await retakeAi(tx, current.tenantId, conversation.id, current.membershipId);
       const updated = await tx.conversation.update({
         where: { id: conversation.id },
         data: {

@@ -1105,9 +1105,23 @@ export type ApiTicketAttachment = {
 };
 
 export type ApiAiProvider = "OPENAI" | "GEMINI" | "ANTHROPIC" | "DEEPSEEK" | "GROQ" | "OPENROUTER";
+export type ApiAiFunction = "SUMMARY" | "SUGGESTION" | "COPILOT" | "ATTENDANT";
+export type ApiAiSettings = {
+  suggestionEnabled?: boolean;
+  summaryEnabled?: boolean;
+  departmentId?: string | null;
+  automaticEnabled: boolean;
+  inactivityMinutes: number;
+  automaticInstructions: string;
+  connectionIds: string[];
+  summaryOnClose: boolean;
+  summaryBlocks: string[];
+};
 export type ApiAiAgentBehavior = "ATTENDANT" | "COPILOT" | "CONSULTATION";
 export type ApiAiModule =
   | "TICKETS"
+  | "TELEMETRY"
+  | "SUBSCRIPTIONS"
   | "CHAT"
   | "GLOBAL"
   | "CRM"
@@ -1137,6 +1151,8 @@ export type ApiAiAgent = {
   model: string;
   description: string;
   instructions: string;
+  functionality?: ApiAiFunction;
+  settings?: ApiAiSettings;
   behavior: ApiAiAgentBehavior;
   active: boolean;
   createdAt: string;
@@ -3151,6 +3167,42 @@ export const connectionsApi = {
 };
 
 export const aiApi = {
+  operationCatalog: () =>
+    apiRequest<{
+      connections: { id: string; name: string }[];
+      departments: { id: string; name: string }[];
+    }>("/ai/operation-catalog"),
+  control: (id: string) =>
+    apiRequest<{
+      controller: string;
+      automaticSuspended: boolean;
+      alertJson: { reason?: string } | null;
+    }>(`/ai/chat/${id}/control`),
+  setControl: (id: string, action: string, agentId?: string) =>
+    apiRequest(`/ai/chat/${id}/control`, {
+      method: "POST",
+      body: JSON.stringify({ action, agentId }),
+    }),
+  summaryTicketDraft: (id: string) =>
+    apiRequest<ApiAiTicketDraft>(`/ai/summaries/${id}/ticket-draft`, { method: "POST" }),
+  capabilities: () =>
+    apiRequest<{ modules: { module: ApiAiModule; functionalities: ApiAiFunction[] }[] }>(
+      "/ai/capabilities",
+    ),
+  runChat: (data: {
+    conversationId: string;
+    agentId: string;
+    functionality: ApiAiFunction;
+    question?: string;
+  }) =>
+    apiRequest<{
+      executionId: string;
+      functionality?: ApiAiFunction;
+      answer: string;
+      summary: string;
+      blocks: Record<string, { text: string; evidenceMessageIds: string[] }>;
+      warnings: string[];
+    }>("/ai/chat/execute", { method: "POST", body: JSON.stringify(data) }),
   listConnections: () => apiRequest<ApiAiConnection[]>("/ai/connections"),
   createConnection: (data: {
     active: boolean;
@@ -3191,6 +3243,8 @@ export const aiApi = {
     model: string;
     description?: string;
     instructions: string;
+    functionality?: ApiAiFunction;
+    settings?: ApiAiSettings;
     behavior: ApiAiAgentBehavior;
   }) => apiRequest<ApiAiAgent>("/ai/agents", { method: "POST", body: JSON.stringify(data) }),
   updateAgent: (
@@ -3203,6 +3257,8 @@ export const aiApi = {
       model: string;
       description?: string;
       instructions: string;
+      functionality?: ApiAiFunction;
+      settings?: ApiAiSettings;
       behavior: ApiAiAgentBehavior;
     },
   ) =>
@@ -4967,7 +5023,12 @@ export const passwordRecoveryApi = {
     }),
 };
 
-export type HistoryRetentionConfiguration = { enabled: boolean; days: number; revision: number };
+export type HistoryContentSelection = { media: boolean; texts: boolean };
+export type HistoryRetentionConfiguration = HistoryContentSelection & {
+  enabled: boolean;
+  days: number;
+  revision: number;
+};
 export const historyRetentionApi = {
   get: () => apiRequest<HistoryRetentionConfiguration>("/chat/history-retention"),
   save: (configuration: HistoryRetentionConfiguration) =>
@@ -4975,15 +5036,23 @@ export const historyRetentionApi = {
       method: "PATCH",
       body: JSON.stringify(configuration),
     }),
-  preview: (days: number) =>
+  preview: (days: number, selection: HistoryContentSelection) =>
     apiRequest<{ count: number; cutoff: string }>("/chat/history-retention/preview", {
       method: "POST",
-      body: JSON.stringify({ days }),
+      body: JSON.stringify({ days, ...selection }),
     }),
-  clean: (days: number, cutoff: string, cursor?: string) =>
+  clean: (
+    days: number,
+    cutoff: string,
+    cursor: string | undefined,
+    selection: HistoryContentSelection,
+  ) =>
     apiRequest<{ deleted: number; preserved: number; hasMore: boolean; cursor?: string }>(
       "/chat/history-retention/clean",
-      { method: "POST", body: JSON.stringify({ days, cutoff, cursor, confirmed: true }) },
+      {
+        method: "POST",
+        body: JSON.stringify({ days, cutoff, cursor, ...selection, confirmed: true }),
+      },
     ),
 };
 

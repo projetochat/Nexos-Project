@@ -61,6 +61,10 @@ const topNav: NavItem[] = [{ to: "/", label: "Dashboards", icon: LayoutDashboard
 export // Navegação universal do tenant, filtrada exclusivamente pelas permissões do perfil.
 const adminGroups: { title: string; items: NavItem[] }[] = [
   {
+    title: "Geral",
+    items: [{ to: "/cadastros/agentes-ia", label: "Agentes de IA", icon: Sparkles }],
+  },
+  {
     title: "Chat",
     items: [
       { to: "/chat", label: "Chat", icon: MessagesSquare },
@@ -76,7 +80,6 @@ const adminGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { to: "/chamados", label: "Chamados", icon: Ticket },
       { to: "/chamados/clientes", label: "Clientes", icon: Building2 },
-      { to: "/chamados/agente-ia", label: "Agente de IA", icon: Sparkles },
     ],
   },
   {

@@ -23,16 +23,34 @@ import {
   CreateAiAgentDto,
   CreateAiConnectionDto,
   CreateTicketDraftDto,
+  RunChatAiDto,
+  AiControlDto,
   UpdateAiAgentDto,
   UpdateAiConnectionDto,
 } from "./ai.dto";
+import { AiRuntimeService } from "./ai-runtime.service";
 import { AiService } from "./ai.service";
 
 @Controller("ai")
-@RequireTenantFeature("tickets")
 @UseGuards(JwtAuthGuard, PermissionsGuard, TenantFeatureGuard)
 export class AiController {
-  constructor(@Inject(AiService) private readonly ai: AiService) {}
+  constructor(
+    @Inject(AiService) private readonly ai: AiService,
+    @Inject(AiRuntimeService) private readonly runtime: AiRuntimeService,
+  ) {}
+
+  @Get("capabilities")
+  @RequirePermissions("ai_agents.read")
+  capabilities(@CurrentUser() current: AuthenticatedUser) {
+    return this.ai.capabilities(current);
+  }
+
+  @Get("operation-catalog")
+  @RequireTenantFeature("chat")
+  @RequirePermissions("ai_agents.read")
+  operationCatalog(@CurrentUser() current: AuthenticatedUser) {
+    return this.ai.operationCatalog(current);
+  }
 
   @Get("connections")
   @RequirePermissions("ai_agents.read")
@@ -121,6 +139,35 @@ export class AiController {
     return this.ai.deleteAgent(id, current);
   }
 
+  @Get("chat/:id/control")
+  @RequireTenantFeature("chat")
+  @RequirePermissions("ai_agents.read", "conversations.read")
+  control(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
+    return this.runtime.control(id, current);
+  }
+
+  @Post("chat/:id/control")
+  @RequireTenantFeature("chat")
+  @RequirePermissions("ai_agents.read", "conversations.read", "messages.send")
+  setControl(
+    @Param("id") id: string,
+    @Body() dto: AiControlDto,
+    @CurrentUser() current: AuthenticatedUser,
+  ) {
+    if (dto.action === "retake") return this.runtime.retake(id, current);
+    if (dto.action === "reenable") return this.runtime.reenable(id, current);
+    if (dto.action === "takeover" && dto.agentId)
+      return this.runtime.takeOver(id, dto.agentId, current);
+    throw new BadRequestException("Ação de controle inválida.");
+  }
+
+  @Post("chat/execute")
+  @RequireTenantFeature("chat")
+  @RequirePermissions("ai_agents.read", "conversations.read")
+  runChat(@Body() dto: RunChatAiDto, @CurrentUser() current: AuthenticatedUser) {
+    return this.ai.runChat(dto, current);
+  }
+
   @Post("ticket-drafts")
   @RequirePermissions("conversations.read", "tickets.create")
   @RequireTenantFeature("tickets")
@@ -129,9 +176,15 @@ export class AiController {
     return this.ai.ticketDraft(dto, current);
   }
 
-  @Get("executions/:id")
-  @RequirePermissions("conversations.read", "tickets.create")
+  @Post("summaries/:id/ticket-draft")
   @RequireTenantFeature("tickets")
+  @RequirePermissions("conversations.read", "tickets.create", "ai_agents.read")
+  summaryTicket(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
+    return this.ai.summaryTicketDraft(id, current);
+  }
+
+  @Get("executions/:id")
+  @RequirePermissions("conversations.read", "ai_agents.read")
   @UseGuards(TenantFeatureGuard)
   execution(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
     return this.ai.execution(id, current);

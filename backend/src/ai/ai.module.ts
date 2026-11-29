@@ -1,3 +1,4 @@
+import { AiRuntimeService } from "./ai-runtime.service";
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module";
 import { ConversationsModule } from "../conversations/conversations.module";
@@ -11,6 +12,6 @@ import { AiService } from "./ai.service";
 @Module({
   imports: [AuthModule, ConversationsModule, MessagingModule, PlatformModule],
   controllers: [AiController],
-  providers: [AiCredentialEncryptionService, AiProviderService, AiService],
+  providers: [AiCredentialEncryptionService, AiProviderService, AiService, AiRuntimeService],
 })
 export class AiModule {}

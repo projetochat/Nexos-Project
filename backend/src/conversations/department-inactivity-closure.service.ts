@@ -1,3 +1,4 @@
+import { aiHasInactivityPriority } from "../ai/ai-control";
 import { isGroupRemoteIdentity } from "../messaging/messaging-identity";
 import {
   Inject,
@@ -130,6 +131,13 @@ export class DepartmentInactivityClosureService implements OnApplicationBootstra
       await tx.$queryRaw(
         Prisma.sql`SELECT id FROM "conversations" WHERE id = ${conversationId} AND "tenantId" = ${tenantId} FOR UPDATE`,
       );
+      if (
+        await tx.nativeCall.findFirst({
+          where: { tenantId, conversationId, endedAt: null, expiresAt: { gt: now } },
+          select: { id: true },
+        })
+      )
+        return null;
       const department = await tx.department.findFirst({
         where: { id: departmentId, tenantId, active: true, inactivityClosureEnabled: true },
         select: {
@@ -178,12 +186,27 @@ export class DepartmentInactivityClosureService implements OnApplicationBootstra
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         select: { id: true, direction: true, authorMembershipId: true, createdAt: true },
       });
+      const control = await tx.aiConversationControl.findUnique({
+        where: { tenantId_conversationId: { tenantId, conversationId } },
+      });
+      if (
+        latest &&
+        (await aiHasInactivityPriority(
+          tx,
+          tenantId,
+          conversationId,
+          conversation.connectionId,
+          latest.createdAt,
+          now,
+        ))
+      )
+        return null;
       const cutoff = new Date(now.getTime() - department.inactivityTimeoutMinutes * 60_000);
       if (
         !latest ||
         latest.createdAt > cutoff ||
         latest.direction !== MessageDirection.OUTBOUND ||
-        !latest.authorMembershipId
+        (!latest.authorMembershipId && control?.idleAttemptMessageId !== latest.id)
       ) {
         return null;
       }

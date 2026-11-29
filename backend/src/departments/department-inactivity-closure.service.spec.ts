@@ -37,6 +37,8 @@ describe("DepartmentInactivityClosureService", () => {
       status: MessageStatus.QUEUED,
     };
     const tx = {
+      aiConversationControl: { findUnique: vi.fn().mockResolvedValue(null) },
+      aiAgent: { findMany: vi.fn().mockResolvedValue([]) },
       $queryRaw: vi.fn().mockResolvedValue([{ id: "conversation-a" }]),
       department: {
         findFirst: vi.fn().mockResolvedValue({
@@ -116,6 +118,8 @@ describe("DepartmentInactivityClosureService", () => {
 
   it("does not close when the client replied after the attendant", async () => {
     const tx = {
+      aiConversationControl: { findUnique: vi.fn().mockResolvedValue(null) },
+      aiAgent: { findMany: vi.fn().mockResolvedValue([]) },
       $queryRaw: vi.fn().mockResolvedValue([{ id: "conversation-a" }]),
       department: {
         findFirst: vi.fn().mockResolvedValue({
@@ -176,6 +180,8 @@ describe("DepartmentInactivityClosureService", () => {
 
   it("revalidates the deadline under lock before closing", async () => {
     const tx = {
+      aiConversationControl: { findUnique: vi.fn().mockResolvedValue(null) },
+      aiAgent: { findMany: vi.fn().mockResolvedValue([]) },
       $queryRaw: vi.fn().mockResolvedValue([{ id: "conversation-a" }]),
       department: {
         findFirst: vi.fn().mockResolvedValue({
@@ -247,6 +253,8 @@ describe("inactivity closes individual conversations only", () => {
       ...input,
     };
     const tx = {
+      aiConversationControl: { findUnique: vi.fn().mockResolvedValue(null) },
+      aiAgent: { findMany: vi.fn().mockResolvedValue([]) },
       $queryRaw: vi.fn().mockResolvedValue([{ id: conversation.id }]),
       department: {
         findFirst: vi.fn().mockResolvedValue({

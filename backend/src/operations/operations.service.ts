@@ -1,3 +1,7 @@
+import {
+  conversationQueueScope,
+  type ConversationQueueTab,
+} from "../conversations/conversation-queue-scope";
 import { foldedSearchWhere } from "../common/search-where";
 import {
   BadRequestException,
@@ -200,6 +204,18 @@ export class OperationsService {
     let segment: Prisma.ConversationWhereInput;
     let period: Prisma.ConversationWhereInput = { createdAt: { gte: range.start, lt: range.end } };
     switch (query.groupBy) {
+      case "queue": {
+        if (query.segment === "fechadas") {
+          segment = { status: ConversationStatus.FECHADA };
+          period = closedConversationWhere(current.tenantId, range);
+        } else {
+          if (!["ativas", "standby", "fila", "leads"].includes(query.segment))
+            throw new BadRequestException("Fila inválida.");
+          segment = conversationQueueScope(query.segment as ConversationQueueTab);
+          period = {};
+        }
+        break;
+      }
       case "status": {
         const status = parseConversationStatus(query.segment);
         if (!status) throw new BadRequestException("Situação inválida.");

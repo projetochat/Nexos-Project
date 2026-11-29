@@ -1,3 +1,4 @@
+import { ChatInactivityModule } from "./chat-inactivity.module";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Test } from "@nestjs/testing";
 import { ConfigModule } from "@nestjs/config";
@@ -14,6 +15,7 @@ afterEach(() => vi.unstubAllEnvs());
 describe("prepared Chat compositions", () => {
   it.each([
     ChatApiModule,
+    ChatInactivityModule,
     CampaignsApiModule,
     EvolutionIngressModule,
     RealtimeTransportModule,
@@ -24,6 +26,7 @@ describe("prepared Chat compositions", () => {
   ])("resolves %s and starts no consumers without explicit activation", async (domain) => {
     for (const key of [
       "TRIXUS_CHAT_OUTBOUND_ENABLED",
+      "TRIXUS_INACTIVITY_PROCESSOR_ENABLED",
       "TRIXUS_CHAT_MAINTENANCE_ENABLED",
       "TRIXUS_CAMPAIGNS_PROCESSOR_ENABLED",
       "TRIXUS_REALTIME_INTENT_PROCESSOR_ENABLED",

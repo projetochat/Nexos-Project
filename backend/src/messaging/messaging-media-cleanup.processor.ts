@@ -45,6 +45,15 @@ export class MessagingMediaCleanupProcessor {
     };
     try {
       for (const objectKey of cleanupObjectKeys(event.payload)) {
+        // Selective history cleanup must not remove an object still used by another message.
+        if (
+          event.payload &&
+          typeof event.payload === "object" &&
+          !Array.isArray(event.payload) &&
+          event.payload.preserveSharedReferences === true &&
+          (await this.prisma.message.count({ where: { mediaStorageKey: objectKey } }))
+        )
+          continue;
         await this.storage.deleteObject(objectKey);
       }
       const completed = await this.prisma.outboxEvent.updateMany({

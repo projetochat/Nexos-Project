@@ -1,3 +1,20 @@
+import { CallMediaAuthorityController } from "../calls/group/media-authority.controller";
+import { GroupCallTranscriptionService } from "../calls/group/group-call-transcription.service";
+import {
+  GroupCallController,
+  GroupCallPublicController,
+} from "../calls/group/group-call.controller";
+import { GroupCallService } from "../calls/group/group-call.service";
+import {
+  CallHistoryController,
+  CallTranscriptionController,
+  CallTranscriptionPublicController,
+  CallTranscriptionSettingsController,
+} from "../calls/call-transcription.controller";
+import { CallTranscriptionService } from "../calls/call-transcription.service";
+import { NativeCallController, NativeCallPublicController } from "../calls/native-call.controller";
+import { NativeCallService } from "../calls/native-call.service";
+import { AiRuntimeModule } from "../ai/ai-runtime.module";
 import { AudioTranscriptionController } from "../conversations/audio-transcription.controller";
 import { AudioTranscriptionService } from "../conversations/audio-transcription.service";
 import { HistoryRetentionController } from "../conversations/history-retention.controller";
@@ -30,8 +47,17 @@ import { LeadsController } from "../leads/leads.controller";
 import { QuickRepliesController } from "../quick-replies/quick-replies.controller";
 import { MessagingConnectionsController } from "../messaging/messaging-connections.controller";
 @Module({
-  imports: [ChatPortsModule, AccessValidationModule],
+  imports: [AiRuntimeModule, ChatPortsModule, AccessValidationModule],
   controllers: [
+    CallMediaAuthorityController,
+    GroupCallController,
+    GroupCallPublicController,
+    CallHistoryController,
+    CallTranscriptionSettingsController,
+    CallTranscriptionController,
+    CallTranscriptionPublicController,
+    NativeCallController,
+    NativeCallPublicController,
     AudioTranscriptionController,
     HistoryRetentionController,
     MetaConfigurationController,
@@ -51,15 +77,16 @@ import { MessagingConnectionsController } from "../messaging/messaging-connectio
     MessagingConnectionsController,
   ],
   providers: [
+    GroupCallTranscriptionService,
+    GroupCallService,
+    CallTranscriptionService,
+    NativeCallService,
     AudioTranscriptionService,
     HistoryRetentionService,
     ChatKanbanService,
     BotFlowService,
     ChatWaitingService,
     OnboardingService,
-    AiService,
-    AiProviderService,
-    AiCredentialEncryptionService,
   ],
 })
 export class ChatApiModule {}

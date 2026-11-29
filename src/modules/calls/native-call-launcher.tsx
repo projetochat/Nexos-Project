@@ -1,0 +1,171 @@
+import type { CreatedCallInvitation } from "./native-call-context";
+import { X, Minus, Maximize2 } from "lucide-react";
+import { NativeCallHistory } from "./native-call-history";
+import { NativeCallSettings } from "./native-call-settings";
+import { useEffect, useRef, useState } from "react";
+import { apiRequest } from "@/lib/trixus-api";
+import { Button } from "@/components/trixus-library";
+import { NativeCallRoomView } from "./native-call-room";
+import { groupCallTransport } from "./group-call-api";
+import { nativeCallTransport } from "./native-call-api";
+export function NativeCallLauncher({
+  conversationId,
+  initialRoom,
+  onClose,
+  onAvailable,
+  contactAvatarUrl,
+}: {
+  contactAvatarUrl?: string | null;
+  conversationId: string;
+  initialRoom: CreatedCallInvitation;
+  onClose: () => void;
+  onAvailable: (value: boolean) => void;
+}) {
+  const [minimized, setMinimized] = useState(false),
+    [inProgress, setInProgress] = useState<boolean>();
+  const endRef = useRef<() => Promise<void>>(async () => {});
+  const [canConfigure, setCanConfigure] = useState(false);
+  const [enabled, setEnabled] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(initialRoom.inviteError ?? "");
+  const [room, setRoom] = useState<CreatedCallInvitation | undefined>(initialRoom);
+  const [invited, setInvited] = useState(initialRoom.inviteStatus === "QUEUED");
+  useEffect(() => {
+    let active = true;
+    void apiRequest<{ enabled: boolean; canConfigureTranscription: boolean }>(
+      "/chat/calls/capabilities",
+    )
+      .then((c) => {
+        if (active) {
+          setEnabled(c.enabled);
+          onAvailable(c.enabled);
+          setCanConfigure(c.canConfigureTranscription);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [onAvailable]);
+  async function invite() {
+    if (!room) return;
+    setBusy(true);
+    try {
+      await nativeCallTransport(room.id).invite(room.inviteToken);
+      setInvited(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível enviar o convite.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function close() {
+    if (inProgress !== false) return;
+    if (room) {
+      try {
+        const state = await nativeCallTransport(room.id).state();
+        const started =
+          state.transport === "SFU"
+            ? (() => groupCallTransport(room.id).state())()
+            : Promise.resolve(null);
+        const group = await started;
+        if (
+          !state.endedAt &&
+          (state.startedAt ||
+            state.hostJoined ||
+            state.guestJoined ||
+            group?.participants.some((p) => p.joined))
+        ) {
+          setInProgress(true);
+          return;
+        }
+        await endRef.current();
+        await nativeCallTransport(room.id).end();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Não foi possível confirmar o encerramento.");
+        return;
+      }
+    }
+    onClose();
+    setRoom(undefined);
+    setInvited(false);
+  }
+  if (!enabled) return null;
+  return (
+    <>
+      <section
+        role="region"
+        aria-label="Chamada TRIXUS"
+        className="pointer-events-auto absolute bottom-3 right-3 z-[190] flex flex-col overflow-hidden rounded-2xl border bg-card shadow-2xl"
+        style={{
+          width: "calc(100% - 24px)",
+          maxWidth: 600,
+          maxHeight: "min(520px, calc(100% - 24px))",
+        }}
+      >
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2">
+          <h2 className="text-sm font-semibold leading-5">Chamada TRIXUS</h2>
+          <div className="flex items-center gap-2">
+            <Button
+              aria-label={minimized ? "Expandir chamada" : "Minimizar chamada"}
+              onClick={() => setMinimized((value) => !value)}
+            >
+              {minimized ? <Maximize2 size={16} /> : <Minus size={16} />}
+            </Button>
+            {inProgress === false && (
+              <Button aria-label="Fechar chamada" disabled={busy} onClick={() => void close()}>
+                <X size={16} />
+              </Button>
+            )}
+          </div>
+        </div>
+        <div
+          className={
+            minimized
+              ? "hidden"
+              : "min-h-0 overflow-y-auto text-xs [&_video]:max-h-32 [&_h1]:text-sm [&_h3]:text-sm [&_section]:gap-2 [&_section]:p-2"
+          }
+        >
+          {error && (
+            <p role="alert" className="p-3 text-sm text-red-600">
+              {error}
+            </p>
+          )}
+          {!room ? (
+            <p className="p-3">Preparando chamada…</p>
+          ) : (
+            <NativeCallRoomView
+              contactAvatarUrl={contactAvatarUrl}
+              id={room.id}
+              endRef={endRef}
+              onInProgress={setInProgress}
+              details={
+                <>
+                  <NativeCallHistory conversationId={conversationId} />
+                  {canConfigure && (
+                    <section
+                      className="rounded-xl border border-border p-3"
+                      aria-label="Transcrição de chamadas"
+                    >
+                      <NativeCallSettings />
+                    </section>
+                  )}
+                  {!invited && (
+                    <div>
+                      <p className="mb-2 text-sm text-muted-foreground">
+                        Convite preparado para esta conversa.
+                      </p>
+                      <Button disabled={busy || !room.inviteToken} onClick={() => void invite()}>
+                        Tentar enviar convite
+                      </Button>
+                    </div>
+                  )}
+                </>
+              }
+            />
+          )}
+        </div>
+      </section>
+    </>
+  );
+}

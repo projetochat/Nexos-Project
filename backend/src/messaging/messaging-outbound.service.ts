@@ -1,3 +1,4 @@
+import { assertAiDispatch, assertHumanAiDispatch, retakeAi } from "../ai/ai-control";
 import { assertExternalMessageTransport } from "./external-message-identity";
 import { isExactListSelection, listSelectionId, readListResponse } from "./list-selection-content";
 import { preparedTemplateFingerprint } from "./meta/meta-template";
@@ -212,6 +213,7 @@ export class MessagingOutboundService {
         current.membershipId,
         effectiveAt,
       );
+      await retakeAi(tx, current.tenantId, conversationId, current.membershipId);
       await this.botFlows?.stop(tx, current.tenantId, conversationId);
       const connection = await this.resolveConnection(tx, current.tenantId, conversation);
       const quoted = dto.quotedMessageId
@@ -888,6 +890,7 @@ export class MessagingOutboundService {
         current.membershipId,
         this.now(),
       );
+      await retakeAi(tx, current.tenantId, conversationId, current.membershipId);
       await this.botFlows?.stop(tx, current.tenantId, conversationId);
       const connection = await this.resolveConnection(tx, current.tenantId, conversation);
       const effectiveAt = this.now();
@@ -1131,6 +1134,8 @@ export class MessagingOutboundService {
     let claim: { count: number };
     try {
       claim = await this.prisma.$transaction(async (tx) => {
+        await assertAiDispatch(tx, message);
+        await assertHumanAiDispatch(tx, message);
         if (message.clientMessageId?.startsWith("bot:")) {
           if (!this.botFlows) throw new ForbiddenException("Fluxo indisponível.");
           await this.botFlows.dispatch(
@@ -1308,13 +1313,15 @@ export class MessagingOutboundService {
           false,
         );
       }
-      providerBoundaryAdmitted = true;
       const result = await withMessagingServiceEnabled(
         this.prisma,
         input.tenantId,
         connection.id,
-        () =>
-          provider.send({
+        async (admission) => {
+          await assertAiDispatch(admission, message);
+          await assertHumanAiDispatch(admission, message);
+          providerBoundaryAdmitted = true;
+          return provider.send({
             tenantId: input.tenantId,
             conversationId: message.conversationId,
             messageId: message.id,
@@ -1355,7 +1362,8 @@ export class MessagingOutboundService {
                 : message.quotedMessage.direction === MessageDirection.OUTBOUND,
             quotedParticipant: message.quotedMessage?.providerParticipantId ?? null,
             mentions,
-          }),
+          });
+        },
       );
       if (result.accepted) acceptedProviderResult = result;
       if (result.accepted && !result.providerMessageId) {
@@ -1422,7 +1430,9 @@ export class MessagingOutboundService {
             id: message.id,
             tenantId: input.tenantId,
             status: MessageStatus.SENDING,
-            providerErrorCode: OUTBOUND_DISPATCH_CLAIMED,
+            providerErrorCode: {
+              in: [OUTBOUND_DISPATCH_CLAIMED, OUTBOUND_PROVIDER_OUTCOME_UNKNOWN],
+            },
           },
           data: {
             status: MessageStatus.FAILED,

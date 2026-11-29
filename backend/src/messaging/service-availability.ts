@@ -26,14 +26,14 @@ export async function withMessagingServiceEnabled<T>(
   prisma: PrismaService,
   tenantId: string,
   connectionId: string,
-  action: () => Promise<T>,
+  action: (tx: Prisma.TransactionClient) => Promise<T>,
 ) {
   const completed: { value?: T; fulfilled: boolean } = { fulfilled: false };
   try {
     return await prisma.$transaction(
       async (tx) => {
         await lockMessagingServiceState(tx, tenantId, connectionId);
-        const result = await action();
+        const result = await action(tx);
         completed.value = result;
         completed.fulfilled = true;
         return result;

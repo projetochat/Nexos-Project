@@ -43,7 +43,7 @@ const operationalGroups: UnifiedNavigationGroup[] = [
       { to: "/chat/instancias", label: "Instâncias", icon: "Wifi" },
       { to: "/chat/fluxo-bot", label: "Fluxo de Bot", icon: "Bot" },
       { to: "/chat/automacoes", label: "Automações", icon: "Workflow" },
-      { to: "/cadastros/agente-ia", label: "Agente de IA", icon: "Sparkles" },
+      { to: "/cadastros/agentes-ia", label: "Agente de IA", icon: "Sparkles" },
     ],
   },
 ];

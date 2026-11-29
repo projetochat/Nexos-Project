@@ -18,6 +18,7 @@ export function HistoryRetentionModal({
     null,
   );
   const [days, setDays] = React.useState(30);
+  const [selection, setSelection] = React.useState({ media: true, texts: false });
   const [preview, setPreview] = React.useState<{ count: number; cutoff: string } | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
@@ -54,12 +55,12 @@ export function HistoryRetentionModal({
       cursor: string | undefined;
     try {
       for (let batch = 0; batch < 1000; batch++) {
-        const result = await historyRetentionApi.clean(days, selected.cutoff, cursor);
+        const result = await historyRetentionApi.clean(days, selected.cutoff, cursor, selection);
         guard();
         deleted += result.deleted;
         preserved += result.preserved;
         setMessage(
-          `Excluídas ${deleted} de ${selected.count} conversas. Preservadas: ${preserved}.`,
+          `Conteúdo limpo em ${deleted} de ${selected.count} conversas. Preservadas: ${preserved}.`,
         );
         if (!result.hasMore) break;
         if (!result.cursor || result.cursor === cursor || batch === 999)
@@ -71,7 +72,7 @@ export function HistoryRetentionModal({
       onCleaned();
       onClose();
       toast.success("Limpeza de conversas concluída", {
-        description: `Excluídas: ${deleted}. Preservadas: ${preserved}.`,
+        description: `Conteúdo limpo em ${deleted} conversas. Conversas preservadas.`,
         position: "top-right",
       });
     } catch (reason) {
@@ -103,7 +104,7 @@ export function HistoryRetentionModal({
             </Button>
             <Button
               size="sm"
-              disabled={busy || !configuration}
+              disabled={busy || !configuration || (!configuration.media && !configuration.texts)}
               onClick={async () => {
                 if (!configuration) return;
                 setBusy(true);
@@ -147,9 +148,19 @@ export function HistoryRetentionModal({
             {configuration?.enabled && (
               <>
                 <p className="text-sm text-muted-foreground">
-                  Defina por quantos dias as conversas encerradas serão mantidas. O prazo começa no
-                  encerramento.
+                  Defina após quantos dias o conteúdo selecionado será limpo. O prazo começa no
+                  encerramento. Conversas, protocolos e registros de atendimento serão preservados.
                 </p>
+                <ContentSelection
+                  value={{
+                    media: configuration?.media ?? true,
+                    texts: configuration?.texts ?? false,
+                  }}
+                  disabled={busy}
+                  onChange={(value) =>
+                    setConfiguration((current) => (current ? { ...current, ...value } : current))
+                  }
+                />
                 <Field label="Dias para exclusão">
                   <NumberInput
                     min={1}
@@ -176,7 +187,8 @@ export function HistoryRetentionModal({
               Limpeza manual das conversas encerradas. Funciona independentemente da regra
               automática.
             </p>
-            <Field label="Limpar conversas com mais de (dias)">
+            <ContentSelection value={selection} disabled={busy} onChange={setSelection} />
+            <Field label="Limpar conteúdo com mais de (dias)">
               <div className="flex items-stretch gap-3">
                 <NumberInput
                   className="min-w-0 flex-1"
@@ -191,13 +203,19 @@ export function HistoryRetentionModal({
                   className="!h-auto shrink-0 self-stretch"
                   variant="destructive"
                   size="sm"
-                  disabled={busy || !Number.isInteger(days) || days < 1 || days > 36500}
+                  disabled={
+                    busy ||
+                    (!selection.media && !selection.texts) ||
+                    !Number.isInteger(days) ||
+                    days < 1 ||
+                    days > 36500
+                  }
                   onClick={async () => {
                     setBusy(true);
                     setError("");
                     const guard = captureUnifiedSessionRequestGuard();
                     try {
-                      const result = await historyRetentionApi.preview(days);
+                      const result = await historyRetentionApi.preview(days, selection);
                       guard();
                       setPreview(result);
                     } catch (reason) {
@@ -222,7 +240,8 @@ export function HistoryRetentionModal({
             </Field>
             <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
               <TriangleAlert className="h-4 w-4 shrink-0" />
-              Os registros serão excluídos permanentemente. Esta ação não poderá ser desfeita.
+              Somente o conteúdo selecionado será excluído permanentemente. Conversas, protocolos e
+              registros de atendimento serão preservados.
             </p>
           </section>
           {busy && (
@@ -251,11 +270,52 @@ export function HistoryRetentionModal({
         onConfirm={clean}
         description={
           <p>
-            Excluir permanentemente <strong>{preview?.count ?? 0}</strong> conversas encerradas há
-            mais de <strong>{days} dias</strong>? Esta operação não poderá ser desfeita.
+            Excluir permanentemente{" "}
+            <strong>
+              {[selection.media && "mídias", selection.texts && "textos"]
+                .filter(Boolean)
+                .join(" e ")}
+            </strong>{" "}
+            de <strong>{preview?.count ?? 0}</strong> conversas encerradas há mais de{" "}
+            <strong>{days} dias</strong>? Conversas, protocolos e registros de atendimento serão
+            preservados. Esta operação não poderá ser desfeita.
           </p>
         }
       />
     </>
+  );
+}
+
+function ContentSelection({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: { media: boolean; texts: boolean };
+  disabled: boolean;
+  onChange: (value: { media: boolean; texts: boolean }) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {(
+        [
+          ["media", "Mídias"],
+          ["texts", "Textos"],
+        ] as const
+      ).map(([key, label]) => (
+        <label
+          key={key}
+          className="flex items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm"
+        >
+          <span>{label}</span>
+          <Switch
+            aria-label={`Limpar ${label.toLowerCase()}`}
+            checked={value[key]}
+            disabled={disabled}
+            onCheckedChange={(checked) => onChange({ ...value, [key]: checked })}
+          />
+        </label>
+      ))}
+    </div>
   );
 }

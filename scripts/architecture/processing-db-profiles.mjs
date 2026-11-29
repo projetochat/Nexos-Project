@@ -115,6 +115,7 @@ export function processingProfileStatements({
       chat: ["flows", "releases", "bindings", "runs", "events", "audit"],
       "evolution-ingress": ["releases", "bindings", "runs", "events"],
       "chat-outbound": ["releases", "bindings", "runs"],
+      "chat-inactivity": ["runs"],
     };
     const bot =
       entry.schema === "trixus_chat_bot" &&
@@ -135,7 +136,24 @@ export function processingProfileStatements({
           entry.purpose === "connection-removal-progress" &&
           entry.table === "connection_operations") ||
         (entry.purpose === "personal-chat-pins" && entry.table === "pins" && service === "chat") ||
+        (entry.purpose === "selective-history-content" &&
+          ["message_content_retention", "audio_transcriptions"].includes(entry.table)) ||
         (entry.purpose === "closed-history-retention" && entry.table === "history_retention") ||
+        (["chat", "chat-inactivity"].includes(service) &&
+          entry.purpose === "participant-consented-call-transcription" &&
+          [
+            "call_transcription_settings",
+            "call_transcription_states",
+            "call_transcription_chunks",
+          ].includes(entry.table)) ||
+        (["chat", "chat-inactivity"].includes(service) &&
+          entry.purpose === "native-group-calls" &&
+          ["group_call_rooms", "group_call_participants", "group_call_transcripts"].includes(
+            entry.table,
+          )) ||
+        (service === "chat" &&
+          entry.purpose === "native-call-admission" &&
+          entry.table === "call_admissions") ||
         (service === "chat" &&
           entry.purpose === "manual-local-audio-transcription" &&
           entry.table === "audio_transcriptions"));

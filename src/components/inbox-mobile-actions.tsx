@@ -47,50 +47,74 @@ export function InboxMobileActions({
           <EllipsisVertical className="h-5 w-5" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" className="w-56">
+      <DropdownMenuContent
+        side="top"
+        align="start"
+        className="grid w-[360px] max-w-[calc(100vw-24px)] grid-cols-4 gap-1 p-3"
+      >
         {allowQuickReplies && (
           <DropdownMenuItem
-            className="group/action min-h-11"
+            className="group/action flex min-h-[88px] flex-col justify-start gap-1.5 rounded-xl px-1 py-2 text-center text-[11px] leading-4 hover:bg-surface-2 data-[highlighted]:bg-surface-2"
             disabled={disabled}
             onSelect={onQuickReplies}
           >
-            <Zap className="transition-colors group-data-[highlighted]/action:text-amber-600 dark:group-data-[highlighted]/action:text-amber-400" />
-            Mensagens rápidas
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-surface-1 text-amber-600 dark:text-amber-400">
+              <Zap className="size-6" />
+            </span>
+            <span className="w-full break-words">Mensagens rápidas</span>
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem className="group/action min-h-11" disabled={disabled} onSelect={onAttach}>
-          <Paperclip className="transition-colors group-data-[highlighted]/action:text-violet-600 dark:group-data-[highlighted]/action:text-violet-400" />
-          Anexos
-        </DropdownMenuItem>
-        <DropdownMenuItem className="group/action min-h-11" disabled={disabled} onSelect={onCamera}>
-          <Camera className="transition-colors group-data-[highlighted]/action:text-sky-600 dark:group-data-[highlighted]/action:text-sky-400" />
-          Câmera
+        <DropdownMenuItem
+          className="group/action flex min-h-[88px] flex-col justify-start gap-1.5 rounded-xl px-1 py-2 text-center text-[11px] leading-4 hover:bg-surface-2 data-[highlighted]:bg-surface-2"
+          disabled={disabled}
+          onSelect={onAttach}
+        >
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-surface-1 text-violet-600 dark:text-violet-400">
+            <Paperclip className="size-6" />
+          </span>
+          <span className="w-full break-words">Anexos</span>
         </DropdownMenuItem>
         <DropdownMenuItem
-          className="group/action min-h-11"
+          className="group/action flex min-h-[88px] flex-col justify-start gap-1.5 rounded-xl px-1 py-2 text-center text-[11px] leading-4 hover:bg-surface-2 data-[highlighted]:bg-surface-2"
+          disabled={disabled}
+          onSelect={onCamera}
+        >
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-surface-1 text-sky-600 dark:text-sky-400">
+            <Camera className="size-6" />
+          </span>
+          <span className="w-full break-words">Câmera</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="group/action flex min-h-[88px] flex-col justify-start gap-1.5 rounded-xl px-1 py-2 text-center text-[11px] leading-4 hover:bg-surface-2 data-[highlighted]:bg-surface-2"
           disabled={disabled}
           onSelect={onContact}
         >
-          <ContactRound className="transition-colors group-data-[highlighted]/action:text-teal-600 dark:group-data-[highlighted]/action:text-teal-400" />
-          Contato
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-surface-1 text-teal-600 dark:text-teal-400">
+            <ContactRound className="size-6" />
+          </span>
+          <span className="w-full break-words">Contato</span>
         </DropdownMenuItem>
         {onTicket && (
           <DropdownMenuItem
-            className="group/action min-h-11"
+            className="group/action flex min-h-[88px] flex-col justify-start gap-1.5 rounded-xl px-1 py-2 text-center text-[11px] leading-4 hover:bg-surface-2 data-[highlighted]:bg-surface-2"
             disabled={ticketDisabled}
             onSelect={onTicket}
           >
-            <Ticket className="transition-colors group-data-[highlighted]/action:text-orange-600 dark:group-data-[highlighted]/action:text-orange-400" />
-            Gerar Chamado
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-surface-1 text-orange-600 dark:text-orange-400">
+              <Ticket className="size-6" />
+            </span>
+            <span className="w-full break-words">Gerar Chamado</span>
           </DropdownMenuItem>
         )}
         <DropdownMenuItem
-          className="group/action min-h-11"
+          className="group/action flex min-h-[88px] flex-col justify-start gap-1.5 rounded-xl px-1 py-2 text-center text-[11px] leading-4 hover:bg-surface-2 data-[highlighted]:bg-surface-2"
           disabled={disabled}
           onSelect={() => onSchedule?.()}
         >
-          <CalendarClock className="transition-colors group-data-[highlighted]/action:text-indigo-600 dark:group-data-[highlighted]/action:text-indigo-400" />
-          Agendar mensagem
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-surface-1 text-indigo-600 dark:text-indigo-400">
+            <CalendarClock className="size-6" />
+          </span>
+          <span className="w-full break-words">Agendar mensagem</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

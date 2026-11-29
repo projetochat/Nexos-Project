@@ -4,11 +4,15 @@ import { GUARDS_METADATA } from "@nestjs/common/constants";
 import { AiController } from "./ai.controller";
 import { TENANT_FEATURE_KEY } from "../platform/tenant-feature.decorator";
 import { TenantFeatureGuard } from "../platform/tenant-feature.guard";
-it("requires Tickets for every AI administration endpoint while preserving its permission guards", () => {
-  expect(Reflect.getMetadata(TENANT_FEATURE_KEY, AiController)).toBe("tickets");
+it("keeps universal registration independent of Tickets and scopes execution to its module", () => {
+  expect(Reflect.getMetadata(TENANT_FEATURE_KEY, AiController)).toBeUndefined();
   const guards = Reflect.getMetadata(GUARDS_METADATA, AiController);
   expect(guards).toContain(TenantFeatureGuard);
   expect(guards.map((g: { name: string }) => g.name)).toEqual(
     expect.arrayContaining(["JwtAuthGuard", "PermissionsGuard"]),
+  );
+  expect(Reflect.getMetadata(TENANT_FEATURE_KEY, AiController.prototype.runChat)).toBe("chat");
+  expect(Reflect.getMetadata(TENANT_FEATURE_KEY, AiController.prototype.summaryTicket)).toBe(
+    "tickets",
   );
 });

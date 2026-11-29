@@ -1,3 +1,4 @@
+import { NativeCallHostProvider } from "@/modules/calls/native-call-host-context";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 
 import type { InboxTabId } from "@/lib/inbox-tab-state";
@@ -8,5 +9,9 @@ export const Route = createFileRoute("/chat")({
     locate: dashboardInboxLocate(search.locate),
     tab: typeof search.tab === "string" ? search.tab : undefined,
   }),
-  component: () => <Outlet />,
+  component: () => (
+    <NativeCallHostProvider>
+      <Outlet />
+    </NativeCallHostProvider>
+  ),
 });

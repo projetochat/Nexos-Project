@@ -4,7 +4,7 @@
     "tasks": {
       "schemaVersion": 1,
       "service": "tasks",
-      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+      "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
       "activationApproved": false,
       "scope": "Prepared existing HTTP surface with reviewed explicit column capabilities; shared-primary and cross-domain residual authority; no production activation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -1675,7 +1675,7 @@
     "chat": {
       "schemaVersion": 1,
       "service": "chat",
-      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+      "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
       "activationApproved": false,
       "scope": "Prepared existing HTTP surface with reviewed explicit column capabilities; shared-primary and cross-domain residual authority; no production activation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -3640,7 +3640,10 @@
               "active",
               "archived_at",
               "created_at",
-              "updated_at"
+              "updated_at",
+              "functionality",
+              "settings_json",
+              "configured_by_membership_id"
             ],
             "INSERT": [
               "id",
@@ -3655,7 +3658,10 @@
               "active",
               "archived_at",
               "created_at",
-              "updated_at"
+              "updated_at",
+              "functionality",
+              "settings_json",
+              "configured_by_membership_id"
             ],
             "UPDATE": [
               "connectionId",
@@ -3667,7 +3673,10 @@
               "behavior",
               "active",
               "archived_at",
-              "updated_at"
+              "updated_at",
+              "functionality",
+              "settings_json",
+              "configured_by_membership_id"
             ]
           },
           "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
@@ -3964,6 +3973,9 @@
               "before",
               "after",
               "reason"
+            ],
+            "SELECT": [
+              "id"
             ]
           },
           "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
@@ -3996,6 +4008,178 @@
           },
           "reason": "Read-only instance removal summary; tenant-scoped aggregate only, no task writes.",
           "model": "TaskDefinition"
+        },
+        {
+          "model": "AiConversationControl",
+          "table": "ai_conversation_controls",
+          "grants": {
+            "SELECT": [
+              "tenantId",
+              "conversationId",
+              "controller",
+              "revision",
+              "agentId",
+              "actorMembershipId",
+              "automaticSuspended",
+              "lastProcessedMessageId",
+              "idleAttemptMessageId",
+              "respondImmediately",
+              "failureCount",
+              "nextAttemptAt",
+              "pendingToken",
+              "pendingUntil",
+              "alertJson",
+              "updatedAt"
+            ],
+            "INSERT": [
+              "tenantId",
+              "conversationId",
+              "controller",
+              "revision",
+              "agentId",
+              "actorMembershipId",
+              "automaticSuspended",
+              "lastProcessedMessageId",
+              "idleAttemptMessageId",
+              "respondImmediately",
+              "failureCount",
+              "nextAttemptAt",
+              "pendingToken",
+              "pendingUntil",
+              "alertJson",
+              "updatedAt"
+            ],
+            "UPDATE": [
+              "controller",
+              "revision",
+              "agentId",
+              "actorMembershipId",
+              "automaticSuspended",
+              "lastProcessedMessageId",
+              "idleAttemptMessageId",
+              "respondImmediately",
+              "failureCount",
+              "nextAttemptAt",
+              "pendingToken",
+              "pendingUntil",
+              "alertJson",
+              "updatedAt"
+            ]
+          },
+          "reason": "Reviewed AI module execution/control capability; tenant and active membership scope enforced by the owning operation."
+        },
+        {
+          "model": "NativeCall",
+          "table": "native_calls",
+          "grants": {
+            "SELECT": [
+              "id",
+              "tenantId",
+              "conversationId",
+              "contactId",
+              "hostMembershipId",
+              "hostSessionId",
+              "hostName",
+              "guestName",
+              "mode",
+              "status",
+              "inviteTokenHash",
+              "guestTokenHash",
+              "inviteExpiresAt",
+              "expiresAt",
+              "inviteMessageId",
+              "inviteLoggedAt",
+              "hostJoinedAt",
+              "guestJoinedAt",
+              "hostSeenAt",
+              "guestSeenAt",
+              "startedAt",
+              "endedAt",
+              "endReason",
+              "createdAt",
+              "updatedAt"
+            ],
+            "INSERT": [
+              "id",
+              "tenantId",
+              "conversationId",
+              "contactId",
+              "hostMembershipId",
+              "hostSessionId",
+              "hostName",
+              "guestName",
+              "mode",
+              "status",
+              "inviteTokenHash",
+              "guestTokenHash",
+              "inviteExpiresAt",
+              "expiresAt",
+              "inviteMessageId",
+              "inviteLoggedAt",
+              "hostJoinedAt",
+              "guestJoinedAt",
+              "hostSeenAt",
+              "guestSeenAt",
+              "startedAt",
+              "endedAt",
+              "endReason",
+              "createdAt",
+              "updatedAt"
+            ],
+            "UPDATE": [
+              "contactId",
+              "hostMembershipId",
+              "hostSessionId",
+              "hostName",
+              "guestName",
+              "mode",
+              "status",
+              "inviteTokenHash",
+              "guestTokenHash",
+              "inviteExpiresAt",
+              "expiresAt",
+              "inviteMessageId",
+              "inviteLoggedAt",
+              "hostJoinedAt",
+              "guestJoinedAt",
+              "hostSeenAt",
+              "guestSeenAt",
+              "startedAt",
+              "endedAt",
+              "endReason",
+              "updatedAt"
+            ]
+          },
+          "basis": "Native two-party call lifecycle and bounded signaling. No guest access to tenant data; room admission revalidates host session and routing."
+        },
+        {
+          "model": "NativeCallSignal",
+          "table": "native_call_signals",
+          "grants": {
+            "SELECT": [
+              "id",
+              "position",
+              "tenantId",
+              "callId",
+              "sender",
+              "payload",
+              "createdAt"
+            ],
+            "INSERT": [
+              "id",
+              "position",
+              "tenantId",
+              "callId",
+              "sender",
+              "payload",
+              "createdAt"
+            ],
+            "UPDATE": [
+              "sender",
+              "payload"
+            ]
+          },
+          "basis": "Native two-party call lifecycle and bounded signaling. No guest access to tenant data; room admission revalidates host session and routing."
         }
       ],
       "allowedTableDeletes": [
@@ -4560,19 +4744,25 @@
               "tenant_id",
               "enabled",
               "days",
-              "revision"
+              "revision",
+              "media",
+              "texts"
             ],
             "INSERT": [
               "tenant_id",
               "enabled",
               "days",
-              "revision"
+              "revision",
+              "media",
+              "texts"
             ],
             "UPDATE": [
               "enabled",
               "days",
               "revision",
-              "updated_at"
+              "updated_at",
+              "media",
+              "texts"
             ]
           }
         },
@@ -4603,6 +4793,313 @@
               "content",
               "error",
               "updated_at"
+            ]
+          }
+        },
+        {
+          "schema": "trixus_chat_workspace",
+          "table": "call_transcription_settings",
+          "logicalOwner": "chat",
+          "purpose": "participant-consented-call-transcription",
+          "grants": {
+            "SELECT": [
+              "tenant_id",
+              "enabled",
+              "provider",
+              "language",
+              "automatic",
+              "retention_days",
+              "updated_at",
+              "connection_id",
+              "model"
+            ],
+            "INSERT": [
+              "tenant_id",
+              "enabled",
+              "provider",
+              "language",
+              "automatic",
+              "retention_days",
+              "updated_at",
+              "connection_id",
+              "model"
+            ],
+            "UPDATE": [
+              "enabled",
+              "provider",
+              "language",
+              "automatic",
+              "retention_days",
+              "updated_at",
+              "connection_id",
+              "model"
+            ]
+          }
+        },
+        {
+          "schema": "trixus_chat_workspace",
+          "table": "call_transcription_states",
+          "logicalOwner": "chat",
+          "purpose": "participant-consented-call-transcription",
+          "grants": {
+            "SELECT": [
+              "tenant_id",
+              "call_id",
+              "requested",
+              "host_consent",
+              "guest_consent",
+              "revision",
+              "updated_at"
+            ],
+            "INSERT": [
+              "tenant_id",
+              "call_id",
+              "requested",
+              "host_consent",
+              "guest_consent",
+              "revision",
+              "updated_at"
+            ],
+            "UPDATE": [
+              "requested",
+              "host_consent",
+              "guest_consent",
+              "revision",
+              "updated_at"
+            ]
+          }
+        },
+        {
+          "schema": "trixus_chat_workspace",
+          "table": "call_transcription_chunks",
+          "logicalOwner": "chat",
+          "purpose": "participant-consented-call-transcription",
+          "grants": {
+            "SELECT": [
+              "tenant_id",
+              "call_id",
+              "speaker",
+              "sequence",
+              "start_ms",
+              "end_ms",
+              "revision",
+              "status",
+              "content",
+              "error",
+              "provider",
+              "model",
+              "created_at",
+              "updated_at"
+            ],
+            "INSERT": [
+              "tenant_id",
+              "call_id",
+              "speaker",
+              "sequence",
+              "start_ms",
+              "end_ms",
+              "revision",
+              "status",
+              "content",
+              "error",
+              "provider",
+              "model",
+              "created_at",
+              "updated_at"
+            ],
+            "UPDATE": [
+              "start_ms",
+              "end_ms",
+              "revision",
+              "status",
+              "content",
+              "error",
+              "provider",
+              "model",
+              "updated_at"
+            ]
+          }
+        },
+        {
+          "schema": "trixus_chat_workspace",
+          "table": "call_admissions",
+          "logicalOwner": "chat",
+          "purpose": "native-call-admission",
+          "grants": {
+            "SELECT": [
+              "tenant_id",
+              "call_id",
+              "connection_id",
+              "protocol",
+              "instance_name",
+              "logo_url",
+              "decision",
+              "revision",
+              "request_token_hash",
+              "requested_at",
+              "decided_at",
+              "transport"
+            ],
+            "INSERT": [
+              "tenant_id",
+              "call_id",
+              "connection_id",
+              "protocol",
+              "instance_name",
+              "logo_url",
+              "transport"
+            ],
+            "UPDATE": [
+              "decision",
+              "revision",
+              "request_token_hash",
+              "requested_at",
+              "decided_at"
+            ]
+          }
+        },
+        {
+          "schema": "trixus_chat_workspace",
+          "table": "group_call_rooms",
+          "logicalOwner": "chat",
+          "purpose": "native-group-calls",
+          "grants": {
+            "SELECT": [
+              "tenant_id",
+              "call_id",
+              "room_name",
+              "revision",
+              "transcription_requested",
+              "created_at",
+              "closed_at"
+            ],
+            "INSERT": [
+              "tenant_id",
+              "call_id",
+              "room_name",
+              "transcription_requested"
+            ],
+            "UPDATE": [
+              "revision",
+              "transcription_requested",
+              "closed_at"
+            ]
+          }
+        },
+        {
+          "schema": "trixus_chat_workspace",
+          "table": "group_call_participants",
+          "logicalOwner": "chat",
+          "purpose": "native-group-calls",
+          "grants": {
+            "SELECT": [
+              "tenant_id",
+              "call_id",
+              "id",
+              "name",
+              "role",
+              "token_hash",
+              "status",
+              "revision",
+              "consent",
+              "requested_at",
+              "decided_at",
+              "joined_at",
+              "seen_at",
+              "left_at",
+              "removed_at"
+            ],
+            "INSERT": [
+              "tenant_id",
+              "call_id",
+              "id",
+              "name",
+              "role",
+              "token_hash",
+              "status",
+              "consent",
+              "decided_at"
+            ],
+            "UPDATE": [
+              "status",
+              "revision",
+              "consent",
+              "decided_at",
+              "joined_at",
+              "seen_at",
+              "left_at",
+              "removed_at"
+            ]
+          }
+        },
+        {
+          "schema": "trixus_chat_workspace",
+          "table": "group_call_transcripts",
+          "logicalOwner": "chat",
+          "purpose": "native-group-calls",
+          "grants": {
+            "SELECT": [
+              "tenant_id",
+              "call_id",
+              "participant_id",
+              "sequence",
+              "start_ms",
+              "end_ms",
+              "revision",
+              "status",
+              "content",
+              "error",
+              "provider",
+              "model",
+              "updated_at"
+            ],
+            "INSERT": [
+              "tenant_id",
+              "call_id",
+              "participant_id",
+              "sequence",
+              "start_ms",
+              "end_ms",
+              "revision",
+              "status",
+              "content",
+              "error",
+              "provider",
+              "model"
+            ],
+            "UPDATE": [
+              "status",
+              "content",
+              "error",
+              "model",
+              "updated_at"
+            ]
+          }
+        },
+        {
+          "schema": "trixus_chat_workspace",
+          "table": "message_content_retention",
+          "logicalOwner": "chat",
+          "purpose": "selective-history-content",
+          "grants": {
+            "SELECT": [
+              "tenant_id",
+              "message_id",
+              "media_at",
+              "text_at",
+              "storage_key"
+            ],
+            "INSERT": [
+              "tenant_id",
+              "message_id",
+              "media_at",
+              "text_at",
+              "storage_key"
+            ],
+            "UPDATE": [
+              "media_at",
+              "text_at",
+              "storage_key"
             ]
           }
         }
@@ -4649,7 +5146,7 @@
     "campaigns": {
       "schemaVersion": 1,
       "service": "campaigns",
-      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+      "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -6090,7 +6587,7 @@
     "evolution-ingress": {
       "schemaVersion": 1,
       "service": "evolution-ingress",
-      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+      "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -7965,6 +8462,9 @@
               "before",
               "after",
               "reason"
+            ],
+            "SELECT": [
+              "id"
             ]
           },
           "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
@@ -7986,6 +8486,78 @@
             ]
           },
           "reason": "Resolve immutable provider identities after connection migration, scoped by tenant; no credential or cross-tenant grant."
+        },
+        {
+          "model": "AiConversationControl",
+          "table": "ai_conversation_controls",
+          "grants": {
+            "SELECT": [
+              "tenantId",
+              "conversationId",
+              "controller",
+              "revision",
+              "agentId",
+              "actorMembershipId",
+              "automaticSuspended",
+              "lastProcessedMessageId",
+              "idleAttemptMessageId",
+              "respondImmediately",
+              "failureCount",
+              "nextAttemptAt",
+              "pendingToken",
+              "pendingUntil",
+              "alertJson",
+              "updatedAt"
+            ],
+            "UPDATE": [
+              "controller",
+              "revision",
+              "agentId",
+              "actorMembershipId",
+              "automaticSuspended",
+              "lastProcessedMessageId",
+              "idleAttemptMessageId",
+              "respondImmediately",
+              "failureCount",
+              "nextAttemptAt",
+              "pendingToken",
+              "pendingUntil",
+              "alertJson",
+              "updatedAt"
+            ]
+          },
+          "reason": "Reviewed AI module execution/control capability; tenant and active membership scope enforced by the owning operation."
+        },
+        {
+          "model": "AiAgent",
+          "table": "ai_agents",
+          "grants": {
+            "SELECT": [
+              "id",
+              "tenantId",
+              "module",
+              "functionality",
+              "active",
+              "archived_at",
+              "connectionId",
+              "settings_json",
+              "configured_by_membership_id"
+            ]
+          },
+          "reason": "Reviewed AI module execution/control capability; tenant and active membership scope enforced by the owning operation."
+        },
+        {
+          "model": "AiConnection",
+          "table": "ai_connections",
+          "grants": {
+            "SELECT": [
+              "id",
+              "tenantId",
+              "active",
+              "archived_at"
+            ]
+          },
+          "reason": "Reviewed AI module execution/control capability; tenant and active membership scope enforced by the owning operation."
         }
       ],
       "allowedTableDeletes": [],
@@ -8127,7 +8699,7 @@
     "chat-outbound": {
       "schemaVersion": 1,
       "service": "chat-outbound",
-      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+      "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -9642,6 +10214,99 @@
             ]
           },
           "reason": "Resolve immutable provider identities after connection migration, scoped by tenant; no credential or cross-tenant grant."
+        },
+        {
+          "model": "AiConversationControl",
+          "table": "ai_conversation_controls",
+          "grants": {
+            "SELECT": [
+              "tenantId",
+              "conversationId",
+              "controller",
+              "revision",
+              "agentId",
+              "actorMembershipId",
+              "automaticSuspended",
+              "lastProcessedMessageId",
+              "idleAttemptMessageId",
+              "respondImmediately",
+              "failureCount",
+              "nextAttemptAt",
+              "pendingToken",
+              "pendingUntil",
+              "alertJson",
+              "updatedAt"
+            ],
+            "UPDATE": [
+              "controller",
+              "revision",
+              "agentId",
+              "actorMembershipId",
+              "automaticSuspended",
+              "lastProcessedMessageId",
+              "idleAttemptMessageId",
+              "respondImmediately",
+              "failureCount",
+              "nextAttemptAt",
+              "pendingToken",
+              "pendingUntil",
+              "alertJson",
+              "updatedAt"
+            ]
+          },
+          "reason": "Reviewed AI module execution/control capability; tenant and active membership scope enforced by the owning operation."
+        },
+        {
+          "model": "AiAgent",
+          "table": "ai_agents",
+          "grants": {
+            "SELECT": [
+              "id",
+              "tenantId",
+              "module",
+              "functionality",
+              "active",
+              "archived_at",
+              "connectionId"
+            ]
+          },
+          "reason": "Reviewed AI module execution/control capability; tenant and active membership scope enforced by the owning operation."
+        },
+        {
+          "model": "AiConnection",
+          "table": "ai_connections",
+          "grants": {
+            "SELECT": [
+              "id",
+              "tenantId",
+              "active",
+              "archived_at"
+            ]
+          },
+          "reason": "Reviewed AI module execution/control capability; tenant and active membership scope enforced by the owning operation."
+        },
+        {
+          "model": "ConversationRoutingHistory",
+          "table": "conversation_routing_history",
+          "grants": {
+            "INSERT": [
+              "id",
+              "tenantId",
+              "actorMembershipId",
+              "source",
+              "targetType",
+              "targetId",
+              "action",
+              "before",
+              "after",
+              "reason",
+              "createdAt"
+            ],
+            "SELECT": [
+              "id"
+            ]
+          },
+          "reason": "Append-only control transfer audit."
         }
       ],
       "allowedTableDeletes": [],
@@ -9760,7 +10425,7 @@
     "chat-maintenance": {
       "schemaVersion": 1,
       "service": "chat-maintenance",
-      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+      "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -11528,7 +12193,7 @@
     "realtime": {
       "schemaVersion": 1,
       "service": "realtime",
-      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+      "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -12650,7 +13315,7 @@
     "realtime-processor": {
       "schemaVersion": 1,
       "service": "realtime-processor",
-      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+      "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -12857,7 +13522,7 @@
     "campaigns-processor": {
       "schemaVersion": 1,
       "service": "campaigns-processor",
-      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+      "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -14425,7 +15090,7 @@
     "chat-schedules": {
       "schemaVersion": 1,
       "service": "chat-schedules",
-      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+      "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -15909,7 +16574,7 @@
     "chat-inactivity": {
       "schemaVersion": 1,
       "service": "chat-inactivity",
-      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+      "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -16379,6 +17044,9 @@
               "inactivityTimeoutMinutes",
               "inactivityClosureMessage",
               "createdAt",
+              "updatedAt"
+            ],
+            "UPDATE": [
               "updatedAt"
             ]
           },
@@ -17313,10 +17981,36 @@
             "SELECT": [
               "tenantId",
               "conversationId",
-              "reason",
-              "substituteMembershipId",
               "preferredMembershipId",
-              "coverageEndsAt"
+              "substituteMembershipId",
+              "reason",
+              "preservePreferredSignature",
+              "coverageStartedAt",
+              "coverageEndsAt",
+              "version",
+              "updatedAt"
+            ],
+            "INSERT": [
+              "tenantId",
+              "conversationId",
+              "preferredMembershipId",
+              "substituteMembershipId",
+              "reason",
+              "preservePreferredSignature",
+              "coverageStartedAt",
+              "coverageEndsAt",
+              "version",
+              "updatedAt"
+            ],
+            "UPDATE": [
+              "preferredMembershipId",
+              "substituteMembershipId",
+              "reason",
+              "preservePreferredSignature",
+              "coverageStartedAt",
+              "coverageEndsAt",
+              "version",
+              "updatedAt"
             ]
           },
           "reason": "Activity24 reviewed routing participant/visibility only; tenant scope enforced by the existing authorization and parameterized predicates."
@@ -17341,7 +18035,38 @@
               "id",
               "tenantId",
               "conversationId",
-              "status"
+              "status",
+              "agentId",
+              "created_by_membership_id",
+              "functionality",
+              "request_hash",
+              "result_json",
+              "warnings_json",
+              "error_code",
+              "created_at",
+              "completed_at"
+            ],
+            "INSERT": [
+              "id",
+              "tenantId",
+              "agentId",
+              "conversationId",
+              "created_by_membership_id",
+              "functionality",
+              "status",
+              "request_hash",
+              "result_json",
+              "warnings_json",
+              "error_code",
+              "created_at",
+              "completed_at"
+            ],
+            "UPDATE": [
+              "status",
+              "result_json",
+              "warnings_json",
+              "error_code",
+              "completed_at"
             ]
           },
           "tableGrants": [
@@ -17365,6 +18090,233 @@
             ]
           },
           "reason": "2026-11-28 append-only audit of ticket links detached by closed-history retention."
+        },
+        {
+          "model": "AiConversationControl",
+          "table": "ai_conversation_controls",
+          "grants": {
+            "SELECT": [
+              "tenantId",
+              "conversationId",
+              "controller",
+              "revision",
+              "agentId",
+              "actorMembershipId",
+              "automaticSuspended",
+              "lastProcessedMessageId",
+              "idleAttemptMessageId",
+              "respondImmediately",
+              "failureCount",
+              "nextAttemptAt",
+              "pendingToken",
+              "pendingUntil",
+              "alertJson",
+              "updatedAt"
+            ],
+            "INSERT": [
+              "tenantId",
+              "conversationId",
+              "controller",
+              "revision",
+              "agentId",
+              "actorMembershipId",
+              "automaticSuspended",
+              "lastProcessedMessageId",
+              "idleAttemptMessageId",
+              "respondImmediately",
+              "failureCount",
+              "nextAttemptAt",
+              "pendingToken",
+              "pendingUntil",
+              "alertJson",
+              "updatedAt"
+            ],
+            "UPDATE": [
+              "controller",
+              "revision",
+              "agentId",
+              "actorMembershipId",
+              "automaticSuspended",
+              "lastProcessedMessageId",
+              "idleAttemptMessageId",
+              "respondImmediately",
+              "failureCount",
+              "nextAttemptAt",
+              "pendingToken",
+              "pendingUntil",
+              "alertJson",
+              "updatedAt"
+            ]
+          },
+          "reason": "Reviewed AI module execution/control capability; tenant and active membership scope enforced by the owning operation."
+        },
+        {
+          "model": "AiAgent",
+          "table": "ai_agents",
+          "grants": {
+            "SELECT": [
+              "id",
+              "tenantId",
+              "connectionId",
+              "name",
+              "module",
+              "model",
+              "description",
+              "instructions",
+              "behavior",
+              "functionality",
+              "settings_json",
+              "configured_by_membership_id",
+              "active",
+              "archived_at",
+              "created_at",
+              "updated_at"
+            ]
+          },
+          "reason": "Reviewed AI module execution/control capability; tenant and active membership scope enforced by the owning operation."
+        },
+        {
+          "model": "AiConnection",
+          "table": "ai_connections",
+          "grants": {
+            "SELECT": [
+              "id",
+              "tenantId",
+              "provider",
+              "name",
+              "active",
+              "organization",
+              "credential_ciphertext",
+              "credential_iv",
+              "credential_auth_tag",
+              "credential_key_version",
+              "credential_masked",
+              "archived_at",
+              "created_at",
+              "updated_at"
+            ]
+          },
+          "reason": "Reviewed AI module execution/control capability; tenant and active membership scope enforced by the owning operation."
+        },
+        {
+          "model": "ConversationRoutingHistory",
+          "table": "conversation_routing_history",
+          "grants": {
+            "INSERT": [
+              "id",
+              "tenantId",
+              "actorMembershipId",
+              "source",
+              "targetType",
+              "targetId",
+              "action",
+              "before",
+              "after",
+              "reason",
+              "createdAt"
+            ],
+            "SELECT": [
+              "id"
+            ]
+          },
+          "reason": "Append-only control transfer audit."
+        },
+        {
+          "model": "ContactRoutingPreference",
+          "table": "contact_routing_preferences",
+          "grants": {
+            "SELECT": [
+              "tenantId",
+              "contactId",
+              "preferredMembershipId",
+              "allowVacationSubstitution",
+              "version",
+              "updatedAt"
+            ]
+          },
+          "reason": "AI initial assignment reuses the approved preference/vacation authorization; read only."
+        },
+        {
+          "model": "MembershipVacationPlan",
+          "table": "membership_vacation_plans",
+          "grants": {
+            "SELECT": [
+              "tenantId",
+              "membershipId",
+              "enabled",
+              "startsAt",
+              "endsAt",
+              "substituteMembershipId",
+              "redirectNewConversations",
+              "preservePreferredSignature",
+              "version",
+              "updatedAt"
+            ]
+          },
+          "reason": "AI initial assignment reuses the approved preference/vacation authorization; read only."
+        },
+        {
+          "model": "ProtocolSequenceCounter",
+          "table": "protocol_sequence_counters",
+          "grants": {
+            "SELECT": [
+              "tenantId",
+              "module",
+              "periodKey",
+              "lastNumber",
+              "updatedAt"
+            ],
+            "INSERT": [
+              "tenantId",
+              "module",
+              "periodKey",
+              "lastNumber",
+              "updatedAt"
+            ],
+            "UPDATE": [
+              "module",
+              "periodKey",
+              "lastNumber",
+              "updatedAt"
+            ]
+          },
+          "reason": "AI start issues a real Chat protocol through the shared atomic numbering function."
+        },
+        {
+          "model": "ConversationProtocolCounter",
+          "table": "conversation_protocol_counters",
+          "grants": {
+            "SELECT": [
+              "tenantId",
+              "lastNumber",
+              "updatedAt"
+            ],
+            "INSERT": [
+              "tenantId",
+              "lastNumber",
+              "updatedAt"
+            ],
+            "UPDATE": [
+              "lastNumber",
+              "updatedAt"
+            ]
+          },
+          "reason": "AI start issues a real Chat protocol through the shared atomic numbering function."
+        },
+        {
+          "model": "NativeCall",
+          "table": "native_calls",
+          "grants": {
+            "SELECT": [
+              "id",
+              "tenantId",
+              "conversationId",
+              "endedAt",
+              "expiresAt",
+              "createdAt"
+            ]
+          },
+          "basis": "Do not auto-close a conversation while its authorized native call remains active."
         }
       ],
       "allowedTableDeletes": [
@@ -17390,9 +18342,120 @@
               "tenant_id",
               "enabled",
               "days",
-              "revision"
+              "revision",
+              "media",
+              "texts"
             ],
             "UPDATE": [
+              "updated_at"
+            ]
+          }
+        },
+        {
+          "schema": "trixus_chat_bot",
+          "table": "runs",
+          "logicalOwner": "chat",
+          "purpose": "chat-bot-runtime",
+          "grants": {
+            "SELECT": [
+              "tenant_id",
+              "conversation_id",
+              "status"
+            ],
+            "UPDATE": [
+              "status",
+              "updated_at"
+            ]
+          },
+          "reason": "Stop an existing bot when AI explicitly acquires control."
+        },
+        {
+          "schema": "trixus_chat_workspace",
+          "table": "call_transcription_chunks",
+          "logicalOwner": "chat",
+          "purpose": "participant-consented-call-transcription",
+          "grants": {
+            "SELECT": [
+              "tenant_id",
+              "call_id",
+              "speaker",
+              "start_ms",
+              "status",
+              "content"
+            ]
+          }
+        },
+        {
+          "schema": "trixus_chat_workspace",
+          "table": "group_call_transcripts",
+          "logicalOwner": "chat",
+          "purpose": "native-group-calls",
+          "grants": {
+            "SELECT": [
+              "tenant_id",
+              "call_id",
+              "participant_id",
+              "start_ms",
+              "status",
+              "content"
+            ]
+          }
+        },
+        {
+          "schema": "trixus_chat_workspace",
+          "table": "group_call_participants",
+          "logicalOwner": "chat",
+          "purpose": "native-group-calls",
+          "grants": {
+            "SELECT": [
+              "tenant_id",
+              "call_id",
+              "id",
+              "name"
+            ]
+          }
+        },
+        {
+          "schema": "trixus_chat_workspace",
+          "table": "message_content_retention",
+          "logicalOwner": "chat",
+          "purpose": "selective-history-content",
+          "grants": {
+            "SELECT": [
+              "tenant_id",
+              "message_id",
+              "media_at",
+              "text_at",
+              "storage_key"
+            ],
+            "INSERT": [
+              "tenant_id",
+              "message_id",
+              "media_at",
+              "text_at",
+              "storage_key"
+            ],
+            "UPDATE": [
+              "media_at",
+              "text_at",
+              "storage_key"
+            ]
+          }
+        },
+        {
+          "schema": "trixus_chat_workspace",
+          "table": "audio_transcriptions",
+          "logicalOwner": "chat",
+          "purpose": "selective-history-content",
+          "grants": {
+            "SELECT": [
+              "tenant_id",
+              "message_id"
+            ],
+            "UPDATE": [
+              "content",
+              "status",
+              "error",
               "updated_at"
             ]
           }
@@ -17402,7 +18465,7 @@
     "evolution-maintenance": {
       "schemaVersion": 1,
       "service": "evolution-maintenance",
-      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+      "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -18789,7 +19852,7 @@
     "directory-events": {
       "schemaVersion": 1,
       "service": "directory-events",
-      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+      "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -18869,7 +19932,7 @@
     "login-metrics-processor": {
       "schemaVersion": 1,
       "service": "login-metrics-processor",
-      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+      "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -19080,7 +20143,7 @@
     "login-metrics-collector": {
       "schemaVersion": 1,
       "service": "login-metrics-collector",
-      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+      "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,
@@ -19245,7 +20308,7 @@
     "tasks-processor": {
       "schemaVersion": 1,
       "service": "tasks-processor",
-      "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+      "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
       "activationApproved": false,
       "scope": "Prepared runtime only; exact allowlist, dedicated role; no tenant SQL isolation",
       "residualAuthorityAcknowledgementRequired": true,

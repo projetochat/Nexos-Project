@@ -1,3 +1,12 @@
+import { WhatsAppMessageText } from "@/components/trixus-library/whatsapp-message-text";
+import { NativeCallConversationHost } from "@/modules/calls/native-call-host-context";
+import {
+  useNativeCallHost,
+  prepareCallInvitation,
+  type PreparedCallInvitation,
+} from "@/modules/calls/native-call-context";
+import { CallInvitationPreview } from "@/components/trixus-library";
+import { ConversationAiPanel } from "./conversation-ai-panel";
 import { normalizeSystemLogLabel, useConversationDocuments } from "./conversation-documents";
 import { TransferModal } from "./transfer-modal";
 import {
@@ -1035,7 +1044,7 @@ export function ConversationPage({ conversationId }: { conversationId: string })
   return (
     <InboxLayout>
       <ConversationWorkspace key="conversation-workspace" sidebar={contactPanel}>
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="relative flex min-w-0 flex-1 flex-col">
           <header className="grid grid-cols-[32px_38px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0 border-b border-border bg-surface-1 px-3 py-3 md:flex md:flex-wrap md:gap-x-3 md:gap-y-2 md:px-5">
             <Button
               type="button"
@@ -1308,171 +1317,181 @@ export function ConversationPage({ conversationId }: { conversationId: string })
           )}
 
           <div data-chat-drop-zone className="relative flex min-h-0 flex-1 flex-col">
-            <div
-              ref={scrollRef}
-              className="inbox-message-background min-w-0 flex-1 overflow-y-auto px-1 py-4 md:px-2 md:py-6"
-              style={{
-                ...chatBackgroundStyle(user?.chatBackgroundColor, user?.chatBackgroundMode),
-                overflowAnchor: "none",
-              }}
-            >
+            <div className="relative flex min-h-0 flex-1 flex-col" data-call-dialogue-area>
+              <NativeCallConversationHost
+                conversationId={conv.id}
+                contactAvatarUrl={conv.contact?.avatar_url}
+              />
               <div
-                ref={timelineRef}
-                className="w-full space-y-4"
+                ref={scrollRef}
+                className="inbox-message-background min-w-0 flex-1 overflow-y-auto px-1 py-4 md:px-2 md:py-6"
                 style={{
-                  visibility:
-                    initialScrollReadyForConversation === conversationId ? "visible" : "hidden",
+                  ...chatBackgroundStyle(user?.chatBackgroundColor, user?.chatBackgroundMode),
+                  overflowAnchor: "none",
                 }}
-                aria-hidden={initialScrollReadyForConversation !== conversationId}
               >
-                {(() => {
-                  const hasLifecycleLog = orderedMessages.some(
-                    (message) =>
-                      message.type === "system" &&
-                      /nova conversa|atendimento iniciado|conversa iniciada|nov[ao] lead/i.test(
-                        message.content,
-                      ),
-                  );
-                  if (hasLifecycleLog) return null;
-                  const firstConversationMessage = orderedMessages.find(
-                    (message) => message.type !== "system",
-                  );
-                  const startedByContact = firstConversationMessage?.sender === "contact";
-                  if (!startedByContact) {
-                    return (
-                      <StartedServiceLog
-                        type="ATIVO"
-                        protocol={conv.protocolo}
-                        attendantName={conv.agent?.nome ?? "Não informado"}
-                        timestamp={new Date(conv.created_at).getTime()}
-                      />
+                <div
+                  ref={timelineRef}
+                  className="w-full space-y-4"
+                  style={{
+                    visibility:
+                      initialScrollReadyForConversation === conversationId ? "visible" : "hidden",
+                  }}
+                  aria-hidden={initialScrollReadyForConversation !== conversationId}
+                >
+                  {(() => {
+                    const hasLifecycleLog = orderedMessages.some(
+                      (message) =>
+                        message.type === "system" &&
+                        /nova conversa|atendimento iniciado|conversa iniciada|nov[ao] lead/i.test(
+                          message.content,
+                        ),
                     );
-                  }
-                  const isLead = conv.originated_as_lead ?? conv.is_lead;
-                  const line = isLead ? "bg-info/40" : "bg-success/40";
-                  const pill = isLead
-                    ? "border-info/40 bg-blue-100 text-info dark:bg-blue-950"
-                    : "border-success/40 bg-emerald-50 text-success dark:bg-emerald-950";
-                  const openingLabel = isLead ? "NOVO LEAD" : "NOVA CONVERSA";
-                  const label = `${openingLabel} — ${fmtLogStamp(new Date(conv.created_at).getTime())}`;
-                  return (
-                    <div className="flex items-center gap-3">
-                      <span className={`h-0.5 flex-1 ${line}`} />
-                      <span
-                        className={`rounded-full border px-3 py-1 text-[10px] uppercase tracking-widest ${pill}`}
-                      >
-                        {label}
-                      </span>
-                      <span className={`h-0.5 flex-1 ${line}`} />
-                    </div>
-                  );
-                })()}
-                {orderedMessages.map((m, index) => {
-                  const dayLabel = conversationDayLabel(m.created_at);
-                  const previousDayLabel = index
-                    ? conversationDayLabel(orderedMessages[index - 1].created_at)
-                    : null;
-                  const interactiveOptions =
-                    m.interactive_data?.kind === "quick-reply"
-                      ? m.interactive_data.options
-                          .filter((option) => !option.url)
-                          .map((option) => option.text)
-                      : m.interactive_data?.kind === "list"
-                        ? m.interactive_data.sections.flatMap((section) =>
-                            section.options.map((option) => option.title),
-                          )
-                        : [];
-                  const existingInteractiveAnswer = interactiveOptions.length
-                    ? orderedMessages.find(
-                        (reply) =>
-                          reply.direction === "outbound" && reply.quoted?.message_id === m.id,
-                      )
-                    : undefined;
-                  const quickReplyAnsweredOption = existingInteractiveAnswer
-                    ? selectedInteractiveOption(
-                        existingInteractiveAnswer.content,
-                        interactiveOptions,
-                      )
-                    : undefined;
-                  return (
-                    <React.Fragment key={m.id}>
-                      {hasMessagesFromMultipleDays && dayLabel !== previousDayLabel && (
-                        <div
-                          role="separator"
-                          aria-label={dayLabel}
-                          className="flex items-center gap-3 py-1 text-[11px] font-medium text-muted-foreground"
+                    if (hasLifecycleLog) return null;
+                    const firstConversationMessage = orderedMessages.find(
+                      (message) => message.type !== "system",
+                    );
+                    const startedByContact = firstConversationMessage?.sender === "contact";
+                    if (!startedByContact) {
+                      return (
+                        <StartedServiceLog
+                          type="ATIVO"
+                          protocol={conv.protocolo}
+                          attendantName={conv.agent?.nome ?? "Não informado"}
+                          timestamp={new Date(conv.created_at).getTime()}
+                        />
+                      );
+                    }
+                    const isLead = conv.originated_as_lead ?? conv.is_lead;
+                    const line = isLead ? "bg-info/40" : "bg-success/40";
+                    const pill = isLead
+                      ? "border-info/40 bg-blue-100 text-info dark:bg-blue-950"
+                      : "border-success/40 bg-emerald-50 text-success dark:bg-emerald-950";
+                    const openingLabel = isLead ? "NOVO LEAD" : "NOVA CONVERSA";
+                    const label = `${openingLabel} — ${fmtLogStamp(new Date(conv.created_at).getTime())}`;
+                    return (
+                      <div className="flex items-center gap-3">
+                        <span className={`h-0.5 flex-1 ${line}`} />
+                        <span
+                          className={`rounded-full border px-3 py-1 text-[10px] uppercase tracking-widest ${pill}`}
                         >
-                          <span className="h-px flex-1 bg-border/80" />
-                          <span className="rounded-full border border-border/80 bg-card/90 px-3 py-1 shadow-sm">
-                            {dayLabel}
-                          </span>
-                          <span className="h-px flex-1 bg-border/80" />
-                        </div>
-                      )}
-                      <MessageBubble
-                        m={m}
-                        mediaAccessAllowed
-                        conversationStarted={isStarted}
-                        agents={messageAgents}
-                        showAgentName={showAgentName}
-                        onReply={(message) => setReplyTo(message)}
-                        onQuotedClick={scrollToMessage}
-                        highlighted={highlightedMessageId === m.id}
-                        contactName={conv.contact?.nome ?? "Contato"}
-                        isGroup={conv.is_group}
-                        conversationOriginatedAsLead={conv.originated_as_lead ?? conv.is_lead}
-                        customFieldLabels={(conv.contact?.customFieldValues ?? []).map(
-                          (field) => field.label,
-                        )}
-                        contactAvatarUrl={conv.contact?.avatar_url ?? null}
-                        connectionAvatarUrl={conv.connection?.logo_url ?? null}
-                        connectionName={conv.connection?.name ?? "WhatsApp"}
-                        galleryImages={galleryImages}
-                        canEditMessage={perms.editar_mensagem}
-                        canDeleteMessage={perms.excluir_mensagem}
-                        canSendMessage={canSendMessages}
-                        onSelectQuickReply={
-                          canSendMessages && contactActive && conv.status !== "fechada"
-                            ? async (text, sourceMessage) => {
-                                await messageApi.sendText(
-                                  conv.id,
-                                  text,
-                                  crypto.randomUUID(),
-                                  sourceMessage.id,
-                                );
-                                void messageApi.markRead(conv.id).catch(() => undefined);
-                                await invalidateConversationQueries(qc, conv.id);
-                              }
-                            : undefined
-                        }
-                        onSelectNativeList={
-                          canSendMessages && contactActive && conv.status !== "fechada"
-                            ? handleNativeListSelection
-                            : undefined
-                        }
-                        quickReplyAnswered={orderedMessages.some(
+                          {label}
+                        </span>
+                        <span className={`h-0.5 flex-1 ${line}`} />
+                      </div>
+                    );
+                  })()}
+                  {orderedMessages.map((m, index) => {
+                    const dayLabel = conversationDayLabel(m.created_at);
+                    const previousDayLabel = index
+                      ? conversationDayLabel(orderedMessages[index - 1].created_at)
+                      : null;
+                    const interactiveOptions =
+                      m.interactive_data?.kind === "quick-reply"
+                        ? m.interactive_data.options
+                            .filter((option) => !option.url)
+                            .map((option) => option.text)
+                        : m.interactive_data?.kind === "list"
+                          ? m.interactive_data.sections.flatMap((section) =>
+                              section.options.map((option) => option.title),
+                            )
+                          : [];
+                    const existingInteractiveAnswer = interactiveOptions.length
+                      ? orderedMessages.find(
                           (reply) =>
                             reply.direction === "outbound" && reply.quoted?.message_id === m.id,
+                        )
+                      : undefined;
+                    const quickReplyAnsweredOption = existingInteractiveAnswer
+                      ? selectedInteractiveOption(
+                          existingInteractiveAnswer.content,
+                          interactiveOptions,
+                        )
+                      : undefined;
+                    return (
+                      <React.Fragment key={m.id}>
+                        {hasMessagesFromMultipleDays && dayLabel !== previousDayLabel && (
+                          <div
+                            role="separator"
+                            aria-label={dayLabel}
+                            className="flex items-center gap-3 py-1 text-[11px] font-medium text-muted-foreground"
+                          >
+                            <span className="h-px flex-1 bg-border/80" />
+                            <span className="rounded-full border border-border/80 bg-card/90 px-3 py-1 shadow-sm">
+                              {dayLabel}
+                            </span>
+                            <span className="h-px flex-1 bg-border/80" />
+                          </div>
                         )}
-                        quickReplyAnsweredOption={quickReplyAnsweredOption}
-                        setMessageRef={(node) => {
-                          if (node) messageRefs.current.set(m.id, node);
-                          else messageRefs.current.delete(m.id);
-                        }}
-                      />
-                    </React.Fragment>
-                  );
-                })}
-                {orderedMessages.length === 0 && (
-                  <p className="text-center text-xs text-muted-foreground">
-                    Nenhuma mensagem ainda.
-                  </p>
-                )}
+                        <MessageBubble
+                          m={m}
+                          mediaAccessAllowed
+                          conversationStarted={isStarted}
+                          agents={messageAgents}
+                          showAgentName={showAgentName}
+                          onReply={(message) => setReplyTo(message)}
+                          onQuotedClick={scrollToMessage}
+                          highlighted={highlightedMessageId === m.id}
+                          contactName={conv.contact?.nome ?? "Contato"}
+                          isGroup={conv.is_group}
+                          conversationOriginatedAsLead={conv.originated_as_lead ?? conv.is_lead}
+                          customFieldLabels={(conv.contact?.customFieldValues ?? []).map(
+                            (field) => field.label,
+                          )}
+                          contactAvatarUrl={conv.contact?.avatar_url ?? null}
+                          connectionAvatarUrl={conv.connection?.logo_url ?? null}
+                          connectionName={conv.connection?.name ?? "WhatsApp"}
+                          galleryImages={galleryImages}
+                          canEditMessage={perms.editar_mensagem}
+                          canDeleteMessage={perms.excluir_mensagem}
+                          canSendMessage={canSendMessages}
+                          onSelectQuickReply={
+                            canSendMessages && contactActive && conv.status !== "fechada"
+                              ? async (text, sourceMessage) => {
+                                  await messageApi.sendText(
+                                    conv.id,
+                                    text,
+                                    crypto.randomUUID(),
+                                    sourceMessage.id,
+                                  );
+                                  void messageApi.markRead(conv.id).catch(() => undefined);
+                                  await invalidateConversationQueries(qc, conv.id);
+                                }
+                              : undefined
+                          }
+                          onSelectNativeList={
+                            canSendMessages && contactActive && conv.status !== "fechada"
+                              ? handleNativeListSelection
+                              : undefined
+                          }
+                          quickReplyAnswered={orderedMessages.some(
+                            (reply) =>
+                              reply.direction === "outbound" && reply.quoted?.message_id === m.id,
+                          )}
+                          quickReplyAnsweredOption={quickReplyAnsweredOption}
+                          setMessageRef={(node) => {
+                            if (node) messageRefs.current.set(m.id, node);
+                            else messageRefs.current.delete(m.id);
+                          }}
+                        />
+                      </React.Fragment>
+                    );
+                  })}
+                  {orderedMessages.length === 0 && (
+                    <p className="text-center text-xs text-muted-foreground">
+                      Nenhuma mensagem ainda.
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
-
             <div className="relative">
               <ScrollToLatestButton key={`scroll:${conversationId}`} scrollRef={scrollRef} />
+              <ConversationAiPanel
+                key={`ai:${conv.id}`}
+                conversationId={conv.id}
+                onTicket={(draft) => setAiTicketDraft(draft)}
+              />
               <Composer
                 key={`composer:${conversationId}`}
                 conversationId={conv.id}
@@ -3100,13 +3119,17 @@ function MessageText({ content }: { content: string }) {
     text.match(/^\*\*([^*\n]+)\*\*\s*:?\s+([\s\S]+)$/) ??
     text.match(/^\*([^*\n]+)\*\s*:?\s+([\s\S]+)$/);
   if (!match)
-    return <span className="whitespace-pre-wrap break-words">{renderWhatsAppText(text)}</span>;
+    return (
+      <span className="whitespace-pre-wrap break-words">
+        <WhatsAppMessageText text={text} />
+      </span>
+    );
   const author = match[1].trim().replace(/:\s*$/, "");
   return (
     <span className="whitespace-pre-wrap break-words">
       <strong>{author}:</strong>
       {"\n\n"}
-      {renderWhatsAppText(match[2])}
+      <WhatsAppMessageText text={match[2]} />
     </span>
   );
 }
@@ -3155,53 +3178,6 @@ function LinkPreviewCard({
       </span>
     </a>
   );
-}
-
-function renderWhatsAppText(text: string) {
-  const parts = text.split(
-    /(\*\*[^*\n][\s\S]*?[^*\n]\*\*|\*[^*\n][^*\n]*?[^*\n]\*|_[^_\n][^_\n]*?[^_\n]_|~[^~\n][^~\n]*?[^~\n]~|```[\s\S]*?```|`[^`\n]+`)/g,
-  );
-  return parts.map((part, index) => {
-    if (!part) return null;
-    if (part.startsWith("**") && part.endsWith("**")) {
-      return <strong key={index}>{part.slice(2, -2)}</strong>;
-    }
-    if (part.startsWith("*") && part.endsWith("*")) {
-      return <strong key={index}>{part.slice(1, -1)}</strong>;
-    }
-    if (part.startsWith("_") && part.endsWith("_")) {
-      return <em key={index}>{part.slice(1, -1)}</em>;
-    }
-    if (part.startsWith("~") && part.endsWith("~")) {
-      return <del key={index}>{part.slice(1, -1)}</del>;
-    }
-    if (part.startsWith("```") && part.endsWith("```")) {
-      return <code key={index}>{part.slice(3, -3)}</code>;
-    }
-    if (part.startsWith("`") && part.endsWith("`")) {
-      return <code key={index}>{part.slice(1, -1)}</code>;
-    }
-    const linkParts = part.split(/(https?:\/\/[^\s<>]+)/gi);
-    return (
-      <React.Fragment key={index}>
-        {linkParts.map((linkPart, linkIndex) =>
-          /^https?:\/\//i.test(linkPart) ? (
-            <a
-              key={linkIndex}
-              href={linkPart}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline underline-offset-2"
-            >
-              {linkPart}
-            </a>
-          ) : (
-            <React.Fragment key={linkIndex}>{linkPart}</React.Fragment>
-          ),
-        )}
-      </React.Fragment>
-    );
-  });
 }
 
 function QuotedPreview({
@@ -3530,12 +3506,40 @@ function Composer({
 
   React.useEffect(() => {
     if (!replyTo?.id) return;
-    requestAnimationFrame(() => textareaRef.current?.focus());
+    requestAnimationFrame(() => textareaRef.current?.focus({ preventScroll: true }));
   }, [replyTo?.id]);
 
   const fileRef = React.useRef<HTMLInputElement>(null);
   const [showCamera, setShowCamera] = React.useState(false);
   const [showContacts, setShowContacts] = React.useState(false);
+  const calls = useNativeCallHost();
+  const [pendingCall, setPendingCall] = React.useState<PreparedCallInvitation | null>(null);
+  React.useEffect(() => {
+    setPendingCall(null);
+    try {
+      const saved = JSON.parse(
+        sessionStorage.getItem(`trixus-call-draft:${authorId}:${conversationId}`) ?? "null",
+      );
+      if (
+        saved &&
+        ["AUDIO", "VIDEO"].includes(saved.mode) &&
+        /^[A-Za-z0-9_-]{43}$/.test(saved.requestToken)
+      )
+        setPendingCall(saved);
+    } catch {
+      /* Preserve the existing fallback when this operation fails. */
+    }
+  }, [conversationId, authorId]);
+  const updateCallDraft = (draft: PreparedCallInvitation | null) => {
+    setPendingCall(draft);
+    try {
+      const key = `trixus-call-draft:${authorId}:${conversationId}`;
+      if (draft) sessionStorage.setItem(key, JSON.stringify(draft));
+      else sessionStorage.removeItem(key);
+    } catch {
+      /* Preserve the existing fallback when this operation fails. */
+    }
+  };
   const [showSchedule, setShowSchedule] = React.useState(false);
   const typingActiveRef = React.useRef(false);
   const typingStopTimerRef = React.useRef<number | null>(null);
@@ -3713,7 +3717,7 @@ function Composer({
     }
     setPendingCloseAfter(!!qr.close_on_send);
     setShowQR(false);
-    setTimeout(() => textareaRef.current?.focus(), 0);
+    setTimeout(() => textareaRef.current?.focus({ preventScroll: true }), 0);
   };
 
   const filteredMentions = React.useMemo(() => {
@@ -3738,7 +3742,7 @@ function Composer({
     setText(`${replaced}${afterCursor}`);
     setPendingVariableTemplate(null);
     setMentionFilter(null);
-    setTimeout(() => textareaRef.current?.focus(), 0);
+    setTimeout(() => textareaRef.current?.focus({ preventScroll: true }), 0);
   };
 
   const insertEmoji = (emoji: string) => {
@@ -3748,7 +3752,7 @@ function Composer({
     setText(text.slice(0, start) + emoji + text.slice(end));
     setPendingVariableTemplate(null);
     requestAnimationFrame(() => {
-      input?.focus();
+      input?.focus({ preventScroll: true });
       input?.setSelectionRange(start + emoji.length, start + emoji.length);
     });
   };
@@ -3825,6 +3829,19 @@ function Composer({
   const handleSend = async () => {
     if (disabled || !authorId || sequenceAbort.current || mediaSending) return;
     emitTypingStop();
+    if (pendingCall) {
+      setMediaSending(true);
+      try {
+        await calls.send(conversationId, pendingCall);
+        updateCallDraft(null);
+        onSent();
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Não foi possível enviar o convite.");
+      } finally {
+        setMediaSending(false);
+      }
+      return;
+    }
     if (sequence) {
       await sendQuickReply(sequence);
       return;
@@ -4099,6 +4116,7 @@ function Composer({
     try {
       recorder.requestData();
     } catch {
+      /* Preserve the existing fallback when this operation fails. */
       // Some WebKit versions flush the final chunk only from stop().
     }
     recorder.stop();
@@ -4140,7 +4158,7 @@ function Composer({
     setPendingCloseAfter(false);
     setShowQR(false);
     setQrFilter("");
-    requestAnimationFrame(() => textareaRef.current?.focus());
+    requestAnimationFrame(() => textareaRef.current?.focus({ preventScroll: true }));
   };
 
   const cancelPreparedSequence = () => {
@@ -4153,7 +4171,7 @@ function Composer({
     setPendingCloseAfter(false);
     setText(quickReplyTextBeforeApplyRef.current);
     quickReplyTextBeforeApplyRef.current = "";
-    requestAnimationFrame(() => textareaRef.current?.focus());
+    requestAnimationFrame(() => textareaRef.current?.focus({ preventScroll: true }));
   };
 
   const sendAudio = async () => {
@@ -4245,6 +4263,12 @@ function Composer({
         </div>
       )}
       <div className="w-full">
+        {pendingCall && (
+          <CallInvitationPreview
+            disabled={disabled || mediaSending}
+            onRemove={() => updateCallDraft(null)}
+          />
+        )}
         {pendingFiles.length > 0 && (
           <div
             className="mb-2 grid max-h-32 grid-cols-2 gap-1 overflow-y-auto"
@@ -4463,6 +4487,7 @@ function Composer({
           >
             <div className="flex items-center gap-0.5">
               <ConversationComposerActions
+                conversationId={conversationId}
                 disabled={
                   disabled ||
                   sequenceSending ||
@@ -4477,6 +4502,7 @@ function Composer({
                 onAttach={() => fileRef.current?.click()}
                 onCamera={() => setShowCamera(true)}
                 onContact={() => setShowContacts(true)}
+                onCall={() => updateCallDraft(prepareCallInvitation())}
                 onTicket={onTicket}
                 onSchedule={() => setShowSchedule(true)}
                 onPrint={onPrint}

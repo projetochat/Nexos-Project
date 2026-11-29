@@ -908,6 +908,8 @@ describe("ConversationsController active conversation creation", () => {
 
   it("rejects a new conversation for an inactive contact without creating history", async () => {
     const tx = {
+      aiConversationControl: { findUnique: vi.fn().mockResolvedValue(null) },
+      aiAgent: { findMany: vi.fn().mockResolvedValue([]) },
       tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       $queryRaw: vi.fn().mockResolvedValue([{ id: "contact-a" }]),
       contact: {
@@ -941,6 +943,8 @@ describe("ConversationsController active conversation creation", () => {
 
   it("locks the tenant contact and revalidates a changed profile before inserting", async () => {
     const tx = {
+      aiConversationControl: { findUnique: vi.fn().mockResolvedValue(null) },
+      aiAgent: { findMany: vi.fn().mockResolvedValue([]) },
       tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       $queryRaw: vi.fn().mockResolvedValue([{ id: "contact-a" }]),
       contact: { findFirst: vi.fn().mockResolvedValue(contact), update: vi.fn() },
@@ -1003,6 +1007,8 @@ describe("ConversationsController active conversation creation", () => {
     const now = new Date("2026-10-05T12:00:00.000Z");
     let stored: unknown = null;
     const tx = {
+      aiConversationControl: { findUnique: vi.fn().mockResolvedValue(null) },
+      aiAgent: { findMany: vi.fn().mockResolvedValue([]) },
       tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       $queryRaw: vi.fn().mockResolvedValue([{ id: "contact-a" }]),
       contact: { findFirst: vi.fn().mockResolvedValue(contact), update: vi.fn() },
@@ -1110,6 +1116,8 @@ describe("ConversationsController active conversation creation", () => {
       instanceIds: ["connection-personal", "connection-a"],
     };
     const tx = {
+      aiConversationControl: { findUnique: vi.fn().mockResolvedValue(null) },
+      aiAgent: { findMany: vi.fn().mockResolvedValue([]) },
       tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       $queryRaw: vi.fn().mockResolvedValue([{ id: "contact-a" }]),
       contact: { findFirst: vi.fn().mockResolvedValue(personalContact), update: vi.fn() },
@@ -1191,6 +1199,8 @@ describe("ConversationsController active conversation creation", () => {
       protocol: "000002",
     };
     const tx = {
+      aiConversationControl: { findUnique: vi.fn().mockResolvedValue(null) },
+      aiAgent: { findMany: vi.fn().mockResolvedValue([]) },
       tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       $queryRaw: vi.fn().mockResolvedValue([{ id: "contact-a" }]),
       contact: {
@@ -1302,6 +1312,8 @@ describe("ConversationsController department transfer scope", () => {
       updatedAt: new Date("2026-10-02T12:00:00.000Z"),
     };
     const tx = {
+      aiConversationControl: { findUnique: vi.fn().mockResolvedValue(null) },
+      aiAgent: { findMany: vi.fn().mockResolvedValue([]) },
       $queryRaw: vi.fn().mockResolvedValue([{ id: "conversation-a" }]),
       tenantSubscription: { findFirst: vi.fn().mockResolvedValue({ compositionSnapshot: null }) },
       tenantMembership: {
@@ -1441,7 +1453,7 @@ describe("ConversationsController department transfer scope", () => {
       { departmentId: "department-target" },
       current as never,
     );
-    expect(context.tx.$queryRaw).toHaveBeenCalledTimes(2);
+    expect(context.tx.$queryRaw).toHaveBeenCalledTimes(4);
     expect(context.tx.$queryRaw.mock.calls[0][0].text).toContain("FROM tenants");
     expect(context.tx.$queryRaw.mock.calls[1][0].text).toContain("FOR UPDATE");
     expect(context.tx.tenantMembership.findFirst).toHaveBeenCalledWith(

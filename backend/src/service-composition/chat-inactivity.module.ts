@@ -1,3 +1,5 @@
+import { AiRuntimeModule } from "../ai/ai-runtime.module";
+import { AiRuntimeWorker } from "../ai/ai-runtime.worker";
 import { HistoryRetentionService } from "../conversations/history-retention.service";
 import { HistoryRetentionWorker } from "../conversations/history-retention.worker";
 import { Module, Injectable } from "@nestjs/common";
@@ -12,8 +14,9 @@ class PreparedWorker extends DepartmentInactivityClosureService {
   }
 }
 @Module({
-  imports: [ChatPortsModule],
+  imports: [AiRuntimeModule, ChatPortsModule],
   providers: [
+    AiRuntimeWorker,
     HistoryRetentionService,
     HistoryRetentionWorker,
     { provide: DepartmentInactivityClosureService, useClass: PreparedWorker },

@@ -1,3 +1,4 @@
+import { replaceAiInstanceReferences } from "../ai/instance-reference.participant";
 import { ConnectionMigrationMedia } from "./connection-migration-media";
 import {
   detachCampaignMessages,
@@ -1738,6 +1739,7 @@ export class MessagingConnectionsService {
       externalReference,
     );
     await removeConnectionFromRoleMetadata(tx, tenantId, connectionId);
+    await replaceAiInstanceReferences(tx, tenantId, connectionId, null);
     const deletedConnection = await tx.messagingConnection.deleteMany({
       where: {
         tenantId,
@@ -2286,6 +2288,14 @@ export class MessagingConnectionsService {
           const rows = await tx.$queryRaw<Array<{ result: unknown }>>(
             Prisma.sql`SELECT public.apply_connection_migration(${current.tenantId},${current.membershipId},${sourceId},${token}) AS result`,
           );
+          const remaining = await this.migrationReferenceState(current, sourceId, tx);
+          if (remaining.destinationId)
+            await replaceAiInstanceReferences(
+              tx,
+              current.tenantId,
+              sourceId,
+              remaining.destinationId,
+            );
           return rows[0].result as typeof result;
         },
         {

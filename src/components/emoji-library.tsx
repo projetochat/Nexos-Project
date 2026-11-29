@@ -47,7 +47,13 @@ export function EmojiLibrary({
         }) as unknown as HTMLElement;
         node.style.maxWidth = "100%";
         const style = document.createElement("style");
-        style.textContent = `input[type=search]{font-size:16px!important;transform:none!important;box-shadow:none!important} .search input:focus{outline:1px solid #6366f1!important;outline-offset:0!important;box-shadow:none!important} .search button.delete{width:18px!important;height:18px!important;border-radius:999px!important;background:#fee2e2!important;color:#dc2626!important;opacity:1!important} .search button.delete:hover{background:#fecaca!important}`;
+        style.textContent = `
+          .search input[type=search]{font-size:16px!important;transform:none!important;box-shadow:none!important;background:var(--control-background,#f7f7fb)!important;border:1px solid var(--border,#e5e7eb)!important;border-radius:8px!important}
+          .search input:focus{outline:none!important;border-color:var(--primary,#6366f1)!important;box-shadow:none!important}
+          .search button.delete{width:18px!important;height:18px!important;border-radius:999px!important;background:#fee2e2!important;color:#dc2626!important;opacity:1!important;display:flex!important;align-items:center!important;justify-content:center!important}
+          .search button.delete:hover{background:#fecaca!important}
+          .search button.delete svg{width:12px!important;height:12px!important}
+        `;
         node.shadowRoot?.appendChild(style);
         host.current.appendChild(node);
         setLoading(false);

@@ -125,3 +125,40 @@ it("orders the entire paginated detail by protocol ascending with unnumbered con
     }),
   );
 });
+
+it.each(["ativas", "standby", "fila", "leads"])(
+  "details current %s queue with the same access boundaries",
+  async (segment) => {
+    const { prisma, service, current } = fixture();
+    await service.dashboardDrillDown(current as never, {
+      groupBy: "queue",
+      segment,
+      period: "today",
+    });
+    const clauses = prisma.conversation.findMany.mock.calls[0][0].where.AND;
+    expect(clauses[0]).toMatchObject({
+      tenantId: "tenant-a",
+      AND: expect.arrayContaining([{ connectionId: { in: ["allowed-instance"] } }]),
+    });
+    expect(clauses[1]).toEqual({});
+    expect(clauses[2]).not.toEqual({});
+  },
+);
+it("bounds closed queue detail by the selected closing period", async () => {
+  const { prisma, service, current } = fixture();
+  await service.dashboardDrillDown(current as never, {
+    groupBy: "queue",
+    segment: "fechadas",
+    period: "today",
+  });
+  const clauses = prisma.conversation.findMany.mock.calls[0][0].where.AND;
+  expect(clauses[2]).toEqual({ status: "FECHADA" });
+  expect(JSON.stringify(clauses[1])).toContain("closedAt");
+});
+it("rejects an unsupported queue instead of broadening the detail", async () => {
+  const { prisma, service, current } = fixture();
+  await expect(
+    service.dashboardDrillDown(current as never, { groupBy: "queue", segment: "anything" }),
+  ).rejects.toThrow("Fila inválida");
+  expect(prisma.conversation.findMany).not.toHaveBeenCalled();
+});

@@ -1,3 +1,4 @@
+import { retakeAi, aiOwnsIncomingConversation } from "../ai/ai-control";
 import {
   ExternalMessageIdentityPendingError,
   findExternalMessage,
@@ -229,8 +230,14 @@ export class MessagingInboundService {
         connectionId: event.connectionId,
         createdConversation: conversationResult.created,
       };
-      const botAdmission =
-        !historical && !isGroup && !event.fromMe && contact.active !== false && this.botFlows
+      const aiManaged =
+        !historical &&
+        !event.fromMe &&
+        contact.active !== false &&
+        (await aiOwnsIncomingConversation(tx, event.tenantId, conversation.id, event.connectionId));
+      const botAdmission = aiManaged
+        ? { suppressAutomaticReply: true, advance: false }
+        : !historical && !isGroup && !event.fromMe && contact.active !== false && this.botFlows
           ? await this.botFlows.prepare(tx, botContext)
           : { suppressAutomaticReply: false, advance: false };
       if (
@@ -238,6 +245,7 @@ export class MessagingInboundService {
         !isGroup &&
         !event.fromMe &&
         this.routingPresence &&
+        !aiManaged &&
         !botAdmission.advance
       ) {
         // upsertDiscoveredContact above holds the contact row until this commit.
@@ -322,6 +330,7 @@ export class MessagingInboundService {
           WHERE id = ${conversation.id} AND "tenantId" = ${event.tenantId}
           FOR UPDATE`;
       }
+      if (!historical && event.fromMe) await retakeAi(tx, event.tenantId, conversation.id, null);
       if (canClearPendingResponse) {
         conversation = await tx.conversation.findUniqueOrThrow({
           where: { tenantId_id: { tenantId: event.tenantId, id: conversation.id } },

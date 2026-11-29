@@ -27,8 +27,14 @@ export function useMobileVisualViewport(enabled: boolean) {
       element.style.height = `${height}px`;
       element.style.minHeight = `${height}px`;
       element.style.position = "fixed";
-      // Safari rubber-band scrolling must not translate the entire fixed application.
-      element.style.top = "0px";
+      // Safari pans the visual viewport when focusing an editor above its keyboard.
+      // Follow that offset only during text entry; rubber-band scrolling keeps its normal origin.
+      const focused = document.activeElement;
+      const editing =
+        focused instanceof HTMLElement &&
+        element.contains(focused) &&
+        (focused.matches("input,textarea") || focused.isContentEditable);
+      element.style.top = `${editing ? Math.max(0, viewport?.offsetTop ?? 0) : 0}px`;
       element.style.left = "0";
       element.style.right = "0";
     };
@@ -41,6 +47,8 @@ export function useMobileVisualViewport(enabled: boolean) {
     window.addEventListener("resize", schedule);
     window.addEventListener("orientationchange", schedule);
     mobile.addEventListener("change", schedule);
+    element.addEventListener("focusin", schedule);
+    element.addEventListener("focusout", schedule);
     return () => {
       if (frame !== undefined) cancelAnimationFrame(frame);
       viewport?.removeEventListener("resize", schedule);
@@ -48,6 +56,8 @@ export function useMobileVisualViewport(enabled: boolean) {
       window.removeEventListener("resize", schedule);
       window.removeEventListener("orientationchange", schedule);
       mobile.removeEventListener("change", schedule);
+      element.removeEventListener("focusin", schedule);
+      element.removeEventListener("focusout", schedule);
       restore();
     };
   }, [enabled]);

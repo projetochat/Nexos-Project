@@ -172,7 +172,7 @@ const CHAT_ONLY_ROUTES = new Set([
 ]);
 
 export function isChatOnlyTenantRoute(pathname: string): boolean {
-  if (pathname === "/cadastros/agente-ia") return true;
+  if (pathname === "/cadastros/agentes-ia" || pathname === "/cadastros/agente-ia") return false;
   pathname = sharedRegistrationSourcePath(pathname);
   const route = matchingTenantRoute(pathname);
   return Boolean(route && CHAT_ONLY_ROUTES.has(route));
@@ -185,10 +185,18 @@ export function canAccessTenantRoute(
     Record<"chat" | "campaigns" | "tickets" | "subscriptions" | "telemetry", boolean>
   >,
 ): boolean {
-  if (pathname === "/chamados/agente-ia" || pathname === "/agente-ia")
-    return modules?.tickets === true && permissions?.includes("ai_agents.read") === true;
-  if (pathname === "/cadastros/agente-ia")
-    return modules?.chat === true && permissions?.includes("ai_agents.read") === true;
+  if (
+    ["/cadastros/agentes-ia", "/cadastros/agente-ia", "/chamados/agente-ia", "/agente-ia"].includes(
+      pathname,
+    )
+  )
+    return (
+      (modules?.chat === true ||
+        modules?.tickets === true ||
+        modules?.telemetry === true ||
+        modules?.subscriptions === true) &&
+      permissions?.includes("ai_agents.read") === true
+    );
   if (
     ["/cadastros/automacoes", "/chat/automacoes", "/automacoes"].includes(pathname) &&
     !hasCentralAccess(permissions)

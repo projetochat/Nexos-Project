@@ -87,6 +87,7 @@ import {
 } from "@/lib/ai-additional-prompt-templates";
 import {
   aiApi,
+  connectionsApi,
   type ApiAiAgent,
   type ApiAiAgentBehavior,
   type ApiAiConnection,
@@ -97,7 +98,7 @@ import {
 export const Route = createFileRoute("/agente-ia")({
   beforeLoad: ({ search }) => {
     throw registrationRedirect({
-      to: "/chamados/agente-ia",
+      to: "/cadastros/agentes-ia",
       search: search as never,
       replace: true,
     });
@@ -151,6 +152,8 @@ type AgentDraft = {
   model: string;
   description: string;
   instructions: string;
+  functionality: "SUMMARY" | "SUGGESTION" | "COPILOT" | "ATTENDANT" | "";
+  settings?: import("@/lib/trixus-api").ApiAiSettings;
   behavior: ApiAiAgentBehavior;
 };
 
@@ -2645,6 +2648,8 @@ const modules: Array<{ value: ApiAiModule; label: string }> = [
   { value: "SERVICE" as ApiAiModule, label: "Atendimento" },
   { value: "CHAT" as ApiAiModule, label: "Chat" },
   { value: "GLOBAL" as ApiAiModule, label: "Aplicação global" },
+  { value: "TELEMETRY" as ApiAiModule, label: "Telemetria" },
+  { value: "SUBSCRIPTIONS" as ApiAiModule, label: "Assinaturas" },
 ];
 
 const blankConnection = (): ConnectionDraft => ({
@@ -2658,7 +2663,8 @@ const blankConnection = (): ConnectionDraft => ({
 const blankAgent = (connectionId = ""): AgentDraft => ({
   active: true,
   name: "",
-  module: "TICKETS" as ApiAiModule,
+  module: "",
+  functionality: "",
   connectionId,
   model: "",
   description: "",
@@ -3716,10 +3722,72 @@ export function AgentEditor({
           model: agent.model,
           description: agent.description,
           instructions: agent.instructions,
-          behavior: agent.behavior,
+          behavior:
+            agent.module === "CHAT" && ["SUMMARY", "SUGGESTION"].includes(agent.functionality ?? "")
+              ? "COPILOT"
+              : agent.behavior,
+          functionality:
+            agent.module === "CHAT" && ["SUMMARY", "SUGGESTION"].includes(agent.functionality ?? "")
+              ? "COPILOT"
+              : (agent.functionality ??
+                (agent.module === "TICKETS"
+                  ? "SUMMARY"
+                  : agent.behavior === "CONSULTATION"
+                    ? "COPILOT"
+                    : agent.behavior)),
+          settings: {
+            ...agent.settings!,
+            suggestionEnabled:
+              agent.settings?.suggestionEnabled || agent.functionality === "SUGGESTION",
+            summaryEnabled: agent.settings?.summaryEnabled || agent.functionality === "SUMMARY",
+          },
         }
       : blankAgent(initialConnectionId),
   );
+  const capabilities = useQuery({
+    queryKey: ["trixus", "ai", "capabilities"],
+    queryFn: aiApi.capabilities,
+  });
+  const availableModules = React.useMemo(
+    () => capabilities.data?.modules ?? [],
+    [capabilities.data?.modules],
+  );
+  const functions =
+    availableModules.find((item) => item.module === draft.module)?.functionalities ?? [];
+  const functionLabels = {
+    SUMMARY: "Gerar Resumo",
+    SUGGESTION: "Sugestão",
+    COPILOT: "Copiloto",
+    ATTENDANT: "Atendente",
+  };
+  React.useEffect(() => {
+    if (availableModules.length === 1 && !draft.module)
+      setDraft((value) => ({
+        ...value,
+        module: availableModules[0].module,
+        functionality:
+          availableModules[0].functionalities.length === 1
+            ? availableModules[0].functionalities[0]
+            : "",
+      }));
+  }, [availableModules, draft.module]);
+  const operationConnections = useQuery({
+    queryKey: ["trixus", "ai", "operation-connections"],
+    queryFn: aiApi.operationCatalog,
+    enabled: draft.module === "CHAT",
+  });
+  const settings = draft.settings ?? {
+    suggestionEnabled: false,
+    summaryEnabled: false,
+    automaticEnabled: false,
+    inactivityMinutes: 5,
+    automaticInstructions: "",
+    connectionIds: [],
+    summaryOnClose: false,
+    summaryBlocks: ["reason", "situation", "sentiment", "pending"],
+  };
+  const setSettings = (patch: Partial<typeof settings>) =>
+    setDraft((value) => ({ ...value, settings: { ...settings, ...patch } }));
   const [errors, setErrors] = React.useState<Record<string, boolean>>({});
   const [busy, setBusy] = React.useState(false);
   const [saveError, setSaveError] = React.useState("");
@@ -3780,6 +3848,7 @@ export function AgentEditor({
     const required: Array<[keyof AgentDraft, string]> = [
       ["name", "Nome do agente"],
       ["module", "Módulo / Aplicação"],
+      ["functionality", "Funcionalidade"],
       ["connectionId", "Conexão de IA"],
       ["model", "Modelo de IA"],
       ["instructions", "Prompt do módulo"],
@@ -3808,6 +3877,8 @@ export function AgentEditor({
         description: draft.description.trim(),
         instructions: draft.instructions.trim(),
         behavior: draft.behavior,
+        functionality: draft.functionality as import("@/lib/trixus-api").ApiAiFunction,
+        settings: draft.settings,
       };
       if (mode === "create") await aiApi.createAgent(payload);
       else await aiApi.updateAgent(agent!.id, payload);
@@ -3885,8 +3956,19 @@ export function AgentEditor({
             <Field label="Módulo / Aplicação *">
               <RichSelect
                 value={draft.module || undefined}
-                onValueChange={(module) => setDraft({ ...draft, module: module as ApiAiModule })}
-                disabled={readOnly || busy}
+                onValueChange={(module) =>
+                  setDraft({
+                    ...draft,
+                    module: module as ApiAiModule,
+                    functionality:
+                      availableModules.find((item) => item.module === module)?.functionalities
+                        .length === 1
+                        ? "SUMMARY"
+                        : "",
+                    settings: undefined,
+                  })
+                }
+                disabled={readOnly || busy || availableModules.length <= 1}
               >
                 <RichSelectTrigger
                   aria-label="Módulo / Aplicação"
@@ -3901,17 +3983,22 @@ export function AgentEditor({
                   </div>
                 </RichSelectTrigger>
                 <RichSelectContent className="z-[250]">
-                  {modules.map((item) => {
-                    const ModuleOptionIcon = agentModuleVisual(item.value).icon;
-                    return (
-                      <RichSelectItem key={item.value} value={item.value} className="py-2">
-                        <span className="flex min-w-0 items-center gap-2 leading-none">
-                          <ModuleOptionIcon className="h-4 w-4 shrink-0 self-center text-muted-foreground" />
-                          <span className="truncate">{item.label}</span>
-                        </span>
-                      </RichSelectItem>
-                    );
-                  })}
+                  {availableModules
+                    .map((available) => ({
+                      value: available.module,
+                      label: moduleLabel(available.module),
+                    }))
+                    .map((item) => {
+                      const ModuleOptionIcon = agentModuleVisual(item.value).icon;
+                      return (
+                        <RichSelectItem key={item.value} value={item.value} className="py-2">
+                          <span className="flex min-w-0 items-center gap-2 leading-none">
+                            <ModuleOptionIcon className="h-4 w-4 shrink-0 self-center text-muted-foreground" />
+                            <span className="truncate">{item.label}</span>
+                          </span>
+                        </RichSelectItem>
+                      );
+                    })}
                 </RichSelectContent>
               </RichSelect>
             </Field>
@@ -4063,50 +4150,230 @@ export function AgentEditor({
             </span>
           </div>
 
-          <Field label="Comportamento" asLabel={false}>
-            <div
-              className="grid gap-2 sm:grid-cols-3"
-              role="radiogroup"
-              aria-label="Comportamento do agente"
-            >
-              {behaviors.map((item) => {
-                const Icon = item.icon;
-                const selected = draft.behavior === item.value;
-                return (
-                  <button
-                    key={item.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    disabled={readOnly || busy}
-                    onClick={() => setDraft({ ...draft, behavior: item.value })}
-                    className={`min-h-[86px] rounded-lg border p-2.5 text-left transition ${
-                      selected
-                        ? "border-primary bg-primary/5 ring-1 ring-primary"
-                        : "border-border bg-surface-1 hover:border-primary/50"
-                    } disabled:cursor-default disabled:opacity-80`}
-                  >
-                    <span className="flex items-center justify-between gap-2">
-                      <span className={selected ? "text-primary" : "text-muted-foreground"}>
-                        <Icon className="h-[1.15rem] w-[1.15rem]" />
-                      </span>
-                      <span
-                        className={`flex h-3.5 w-3.5 items-center justify-center rounded-full border ${
-                          selected ? "border-primary" : "border-muted-foreground"
-                        }`}
+          {draft.module === "CHAT" && (
+            <Field label="Funcionalidade *" asLabel={false}>
+              <div
+                className="grid grid-cols-2 gap-2"
+                role="radiogroup"
+                aria-label="Funcionalidade do agente"
+              >
+                {functions
+                  .filter((item) => item === "COPILOT" || item === "ATTENDANT")
+                  .map((item) => {
+                    const selected = draft.functionality === item;
+                    const Icon =
+                      item === "ATTENDANT"
+                        ? Bot
+                        : item === "COPILOT"
+                          ? Plane
+                          : item === "SUMMARY"
+                            ? ReceiptText
+                            : GraduationCap;
+                    const description =
+                      item === "ATTENDANT"
+                        ? "O agente responde de forma autônoma às mensagens."
+                        : item === "COPILOT"
+                          ? "Auxilia o atendente e pode assumir a conversa quando acionado."
+                          : item === "SUMMARY"
+                            ? "Gera um resumo do atendimento com o contexto da conversa."
+                            : "O agente sugere respostas quando solicitado pelo atendente.";
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        disabled={readOnly || busy}
+                        onClick={() => setDraft({ ...draft, functionality: item, behavior: item })}
+                        className={`min-h-[86px] rounded-lg border p-2.5 text-left transition ${selected ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border bg-surface-1 hover:border-primary/50"} disabled:cursor-default disabled:opacity-80`}
                       >
-                        {selected && <span className="h-2 w-2 rounded-full bg-primary" />}
-                      </span>
-                    </span>
-                    <span className="mt-1 block truncate text-xs font-semibold">{item.title}</span>
-                    <span className="mt-0.5 block text-[11px] leading-4 text-muted-foreground">
-                      {item.description}
-                    </span>
-                  </button>
-                );
-              })}
+                        <span className="flex items-center justify-between gap-2">
+                          <span className={selected ? "text-primary" : "text-muted-foreground"}>
+                            <Icon className="h-[1.15rem] w-[1.15rem]" />
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className={`flex h-3.5 w-3.5 items-center justify-center rounded-full border ${selected ? "border-primary" : "border-muted-foreground"}`}
+                          >
+                            {selected && <span className="h-2 w-2 rounded-full bg-primary" />}
+                          </span>
+                        </span>
+                        <span className="mt-1 block truncate text-xs font-semibold">
+                          {functionLabels[item]}
+                        </span>
+                        <span className="mt-0.5 block text-[11px] leading-4 text-muted-foreground">
+                          {description}
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
+              {!functions.length && (
+                <p className="text-sm text-muted-foreground">
+                  Nenhuma funcionalidade de IA disponível neste módulo.
+                </p>
+              )}
+            </Field>
+          )}
+          {draft.functionality && (
+            <div className="space-y-3 rounded-xl border border-border p-3">
+              <p className="text-sm font-semibold">Atuação do agente</p>
+              {draft.module === "CHAT" && (
+                <>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm">Sugestão de respostas</span>
+                    <Switch
+                      aria-label="Sugestão de respostas"
+                      checked={settings.suggestionEnabled === true}
+                      onCheckedChange={(suggestionEnabled) => setSettings({ suggestionEnabled })}
+                      disabled={readOnly || busy}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm">Gerar Resumo</span>
+                    <Switch
+                      aria-label="Gerar Resumo"
+                      checked={settings.summaryEnabled === true}
+                      onCheckedChange={(summaryEnabled) =>
+                        setSettings({
+                          summaryEnabled,
+                          ...(!summaryEnabled ? { summaryOnClose: false } : {}),
+                        })
+                      }
+                      disabled={readOnly || busy}
+                    />
+                  </div>
+                </>
+              )}
+
+              {draft.functionality === "COPILOT" && (
+                <>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm">Acionar automaticamente por inatividade</span>
+                    <Switch
+                      checked={settings.automaticEnabled}
+                      onCheckedChange={(automaticEnabled) => setSettings({ automaticEnabled })}
+                      disabled={readOnly || busy}
+                    />
+                  </div>
+                  {settings.automaticEnabled && (
+                    <Field label="Tempo sem interação (minutos)">
+                      <Input
+                        type="number"
+                        min={1}
+                        max={1440}
+                        value={settings.inactivityMinutes}
+                        onChange={(e) => setSettings({ inactivityMinutes: Number(e.target.value) })}
+                        disabled={readOnly || busy}
+                      />
+                    </Field>
+                  )}
+                  <Field label="Instruções ao assumir">
+                    <Textarea
+                      value={settings.automaticInstructions}
+                      onChange={(e) => setSettings({ automaticInstructions: e.target.value })}
+                      maxLength={15000}
+                      disabled={readOnly || busy}
+                    />
+                  </Field>
+                  <p className="text-xs text-muted-foreground">
+                    Ativas, Fila e Leads. Após uma tentativa sem resposta, respeita o encerramento
+                    por inatividade. A retomada humana suspende o automático até sua reativação.
+                  </p>
+                </>
+              )}
+              {(draft.functionality === "SUMMARY" || settings.summaryEnabled) && (
+                <>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm">Gerar resumo ao encerrar</span>
+                    <Switch
+                      checked={settings.summaryOnClose}
+                      onCheckedChange={(summaryOnClose) => setSettings({ summaryOnClose })}
+                      disabled={readOnly || busy}
+                    />
+                  </div>
+                  <p className="text-sm font-medium">Blocos do resumo</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {[
+                      { id: "reason", label: "Motivo do contato" },
+                      { id: "situation", label: "Situação estimada" },
+                      { id: "sentiment", label: "Sentimento estimado" },
+                      { id: "pending", label: "Pendências" },
+                      { id: "quality", label: "Avaliação estimada" },
+                    ].map((block) => (
+                      <div
+                        key={block.id}
+                        className="flex items-center justify-between gap-3 text-sm"
+                      >
+                        <span>{block.label}</span>
+                        <Switch
+                          aria-label={block.label}
+                          checked={settings.summaryBlocks.includes(block.id)}
+                          disabled={readOnly || busy}
+                          onCheckedChange={(checked) =>
+                            setSettings({
+                              summaryBlocks: checked
+                                ? [...settings.summaryBlocks, block.id]
+                                : settings.summaryBlocks.filter((id) => id !== block.id),
+                            })
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+              {(draft.functionality === "ATTENDANT" || draft.functionality === "COPILOT") && (
+                <Field label="Departamento para iniciar atendimentos">
+                  <Select
+                    value={settings.departmentId ?? ""}
+                    onChange={(e) => setSettings({ departmentId: e.target.value || null })}
+                    disabled={readOnly || busy}
+                  >
+                    <option value="">Usar departamento da conversa</option>
+                    {operationConnections.data?.departments.map((department) => (
+                      <option key={department.id} value={department.id}>
+                        {department.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+              {(draft.functionality === "ATTENDANT" ||
+                settings.automaticEnabled ||
+                settings.summaryOnClose) && (
+                <Field label="Instâncias de atuação" asLabel={false}>
+                  <div className="space-y-2">
+                    {(operationConnections.data?.connections ?? []).map((connection) => (
+                      <div
+                        key={connection.id}
+                        className="flex items-center justify-between gap-3 text-sm"
+                      >
+                        <span>{connection.name}</span>
+                        <Switch
+                          aria-label={connection.name}
+                          checked={settings.connectionIds.includes(connection.id)}
+                          disabled={readOnly || busy}
+                          onCheckedChange={(checked) =>
+                            setSettings({
+                              connectionIds: checked
+                                ? [...settings.connectionIds, connection.id]
+                                : settings.connectionIds.filter((id) => id !== connection.id),
+                            })
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  {operationConnections.isError && (
+                    <p className="text-sm text-destructive">
+                      Não foi possível carregar as instâncias autorizadas.
+                    </p>
+                  )}
+                </Field>
+              )}
             </div>
-          </Field>
+          )}
         </div>
       </Modal>
 

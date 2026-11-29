@@ -877,7 +877,7 @@ export function Dashboard({ navigation }: { navigation?: React.ReactNode } = {})
                                 className="min-w-0 truncate font-medium"
                                 title={conversation.contact?.nome ?? "Contato"}
                               >
-                                {shortRecentContactName(conversation.contact?.nome ?? "Contato")}
+                                {conversation.contact?.nome ?? "Contato"}
                               </span>
                               <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
                                 há {relativeTime(new Date(conversation.last_message_at).getTime())}
@@ -908,23 +908,15 @@ export function Dashboard({ navigation }: { navigation?: React.ReactNode } = {})
                           component.dataSource === "records" &&
                           component.groupBy === "queue" &&
                           component.visualization !== "cards"
-                            ? (item) => {
-                                if (item.id === "fechadas") {
-                                  void navigate({
-                                    to: "/chat/historico-conversas",
-                                    search: { conversationId: undefined },
-                                  });
-                                  return;
-                                }
-                                if (
-                                  item.id &&
-                                  ["ativas", "standby", "fila", "leads"].includes(item.id)
-                                )
-                                  void navigate({
-                                    to: "/chat",
-                                    search: {
-                                      locate: item.id as "ativas" | "standby" | "fila" | "leads",
-                                    },
+                            ? (item, context) => {
+                                if (item.id)
+                                  setDrillSelection({
+                                    groupBy: "queue",
+                                    segment: item.id,
+                                    title: `${component.title} — ${item.nome}`,
+                                    page: 1,
+                                    componentId: component.id,
+                                    inline: !!context?.maximized,
                                   });
                               }
                             : canDrill &&
@@ -1059,9 +1051,4 @@ function requiresRemoteDashboardData(component: DashboardComponentConfig) {
     component.groupBy === "ticketRequesterContact" ||
     (component.dataSource === "conversations" && component.groupBy === "conversationContact")
   );
-}
-
-function shortRecentContactName(name: string) {
-  const characters = Array.from(name);
-  return characters.length > 20 ? `${characters.slice(0, 19).join("")}…` : name;
 }

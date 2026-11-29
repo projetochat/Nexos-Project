@@ -2029,6 +2029,8 @@ function conversation(overrides: Record<string, unknown> = {}) {
 
 function prismaMock() {
   const prisma = {
+    aiConversationControl: { findUnique: vi.fn().mockResolvedValue(null) },
+    aiAgent: { findMany: vi.fn().mockResolvedValue([]) },
     $queryRaw: vi.fn().mockResolvedValue([{ serviceEnabled: true }]),
     $executeRaw: vi.fn().mockResolvedValue(0),
     messagingConnection: { findFirst: vi.fn() },

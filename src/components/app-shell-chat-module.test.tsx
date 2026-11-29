@@ -74,6 +74,7 @@ beforeEach(() => {
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
   state.pending = true;
+  state.pathname = "/inbox/synthetic-conversation";
   state.user.keepSidebarCollapsed = false;
   state.error = false;
   state.features = undefined;
@@ -112,6 +113,21 @@ it("does not mount Chat or navigate before entitlements resolve", async () => {
   expect(host.textContent).not.toContain("Protected Chat content");
   expect(state.navigate).not.toHaveBeenCalled();
 });
+it.each(["/cadastros/agentes-ia", "/cadastros/agente-ia", "/agente-ia"])(
+  "preserves %s while module permissions load after refresh",
+  async (pathname) => {
+    state.pathname = pathname;
+    state.user.permissions.push("ai_agents.read");
+    await render();
+    expect(state.navigate).not.toHaveBeenCalled();
+    expect(host.textContent).not.toContain("Protected Chat content");
+    state.pending = false;
+    state.features = { chat: true, tickets: false };
+    await render();
+    expect(state.navigate).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("Protected Chat content");
+  },
+);
 it("redirects a disabled Chat route to the permitted shared dashboard", async () => {
   state.pending = false;
   state.features = { chat: false, campaigns: false, tickets: true };

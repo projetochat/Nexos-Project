@@ -44,6 +44,13 @@ export const REGISTRATION_GROUPS: ReadonlyArray<{
     icon: "database",
     entries: [
       {
+        title: "Agentes de IA",
+        description: "Conexões compartilhadas e agentes por módulo.",
+        to: "/cadastros/agentes-ia",
+        permissions: ["ai_agents.read"],
+        icon: "sparkles",
+      },
+      {
         title: "Clientes",
         description: "Clientes, filiais e departamentos de clientes.",
         to: "/cadastros/clientes",
@@ -129,13 +136,6 @@ export const REGISTRATION_GROUPS: ReadonlyArray<{
         permissions: ["automations.read"],
         icon: "workflow",
       },
-      {
-        title: "Agente de IA",
-        description: "Acesse a configuração do agente.",
-        to: "/cadastros/agente-ia",
-        permissions: ["ai_agents.read"],
-        icon: "sparkles",
-      },
     ],
   },
   {
@@ -144,15 +144,7 @@ export const REGISTRATION_GROUPS: ReadonlyArray<{
     description: "Cadastros do módulo Chamados.",
     icon: "ticket",
     module: "tickets",
-    entries: [
-      {
-        title: "Agente de IA",
-        description: "Configure conexões e agentes de IA para Chamados.",
-        to: "/chamados/agente-ia",
-        permissions: ["ai_agents.read"],
-        icon: "sparkles",
-      },
-    ],
+    entries: [],
   },
   {
     id: "subscriptions",

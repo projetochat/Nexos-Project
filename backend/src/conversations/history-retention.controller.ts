@@ -28,6 +28,8 @@ import { strictDto } from "../common/dto-validation";
 import { HistoryRetentionService } from "./history-retention.service";
 class DaysDto {
   @IsInt() @Min(1) @Max(36500) days!: number;
+  @IsOptional() @IsBoolean() media?: boolean;
+  @IsOptional() @IsBoolean() texts?: boolean;
 }
 class ConfigurationDto extends DaysDto {
   @IsBoolean() enabled!: boolean;
@@ -56,7 +58,7 @@ export class HistoryRetentionController {
     @CurrentUser() current: AuthenticatedUser,
     @Body(strictDto(DaysDto)) input: DaysDto,
   ) {
-    return this.service.preview(current.tenantId, input.days);
+    return this.service.preview(current.tenantId, input.days, input);
   }
   @Post("clean") clean(
     @CurrentUser() current: AuthenticatedUser,
@@ -73,6 +75,7 @@ export class HistoryRetentionController {
       input.cursor,
       undefined,
       current.membershipId,
+      input,
     );
   }
 }

@@ -54,14 +54,14 @@ export function singleModuleRegistrationMenu<T extends MenuItem>(
     modules.chat === true
       ? items
           .filter((item) =>
-            ["/cadastros/instancias", "/cadastros/agente-ia", "/cadastros/automacoes"].includes(
+            ["/cadastros/instancias", "/cadastros/agentes-ia", "/cadastros/automacoes"].includes(
               item.to ?? "",
             ),
           )
           .sort((a, b) => {
             const order = [
               "/cadastros/instancias",
-              "/cadastros/agente-ia",
+              "/cadastros/agentes-ia",
               "/cadastros/automacoes",
             ];
             return order.indexOf(a.to ?? "") - order.indexOf(b.to ?? "");
