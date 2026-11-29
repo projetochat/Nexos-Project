@@ -421,7 +421,6 @@ it("lets only the latest recent-row click navigate and invalidates pending navig
   root = createRoot(host);
 });
 
-
 it("uses zero closed in the selected period instead of 1169 historical records", async () => {
   await renderDashboard({
     ...dashboardData,
