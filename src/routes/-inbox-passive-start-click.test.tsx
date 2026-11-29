@@ -71,6 +71,11 @@ vi.mock("@/lib/trixus-api", async (original) => {
   };
 });
 import { Route } from "./chat.$conversationId";
+import {
+  requestConversationAction,
+  takeConversationAction,
+} from "@/lib/conversation-action-intent";
+import { conversationAuthorizationScope } from "@/lib/conversation-query-authorization";
 const ConversationPage = (Route as unknown as { options: { component: React.ComponentType } })
   .options.component;
 const linkedDepartment = {
@@ -148,6 +153,7 @@ beforeEach(() => {
   root = createRoot(host);
 });
 afterEach(async () => {
+  takeConversationAction(conversationAuthorizationScope(state.user as never), state.conversationId);
   await React.act(async () => root.unmount());
   client.clear();
   host.remove();
@@ -336,5 +342,63 @@ it("reloads a transient department error without repairing or assigning automati
   await click(header());
   expect(modal()?.textContent).toContain("Escolher Departamento");
   expect(state.ensure).not.toHaveBeenCalled();
+  expect(state.assign).not.toHaveBeenCalled();
+});
+
+it("waits for departments when a swipe starts a newly opened conversation, then starts exactly once", async () => {
+  let resolveDepartments!: (value: typeof state.departments) => void;
+  state.departmentsList.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveDepartments = resolve;
+      }),
+  );
+  requestConversationAction(
+    conversationAuthorizationScope(state.user as never),
+    state.conversationId,
+    "start",
+  );
+  await render();
+  expect(state.assign).not.toHaveBeenCalled();
+  expect(host.textContent).not.toContain("Aguarde o carregamento dos departamentos");
+  await React.act(async () => {
+    resolveDepartments([{ ...linkedDepartment, favoriteConnectionIds: ["synthetic-connection"] }]);
+    await settle();
+    await settle();
+  });
+  expect(state.assign).toHaveBeenCalledTimes(1);
+  expect(state.assign).toHaveBeenCalledWith("synthetic-conversation", {
+    self: true,
+    departmentId: linkedDepartment.id,
+  });
+  await React.act(async () => {
+    await client.invalidateQueries({ queryKey: ["trixus", "chat-departments"] });
+    await settle();
+  });
+  expect(state.assign).toHaveBeenCalledTimes(1);
+});
+
+it("opens the department choice after delayed loading when the swiped conversation has no favorite", async () => {
+  let resolveDepartments!: (value: typeof state.departments) => void;
+  state.departmentsList.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveDepartments = resolve;
+      }),
+  );
+  requestConversationAction(
+    conversationAuthorizationScope(state.user as never),
+    state.conversationId,
+    "start",
+  );
+  await render();
+  expect(modal()).toBeNull();
+  await React.act(async () => {
+    resolveDepartments([linkedDepartment]);
+    await settle();
+    await settle();
+  });
+  expect(modalButton("Iniciar Atendimento")).toBeDefined();
+  expect(modalButton("Iniciar Atendimento").disabled).toBe(true);
   expect(state.assign).not.toHaveBeenCalled();
 });

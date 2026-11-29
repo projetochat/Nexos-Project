@@ -591,12 +591,15 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="max-sm:w-8 max-sm:px-0"
+                            className="max-sm:!h-8 max-sm:!w-8 max-sm:!p-0"
                             aria-label="Exportar conversa"
                             title="Exportar conversa"
                             onClick={exportConversation}
                           >
-                            <Download className="h-5 w-5" aria-hidden="true" />
+                            <Download
+                              className="h-[18px] w-[18px] shrink-0 sm:h-4 sm:w-4"
+                              aria-hidden="true"
+                            />
                             <span className="hidden sm:inline">Exportar conversa</span>
                           </Button>
                         </>

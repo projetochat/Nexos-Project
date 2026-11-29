@@ -1,3 +1,4 @@
+import { catalogCardDescription } from "@/lib/catalog-card-description";
 import { NumberInput } from "@/components/trixus-library/typed-inputs";
 import { ColorInput } from "@/components/trixus-library/color-input";
 import { matchesSearch as searchTextMatches } from "@/lib/search-text";
@@ -316,7 +317,7 @@ export function Page() {
               {filtered.map((d) => (
                 <RecordCard
                   key={d.id}
-                  className="flex min-h-[148px] flex-col p-4 transition hover:border-primary/35 hover:bg-surface-1"
+                  className="flex min-w-0 flex-col p-4 transition hover:border-primary/35 hover:bg-surface-1"
                 >
                   <div className="flex min-w-0 items-start gap-3">
                     <div
@@ -325,15 +326,25 @@ export function Page() {
                     >
                       <DepartmentIcon icon={d.icon} />
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">{d.name}</p>
+                    <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_auto] items-start">
+                      <p className="col-start-1 row-start-1 min-w-0 truncate pr-3 font-semibold">
+                        {d.name}
+                      </p>
+                      <div className="col-span-2 col-start-2 row-start-1 justify-self-end">
+                        <Badge tone={d.active ? "success" : "destructive"}>
+                          {d.active ? "Ativo" : "Inativo"}
+                        </Badge>
+                      </div>
                       {d.description?.trim() && (
-                        <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                          {d.description.trim()}
+                        <p
+                          className="col-span-2 col-start-1 row-start-2 mt-0.5 min-w-0 truncate text-xs text-muted-foreground"
+                          title={d.description.trim()}
+                        >
+                          {catalogCardDescription(d.description)}
                         </p>
                       )}
                       {d.inactivityClosureEnabled && d.inactivityTimeoutMinutes && (
-                        <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <p className="col-span-3 mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
                           <Clock3 className="h-3.5 w-3.5 shrink-0 text-primary" />
                           <span>
                             Encerramento por inatividade: {d.inactivityTimeoutMinutes}{" "}
@@ -342,16 +353,11 @@ export function Page() {
                         </p>
                       )}
                     </div>
-                    <div className="ml-auto shrink-0 self-start">
-                      <Badge tone={d.active ? "success" : "destructive"}>
-                        {d.active ? "Ativo" : "Inativo"}
-                      </Badge>
-                    </div>
                   </div>
                   {(canRead || canCreate || canUpdate || canDelete) && (
                     <div
                       data-record-actions
-                      className="mt-auto flex min-h-11 items-end justify-end border-t border-border pt-3"
+                      className="mt-3 flex min-h-11 items-end justify-end border-t border-border pt-3"
                     >
                       <RecordActionGroup>
                         <div className="flex shrink-0 gap-1.5">

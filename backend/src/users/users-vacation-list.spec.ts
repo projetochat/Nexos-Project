@@ -30,7 +30,7 @@ describe("attendant vacation status projection", () => {
     expect(findMany).toHaveBeenCalledOnce();
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { tenantId: "tenant" },
+        where: { tenantId: "tenant", role: { key: { not: "customer_portal" } } },
         include: expect.objectContaining({ vacationPlan: { select: { enabled: true } } }),
       }),
     );

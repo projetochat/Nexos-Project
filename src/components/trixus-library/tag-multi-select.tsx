@@ -48,7 +48,10 @@ export function TagMultiSelect({
                   color: "var(--foreground)",
                 }}
               >
-                <Tag className="h-3 w-3 shrink-0" />
+                <Tag
+                  className="h-[16.698px] w-[16.698px] shrink-0"
+                  style={{ color: "#FFFFFF", fill: tag.cor ?? "#3B82F6" }}
+                />
                 {tag.nome}
               </span>
             ))
@@ -83,7 +86,10 @@ export function TagMultiSelect({
                       color: "var(--foreground)",
                     }}
                   >
-                    <Tag className="h-3 w-3 shrink-0" />
+                    <Tag
+                      className="h-[16.698px] w-[16.698px] shrink-0"
+                      style={{ color: "#FFFFFF", fill: tag.cor ?? "#3B82F6" }}
+                    />
                     <span className="truncate">{tag.nome}</span>
                   </span>
                 </button>
@@ -106,8 +112,8 @@ export function TagMultiSelect({
               className={
                 "flex items-center justify-center gap-1 rounded-md border px-2 py-2 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-45 " +
                 (hasSelection
-                  ? "border-destructive/30 text-foreground hover:border-destructive hover:bg-destructive/10"
-                  : "border-success/30 text-foreground hover:border-success hover:bg-success/10")
+                  ? "border-destructive bg-destructive/10 text-foreground hover:bg-destructive/20"
+                  : "border-success bg-success/10 text-foreground hover:bg-success/20")
               }
             >
               {hasSelection ? (
@@ -126,7 +132,7 @@ export function TagMultiSelect({
                 event.stopPropagation();
                 setOpen(false);
               }}
-              className="flex items-center justify-center gap-1 rounded-md border border-primary/45 px-2 py-2 text-xs font-medium text-foreground transition hover:border-primary hover:bg-primary/10"
+              className="flex items-center justify-center gap-1 rounded-md border border-primary bg-primary/10 px-2 py-2 text-xs font-medium text-foreground transition hover:bg-primary/20"
             >
               <Check className="h-3 w-3" /> Confirmar seleção
             </button>

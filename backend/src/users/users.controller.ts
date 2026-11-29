@@ -937,7 +937,7 @@ export class UsersController {
   @RequirePermissions("users.read")
   async list(@CurrentUser() current: AuthenticatedUser) {
     const memberships = await this.prisma.tenantMembership.findMany({
-      where: { tenantId: current.tenantId },
+      where: { tenantId: current.tenantId, role: { key: { not: "customer_portal" } } },
       orderBy: { presentationName: "asc" },
       include: {
         user: true,
@@ -973,6 +973,7 @@ export class UsersController {
   @UseGuards(PermissionsGuard)
   @RequirePermissions("users.read")
   async vacationConfiguration(@Param("id") id: string, @CurrentUser() current: AuthenticatedUser) {
+    await this.findMembershipOrThrow(id, current.tenantId);
     await this.entitlements.assertFeature(current.tenantId, "chat");
     return this.prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<Array<{ id: string }>>(
@@ -2006,10 +2007,12 @@ export class UsersController {
     db: Pick<PrismaService, "tenantMembership"> = this.prisma,
   ) {
     const membership = await db.tenantMembership.findFirst({
-      where: { id, tenantId },
+      where: { id, tenantId, role: { key: { not: "customer_portal" } } },
       include: { user: true, role: true, departments: { include: { department: true } } },
     });
-    if (!membership) throw new NotFoundException("Usuário não encontrado.");
+    if (!membership || membership.role.key === "customer_portal") {
+      throw new NotFoundException("Usuário não encontrado.");
+    }
     return membership;
   }
 

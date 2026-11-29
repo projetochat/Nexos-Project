@@ -70,7 +70,7 @@ export const ChatDepartmentPreferences = React.forwardRef<
   }, [dirty, query.data, query.isError, onStateChange]);
   return (
     <section aria-labelledby="favorite-departments-title" className="mb-4 w-full min-w-0">
-      <h3 id="favorite-departments-title" className="text-sm font-semibold">
+      <h3 id="favorite-departments-title" className="text-base font-semibold">
         Departamentos favoritos
       </h3>
       <div className="mt-3 w-full min-w-0 rounded-xl border border-border p-3">

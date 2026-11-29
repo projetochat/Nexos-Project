@@ -799,23 +799,27 @@ export function InboxLayout({
                                   tone: "danger" as const,
                                   icon: <CircleCheck className="h-4 w-4" />,
                                   onClick: () => {
-                                    void conversationApi
+                                    return conversationApi
                                       .updateStatus(c.id, "fechada")
                                       .then(async () => {
                                         await qc.invalidateQueries({
                                           queryKey: ["trixus", "conversations"],
                                         });
                                         toast.success(
-                                          `Conversa de ${c.contact?.nome || "Contato"} encerrada`,
+                                          <span>
+                                            Conversa de{" "}
+                                            <strong>"{c.contact?.nome || "Contato"}"</strong>{" "}
+                                            encerrada.
+                                          </span>,
                                         );
                                       })
-                                      .catch((error) =>
+                                      .catch((error) => {
                                         toast.error(
                                           error instanceof Error
                                             ? error.message
                                             : "Não foi possível encerrar a conversa.",
-                                        ),
-                                      );
+                                        );
+                                      });
                                   },
                                 },
                               ]

@@ -512,3 +512,14 @@ type TestContact = Omit<
   effectiveDepartment?: { name: string } | null;
   contactProfile?: { id: string; nome: string } | null;
 };
+
+it("closes grid configuration after restoring defaults", async () => {
+  await mount();
+  await click("Configuração de grade");
+  await click("Exibir coluna Departamento");
+  expect(host.querySelector('button[aria-label="Ordenar por Departamento"]')).not.toBeNull();
+  await click("Restaurar grade");
+  expect(document.querySelector('input[placeholder="Buscar campo..."]')).toBeNull();
+  expect(host.querySelector('button[aria-label="Ordenar por Departamento"]')).toBeNull();
+  expect(state.success).toHaveBeenCalled();
+});

@@ -17,11 +17,20 @@ export function requestConversationAction(
   revision++;
   for (const listener of listeners) listener();
 }
-export function takeConversationAction(scope: string, conversationId: string) {
+export function takeConversationAction(
+  scope: string,
+  conversationId: string,
+  options: { startReady?: boolean } = {},
+) {
   if (!pending || pending.scope !== scope || pending.conversationId !== conversationId) return null;
+  if (pending.expires <= Date.now()) {
+    pending = null;
+    return null;
+  }
+  if (pending.action === "start" && options.startReady === false) return null;
   const value = pending;
   pending = null;
-  return value.expires > Date.now() ? value.action : null;
+  return value.action;
 }
 export function subscribeConversationAction(listener: () => void) {
   listeners.add(listener);

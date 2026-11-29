@@ -680,7 +680,9 @@ function PerfilPage() {
                         onStateChange={setFavoriteState}
                       />
                     )}
-                  <h3 className="text-sm font-semibold">Menu Recolhido</h3>
+                  <h3 className="mt-3 border-t border-border pt-3 text-base font-semibold">
+                    Menu Recolhido
+                  </h3>
                   <div className="profile-sidebar-options-grid">
                     <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-1 p-3">
                       <div>
@@ -716,7 +718,7 @@ function PerfilPage() {
                       />
                     </div>
                   </div>
-                  <h3 className="mt-3 border-t border-border pt-3 text-sm font-semibold">
+                  <h3 className="mt-3 border-t border-border pt-3 text-base font-semibold">
                     Notificações
                   </h3>
                   <div className="mt-3 w-full min-w-0 rounded-xl border border-border p-3">
@@ -1088,7 +1090,7 @@ function ChatAppearancePanel({
 
   return (
     <div data-profile-appearance>
-      <p id="chat-appearance-title" className="text-sm font-semibold">
+      <p id="chat-appearance-title" className="text-base font-semibold">
         Personalize a aparência das conversas
       </p>
       <p className="mt-1 text-xs text-muted-foreground">

@@ -2767,6 +2767,7 @@ function ContactGridConfiguration({
   onHideAll: () => void;
   onShowAll: () => void;
 }) {
+  const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const normalizedQuery = normalizeGridSearch(query);
   const nativeColumns = CONTACT_GRID_NATIVE_COLUMNS.filter((column) =>
@@ -2777,7 +2778,7 @@ function ContactGridConfiguration({
   );
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -2822,7 +2823,14 @@ function ContactGridConfiguration({
           )}
         </div>
         <div className="grid grid-cols-3 gap-1 border-t border-border p-2">
-          <Button variant="secondary" size="sm" onClick={onRestore}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              onRestore();
+              setOpen(false);
+            }}
+          >
             Restaurar grade
           </Button>
           <Button variant="secondary" size="sm" onClick={onHideAll}>

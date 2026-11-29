@@ -132,7 +132,12 @@ it("shows a sound notice only for enabled flags without modifying disabled or le
   ]);
   await render(<TagsPage />);
   expect(host.textContent).toContain("Etiqueta com aviso");
-  expect(host.textContent?.match(/Aviso sonoro ativado/g)).toHaveLength(1);
+  expect(host.querySelectorAll('[role="img"][aria-label="Aviso sonoro ativado"]')).toHaveLength(1);
+  const notice = host.querySelector('[role="img"][aria-label="Aviso sonoro ativado"]');
+  expect(notice?.getAttribute("title")).toBe("Aviso sonoro ativado");
+  expect(notice?.querySelector("svg")).not.toBeNull();
+  expect(notice?.closest("[data-record-card]")?.textContent).toContain("Etiqueta com aviso");
+  expect(host.textContent).not.toContain("Aviso sonoro ativado");
   expect(host.textContent).not.toContain("Aviso sonoro desativado");
   expect(host.textContent).toContain("Etiqueta sem aviso");
   expect(host.textContent).toContain("Etiqueta legada");

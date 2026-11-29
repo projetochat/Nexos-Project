@@ -887,9 +887,11 @@ export function ConversationPage({ conversationId }: { conversationId: string })
   const intentHandler = React.useRef<((action: ConversationActionIntent) => void) | null>(null);
   React.useEffect(() => {
     if (!conv) return;
-    const action = takeConversationAction(conversationScope, conv.id);
+    const action = takeConversationAction(conversationScope, conv.id, {
+      startReady: !!conv.protocolo || !departmentsLoading,
+    });
     if (action) intentHandler.current?.(action);
-  }, [conv, conversationScope, intentRevision]);
+  }, [conv, conversationScope, departmentsLoading, intentRevision]);
 
   if (!conv) {
     return (
@@ -1034,7 +1036,7 @@ export function ConversationPage({ conversationId }: { conversationId: string })
     <InboxLayout>
       <ConversationWorkspace key="conversation-workspace" sidebar={contactPanel}>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="grid grid-cols-[32px_38px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 border-b border-border bg-surface-1 px-3 py-3 md:flex md:flex-wrap md:gap-x-3 md:gap-y-2 md:px-5">
+          <header className="grid grid-cols-[32px_38px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0 border-b border-border bg-surface-1 px-3 py-3 md:flex md:flex-wrap md:gap-x-3 md:gap-y-2 md:px-5">
             <Button
               type="button"
               variant="ghost"
@@ -1061,15 +1063,15 @@ export function ConversationPage({ conversationId }: { conversationId: string })
                 className="contents text-left md:flex md:min-h-[42px] md:min-w-0 md:flex-1 md:items-center md:gap-3 md:rounded-lg md:px-1 md:py-0.5 md:transition md:hover:bg-surface-2/60 md:focus:outline-none md:focus:ring-2 md:focus:ring-primary/40"
               >
                 <div className="contents md:block md:min-w-0">
-                  <div className="col-start-3 col-end-5 row-start-1 flex min-w-0 items-center gap-2">
-                    <p className="truncate text-sm font-semibold">
+                  <div className="col-start-3 col-end-5 row-start-1 flex min-w-0 self-end items-center gap-2 md:self-auto">
+                    <p className="truncate text-sm font-semibold leading-none md:leading-5">
                       {conv.contact?.nome ?? "Contato"}
                       {conv.is_group && (
                         <span className="ml-1 text-[10px] text-muted-foreground">· grupo</span>
                       )}
                     </p>
                   </div>
-                  <div className="col-start-3 row-start-2 flex min-w-0 flex-col items-start gap-0.5 whitespace-nowrap text-[11px] text-muted-foreground md:flex-row md:items-center md:gap-1">
+                  <div className="col-start-3 row-start-2 flex min-w-0 self-start flex-col items-start gap-0 whitespace-nowrap text-[11px] text-muted-foreground md:self-auto md:flex-row md:items-center md:gap-1">
                     {perms.visualiza_numero && conv.contact?.telefone && (
                       <span className="shrink-0">
                         {maskBrazilPhone(formatPhoneVariable(conv.contact.telefone))}
@@ -1588,7 +1590,11 @@ export function ConversationPage({ conversationId }: { conversationId: string })
           await conversationApi.assign(conv.id, { membershipId: id, interventionReason });
           setInboxTab("ativas");
           void invalidateConversationQueries(qc, conv.id);
-          toast.success("Conversa transferida");
+          toast.success(
+            <span>
+              Conversa de <strong>"{conv.contact?.nome || "Contato"}"</strong> transferida.
+            </span>,
+          );
           transferModal.hide();
         }}
         onSubmitDepartment={async (id) => {

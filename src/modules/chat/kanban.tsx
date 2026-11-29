@@ -144,16 +144,18 @@ export function ChatKanban() {
           </Button>
         )}
       </div>
-      <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,70fr)_minmax(0,15fr)_minmax(0,15fr)]">
-        <Field label="Busca">
-          <SearchInput
-            value={search}
-            onChange={setSearch}
-            placeholder="Buscar conversas..."
-            ariaLabel="Buscar conversas"
-            className="!w-full !flex-none min-w-0"
-          />
-        </Field>
+      <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-[minmax(0,70fr)_minmax(0,15fr)_minmax(0,15fr)]">
+        <div className="col-span-2 min-w-0 sm:col-span-1">
+          <Field label="Busca">
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Buscar conversas..."
+              ariaLabel="Buscar conversas"
+              className="!w-full !flex-none min-w-0"
+            />
+          </Field>
+        </div>
         <Field label="Etiquetas">
           <Select value={tagId} onChange={(e) => setTagId(e.target.value)} aria-label="Etiquetas">
             <option value="">Todas</option>

@@ -82,7 +82,7 @@ describe("padding dos cards", () => {
     expectSourceContains(uiKitSource, 'padding ? "p-4 sm:p-6"', false);
     expectSourceContains(
       departmentsSource,
-      'className="mt-auto flex min-h-11 items-end justify-end border-t border-border pt-3"',
+      'className="mt-3 flex min-h-11 items-end justify-end border-t border-border pt-3"',
     );
   });
 });

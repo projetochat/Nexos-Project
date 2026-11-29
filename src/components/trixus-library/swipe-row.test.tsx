@@ -164,6 +164,7 @@ it("closes the previous conversation when another is swiped", async () => {
 it.each(["Iniciar", "Retomar", "Encerrar"])(
   "executes %s once only after completing a full left swipe",
   async (label) => {
+    vi.useFakeTimers();
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
@@ -201,6 +202,9 @@ it.each(["Iniciar", "Retomar", "Encerrar"])(
       pointer("pointerup", 50);
       pointer("pointerup", 50);
     });
+    expect(action).not.toHaveBeenCalled();
+    expect((row as HTMLElement).style.transform).toBe("translateX(-100%)");
+    await React.act(async () => vi.advanceTimersByTime(220));
     expect(action).toHaveBeenCalledTimes(1);
     expect((row.firstElementChild as HTMLElement).style.visibility).toBe("hidden");
     await React.act(async () => {
@@ -211,6 +215,7 @@ it.each(["Iniciar", "Retomar", "Encerrar"])(
     expect(action).toHaveBeenCalledTimes(1);
     await React.act(async () => root.unmount());
     host.remove();
+    vi.useRealTimers();
   },
 );
 it("keeps other tabs clickable while More is open", async () => {
@@ -260,4 +265,82 @@ it("keeps other tabs clickable while More is open", async () => {
   expect(selectTab).toHaveBeenCalledTimes(1);
   await React.act(async () => root.unmount());
   host.remove();
+});
+
+it("follows the finger beyond the action slots and expands the primary action", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const action = vi.fn();
+  await React.act(async () =>
+    root.render(
+      <SwipeRow
+        executeOnFullSwipe
+        primaryActionLabel="Encerrar"
+        actions={[
+          { label: "Encerrar", icon: null, onClick: action },
+          { label: "Fixar", icon: null, onClick: vi.fn() },
+        ]}
+      >
+        <span>Conversa</span>
+      </SwipeRow>,
+    ),
+  );
+  const row = host.firstElementChild as HTMLElement;
+  vi.spyOn(row, "getBoundingClientRect").mockReturnValue({ width: 400 } as DOMRect);
+  const pointer = (type: string, x: number) => {
+    const e = new Event(type, { bubbles: true });
+    Object.assign(e, { pointerType: "touch", clientX: x, clientY: 0 });
+    row.dispatchEvent(e);
+  };
+  await React.act(async () => pointer("pointerdown", 350));
+  for (const distance of [80, 180, 300]) {
+    await React.act(async () => pointer("pointermove", 350 - distance));
+    expect((row.lastElementChild as HTMLElement).style.transform).toBe(
+      `translateX(-${distance}px)`,
+    );
+    expect((row.firstElementChild as HTMLElement).style.width).toBe(`${Math.max(144, distance)}px`);
+  }
+  expect(action).not.toHaveBeenCalled();
+  await React.act(async () => pointer("pointercancel", 50));
+  expect((row.lastElementChild as HTMLElement).style.transform).toBe("");
+  expect(action).not.toHaveBeenCalled();
+  await React.act(async () => root.unmount());
+  host.remove();
+});
+it("cancels the pending full swipe action when the row is unmounted", async () => {
+  vi.useFakeTimers();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const action = vi.fn();
+  await React.act(async () =>
+    root.render(
+      <SwipeRow
+        executeOnFullSwipe
+        primaryActionLabel="Encerrar"
+        actions={[{ label: "Encerrar", icon: null, onClick: action }]}
+      >
+        <span>Conversa</span>
+      </SwipeRow>,
+    ),
+  );
+  const row = host.firstElementChild!;
+  vi.spyOn(row, "getBoundingClientRect").mockReturnValue({ width: 400 } as DOMRect);
+  await React.act(async () => {
+    for (const [type, x] of [
+      ["pointerdown", 350],
+      ["pointermove", 50],
+      ["pointerup", 50],
+    ] as const) {
+      const e = new Event(type, { bubbles: true });
+      Object.assign(e, { pointerType: "touch", clientX: x, clientY: 0 });
+      row.dispatchEvent(e);
+    }
+  });
+  await React.act(async () => root.unmount());
+  await React.act(async () => vi.advanceTimersByTime(220));
+  expect(action).not.toHaveBeenCalled();
+  host.remove();
+  vi.useRealTimers();
 });

@@ -176,7 +176,12 @@ export function AtendentesPage() {
   );
 
   const atendentes = React.useMemo(
-    () => sortAtendentes(memberships.map(toAtendente)),
+    () =>
+      sortAtendentes(
+        memberships
+          .filter((membership) => membership.role.key !== "customer_portal")
+          .map(toAtendente),
+      ),
     [memberships],
   );
   const [query, setQuery] = React.useState("");

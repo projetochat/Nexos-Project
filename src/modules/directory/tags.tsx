@@ -1,3 +1,4 @@
+import { catalogCardDescription } from "@/lib/catalog-card-description";
 import { ColorInput } from "@/components/trixus-library/color-input";
 import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { RecordActionGroup } from "@/components/trixus-library/record-action-group";
@@ -49,8 +50,26 @@ function tagWithLogFallback(tag: ApiTag, previous?: ApiTag | null) {
   };
 }
 
-export function TagSoundStatus({ enabled }: { enabled: boolean }) {
+export function TagSoundStatus({
+  enabled,
+  iconOnly = false,
+}: {
+  enabled: boolean;
+  iconOnly?: boolean;
+}) {
   if (!enabled) return null;
+  if (iconOnly) {
+    return (
+      <span
+        className="inline-flex items-center"
+        role="img"
+        aria-label="Aviso sonoro ativado"
+        title="Aviso sonoro ativado"
+      >
+        <Volume2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+      </span>
+    );
+  }
   return (
     <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
       <Volume2 className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
@@ -155,7 +174,7 @@ export function Page() {
             {filtered.map((etiqueta) => (
               <RecordCard
                 key={etiqueta.id}
-                className="flex min-h-[148px] min-w-0 flex-col p-4 transition hover:border-primary/35 hover:bg-surface-1"
+                className="flex min-w-0 flex-col p-4 transition hover:border-primary/35 hover:bg-surface-1"
               >
                 <div className="flex min-w-0 items-start gap-3">
                   <span
@@ -164,25 +183,35 @@ export function Page() {
                   >
                     <Tag className="h-4 w-4" />
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold" title={etiqueta.nome}>
+                  <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_auto] items-start">
+                    <p
+                      className="col-start-1 row-start-1 min-w-0 truncate pr-3 font-semibold"
+                      title={etiqueta.nome}
+                    >
                       {etiqueta.nome}
                     </p>
-                    <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                      {etiqueta.descricao?.trim() || "Sem descrição"}
+                    <div className="col-span-2 col-start-2 row-start-1 justify-self-end">
+                      <Badge tone={etiqueta.active !== false ? "success" : "destructive"}>
+                        {etiqueta.active !== false ? "Ativo" : "Inativo"}
+                      </Badge>
+                    </div>
+                    <p
+                      className="col-span-2 col-start-1 row-start-2 mt-0.5 min-w-0 truncate pr-2 text-xs text-muted-foreground"
+                      title={etiqueta.descricao?.trim() || "Sem descrição"}
+                    >
+                      {catalogCardDescription(etiqueta.descricao || "Sem descrição")}
                     </p>
-                    <TagSoundStatus enabled={etiqueta.notifyOnNewConversation === true} />
-                  </div>
-                  <div className="ml-auto shrink-0 self-start">
-                    <Badge tone={etiqueta.active !== false ? "success" : "destructive"}>
-                      {etiqueta.active !== false ? "Ativo" : "Inativo"}
-                    </Badge>
+                    {etiqueta.notifyOnNewConversation === true && (
+                      <div className="col-span-2 col-start-2 row-start-2 mt-0.5 flex h-4 items-center justify-center">
+                        <TagSoundStatus enabled iconOnly />
+                      </div>
+                    )}
                   </div>
                 </div>
                 {(canReadCatalog || canCreateCatalog || canUpdateCatalog || canDeleteCatalog) && (
                   <div
                     data-record-actions
-                    className="mt-auto flex min-h-11 items-end justify-end border-t border-border pt-3"
+                    className="mt-3 flex min-h-11 items-end justify-end border-t border-border pt-3"
                   >
                     <RecordActionGroup>
                       <div className="flex shrink-0 gap-1.5">

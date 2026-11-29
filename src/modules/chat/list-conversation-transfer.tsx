@@ -65,7 +65,12 @@ export function ListConversationTransfer({
     try {
       await operation();
       await invalidateConversationQueries(qc, conversationId);
-      toast.success("Conversa transferida");
+      toast.success(
+        <span>
+          Conversa de <strong>"{data?.conversation.contact?.nome || "Contato"}"</strong>{" "}
+          transferida.
+        </span>,
+      );
       onClose();
     } catch (error) {
       toast.error(

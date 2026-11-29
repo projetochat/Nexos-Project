@@ -11,16 +11,21 @@ describe("cards de Departamentos e Etiquetas", () => {
   it.each([
     ["Departamentos", departments],
     ["Etiquetas", labels],
-  ])("segue o padrão do Perfil de Acesso em %s", (name, source) => {
-    expect(source).toContain("flex min-h-[148px]");
-    expect(source).toContain('className="mt-0.5 line-clamp-2 text-xs text-muted-foreground"');
+  ])("mantém a descrição compacta e o status no topo em %s", (name, source) => {
+    expect(source).toContain("grid-cols-[minmax(0,1fr)_auto_auto]");
+    expect(source).toContain("col-span-2 col-start-2 row-start-1 justify-self-end");
+    expect(source).toContain("col-span-2 col-start-1 row-start-2 mt-0.5 min-w-0 truncate");
+    expect(source).toContain("catalogCardDescription(");
     if (name === "Departamentos") {
       expect(source).toContain("d.description?.trim() && (");
-      expect(source).toContain("{d.description.trim()}");
+      expect(source).toContain("title={d.description.trim()}");
       expect(source).not.toContain('|| "Sem descrição"');
-    } else expect(source).toContain('|| "Sem descrição"');
+    } else {
+      expect(source).toContain('|| "Sem descrição"');
+      expect(source).toContain("title={etiqueta.descricao");
+    }
     expect(source).toContain(
-      'className="mt-auto flex min-h-11 items-end justify-end border-t border-border pt-3"',
+      'className="mt-3 flex min-h-11 items-end justify-end border-t border-border pt-3"',
     );
     expect(source).toContain('className="flex shrink-0 gap-1.5"');
   });
@@ -61,7 +66,11 @@ describe("cards de Departamentos e Etiquetas", () => {
     ["Mensagens Rápidas", quickReplies],
     ["Atendentes", attendants],
   ])("mostra Ativo/Inativo no canto superior direito em %s", (name, source) => {
-    expect(source).toContain('className="ml-auto shrink-0 self-start"');
+    expect(source).toContain(
+      name === "Departamentos" || name === "Etiquetas"
+        ? 'className="col-span-2 col-start-2 row-start-1 justify-self-end"'
+        : 'className="ml-auto shrink-0 self-start"',
+    );
     expect(source).toContain('"success" : "destructive"');
     expect(source).toContain('"Ativo" : "Inativo"');
   });
