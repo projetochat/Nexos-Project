@@ -549,9 +549,13 @@ export function Dashboard({ navigation }: { navigation?: React.ReactNode } = {})
       value: kpiValue(kpis[queueKpiById[queue.id][0]] ?? kpis[queueKpiById[queue.id][1]]),
       Icon: queueIconById[queue.id],
     }));
-  const closedConversations = kpiValue(kpis.contadorFechadasAtuais ?? kpis.conversasEncerradas);
+  // Closed records follow the selected period; current queues remain live snapshots.
+  const closedConversations = kpiValue(kpis.conversasEncerradas);
   const totalConversations =
-    queueCards.reduce((total, queue) => total + queue.value, 0) + closedConversations;
+    (["ativas", "standby", "fila", "leads"] as const).reduce(
+      (total, id) => total + kpiValue(kpis[queueKpiById[id][0]] ?? kpis[queueKpiById[id][1]]),
+      0,
+    ) + closedConversations;
   const messageTraffic = data?.charts.messagesByHour ?? [];
   const messageTrafficTotals = messageTraffic.reduce(
     (totals, item) => ({

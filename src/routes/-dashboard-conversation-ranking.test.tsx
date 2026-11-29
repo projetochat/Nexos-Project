@@ -85,6 +85,7 @@ const dashboardData = {
     contadorStandbyAtual: kpi(5),
     contadorFilaAtual: kpi(3),
     contadorLeadsAtuais: kpi(0),
+    contadorFechadasAtuais: kpi(1169),
     conversasEncerradas: kpi(26),
     // This API metric belongs to the selected period and must not replace the sum shown by the cards.
     conversasTotalPeriodo: kpi(33),
@@ -418,4 +419,21 @@ it("lets only the latest recent-row click navigate and invalidates pending navig
   await React.act(async () => completions[3]({ ...conversation, status: "aberta" }));
   expect(api.navigate).toHaveBeenCalledTimes(1);
   root = createRoot(host);
+});
+
+
+it("uses zero closed in the selected period instead of 1169 historical records", async () => {
+  await renderDashboard({
+    ...dashboardData,
+    kpis: {
+      ...dashboardData.kpis,
+      contadorAtivasAtuais: kpi(2),
+      contadorStandbyAtual: kpi(0),
+      contadorFilaAtual: kpi(1),
+      contadorLeadsAtuais: kpi(0),
+      conversasEncerradas: kpi(0),
+    },
+  });
+  expect(cardValue("Fechadas")).toBe("0");
+  expect(cardValue("Total")).toBe("3");
 });
