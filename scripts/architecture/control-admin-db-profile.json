@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "service": "control-admin-experimental",
   "scope": "Prepared existing HTTP surface with reviewed explicit column capabilities; shared-primary and cross-domain residual authority; no production activation",
-  "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+  "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
   "activationApproved": false,
   "requiresControlAuthorityAcknowledgement": true,
   "tables": [
@@ -83,7 +83,9 @@
         ]
       },
       "reason": "Existing lifecycle plus exact legacy-compatible configuration/metadata writes; still table-global capability without SQL tenant isolation.",
-      "tableGrants": ["DELETE"]
+      "tableGrants": [
+        "DELETE"
+      ]
     },
     {
       "model": "Department",
@@ -115,7 +117,10 @@
           "icon",
           "inactivityClosureEnabled"
         ],
-        "UPDATE": ["active", "updatedAt"]
+        "UPDATE": [
+          "active",
+          "updatedAt"
+        ]
       },
       "reason": "same-transaction provisioning participant; not independent authority per tenant"
     },
@@ -123,8 +128,16 @@
       "model": "Permission",
       "table": "permissions",
       "grants": {
-        "SELECT": ["id", "description", "createdAt"],
-        "INSERT": ["id", "description", "createdAt"]
+        "SELECT": [
+          "id",
+          "description",
+          "createdAt"
+        ],
+        "INSERT": [
+          "id",
+          "description",
+          "createdAt"
+        ]
       },
       "reason": "same-transaction provisioning participant; not independent authority per tenant"
     },
@@ -155,7 +168,11 @@
           "createdAt",
           "active"
         ],
-        "UPDATE": ["name", "system", "updatedAt"]
+        "UPDATE": [
+          "name",
+          "system",
+          "updatedAt"
+        ]
       },
       "reason": "same-transaction provisioning participant; not independent authority per tenant"
     },
@@ -163,17 +180,28 @@
       "model": "RolePermission",
       "table": "role_permissions",
       "grants": {
-        "SELECT": ["roleId", "permissionId"],
-        "INSERT": ["roleId", "permissionId"]
+        "SELECT": [
+          "roleId",
+          "permissionId"
+        ],
+        "INSERT": [
+          "roleId",
+          "permissionId"
+        ]
       },
       "reason": "replace bootstrap profile permissions; DELETE is a global table capability, not scoped by SQL to newly created profiles",
-      "tableGrants": ["DELETE"]
+      "tableGrants": [
+        "DELETE"
+      ]
     },
     {
       "model": "TenantOnboarding",
       "table": "tenant_onboarding_states",
       "grants": {
-        "SELECT": ["tenantId", "status"],
+        "SELECT": [
+          "tenantId",
+          "status"
+        ],
         "INSERT": [
           "tenantId",
           "status",
@@ -191,8 +219,22 @@
       "model": "User",
       "table": "users",
       "grants": {
-        "SELECT": ["id", "email", "status", "platformRole", "avatar_url", "keep_sidebar_collapsed"],
-        "INSERT": ["id", "email", "passwordHash", "status", "updatedAt", "createdAt"]
+        "SELECT": [
+          "id",
+          "email",
+          "status",
+          "platformRole",
+          "avatar_url",
+          "keep_sidebar_collapsed"
+        ],
+        "INSERT": [
+          "id",
+          "email",
+          "passwordHash",
+          "status",
+          "updatedAt",
+          "createdAt"
+        ]
       },
       "reason": "create a new global identity and reject existing email; INSERT passwordHash, never SELECT hash or UPDATE existing identity"
     },
@@ -228,9 +270,25 @@
       "model": "PlatformSetting",
       "table": "platform_settings",
       "grants": {
-        "SELECT": ["key", "value", "updatedByUserId", "createdAt", "updatedAt"],
-        "INSERT": ["key", "value", "updatedByUserId", "updatedAt", "createdAt"],
-        "UPDATE": ["value", "updatedByUserId", "updatedAt"]
+        "SELECT": [
+          "key",
+          "value",
+          "updatedByUserId",
+          "createdAt",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "key",
+          "value",
+          "updatedByUserId",
+          "updatedAt",
+          "createdAt"
+        ],
+        "UPDATE": [
+          "value",
+          "updatedByUserId",
+          "updatedAt"
+        ]
       },
       "reason": "same-transaction provisioning participant; not independent authority per tenant"
     },
@@ -361,7 +419,9 @@
         ]
       },
       "reason": "current authentication or legacy entitlement fallback/import read; no write authority 2026-11-19: authorized unlink-free subscription deletion, locked and audited atomically by Control; no tenant or financial cascade.",
-      "tableGrants": ["DELETE"]
+      "tableGrants": [
+        "DELETE"
+      ]
     },
     {
       "model": "Plan",
@@ -424,7 +484,9 @@
         ]
       },
       "reason": "current authentication or legacy entitlement fallback/import read; no write authority",
-      "tableGrants": ["DELETE"]
+      "tableGrants": [
+        "DELETE"
+      ]
     },
     {
       "model": "AuthSession",
@@ -448,7 +510,12 @@
       "model": "SQL:impersonation_sessions",
       "table": "impersonation_sessions",
       "grants": {
-        "SELECT": ["id", "actorUserId", "status", "expiresAt"]
+        "SELECT": [
+          "id",
+          "actorUserId",
+          "status",
+          "expiresAt"
+        ]
       },
       "reason": "authentication, reconciliation and allocation validation only; no domain writes"
     },
@@ -474,7 +541,13 @@
       "model": "SQL:contacts",
       "table": "contacts",
       "grants": {
-        "SELECT": ["id", "tenantId", "active", "archivedAt", "normalizedPhone"]
+        "SELECT": [
+          "id",
+          "tenantId",
+          "active",
+          "archivedAt",
+          "normalizedPhone"
+        ]
       },
       "reason": "authentication, reconciliation and allocation validation only; no domain writes"
     },
@@ -501,7 +574,9 @@
           "isSupplier",
           "phone"
         ],
-        "UPDATE": ["updatedAt"]
+        "UPDATE": [
+          "updatedAt"
+        ]
       },
       "reason": "authentication, reconciliation and allocation validation only; no domain writes; D-022 root-scoped read-only customer selector, no customer INSERT/business UPDATE"
     },
@@ -509,7 +584,13 @@
       "model": "SQL:customer_branches",
       "table": "customer_branches",
       "grants": {
-        "SELECT": ["id", "tenantId", "customerId", "status", "archivedAt"]
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "status",
+          "archivedAt"
+        ]
       },
       "reason": "authentication, reconciliation and allocation validation only; no domain writes"
     },
@@ -517,7 +598,13 @@
       "model": "SQL:customer_departments",
       "table": "customer_departments",
       "grants": {
-        "SELECT": ["id", "tenantId", "customerId", "active", "archivedAt"]
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "active",
+          "archivedAt"
+        ]
       },
       "reason": "authentication, reconciliation and allocation validation only; no domain writes"
     },
@@ -543,7 +630,10 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": ["active", "updatedAt"]
+        "UPDATE": [
+          "active",
+          "updatedAt"
+        ]
       },
       "reason": "authentication, reconciliation and allocation validation only; no domain writes"
     },
@@ -551,7 +641,12 @@
       "model": "SQL:product_connection_access",
       "table": "product_connection_access",
       "grants": {
-        "SELECT": ["tenantId", "productId", "connectionId", "active"]
+        "SELECT": [
+          "tenantId",
+          "productId",
+          "connectionId",
+          "active"
+        ]
       },
       "reason": "authentication, reconciliation and allocation validation only; no domain writes"
     },
@@ -646,7 +741,10 @@
       "model": "ProcessorSubscriberCheckpoint",
       "table": "processor_subscriber_checkpoints",
       "grants": {
-        "SELECT": ["subscriber", "state"]
+        "SELECT": [
+          "subscriber",
+          "state"
+        ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
     },
@@ -654,9 +752,21 @@
       "model": "ProcessorAggregateCursor",
       "table": "processor_aggregate_cursors",
       "grants": {
-        "SELECT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
-        "INSERT": ["tenantId", "subscriber", "aggregateKey", "sequence"],
-        "UPDATE": ["sequence"]
+        "SELECT": [
+          "tenantId",
+          "subscriber",
+          "aggregateKey",
+          "sequence"
+        ],
+        "INSERT": [
+          "tenantId",
+          "subscriber",
+          "aggregateKey",
+          "sequence"
+        ],
+        "UPDATE": [
+          "sequence"
+        ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
     },
@@ -664,7 +774,14 @@
       "model": "ProcessorEventDelivery",
       "table": "processor_event_deliveries",
       "grants": {
-        "SELECT": ["tenantId", "eventId", "subscriber", "aggregateKey", "version", "checksum"],
+        "SELECT": [
+          "tenantId",
+          "eventId",
+          "subscriber",
+          "aggregateKey",
+          "version",
+          "checksum"
+        ],
         "INSERT": [
           "id",
           "tenantId",
@@ -682,7 +799,9 @@
       "model": "OutboxEvent",
       "table": "outbox_events",
       "grants": {
-        "SELECT": ["id"],
+        "SELECT": [
+          "id"
+        ],
         "INSERT": [
           "id",
           "tenantId",
@@ -701,7 +820,13 @@
       "model": "DepartmentMembership",
       "table": "department_memberships",
       "grants": {
-        "SELECT": ["id", "tenantId", "departmentId", "membershipId", "createdAt"]
+        "SELECT": [
+          "id",
+          "tenantId",
+          "departmentId",
+          "membershipId",
+          "createdAt"
+        ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
     },
@@ -749,7 +874,13 @@
       "model": "Campaign",
       "table": "campaigns",
       "grants": {
-        "SELECT": ["archivedAt", "id", "tenantId", "status", "createdAt"]
+        "SELECT": [
+          "archivedAt",
+          "id",
+          "tenantId",
+          "status",
+          "createdAt"
+        ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
     },
@@ -757,7 +888,13 @@
       "model": "Ticket",
       "table": "tickets",
       "grants": {
-        "SELECT": ["archivedAt", "id", "tenantId", "status", "createdAt"]
+        "SELECT": [
+          "archivedAt",
+          "id",
+          "tenantId",
+          "status",
+          "createdAt"
+        ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
     },
@@ -765,7 +902,11 @@
       "model": "CampaignRecipient",
       "table": "campaign_recipients",
       "grants": {
-        "SELECT": ["id", "tenantId", "createdAt"]
+        "SELECT": [
+          "id",
+          "tenantId",
+          "createdAt"
+        ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
     },
@@ -773,7 +914,12 @@
       "model": "TicketAttachment",
       "table": "ticket_attachments",
       "grants": {
-        "SELECT": ["tenantId", "deletedAt", "status", "sizeBytes"]
+        "SELECT": [
+          "tenantId",
+          "deletedAt",
+          "status",
+          "sizeBytes"
+        ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
     },
@@ -781,9 +927,30 @@
       "model": "CatalogProductItem",
       "table": "catalog_product_items",
       "grants": {
-        "SELECT": ["id", "productId", "name", "icon", "kind", "position", "archivedAt"],
-        "INSERT": ["id", "productId", "name", "icon", "kind", "position"],
-        "UPDATE": ["name", "icon", "kind", "position", "archivedAt"]
+        "SELECT": [
+          "id",
+          "productId",
+          "name",
+          "icon",
+          "kind",
+          "position",
+          "archivedAt"
+        ],
+        "INSERT": [
+          "id",
+          "productId",
+          "name",
+          "icon",
+          "kind",
+          "position"
+        ],
+        "UPDATE": [
+          "name",
+          "icon",
+          "kind",
+          "position",
+          "archivedAt"
+        ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
     },
@@ -791,8 +958,22 @@
       "model": "PlanVersion",
       "table": "plan_versions",
       "grants": {
-        "SELECT": ["id", "planId", "number", "snapshot", "actorUserId", "createdAt"],
-        "INSERT": ["id", "planId", "number", "snapshot", "actorUserId", "createdAt"]
+        "SELECT": [
+          "id",
+          "planId",
+          "number",
+          "snapshot",
+          "actorUserId",
+          "createdAt"
+        ],
+        "INSERT": [
+          "id",
+          "planId",
+          "number",
+          "snapshot",
+          "actorUserId",
+          "createdAt"
+        ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
     },
@@ -855,7 +1036,9 @@
         ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation 2026-11-19: authorized unlink-free subscription deletion, locked and audited atomically by Control; no tenant or financial cascade.",
-      "tableGrants": ["DELETE"]
+      "tableGrants": [
+        "DELETE"
+      ]
     },
     {
       "model": "Invoice",
@@ -932,15 +1115,28 @@
         ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation",
-      "tableGrants": ["DELETE"]
+      "tableGrants": [
+        "DELETE"
+      ]
     },
     {
       "model": "InvoiceCounter",
       "table": "invoice_counters",
       "grants": {
-        "SELECT": ["year", "lastNumber", "updatedAt"],
-        "INSERT": ["year", "lastNumber", "updatedAt"],
-        "UPDATE": ["lastNumber", "updatedAt"]
+        "SELECT": [
+          "year",
+          "lastNumber",
+          "updatedAt"
+        ],
+        "INSERT": [
+          "year",
+          "lastNumber",
+          "updatedAt"
+        ],
+        "UPDATE": [
+          "lastNumber",
+          "updatedAt"
+        ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
     },
@@ -965,7 +1161,9 @@
           "createdAt",
           "updatedAt"
         ],
-        "SELECT": ["id"]
+        "SELECT": [
+          "id"
+        ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
     },
@@ -973,28 +1171,43 @@
       "model": "TaskHistory",
       "table": "task_history",
       "grants": {
-        "SELECT": ["id", "tenantId"]
+        "SELECT": [
+          "id",
+          "tenantId"
+        ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation",
-      "tableGrants": ["DELETE"]
+      "tableGrants": [
+        "DELETE"
+      ]
     },
     {
       "model": "TaskDelivery",
       "table": "task_deliveries",
       "grants": {
-        "SELECT": ["id", "tenantId"]
+        "SELECT": [
+          "id",
+          "tenantId"
+        ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation",
-      "tableGrants": ["DELETE"]
+      "tableGrants": [
+        "DELETE"
+      ]
     },
     {
       "model": "TaskOccurrence",
       "table": "task_occurrences",
       "grants": {
-        "SELECT": ["id", "tenantId"]
+        "SELECT": [
+          "id",
+          "tenantId"
+        ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation",
-      "tableGrants": ["DELETE"]
+      "tableGrants": [
+        "DELETE"
+      ]
     },
     {
       "model": "Conversation",
@@ -1019,7 +1232,11 @@
       "model": "Tag",
       "table": "tags",
       "grants": {
-        "SELECT": ["id", "tenantId", "archivedAt"]
+        "SELECT": [
+          "id",
+          "tenantId",
+          "archivedAt"
+        ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
     },
@@ -1027,7 +1244,11 @@
       "model": "QuickReply",
       "table": "quick_replies",
       "grants": {
-        "SELECT": ["id", "tenantId", "archivedAt"]
+        "SELECT": [
+          "id",
+          "tenantId",
+          "archivedAt"
+        ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
     },
@@ -1035,7 +1256,10 @@
       "model": "Schedule",
       "table": "schedules",
       "grants": {
-        "SELECT": ["id", "tenantId"]
+        "SELECT": [
+          "id",
+          "tenantId"
+        ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
     },
@@ -1043,7 +1267,15 @@
       "model": "Country",
       "table": "countries",
       "grants": {
-        "SELECT": ["id", "code", "name", "geonames_id", "active", "created_at", "updated_at"]
+        "SELECT": [
+          "id",
+          "code",
+          "name",
+          "geonames_id",
+          "active",
+          "created_at",
+          "updated_at"
+        ]
       },
       "reason": "Existing HTTP operation added to prepared composition; scoped shared-primary capability, no tenant SQL isolation"
     },
@@ -1120,18 +1352,47 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": ["responsibleName", "responsibleEmail", "registeredAt", "status", "updatedAt"]
+        "UPDATE": [
+          "responsibleName",
+          "responsibleEmail",
+          "registeredAt",
+          "status",
+          "updatedAt"
+        ]
       },
       "reason": "Canonical Customer owns common registration; profile stores only protected commercial recipient/lifecycle and explicit identity. No duplicated name/document/address projection.",
-      "tableGrants": ["DELETE"]
+      "tableGrants": [
+        "DELETE"
+      ]
     },
     {
       "model": "FinancialCatalog",
       "table": "financial_catalogs",
       "grants": {
-        "SELECT": ["id", "ownerTenantId", "kind", "name", "icon", "nature", "active", "createdAt"],
-        "INSERT": ["id", "ownerTenantId", "kind", "name", "icon", "nature", "active", "createdAt"],
-        "UPDATE": ["name", "nature"]
+        "SELECT": [
+          "id",
+          "ownerTenantId",
+          "kind",
+          "name",
+          "icon",
+          "nature",
+          "active",
+          "createdAt"
+        ],
+        "INSERT": [
+          "id",
+          "ownerTenantId",
+          "kind",
+          "name",
+          "icon",
+          "nature",
+          "active",
+          "createdAt"
+        ],
+        "UPDATE": [
+          "name",
+          "nature"
+        ]
       }
     },
     {
@@ -1347,11 +1608,44 @@
       "model": "ProductRegistrationSequence",
       "table": "product_registration_sequences",
       "grants": {
-        "SELECT": ["scope", "currentNumber"],
-        "INSERT": ["scope", "currentNumber"],
-        "UPDATE": ["currentNumber"]
+        "SELECT": [
+          "scope",
+          "currentNumber"
+        ],
+        "INSERT": [
+          "scope",
+          "currentNumber"
+        ],
+        "UPDATE": [
+          "currentNumber"
+        ]
       },
       "reason": "Control-owned atomic global catalog registration allocation; no DELETE or Customer counter access."
+    },
+    {
+      "model": "AiConversationControl",
+      "table": "ai_conversation_controls",
+      "grants": {
+        "SELECT": [
+          "tenantId",
+          "conversationId",
+          "controller",
+          "revision",
+          "agentId",
+          "actorMembershipId",
+          "automaticSuspended",
+          "lastProcessedMessageId",
+          "idleAttemptMessageId",
+          "respondImmediately",
+          "failureCount",
+          "nextAttemptAt",
+          "pendingToken",
+          "pendingUntil",
+          "alertJson",
+          "updatedAt"
+        ]
+      },
+      "reason": "Reviewed AI module execution/control capability; tenant and active membership scope enforced by the owning operation."
     }
   ],
   "limitations": [
@@ -1370,9 +1664,13 @@
       "table": "history",
       "logicalOwner": "telemetry",
       "grants": {
-        "SELECT": ["tenant_id"]
+        "SELECT": [
+          "tenant_id"
+        ]
       },
-      "tableGrants": ["DELETE"],
+      "tableGrants": [
+        "DELETE"
+      ],
       "purpose": "existing-explicit-tenant-deletion",
       "reason": "Only through Telemetry owner cleanup participant in the existing transactional tenant deletion. Module disable never deletes data; Control has residual whole-table purge authority, no INSERT/UPDATE/credential access."
     },
@@ -1381,9 +1679,13 @@
       "table": "occurrences",
       "logicalOwner": "telemetry",
       "grants": {
-        "SELECT": ["tenant_id"]
+        "SELECT": [
+          "tenant_id"
+        ]
       },
-      "tableGrants": ["DELETE"],
+      "tableGrants": [
+        "DELETE"
+      ],
       "purpose": "existing-explicit-tenant-deletion",
       "reason": "Only through Telemetry owner cleanup participant in the existing transactional tenant deletion. Module disable never deletes data; Control has residual whole-table purge authority, no INSERT/UPDATE/credential access."
     },
@@ -1392,9 +1694,13 @@
       "table": "events",
       "logicalOwner": "telemetry",
       "grants": {
-        "SELECT": ["tenant_id"]
+        "SELECT": [
+          "tenant_id"
+        ]
       },
-      "tableGrants": ["DELETE"],
+      "tableGrants": [
+        "DELETE"
+      ],
       "purpose": "existing-explicit-tenant-deletion",
       "reason": "Only through Telemetry owner cleanup participant in the existing transactional tenant deletion. Module disable never deletes data; Control has residual whole-table purge authority, no INSERT/UPDATE/credential access."
     },
@@ -1403,9 +1709,13 @@
       "table": "rules",
       "logicalOwner": "telemetry",
       "grants": {
-        "SELECT": ["tenant_id"]
+        "SELECT": [
+          "tenant_id"
+        ]
       },
-      "tableGrants": ["DELETE"],
+      "tableGrants": [
+        "DELETE"
+      ],
       "purpose": "existing-explicit-tenant-deletion",
       "reason": "Only through Telemetry owner cleanup participant in the existing transactional tenant deletion. Module disable never deletes data; Control has residual whole-table purge authority, no INSERT/UPDATE/credential access."
     },
@@ -1414,9 +1724,13 @@
       "table": "vehicle_bindings",
       "logicalOwner": "telemetry",
       "grants": {
-        "SELECT": ["tenant_id"]
+        "SELECT": [
+          "tenant_id"
+        ]
       },
-      "tableGrants": ["DELETE"],
+      "tableGrants": [
+        "DELETE"
+      ],
       "purpose": "existing-explicit-tenant-deletion",
       "reason": "Only through Telemetry owner cleanup participant in the existing transactional tenant deletion. Module disable never deletes data; Control has residual whole-table purge authority, no INSERT/UPDATE/credential access."
     },
@@ -1425,9 +1739,13 @@
       "table": "dashboard_configurations",
       "logicalOwner": "telemetry",
       "grants": {
-        "SELECT": ["tenant_id"]
+        "SELECT": [
+          "tenant_id"
+        ]
       },
-      "tableGrants": ["DELETE"],
+      "tableGrants": [
+        "DELETE"
+      ],
       "purpose": "existing-explicit-tenant-deletion",
       "reason": "Only through Telemetry owner cleanup participant in the existing transactional tenant deletion. Module disable never deletes data; Control has residual whole-table purge authority, no INSERT/UPDATE/credential access."
     },
@@ -1436,9 +1754,13 @@
       "table": "configuration_history",
       "logicalOwner": "telemetry",
       "grants": {
-        "SELECT": ["tenant_id"]
+        "SELECT": [
+          "tenant_id"
+        ]
       },
-      "tableGrants": ["DELETE"],
+      "tableGrants": [
+        "DELETE"
+      ],
       "purpose": "existing-explicit-tenant-deletion",
       "reason": "Only through Telemetry owner cleanup participant in the existing transactional tenant deletion. Module disable never deletes data; Control has residual whole-table purge authority, no INSERT/UPDATE/credential access."
     },
@@ -1447,9 +1769,13 @@
       "table": "integrations",
       "logicalOwner": "telemetry",
       "grants": {
-        "SELECT": ["tenant_id"]
+        "SELECT": [
+          "tenant_id"
+        ]
       },
-      "tableGrants": ["DELETE"],
+      "tableGrants": [
+        "DELETE"
+      ],
       "purpose": "existing-explicit-tenant-deletion",
       "reason": "Only through Telemetry owner cleanup participant in the existing transactional tenant deletion. Module disable never deletes data; Control has residual whole-table purge authority, no INSERT/UPDATE/credential access."
     }

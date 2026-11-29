@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 export const domainFolders = Object.freeze({
   ai: "chat",
+  calls: "chat",
   "bot-flows": "chat",
   telemetry: "telemetry",
   auth: "identity",

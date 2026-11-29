@@ -155,7 +155,41 @@ export function serviceRuntimeContract(service, manifest, input, ports) {
       throw Error("RUNTIME_SMTP_HOST_POLICY_REQUIRED");
     environment.TRIXUS_TASKS_SMTP_ALLOWED_HOSTS = input.tasksSmtpAllowedHosts;
   }
-  if (service === "chat")
+  if (service === "chat") {
+    environment.TRIXUS_NATIVE_CALLS_ENABLED = "false";
+    if (input.nativeCalls?.enabled === true) {
+      const publicUrl = new URL(endpoint(input.nativeCalls.publicUrl, !local));
+      if (
+        publicUrl.pathname !== "/" ||
+        publicUrl.search ||
+        publicUrl.hash ||
+        publicUrl.username ||
+        publicUrl.password
+      )
+        throw Error("NATIVE_CALL_PUBLIC_ORIGIN_REQUIRED");
+      const max = input.nativeCalls.maxConcurrent ?? 1;
+      if (!Number.isInteger(max) || max < 1 || max > 20)
+        throw Error("NATIVE_CALL_CONCURRENCY_LIMIT_REQUIRED");
+      const localPeerTest = local && input.nativeCalls.localPeerTest === true;
+      const urls = input.nativeCalls.turnUrls ?? [];
+      if (
+        !Array.isArray(urls) ||
+        (!urls.length && !localPeerTest) ||
+        urls.some(
+          (url) =>
+            typeof url !== "string" ||
+            !/^(turn|turns):[^\s/@,]+(?::\d+)?(?:\?transport=(?:udp|tcp))?$/.test(url),
+        )
+      )
+        throw Error("NATIVE_CALL_OWN_TURN_REQUIRED");
+      if (urls.length) requireSecret("TRIXUS_CALLS_TURN_SECRET", input.secretRefs?.callsTurn);
+      environment.TRIXUS_NATIVE_CALLS_ENABLED = "true";
+      environment.TRIXUS_CALLS_PUBLIC_URL = publicUrl.origin;
+      environment.TRIXUS_CALLS_TURN_URLS = urls.join(",");
+      environment.TRIXUS_CALLS_MAX_CONCURRENT = String(max);
+    }
+  }
+  if (["chat", "chat-inactivity"].includes(service))
     requireSecret("AI_CREDENTIALS_ENCRYPTION_KEY", input.secretRefs?.aiEncryption);
   if (
     input.metaCloud?.enabled === true &&

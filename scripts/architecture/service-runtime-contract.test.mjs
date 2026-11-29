@@ -208,3 +208,39 @@ test("Meta credentials are assigned only to the three direct Chat transport cons
   invalid.secretRefs.metaEncryption = "reviewed-meta-key";
   assert.throws(() => serviceRuntimeContract("chat", manifest, invalid, ports));
 });
+test("native calls remain off unless own public origin, relay and secret are explicit", () => {
+  assert.equal(
+    serviceRuntimeContract("chat", manifest, input(), ports).environment
+      .TRIXUS_NATIVE_CALLS_ENABLED,
+    "false",
+  );
+  const configured = input();
+  configured.nativeCalls = {
+    enabled: true,
+    publicUrl: "https://hom.example.invalid/",
+    turnUrls: ["turn:relay.example.invalid:3478?transport=udp"],
+    maxConcurrent: 1,
+  };
+  configured.secretRefs.callsTurn = "reviewed-calls-turn";
+  const result = serviceRuntimeContract("chat", manifest, configured, ports);
+  assert.equal(result.environment.TRIXUS_CALLS_MAX_CONCURRENT, "1");
+  assert.equal(result.secretRefs.TRIXUS_CALLS_TURN_SECRET, "reviewed-calls-turn");
+  for (const override of [
+    { publicUrl: "http://example.invalid/" },
+    { turnUrls: [] },
+    { maxConcurrent: 0 },
+  ])
+    assert.throws(() =>
+      serviceRuntimeContract(
+        "chat",
+        manifest,
+        { ...configured, nativeCalls: { ...configured.nativeCalls, ...override } },
+        ports,
+      ),
+    );
+  const noSecret = {
+    ...configured,
+    secretRefs: { ...configured.secretRefs, callsTurn: undefined },
+  };
+  assert.throws(() => serviceRuntimeContract("chat", manifest, noSecret, ports));
+});

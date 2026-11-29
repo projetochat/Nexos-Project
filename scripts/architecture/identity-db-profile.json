@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "service": "identity",
   "scope": "Prepared existing HTTP surface with reviewed explicit column capabilities; shared-primary and cross-domain residual authority; no production activation",
-  "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+  "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
   "activationApproved": false,
   "requiresIdentityAuthorityAcknowledgement": true,
   "tables": [

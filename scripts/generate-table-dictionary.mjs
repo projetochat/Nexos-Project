@@ -250,7 +250,7 @@ const screenGroups = [
     ["CommercialInvoice", "CommercialInvoiceHistory", "CommercialInvoiceCounter"],
     ["cadastros_.assinaturas-faturas.tsx"],
   ],
-  [["AiConnection", "AiAgent", "AiAgentUsage", "AiExecution"], ["cadastros_.agente-ia.tsx"]],
+  [["AiConnection", "AiAgent", "AiAgentUsage", "AiExecution"], ["cadastros_.agentes-ia.tsx"]],
   [["Country", "AdministrativeDivision", "City"], ["cadastros_.clientes.tsx"]],
   [["CustomerPortalAccess"], ["chamados_.clientes.tsx"]],
 ];

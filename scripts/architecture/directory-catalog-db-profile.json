@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "service": "directory-catalog",
-  "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+  "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
   "scope": "experimental registry and 14 contact catalogue routes; not complete contacts",
   "tables": [
     {
@@ -122,7 +122,14 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": ["name", "city", "state", "status", "archivedAt", "updatedAt"]
+        "UPDATE": [
+          "name",
+          "city",
+          "state",
+          "status",
+          "archivedAt",
+          "updatedAt"
+        ]
       },
       "reason": "registry owner"
     },
@@ -152,7 +159,13 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": ["name", "managerContactId", "active", "archivedAt", "updatedAt"]
+        "UPDATE": [
+          "name",
+          "managerContactId",
+          "active",
+          "archivedAt",
+          "updatedAt"
+        ]
       },
       "reason": "registry owner"
     },
@@ -182,7 +195,15 @@
       "model": "Country",
       "table": "countries",
       "grants": {
-        "SELECT": ["id", "code", "name", "geonames_id", "active", "created_at", "updated_at"]
+        "SELECT": [
+          "id",
+          "code",
+          "name",
+          "geonames_id",
+          "active",
+          "created_at",
+          "updated_at"
+        ]
       },
       "reason": "geographic resolution"
     },
@@ -392,7 +413,12 @@
       "model": "TenantRegistrationCaseSettings",
       "table": "tenant_registration_case_settings",
       "grants": {
-        "SELECT": ["tenantId", "contact_companies", "contact_departments", "contact_profiles"]
+        "SELECT": [
+          "tenantId",
+          "contact_companies",
+          "contact_departments",
+          "contact_profiles"
+        ]
       },
       "reason": "current authorization/entitlements including legacy fallback"
     },
@@ -400,7 +426,10 @@
       "model": "TenantOnboarding",
       "table": "tenant_onboarding_states",
       "grants": {
-        "SELECT": ["tenantId", "status"]
+        "SELECT": [
+          "tenantId",
+          "status"
+        ]
       },
       "reason": "current authorization/entitlements including legacy fallback"
     },
@@ -426,7 +455,11 @@
       "model": "User",
       "table": "users",
       "grants": {
-        "SELECT": ["id", "status", "platformRole"]
+        "SELECT": [
+          "id",
+          "status",
+          "platformRole"
+        ]
       },
       "reason": "current authorization/entitlements including legacy fallback"
     },
@@ -434,7 +467,10 @@
       "model": "RolePermission",
       "table": "role_permissions",
       "grants": {
-        "SELECT": ["roleId", "permissionId"]
+        "SELECT": [
+          "roleId",
+          "permissionId"
+        ]
       },
       "reason": "current authorization/entitlements including legacy fallback"
     },
@@ -460,7 +496,10 @@
       "model": "PlatformSetting",
       "table": "platform_settings",
       "grants": {
-        "SELECT": ["key", "value"]
+        "SELECT": [
+          "key",
+          "value"
+        ]
       },
       "reason": "current authorization/entitlements including legacy fallback"
     },
@@ -468,7 +507,12 @@
       "model": "ProductMembershipAccess",
       "table": "product_membership_access",
       "grants": {
-        "SELECT": ["tenantId", "membershipId", "productId", "active"]
+        "SELECT": [
+          "tenantId",
+          "membershipId",
+          "productId",
+          "active"
+        ]
       },
       "reason": "current authorization/entitlements including legacy fallback"
     },
@@ -498,7 +542,14 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": ["name", "normalizedName", "description", "color", "archivedAt", "updatedAt"]
+        "UPDATE": [
+          "name",
+          "normalizedName",
+          "description",
+          "color",
+          "archivedAt",
+          "updatedAt"
+        ]
       },
       "reason": "contact catalogue owner, unchanged native Prisma projections"
     },
@@ -528,7 +579,14 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": ["name", "normalizedName", "description", "color", "archivedAt", "updatedAt"]
+        "UPDATE": [
+          "name",
+          "normalizedName",
+          "description",
+          "color",
+          "archivedAt",
+          "updatedAt"
+        ]
       },
       "reason": "contact catalogue owner, unchanged native Prisma projections"
     },
@@ -590,22 +648,41 @@
         ]
       },
       "reason": "contact catalogue owner, unchanged native Prisma projections",
-      "tableGrants": ["DELETE"]
+      "tableGrants": [
+        "DELETE"
+      ]
     },
     {
       "model": "ContactCustomFieldValue",
       "table": "contact_custom_field_values",
       "grants": {
-        "SELECT": ["id", "tenantId", "fieldId", "contactId", "createdAt", "updatedAt"]
+        "SELECT": [
+          "id",
+          "tenantId",
+          "fieldId",
+          "contactId",
+          "createdAt",
+          "updatedAt"
+        ]
       },
-      "tableGrants": ["DELETE"],
+      "tableGrants": [
+        "DELETE"
+      ],
       "reason": "preview IDs and atomic value deletion; no value content read or write"
     },
     {
       "model": "QuickReply",
       "table": "quick_replies",
       "grants": {
-        "SELECT": ["id", "tenantId", "archivedAt", "title", "content", "messages", "updatedAt"]
+        "SELECT": [
+          "id",
+          "tenantId",
+          "archivedAt",
+          "title",
+          "content",
+          "messages",
+          "updatedAt"
+        ]
       },
       "reason": "active textual reference protection before physical custom field deletion; cross-domain read"
     },
@@ -613,7 +690,14 @@
       "model": "Campaign",
       "table": "campaigns",
       "grants": {
-        "SELECT": ["id", "tenantId", "archivedAt", "name", "messageText", "updatedAt"]
+        "SELECT": [
+          "id",
+          "tenantId",
+          "archivedAt",
+          "name",
+          "messageText",
+          "updatedAt"
+        ]
       },
       "reason": "active textual reference protection before physical custom field deletion; cross-domain read"
     },
@@ -621,7 +705,15 @@
       "model": "AutomationRule",
       "table": "automation_rules",
       "grants": {
-        "SELECT": ["id", "tenantId", "archivedAt", "name", "matchText", "responseText", "updatedAt"]
+        "SELECT": [
+          "id",
+          "tenantId",
+          "archivedAt",
+          "name",
+          "matchText",
+          "responseText",
+          "updatedAt"
+        ]
       },
       "reason": "active textual reference protection before physical custom field deletion; cross-domain read"
     },
@@ -629,7 +721,12 @@
       "model": "Schedule",
       "table": "schedules",
       "grants": {
-        "SELECT": ["id", "tenantId", "payload", "updatedAt"]
+        "SELECT": [
+          "id",
+          "tenantId",
+          "payload",
+          "updatedAt"
+        ]
       },
       "reason": "active textual reference protection before physical custom field deletion; cross-domain read"
     },
@@ -637,18 +734,35 @@
       "model": "CustomerCustomFieldValue",
       "table": "customer_custom_field_values",
       "grants": {
-        "SELECT": ["id", "tenantId", "customerId", "fieldId", "createdAt", "updatedAt"]
+        "SELECT": [
+          "id",
+          "tenantId",
+          "customerId",
+          "fieldId",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "reason": "shared customer custom values; tenant/customer/target-table composite foreign keys",
-      "tableGrants": ["DELETE"]
+      "tableGrants": [
+        "DELETE"
+      ]
     },
     {
       "model": "CustomerRegistrationSequence",
       "table": "customer_registration_sequences",
       "grants": {
-        "SELECT": ["scope", "currentNumber"],
-        "INSERT": ["scope", "currentNumber"],
-        "UPDATE": ["currentNumber"]
+        "SELECT": [
+          "scope",
+          "currentNumber"
+        ],
+        "INSERT": [
+          "scope",
+          "currentNumber"
+        ],
+        "UPDATE": [
+          "currentNumber"
+        ]
       },
       "reason": "Domain-owned transactional registration allocation only; no DELETE, no cross-domain counter access."
     }

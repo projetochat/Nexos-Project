@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "service": "directory",
-  "prismaSchemaSha256": "10c72cf0fc69e9a3c5bc9ef3f9b64508fce4ef1f26d243427beece5d96f1aa34",
+  "prismaSchemaSha256": "502e5788365783f72464bd790caf7ad33c5297d6ccc0254621b12d7e9254676f",
   "scope": "prepared customer/branch/customer-department slice only",
   "tables": [
     {
@@ -122,7 +122,14 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": ["name", "city", "state", "status", "archivedAt", "updatedAt"]
+        "UPDATE": [
+          "name",
+          "city",
+          "state",
+          "status",
+          "archivedAt",
+          "updatedAt"
+        ]
       },
       "reason": "registry owner"
     },
@@ -152,7 +159,13 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": ["name", "managerContactId", "active", "archivedAt", "updatedAt"]
+        "UPDATE": [
+          "name",
+          "managerContactId",
+          "active",
+          "archivedAt",
+          "updatedAt"
+        ]
       },
       "reason": "registry owner"
     },
@@ -182,7 +195,15 @@
       "model": "Country",
       "table": "countries",
       "grants": {
-        "SELECT": ["id", "code", "name", "geonames_id", "active", "created_at", "updated_at"]
+        "SELECT": [
+          "id",
+          "code",
+          "name",
+          "geonames_id",
+          "active",
+          "created_at",
+          "updated_at"
+        ]
       },
       "reason": "geographic resolution"
     },
@@ -376,7 +397,11 @@
           "active",
           "archivedAt"
         ],
-        "UPDATE": ["customerId", "customerDepartmentId", "updatedAt"]
+        "UPDATE": [
+          "customerId",
+          "customerDepartmentId",
+          "updatedAt"
+        ]
       },
       "reason": "atomic contact unlinking and authorization"
     },
@@ -384,7 +409,11 @@
       "model": "TenantRegistrationCaseSettings",
       "table": "tenant_registration_case_settings",
       "grants": {
-        "SELECT": ["tenantId", "contact_companies", "contact_departments"]
+        "SELECT": [
+          "tenantId",
+          "contact_companies",
+          "contact_departments"
+        ]
       },
       "reason": "current authorization/entitlements including legacy fallback"
     },
@@ -392,7 +421,10 @@
       "model": "TenantOnboarding",
       "table": "tenant_onboarding_states",
       "grants": {
-        "SELECT": ["tenantId", "status"]
+        "SELECT": [
+          "tenantId",
+          "status"
+        ]
       },
       "reason": "current authorization/entitlements including legacy fallback"
     },
@@ -418,7 +450,11 @@
       "model": "User",
       "table": "users",
       "grants": {
-        "SELECT": ["id", "status", "platformRole"]
+        "SELECT": [
+          "id",
+          "status",
+          "platformRole"
+        ]
       },
       "reason": "current authorization/entitlements including legacy fallback"
     },
@@ -426,7 +462,10 @@
       "model": "RolePermission",
       "table": "role_permissions",
       "grants": {
-        "SELECT": ["roleId", "permissionId"]
+        "SELECT": [
+          "roleId",
+          "permissionId"
+        ]
       },
       "reason": "current authorization/entitlements including legacy fallback"
     },
@@ -452,7 +491,10 @@
       "model": "PlatformSetting",
       "table": "platform_settings",
       "grants": {
-        "SELECT": ["key", "value"]
+        "SELECT": [
+          "key",
+          "value"
+        ]
       },
       "reason": "current authorization/entitlements including legacy fallback"
     },
@@ -460,7 +502,12 @@
       "model": "ProductMembershipAccess",
       "table": "product_membership_access",
       "grants": {
-        "SELECT": ["tenantId", "membershipId", "productId", "active"]
+        "SELECT": [
+          "tenantId",
+          "membershipId",
+          "productId",
+          "active"
+        ]
       },
       "reason": "current authorization/entitlements including legacy fallback"
     },
@@ -487,7 +534,9 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": ["updatedAt"]
+        "UPDATE": [
+          "updatedAt"
+        ]
       },
       "reason": "read customer field definitions and FOR SHARE; UPDATE(updatedAt) is a real residual write capability required by PostgreSQL row locks"
     },
@@ -515,7 +564,10 @@
           "createdAt",
           "updatedAt"
         ],
-        "UPDATE": ["value", "updatedAt"]
+        "UPDATE": [
+          "value",
+          "updatedAt"
+        ]
       },
       "reason": "shared customer custom values; tenant/customer/target-table composite foreign keys"
     },
@@ -523,9 +575,17 @@
       "model": "CustomerRegistrationSequence",
       "table": "customer_registration_sequences",
       "grants": {
-        "SELECT": ["scope", "currentNumber"],
-        "INSERT": ["scope", "currentNumber"],
-        "UPDATE": ["currentNumber"]
+        "SELECT": [
+          "scope",
+          "currentNumber"
+        ],
+        "INSERT": [
+          "scope",
+          "currentNumber"
+        ],
+        "UPDATE": [
+          "currentNumber"
+        ]
       },
       "reason": "Domain-owned transactional registration allocation only; no DELETE, no cross-domain counter access."
     }
