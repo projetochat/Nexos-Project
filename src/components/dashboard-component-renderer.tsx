@@ -683,9 +683,11 @@ function DashboardPieLegend({
   return (
     <ul
       className={
-        centered
-          ? "mx-auto flex w-full min-w-0 max-w-3xl shrink-0 flex-wrap justify-center gap-x-6 gap-y-2 text-xs"
-          : `grid w-full min-w-0 shrink-0 grid-cols-2 gap-x-3 gap-y-2 text-xs ${besideChart ? "sm:grid-cols-1" : ""}`
+        showCounts
+          ? "grid w-full min-w-0 shrink-0 grid-flow-col grid-cols-3 grid-rows-2 gap-x-3 gap-y-2 text-xs"
+          : centered
+            ? "mx-auto flex w-full min-w-0 max-w-3xl shrink-0 flex-wrap justify-center gap-x-6 gap-y-2 text-xs"
+            : `grid w-full min-w-0 shrink-0 grid-cols-2 gap-x-3 gap-y-2 text-xs ${besideChart ? "sm:grid-cols-1" : ""}`
       }
       aria-label="Legenda do gráfico"
     >

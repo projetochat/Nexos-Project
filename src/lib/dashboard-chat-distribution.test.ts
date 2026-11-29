@@ -12,7 +12,7 @@ describe("Chat distribution", () => {
     expect(data.map((item) => [item.nome, item.total, item.cor])).toEqual([
       ["Ativas", 39, "#16a34a"],
       ["Stand By", 2, "#eab308"],
-      ["Fila", 10, "#38bdf8"],
+      ["Fila", 10, "#3b82f6"],
       ["Leads", 3, "#ef4444"],
       ["Fechadas", 7, "#1e40af"],
     ]);
