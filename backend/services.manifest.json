@@ -195,7 +195,16 @@
         "MetaConfigurationController",
         "MetaOAuthCallbackController",
         "AudioTranscriptionController",
-        "HistoryRetentionController"
+        "HistoryRetentionController",
+        "NativeCallController",
+        "NativeCallPublicController",
+        "CallTranscriptionSettingsController",
+        "CallTranscriptionController",
+        "CallTranscriptionPublicController",
+        "CallHistoryController",
+        "GroupCallController",
+        "GroupCallPublicController",
+        "CallMediaAuthorityController"
       ],
       "module": "service-composition/chat.module.js",
       "moduleExport": "ChatApiModule",
