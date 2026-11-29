@@ -1,5 +1,10 @@
 export const DASHBOARD_CHART_MARGIN = { top: 4, right: 4, bottom: 0, left: 0 };
 
+/** Shared by column cards and their previews; desktop keeps its compact axis. */
+export function dashboardColumnLabelGap(viewportWidth: number) {
+  return viewportWidth > 0 && viewportWidth < 768 ? 6 : 2;
+}
+
 export const DASHBOARD_CHART_TEXT_COLOR = "var(--foreground)";
 
 export const DESKTOP_MESSAGE_HOUR_TICKS = Array.from(

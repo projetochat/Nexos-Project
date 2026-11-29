@@ -120,7 +120,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           test "$GITHUB_REF" = refs/heads/codex/bi-final-20261129
-          node scripts/architecture/build-ui-candidate.mjs 1.1.1226 "${{ matrix.public-config }}" ".release-artifacts/ui-candidate-${{ matrix.environment }}"
+          node scripts/architecture/build-ui-candidate.mjs 1.1.1228 "${{ matrix.public-config }}" ".release-artifacts/ui-candidate-${{ matrix.environment }}"
       - name: Preserve public candidate code and checksums
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

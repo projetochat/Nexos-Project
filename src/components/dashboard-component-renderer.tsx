@@ -35,6 +35,7 @@ import {
   dashboardCategoryAxisLayout,
   dashboardBarAxisLabelLines,
   dashboardColumnAxisLayout,
+  dashboardColumnLabelGap,
   dashboardColumnAxisLabelLines,
   dashboardLabelWidth,
 } from "@/lib/dashboard-chart-layout";
@@ -156,6 +157,8 @@ export function DashboardComponentRenderer({
   const tableHeaderRef = React.useRef<HTMLTableSectionElement>(null);
   const [tableHeaderHeight, setTableHeaderHeight] = React.useState(32);
   const [chartWidth, setChartWidth] = React.useState(0);
+  const [viewportWidth, setViewportWidth] = React.useState(0);
+  const columnLabelGap = dashboardColumnLabelGap(viewportWidth);
   const categoryAxisLayout = React.useMemo(
     () =>
       dashboardCategoryAxisLayout(
@@ -165,8 +168,8 @@ export function DashboardComponentRenderer({
     [chartWidth, normalized],
   );
   const configuredLabelAngle = autoLabelAngle ? undefined : labelAngle;
-  const columnAxisLayout = React.useMemo(
-    () => ({
+  const columnAxisLayout = React.useMemo(() => {
+    const layout = {
       ...dashboardColumnAxisLayout(
         normalized.map((item) => item.nome),
         chartWidth,
@@ -209,20 +212,27 @@ export function DashboardComponentRenderer({
               ) + 4,
             marginBottom: 0,
           }),
-    }),
-    [chartWidth, normalized, configuredLabelAngle],
-  );
+    };
+    return { ...layout, height: layout.height + columnLabelGap - 2, labelGap: columnLabelGap };
+  }, [chartWidth, normalized, configuredLabelAngle, columnLabelGap]);
 
   React.useEffect(() => {
     const element = chartContainerRef.current;
     if (!element) return;
 
-    const updateWidth = () => setChartWidth(element.getBoundingClientRect().width);
+    const updateWidth = () => {
+      setChartWidth(element.getBoundingClientRect().width);
+      setViewportWidth(window.innerWidth);
+    };
     updateWidth();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(updateWidth);
-    observer.observe(element);
-    return () => observer.disconnect();
+    window.addEventListener("resize", updateWidth);
+    const observer =
+      typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(updateWidth);
+    observer?.observe(element);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", updateWidth);
+    };
   }, []);
 
   React.useEffect(() => {
@@ -894,6 +904,7 @@ type DashboardColumnAxisTickProperties = {
   payload?: { value?: unknown };
   layout: Omit<ReturnType<typeof dashboardColumnAxisLayout>, "textAnchor"> & {
     textAnchor: "start" | "middle" | "end";
+    labelGap?: number;
   };
 };
 
@@ -914,7 +925,7 @@ export function DashboardColumnAxisTick({
       ? ((lines.length - 1) * layout.lineHeight * Math.sin(radians)) / 2
       : 0;
   return (
-    <g transform={`translate(${x + endpointOffset},${y + 2})`}>
+    <g transform={`translate(${x + endpointOffset},${y + (layout.labelGap ?? 2)})`}>
       <text
         fill={DASHBOARD_CHART_TEXT_COLOR}
         fontSize={layout.fontSize}

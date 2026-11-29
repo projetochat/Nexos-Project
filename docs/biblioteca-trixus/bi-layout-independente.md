@@ -54,3 +54,7 @@ Histórico: a interpretação inicial de alturas externas independentes foi subs
 - Distribuição de conversas usa as abas Ativas, Stand By, Fila e Leads, nessa ordem. As cores são compartilhadas em `QUEUE_CHART_COLOR`: verde, vermelho, amarelo e roxo, correspondentes aos controles do Chat.
 - Tráfego de mensagens ocupa a altura disponível do card com seu gráfico, mantendo o resumo abaixo e 12 px de preenchimento externo. Não reservar uma faixa vazia após os totais. A configuração de inclinação também se aplica ao widget especializado.
 - A revisão 7 da configuração é aceita e persistida pelo backend. Revisões futuras desconhecidas continuam rejeitadas; não ignorar validação para resolver divergência entre interface e servidor.
+
+### Rótulos de colunas no mobile — 29/11/2026
+
+Os cards do tipo coluna usam 6 px entre o eixo horizontal e seus rótulos em telas abaixo de 768 px; desktop/tablet mantêm 2 px. O eixo reserva os 4 px adicionais para preservar o texto e o preenchimento externo do card. A regra executável é `dashboardColumnLabelGap` em `src/lib/dashboard-chart-layout.ts`, consumida pelo `DashboardComponentRenderer` tanto no dashboard quanto no preview. Não se aplica a barras, linhas, pizza, donut ou tabelas e não altera a inclinação salva.

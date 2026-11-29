@@ -5,6 +5,7 @@ import {
   dashboardCategoryAxisLayout,
   dashboardBarAxisLabelLines,
   dashboardColumnAxisLayout,
+  dashboardColumnLabelGap,
   dashboardColumnAxisLabelLines,
   dashboardLabelWidth,
   dashboardColumnLabelLines,
@@ -147,4 +148,12 @@ it("uses the available rotated slot before abbreviating Em Atendimento", () => {
   const layout = dashboardColumnAxisLayout(labels, 292);
   expect(layout.angle).toBe(-45);
   expect(dashboardColumnAxisLabelLines("Em Atendimento", layout)).toEqual(["Em", "Atendimento"]);
+});
+
+it("adds separation below column axes on mobile without changing desktop spacing", () => {
+  expect(dashboardColumnLabelGap(430)).toBe(6);
+  expect(dashboardColumnLabelGap(767)).toBe(6);
+  expect(dashboardColumnLabelGap(768)).toBe(2);
+  expect(dashboardColumnLabelGap(1440)).toBe(2);
+  expect(dashboardColumnLabelGap(0)).toBe(2);
 });
