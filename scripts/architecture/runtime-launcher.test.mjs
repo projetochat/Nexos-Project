@@ -64,6 +64,10 @@ test("loads only named private files without embedding values or passing the fil
     assert.equal(env.TRIXUS_SECRET_FILES, undefined);
     for (const key of [
       "AI_CREDENTIALS_ENCRYPTION_KEY",
+      "TRIXUS_CALLS_TURN_SECRET",
+      "TRIXUS_CALLS_SFU_KEY",
+      "TRIXUS_CALLS_SFU_SECRET",
+      "TRIXUS_CALLS_MEDIA_GATEWAY_SECRET",
       "META_CREDENTIALS_ENCRYPTION_KEY",
       "TRIXUS_LOGIN_METRICS_KEY",
       "TRIXUS_LOGIN_METRICS_PEERS_JSON",
@@ -117,4 +121,34 @@ test("loads only named private files without embedding values or passing the fil
       () => runtimeEnvironment({ service: "chat" }, { TRIXUS_SERVICE_NAME: "tickets" }, secrets),
       /IDENTITY/,
     );
+  }));
+
+test("native call private file credentials remain exclusive to Chat", () =>
+  fixture((root) => {
+    writeFileSync(join(root, "call-key"), "synthetic-call-private-value");
+    for (const key of [
+      "TRIXUS_CALLS_TURN_SECRET",
+      "TRIXUS_CALLS_SFU_KEY",
+      "TRIXUS_CALLS_SFU_SECRET",
+      "TRIXUS_CALLS_MEDIA_GATEWAY_SECRET",
+    ]) {
+      for (const service of ["identity", "control", "tasks", "chat-inactivity"])
+        assert.throws(
+          () =>
+            runtimeEnvironment(
+              { service },
+              { TRIXUS_SECRET_FILES: JSON.stringify({ [key]: "call-key" }) },
+              root,
+            ),
+          /CALL_CREDENTIAL_IN_UNREVIEWED_SERVICE/,
+        );
+      assert.equal(
+        runtimeEnvironment(
+          { service: "chat" },
+          { TRIXUS_SECRET_FILES: JSON.stringify({ [key]: "call-key" }) },
+          root,
+        )[key],
+        "synthetic-call-private-value",
+      );
+    }
   }));

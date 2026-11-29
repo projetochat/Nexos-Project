@@ -27,6 +27,10 @@ const privateSettings = new Set([
   "TRIXUS_TICKETS_DELIVERY_KEYS_JSON",
   "TASKS_SMTP_ENCRYPTION_KEY",
   "AI_CREDENTIALS_ENCRYPTION_KEY",
+  "TRIXUS_CALLS_TURN_SECRET",
+  "TRIXUS_CALLS_SFU_KEY",
+  "TRIXUS_CALLS_SFU_SECRET",
+  "TRIXUS_CALLS_MEDIA_GATEWAY_SECRET",
   "META_CREDENTIALS_ENCRYPTION_KEY",
   "EVOLUTION_API_KEY",
   "EVOLUTION_WEBHOOK_SECRET",
@@ -123,6 +127,8 @@ export function runtimeEnvironment(manifest, environment, secretRoot = "/run/sec
         !["chat", "evolution-ingress", "chat-outbound"].includes(manifest.service)
       )
         throw Error("META_CREDENTIAL_IN_UNREVIEWED_SERVICE");
+      if (key.startsWith("TRIXUS_CALLS_") && manifest.service !== "chat")
+        throw Error("CALL_CREDENTIAL_IN_UNREVIEWED_SERVICE");
       const fd = openSync(resolve(secretRoot, name), constants.O_RDONLY | constants.O_NOFOLLOW);
       try {
         const stat = fstatSync(fd);

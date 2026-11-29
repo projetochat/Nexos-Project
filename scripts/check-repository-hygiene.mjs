@@ -195,7 +195,7 @@ const credentialFixtureHashes = new Map([
   ],
   [
     "scripts/architecture/runtime-launcher.test.mjs",
-    "01b979b2af036ddda23fbcebc80262a26498659b17dcc3024662499fe8d582f7",
+    "8e5f4d623eaea840a98be076277239cf1c724e4774c33d8b2d6cc90f39e9ff62",
   ],
   [
     "scripts/architecture/service-runtime-contract.test.mjs",
