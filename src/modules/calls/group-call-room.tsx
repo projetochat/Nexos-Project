@@ -702,6 +702,7 @@ export function GroupCallRoomView({
                 <div className="flex gap-2">
                   <Button
                     variant="secondary"
+                    className="call-admission-refuse"
                     disabled={busy}
                     onClick={() =>
                       void act(async () => setRoom(await api.decide(p.id, p.revision, false)))
@@ -711,6 +712,7 @@ export function GroupCallRoomView({
                   </Button>
                   <Button
                     variant="secondary"
+                    className="call-admission-accept"
                     disabled={busy}
                     onClick={() =>
                       void act(async () => setRoom(await api.decide(p.id, p.revision, true)))

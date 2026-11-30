@@ -3357,3 +3357,24 @@ input.dashboard-date-input::-webkit-date-and-time-value {
   .call-control-label {
   display: inline !important;
 }
+
+.trixus-call-surface button.call-admission-accept {
+  background: #16a34a !important;
+  background-image: none !important;
+  border-color: #15803d !important;
+  color: white !important;
+}
+.trixus-call-surface button.call-admission-accept:enabled:hover {
+  background: #15803d !important;
+  filter: none;
+}
+.trixus-call-surface button.call-admission-refuse {
+  background: #dc2626 !important;
+  background-image: none !important;
+  border-color: #b91c1c !important;
+  color: white !important;
+}
+.trixus-call-surface button.call-admission-refuse:enabled:hover {
+  background: #b91c1c !important;
+  filter: none;
+}

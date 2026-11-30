@@ -795,10 +795,18 @@ function BilateralCallRoomView({
             Alguém está tentando entrar na chamada: <strong>{room.guestName}</strong>.
           </p>
           <div className="mt-2 flex gap-2">
-            <Button disabled={busy} onClick={() => void decide(true)}>
+            <Button
+              className="call-admission-accept"
+              disabled={busy}
+              onClick={() => void decide(true)}
+            >
               Aceitar participação
             </Button>
-            <Button disabled={busy} onClick={() => void decide(false)}>
+            <Button
+              className="call-admission-refuse"
+              disabled={busy}
+              onClick={() => void decide(false)}
+            >
               Recusar participação
             </Button>
           </div>
