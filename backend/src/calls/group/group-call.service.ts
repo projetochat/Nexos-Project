@@ -16,7 +16,12 @@ import { NativeCall, Prisma } from "../../generated/prisma";
 import { PrismaService } from "../../prisma/prisma.service";
 import { MessagesService } from "../../conversations/messages.service";
 import { NativeCallService } from "../native-call.service";
-import { callTokenHash, validCallToken, safeCallLogo } from "../native-call-policy";
+import {
+  callTokenHash,
+  validCallToken,
+  validInvitationToken,
+  safeCallLogo,
+} from "../native-call-policy";
 import {
   GROUP_CALL_MAX_PARTICIPANTS,
   participantGrant,
@@ -114,7 +119,7 @@ export class GroupCallService implements OnModuleInit, OnModuleDestroy {
         throw new NotFoundException("Chamada indisponível.");
       return rows.find((p) => p.role === "HOST")!;
     }
-    if (!validCallToken(access.token)) throw new NotFoundException("Convite inválido.");
+    if (!validInvitationToken(access.token)) throw new NotFoundException("Convite inválido.");
     const found = await tx.$queryRaw<
       Array<{ id: string }>
     >`SELECT id FROM trixus_chat_workspace.group_call_participants WHERE tenant_id=${room.tenantId} AND call_id=${room.id} AND token_hash=${callTokenHash(access.token)}`;
@@ -123,7 +128,8 @@ export class GroupCallService implements OnModuleInit, OnModuleDestroy {
       allowInvite &&
       !room.endedAt &&
       room.inviteExpiresAt > new Date() &&
-      room.inviteTokenHash === callTokenHash(access.token)
+      (room.inviteTokenHash === callTokenHash(access.token) ||
+        (await this.calls.isProtocolInvitation(tx, room, access.token)))
     )
       return null;
     throw new NotFoundException("Convite inválido ou expirado.");

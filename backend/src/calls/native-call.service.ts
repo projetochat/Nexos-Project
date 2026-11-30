@@ -32,6 +32,10 @@ import {
   callPublicUrl,
   turnCredentials,
   validCallToken,
+  validInvitationToken,
+  protocolInvitationId,
+  protocolInvitationToken,
+  sameInvitationToken,
   safeCallLogo,
 } from "./native-call-policy";
 type Role = "HOST" | "GUEST";
@@ -270,8 +274,28 @@ export class NativeCallService implements OnModuleInit, OnModuleDestroy {
     await this.freshHost(tx, room);
     return room;
   }
+  private async protocolInvitation(tx: Db, room: NativeCall) {
+    const binding = await this.admission(tx, room);
+    const rows = await tx.$queryRaw<
+      Array<{ id: string; inviteTokenHash: string }>
+    >`SELECT n.id,n."inviteTokenHash" FROM public.native_calls n JOIN trixus_chat_workspace.call_admissions a ON a.call_id=n.id AND a.tenant_id=n."tenantId" WHERE n."tenantId"=${room.tenantId} AND n."conversationId"=${room.conversationId} AND a.protocol IS NOT DISTINCT FROM ${binding.protocol} ORDER BY n."createdAt",n.id LIMIT 1`;
+    const first = rows[0];
+    if (!first) throw new NotFoundException("Convite indisponível.");
+    const token = protocolInvitationToken(
+      first.id,
+      first.inviteTokenHash,
+      JSON.stringify([room.tenantId, room.conversationId, binding.protocol, first.id]),
+    );
+    return { token, url: new URL("/c", this.url()).href + "#" + token };
+  }
+  async isProtocolInvitation(tx: Db, room: NativeCall, token: string) {
+    return (
+      protocolInvitationId(token) !== null &&
+      sameInvitationToken(token, (await this.protocolInvitation(tx, room)).token)
+    );
+  }
   private async guest(tx: Db, id: string, token: string, sessionOnly = false) {
-    if (!validCallToken(token)) throw new NotFoundException("Convite inválido ou expirado.");
+    if (!validInvitationToken(token)) throw new NotFoundException("Convite inválido ou expirado.");
     const room = await this.lock(tx, id),
       h = callTokenHash(token),
       isSession = room.guestTokenHash === h;
@@ -279,7 +303,7 @@ export class NativeCallService implements OnModuleInit, OnModuleDestroy {
       (!isSession &&
         (sessionOnly ||
           room.guestTokenHash ||
-          room.inviteTokenHash !== h ||
+          (room.inviteTokenHash !== h && !(await this.isProtocolInvitation(tx, room, token))) ||
           room.inviteExpiresAt <= new Date())) ||
       room.endedAt ||
       room.expiresAt <= new Date()
@@ -462,7 +486,7 @@ export class NativeCallService implements OnModuleInit, OnModuleDestroy {
     return {
       ...this.view(room, "HOST"),
       inviteToken: token,
-      inviteUrl: new URL("/c", this.url()).href + "#" + token,
+      inviteUrl: (await this.db.$transaction((tx) => this.protocolInvitation(tx, room))).url,
       ...this.capabilities(),
     };
   }
@@ -487,15 +511,32 @@ export class NativeCallService implements OnModuleInit, OnModuleDestroy {
   }
   async resolveInvitation(token: string) {
     this.assertEnabled();
-    if (!validCallToken(token)) throw new NotFoundException("Convite inválido ou expirado.");
+    if (!validInvitationToken(token)) throw new NotFoundException("Convite inválido ou expirado.");
     return this.db.$transaction(async (tx) => {
-      const candidate = await tx.nativeCall.findUnique({
-        where: { inviteTokenHash: callTokenHash(token) },
-        select: { id: true },
-      });
+      const protocolId = protocolInvitationId(token);
+      let candidate: { id: string } | null = null;
+      if (protocolId) {
+        const first = await tx.nativeCall.findUnique({ where: { id: protocolId } });
+        if (first) {
+          const binding = await this.admission(tx, first);
+          const rows = await tx.$queryRaw<
+            Array<{ id: string }>
+          >`SELECT n.id FROM public.native_calls n JOIN trixus_chat_workspace.call_admissions a ON a.call_id=n.id AND a.tenant_id=n."tenantId" WHERE n."tenantId"=${first.tenantId} AND n."conversationId"=${first.conversationId} AND a.protocol IS NOT DISTINCT FROM ${binding.protocol} AND n."endedAt" IS NULL ORDER BY n."createdAt" DESC LIMIT 1`;
+          candidate = rows[0] ?? null;
+        }
+      } else
+        candidate = await tx.nativeCall.findUnique({
+          where: { inviteTokenHash: callTokenHash(token) },
+          select: { id: true },
+        });
       if (!candidate) throw new NotFoundException("Convite inválido ou expirado.");
       const room = await this.lock(tx, candidate.id);
-      if (room.endedAt || room.inviteExpiresAt <= new Date() || room.expiresAt <= new Date())
+      if (
+        room.endedAt ||
+        room.inviteExpiresAt <= new Date() ||
+        room.expiresAt <= new Date() ||
+        (protocolId && !(await this.isProtocolInvitation(tx, room, token)))
+      )
         throw new NotFoundException("Convite inválido ou expirado.");
       await this.freshHost(tx, room);
       return { id: room.id };
@@ -517,18 +558,17 @@ export class NativeCallService implements OnModuleInit, OnModuleDestroy {
       if (
         r.endedAt ||
         r.inviteExpiresAt <= new Date() ||
-        !validCallToken(token) ||
-        r.inviteTokenHash !== callTokenHash(token)
+        (token !== "" && (!validCallToken(token) || r.inviteTokenHash !== callTokenHash(token)))
       )
         throw new BadRequestException("Convite expirado.");
       return r;
     });
-    const url = new URL("/c", this.url()).href + "#" + token;
+    const { url } = await this.db.$transaction((tx) => this.protocolInvitation(tx, room));
     // Existing outbox owns delivery and deduplication. A queued invite is not reported as sent.
     const message = await this.messages.sendText(
       room.conversationId,
       {
-        content: `Convite para chamada ${room.mode === "VIDEO" ? "de vídeo" : "de áudio"} pelo TRIXUS.${localLayout ? "\nConvite de teste DEV para validação visual. O endereço local não é acessível ao destinatário." : ""}\nEntrar na chamada: ${url}\nO convite é temporário e expira em ${room.inviteExpiresAt.toISOString()}.`,
+        content: `Convite para chamada ${room.mode === "VIDEO" ? "de vídeo" : "de áudio"} pelo TRIXUS.${localLayout ? "\nConvite de teste DEV para validação visual. O endereço local não é acessível ao destinatário." : ""}\nEntrar na chamada: ${url}\nLink exclusivo deste protocolo. Esta sessão de chamada expira em ${room.inviteExpiresAt.toISOString()}.`,
         clientMessageId: "native-call-invite:" + id,
       },
       current,
@@ -573,8 +613,9 @@ export class NativeCallService implements OnModuleInit, OnModuleDestroy {
       )
         return { ...(await this.present(tx, room, "GUEST")), participantToken: requestToken };
       if (
-        !validCallToken(token) ||
-        room.inviteTokenHash !== callTokenHash(token) ||
+        !validInvitationToken(token) ||
+        (room.inviteTokenHash !== callTokenHash(token) &&
+          !(await this.isProtocolInvitation(tx, room, token))) ||
         room.guestTokenHash ||
         admission.decision !== "INVITED"
       )
@@ -625,7 +666,7 @@ export class NativeCallService implements OnModuleInit, OnModuleDestroy {
         ...(await this.present(tx, room, "HOST")),
         conversationId: room.conversationId,
         inviteToken: "",
-        inviteUrl: "",
+        inviteUrl: (await this.protocolInvitation(tx, room)).url,
         inviteStatus: room.inviteMessageId ? "QUEUED" : "UNCONFIRMED",
         inviteError: room.inviteMessageId
           ? null

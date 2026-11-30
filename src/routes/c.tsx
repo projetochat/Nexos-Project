@@ -25,7 +25,7 @@ function ShortCallInvitation() {
     }
     invitation.current = token;
     window.history.replaceState(null, "", window.location.pathname);
-    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    if (!/^(?:[A-Za-z0-9_-]{43}|p[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{22})$/.test(token)) {
       setError("Convite inválido ou expirado.");
       return;
     }

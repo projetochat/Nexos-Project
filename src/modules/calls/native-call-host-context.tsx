@@ -43,6 +43,7 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
             ...room,
             inviteToken: saved.inviteToken,
             inviteUrl:
+              room.inviteUrl ||
               saved.inviteUrl ||
               new URL("/c", window.location.origin).href + "#" + saved.inviteToken,
             inviteError: null,

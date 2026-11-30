@@ -19,22 +19,24 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
 });
-it("retains the invitation across a remount after removing its fragment", async () => {
-  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  const token = "A".repeat(43);
-  window.history.replaceState(null, "", "/c#" + token);
-  const request = vi.fn((_url: string, _options: RequestInit) => new Promise<Response>(() => {}));
-  vi.stubGlobal("fetch", request);
-  const Component = route.component!;
-  const host = document.createElement("div");
-  root = createRoot(host);
-  await React.act(async () => root!.render(<Component />));
-  expect(request).toHaveBeenCalledTimes(1);
-  expect(window.location.hash).toBe("");
-  await React.act(async () => root!.unmount());
-  root = createRoot(host);
-  await React.act(async () => root!.render(<Component />));
-  expect(request).toHaveBeenCalledTimes(2);
-  expect(JSON.parse(String(request.mock.calls[1][1].body))).toEqual({ token });
-  expect(host.textContent).not.toContain("Convite inválido");
-});
+it.each(["A".repeat(43), "p" + "A".repeat(22) + "." + "B".repeat(22)])(
+  "retains the invitation across a remount after removing its fragment (%s)",
+  async (token) => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    window.history.replaceState(null, "", "/c#" + token);
+    const request = vi.fn((_url: string, _options: RequestInit) => new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", request);
+    const Component = route.component!;
+    const host = document.createElement("div");
+    root = createRoot(host);
+    await React.act(async () => root!.render(<Component />));
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(window.location.hash).toBe("");
+    await React.act(async () => root!.unmount());
+    root = createRoot(host);
+    await React.act(async () => root!.render(<Component />));
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(request.mock.calls[1][1].body))).toEqual({ token });
+    expect(host.textContent).not.toContain("Convite inválido");
+  },
+);

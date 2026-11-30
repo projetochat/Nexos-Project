@@ -47,3 +47,11 @@ it("opens a prepared room without sending an invitation until explicitly request
   );
   expect(group.create).toHaveBeenCalledWith("conversation", "VIDEO", {}, "token", false);
 });
+
+it("returns no content when no current room exists instead of an empty JSON response", async () => {
+  const response = { status: vi.fn() };
+  const calls = { currentHostCall: vi.fn(async () => null) };
+  const controller = new NativeCallController(calls as never, {} as never);
+  expect(await controller.current({} as never, response as never)).toBeNull();
+  expect(response.status).toHaveBeenCalledWith(204);
+});

@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { BadRequestException } from "@nestjs/common";
 export const CALL_INVITE_MS = 10 * 60_000;
 export const CALL_MAX_MS = 60 * 60_000;
@@ -91,3 +91,30 @@ export function safeCallLogo(logo: string | null | undefined, origin: string) {
   }
   return null;
 }
+
+/** Stable protocol capability; each call still has its own admission and participant tokens. */
+export function protocolInvitationToken(id: string, digest: string, context: string) {
+  const compact = Buffer.from(id.replaceAll("-", ""), "hex").toString("base64url");
+  const signature = createHmac("sha256", Buffer.from(digest, "hex"))
+    .update("trixus:protocol-invitation:v1:" + context)
+    .digest()
+    .subarray(0, 16)
+    .toString("base64url");
+  return "p" + compact + "." + signature;
+}
+export function protocolInvitationId(token: string): string | null {
+  if (!/^p[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{22}$/.test(token)) return null;
+  const raw = Buffer.from(token.slice(1, 23), "base64url");
+  if (raw.length !== 16 || raw.toString("base64url") !== token.slice(1, 23)) return null;
+  const id = raw.toString("hex");
+  return [id.slice(0, 8), id.slice(8, 12), id.slice(12, 16), id.slice(16, 20), id.slice(20)].join(
+    "-",
+  );
+}
+export function sameInvitationToken(actual: string, expected: string) {
+  const a = Buffer.from(actual),
+    b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+export const validInvitationToken = (token: string) =>
+  validCallToken(token) || protocolInvitationId(token) !== null;

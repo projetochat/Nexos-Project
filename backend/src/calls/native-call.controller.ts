@@ -86,8 +86,13 @@ export class NativeCallController {
   }
   @Header("Cache-Control", "no-store")
   @Get("current")
-  current(@CurrentUser() current: AuthenticatedUser) {
-    return this.calls.currentHostCall(current);
+  async current(
+    @CurrentUser() current: AuthenticatedUser,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const room = await this.calls.currentHostCall(current);
+    if (!room) response.status(204);
+    return room;
   }
   @Header("Cache-Control", "no-store")
   @Get(":id")

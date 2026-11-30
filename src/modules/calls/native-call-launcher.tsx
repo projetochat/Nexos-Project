@@ -172,7 +172,7 @@ export function NativeCallLauncher({
                     onInvite={() => void invite()}
                     invited={invited}
                     busy={busy}
-                    canInvite={!!room.inviteToken}
+                    canInvite={!!room.id}
                     error={error}
                   />
                 }

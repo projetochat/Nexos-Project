@@ -7,6 +7,10 @@ import {
   callTokenHash,
   validCallToken,
   turnCredentials,
+  protocolInvitationToken,
+  protocolInvitationId,
+  sameInvitationToken,
+  validInvitationToken,
 } from "./native-call-policy";
 describe("native call security boundary", () => {
   it("uses opaque random tokens and digests", () => {
@@ -54,4 +58,27 @@ describe("native call security boundary", () => {
     expect(host.credential).toBe(createHmac("sha1", secret).update(host.username).digest("base64"));
     expect(host.credential).not.toBe(guest.credential);
   });
+});
+
+it("keeps protocol links stable while binding them to their exact protocol context", () => {
+  const id = "48d72fb6-7215-42d1-910a-bfd6c5130799",
+    digest = callTokenHash(callToken());
+  const a = protocolInvitationToken(id, digest, "tenant-a:contact-a:protocol-1");
+  expect(a).toBe(protocolInvitationToken(id, digest, "tenant-a:contact-a:protocol-1"));
+  expect(protocolInvitationId(a)).toBe(id);
+  expect(validInvitationToken(a)).toBe(true);
+  expect(validCallToken(a)).toBe(false);
+  for (const context of [
+    "tenant-b:contact-a:protocol-1",
+    "tenant-a:contact-b:protocol-1",
+    "tenant-a:contact-a:protocol-2",
+  ])
+    expect(sameInvitationToken(a, protocolInvitationToken(id, digest, context))).toBe(false);
+  expect(
+    sameInvitationToken(
+      a,
+      protocolInvitationToken(id, callTokenHash(callToken()), "tenant-a:contact-a:protocol-1"),
+    ),
+  ).toBe(false);
+  expect(protocolInvitationId(a + "x")).toBeNull();
 });
