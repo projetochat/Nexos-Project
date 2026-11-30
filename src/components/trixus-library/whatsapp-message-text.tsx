@@ -20,16 +20,32 @@ export function WhatsAppMessageText({ text }: { text: string }) {
             </a>
           );
         if (part.startsWith("**") && part.endsWith("**")) {
-          return <strong key={index}><WhatsAppMessageText text={part.slice(2, -2)} /></strong>;
+          return (
+            <strong key={index}>
+              <WhatsAppMessageText text={part.slice(2, -2)} />
+            </strong>
+          );
         }
         if (part.startsWith("*") && part.endsWith("*")) {
-          return <strong key={index}><WhatsAppMessageText text={part.slice(1, -1)} /></strong>;
+          return (
+            <strong key={index}>
+              <WhatsAppMessageText text={part.slice(1, -1)} />
+            </strong>
+          );
         }
         if (part.startsWith("_") && part.endsWith("_")) {
-          return <em key={index}><WhatsAppMessageText text={part.slice(1, -1)} /></em>;
+          return (
+            <em key={index}>
+              <WhatsAppMessageText text={part.slice(1, -1)} />
+            </em>
+          );
         }
         if (part.startsWith("~") && part.endsWith("~")) {
-          return <del key={index}><WhatsAppMessageText text={part.slice(1, -1)} /></del>;
+          return (
+            <del key={index}>
+              <WhatsAppMessageText text={part.slice(1, -1)} />
+            </del>
+          );
         }
         if (part.startsWith("```") && part.endsWith("```")) {
           return <code key={index}>{part.slice(3, -3)}</code>;
