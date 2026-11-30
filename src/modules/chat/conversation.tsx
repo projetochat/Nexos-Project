@@ -3516,7 +3516,9 @@ function Composer({
   const [showContacts, setShowContacts] = React.useState(false);
   const calls = useNativeCallHost();
   const [pendingCall, setPendingCall] = React.useState<PreparedCallInvitation | null>(null);
+  const [callInvitationError, setCallInvitationError] = React.useState("");
   React.useEffect(() => {
+    setCallInvitationError("");
     setPendingCall(null);
     try {
       const saved = JSON.parse(
@@ -3533,6 +3535,7 @@ function Composer({
     }
   }, [conversationId, authorId]);
   const updateCallDraft = (draft: PreparedCallInvitation | null) => {
+    setCallInvitationError("");
     setPendingCall(draft);
     try {
       const key = `trixus-call-draft:${authorId}:${conversationId}`;
@@ -3832,13 +3835,16 @@ function Composer({
     if (disabled || !authorId || sequenceAbort.current || mediaSending) return;
     emitTypingStop();
     if (pendingCall) {
+      setCallInvitationError("");
       setMediaSending(true);
       try {
         await calls.send(conversationId, pendingCall);
         updateCallDraft(null);
         onSent();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Não foi possível enviar o convite.");
+        setCallInvitationError(
+          error instanceof Error ? error.message : "Não foi possível enviar o convite.",
+        );
       } finally {
         setMediaSending(false);
       }
@@ -4267,6 +4273,7 @@ function Composer({
       <div className="w-full">
         {pendingCall && (
           <CallInvitationPreview
+            error={callInvitationError}
             disabled={disabled || mediaSending}
             onRemove={() => updateCallDraft(null)}
           />

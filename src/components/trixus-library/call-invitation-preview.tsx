@@ -4,9 +4,11 @@ import { Button } from "../ui-kit";
 export function CallInvitationPreview({
   disabled,
   onRemove,
+  error,
 }: {
   disabled: boolean;
   onRemove: () => void;
+  error?: string;
 }) {
   return (
     <div
@@ -19,6 +21,11 @@ export function CallInvitationPreview({
       <div className="min-w-0">
         <p className="text-sm font-medium leading-5">Convite para chamada TRIXUS</p>
         <p className="text-xs leading-4 text-muted-foreground">Aguardando envio</p>
+        {error && (
+          <p role="alert" className="text-xs leading-4 text-destructive">
+            {error}
+          </p>
+        )}
       </div>
       <Button
         className="col-start-3 row-start-1 !size-8 shrink-0"
