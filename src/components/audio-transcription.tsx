@@ -19,12 +19,11 @@ export function AudioTranscription({
 }) {
   const user = usePresentedSession((state) => state.user),
     qc = useQueryClient();
-  const key = [
-    "audio-transcription",
-    conversationAuthorizationScope(user),
-    conversationId,
-    messageId,
-  ];
+  const authorizationScope = conversationAuthorizationScope(user);
+  const key = React.useMemo(
+    () => ["audio-transcription", authorizationScope, conversationId, messageId],
+    [authorizationScope, conversationId, messageId],
+  );
   const query = useQuery({
     queryKey: key,
     queryFn: () => audioTranscriptionApi.status(conversationId, messageId),
@@ -117,10 +116,22 @@ export function AudioTranscription({
         try {
           guard();
           setError(reason instanceof Error ? reason.message : "Transcrição indisponível.");
-        } catch {}
+        } catch {
+          // Ignore completion from a session that is no longer authorized.
+        }
       })
       .finally(() => setBusy(false));
-  }, [automatic, visible, query.isSuccess, query.data, user?.id, conversationId, messageId, qc]);
+  }, [
+    automatic,
+    visible,
+    query.isSuccess,
+    query.data,
+    user?.id,
+    conversationId,
+    messageId,
+    qc,
+    key,
+  ]);
   return (
     <div
       ref={element}
