@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { GroupCallService } from "./group-call.service";
 const id = "00000000-0000-4000-8000-000000000001",
@@ -94,8 +95,8 @@ function fixture(approved: number, pending: number) {
           ({
             TRIXUS_CALLS_SFU_ENABLED: "true",
             TRIXUS_CALLS_SFU_KEY: "test-key-123",
-            TRIXUS_CALLS_SFU_SECRET: "test-secret-only-".repeat(3),
-            TRIXUS_CALLS_MEDIA_GATEWAY_SECRET: "test-gateway-only-".repeat(3),
+            TRIXUS_CALLS_SFU_SECRET: randomBytes(32).toString("hex"),
+            TRIXUS_CALLS_MEDIA_GATEWAY_SECRET: randomBytes(32).toString("hex"),
             TRIXUS_CALLS_SFU_PUBLIC_URL: "wss://hom.trixus.com.br/call-media",
             TRIXUS_CALLS_PUBLIC_URL: "https://hom.trixus.com.br",
             TRIXUS_CALLS_SFU_INTERNAL_URL: "http://sfu:7880",

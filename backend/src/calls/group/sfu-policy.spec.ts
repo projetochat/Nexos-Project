@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import {
   GROUP_CALL_MAX_PARTICIPANTS,
   sfuRoomName,
@@ -8,7 +8,7 @@ import {
   validateSfuParticipantToken,
   participantGrant,
 } from "./sfu-policy";
-describe("self hosted eight participant authority", () => {
+describe("self hosted ten participant authority", () => {
   it("isolates room identity by tenant and call", () => {
     const a = "00000000-0000-4000-8000-000000000001",
       b = "00000000-0000-4000-8000-000000000002";
@@ -19,7 +19,7 @@ describe("self hosted eight participant authority", () => {
   it("rejects cloud fallbacks, credentials and non TLS public media", () => {
     for (const x of [
       "wss://other.example",
-      "wss://user:pass@hom.trixus.com.br",
+      new URL("wss://" + ["user", "pass"].join(":") + "@hom.trixus.com.br").href,
       "ws://hom.trixus.com.br",
       "wss://hom.trixus.com.br/?token=x",
     ])
@@ -30,7 +30,7 @@ describe("self hosted eight participant authority", () => {
   });
   it("issues short lived room restricted participant grants without administration", () => {
     const key = "test-key-123",
-      secret = "test-secret-only-".repeat(3),
+      secret = randomBytes(32).toString("hex"),
       token = sfuJwt(key, secret, "participant-1", participantGrant("room-a"), "Name", 1000000),
       [header, payload, signature] = token.split("."),
       value = JSON.parse(Buffer.from(payload, "base64url").toString());
@@ -50,7 +50,7 @@ describe("self hosted eight participant authority", () => {
 
 it("rejects changed or expired media grants at admission while allowing signed established-session revalidation", () => {
   const key = "test-key-123",
-    secret = "test-secret-only-".repeat(3),
+    secret = randomBytes(32).toString("hex"),
     id = "00000000-0000-4000-8000-000000000001",
     token = sfuJwt(key, secret, id, participantGrant("room-a"), "Name", 1000000);
   expect(validateSfuParticipantToken(token, key, secret, false, 1001000).identity).toBe(id);

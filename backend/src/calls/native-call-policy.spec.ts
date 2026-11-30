@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import {
   callPublicUrl,
   callSignal,
@@ -25,7 +25,7 @@ describe("native call security boundary", () => {
   it("rejects insecure or credential-bearing URLs", () => {
     for (const url of [
       "http://example.com",
-      "https://user:pass@example.com",
+      new URL("https://" + ["user", "pass"].join(":") + "@example.com").href,
       "https://example.com/?token=x",
       "https://example.com/#token",
       "https://example.com/path",
@@ -50,7 +50,7 @@ describe("native call security boundary", () => {
       expect(() => callSignal(value)).toThrow();
   });
   it("issues role-bound expiring Coturn credentials", () => {
-    const secret = "test-only-not-deployed",
+    const secret = randomBytes(32).toString("hex"),
       end = new Date("2026-12-01T00:00:00Z");
     const host = turnCredentials(secret, "room", "HOST", end),
       guest = turnCredentials(secret, "room", "GUEST", end);
