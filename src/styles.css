@@ -2754,33 +2754,56 @@ input.dashboard-date-input::-webkit-date-and-time-value {
 .call-video-grid[data-focused="true"] > .call-video-tile[data-expanded="true"] video {
   min-height: 240px;
 }
-:is(.call-room:fullscreen, .native-call-window[data-maximized="true"] .call-room) {
+:is(
+  .call-room:fullscreen,
+  .native-call-window[data-maximized="true"] .call-room,
+  .call-public-page .call-room
+) {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   justify-content: stretch;
   overflow: hidden;
 }
-:is(.call-room:fullscreen, .native-call-window[data-maximized="true"] .call-room) .call-room-body {
+:is(
+    .call-room:fullscreen,
+    .native-call-window[data-maximized="true"] .call-room,
+    .call-public-page .call-room
+  )
+  .call-room-body {
   min-height: 0;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   gap: 12px;
   overflow: hidden;
 }
-:is(.call-room:fullscreen, .native-call-window[data-maximized="true"] .call-room) .call-room-stage {
+:is(
+    .call-room:fullscreen,
+    .native-call-window[data-maximized="true"] .call-room,
+    .call-public-page .call-room
+  )
+  .call-room-stage {
   min-height: 0;
   display: flex !important;
   flex-direction: column;
   gap: 8px;
   overflow: hidden;
 }
-:is(.call-room:fullscreen, .native-call-window[data-maximized="true"] .call-room)
+:is(
+    .call-room:fullscreen,
+    .native-call-window[data-maximized="true"] .call-room,
+    .call-public-page .call-room
+  )
   .call-room-stage
   > .call-waiting {
   flex: 0 0 auto;
   padding: 8px 12px;
 }
-:is(.call-room:fullscreen, .native-call-window[data-maximized="true"] .call-room) .call-video-grid {
+:is(
+    .call-room:fullscreen,
+    .native-call-window[data-maximized="true"] .call-room,
+    .call-public-page .call-room
+  )
+  .call-video-grid {
   flex: 1;
   min-height: 0;
   width: 100%;
@@ -2788,13 +2811,22 @@ input.dashboard-date-input::-webkit-date-and-time-value {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: repeat(var(--call-grid-rows), minmax(0, 1fr));
 }
-:is(.call-room:fullscreen, .native-call-window[data-maximized="true"] .call-room) .call-video-tile {
+:is(
+    .call-room:fullscreen,
+    .native-call-window[data-maximized="true"] .call-room,
+    .call-public-page .call-room
+  )
+  .call-video-tile {
   position: relative !important;
   inset: auto !important;
   width: auto !important;
   min-height: 0 !important;
 }
-:is(.call-room:fullscreen, .native-call-window[data-maximized="true"] .call-room)
+:is(
+    .call-room:fullscreen,
+    .native-call-window[data-maximized="true"] .call-room,
+    .call-public-page .call-room
+  )
   .call-video-tile
   video {
   height: 100%;
@@ -2802,36 +2834,60 @@ input.dashboard-date-input::-webkit-date-and-time-value {
   max-height: none;
   aspect-ratio: auto;
 }
-:is(.call-room:fullscreen, .native-call-window[data-maximized="true"] .call-room)
+:is(
+    .call-room:fullscreen,
+    .native-call-window[data-maximized="true"] .call-room,
+    .call-public-page .call-room
+  )
   .call-room-panels {
   min-height: 0;
   max-height: 30dvh;
   overflow: auto;
 }
-:is(.call-room:fullscreen, .native-call-window[data-maximized="true"] .call-room)
+:is(
+    .call-room:fullscreen,
+    .native-call-window[data-maximized="true"] .call-room,
+    .call-public-page .call-room
+  )
   .call-room-controls {
   position: relative;
   bottom: auto;
   margin: 0;
   align-self: end;
 }
-:is(.call-room:fullscreen, .native-call-window[data-maximized="true"] .call-room)
+:is(
+    .call-room:fullscreen,
+    .native-call-window[data-maximized="true"] .call-room,
+    .call-public-page .call-room
+  )
   .call-video-grid[data-focused="true"] {
   grid-template-rows: repeat(var(--call-thumbnail-rows), minmax(0, 1fr));
 }
-:is(.call-room:fullscreen, .native-call-window[data-maximized="true"] .call-room)
+:is(
+    .call-room:fullscreen,
+    .native-call-window[data-maximized="true"] .call-room,
+    .call-public-page .call-room
+  )
   .call-video-grid[data-focused="true"]
   > .call-video-tile[data-expanded="true"] {
   min-height: 0 !important;
 }
 @container (min-width:850px) {
-  :is(.call-room:fullscreen, .native-call-window[data-maximized="true"] .call-room)
+  :is(
+      .call-room:fullscreen,
+      .native-call-window[data-maximized="true"] .call-room,
+      .call-public-page .call-room
+    )
     .call-room-body:has(.call-room-panel[open]) {
     grid-template-columns: minmax(0, 1fr) minmax(240px, 25%);
     grid-template-rows: minmax(0, 1fr);
     align-items: stretch;
   }
-  :is(.call-room:fullscreen, .native-call-window[data-maximized="true"] .call-room)
+  :is(
+      .call-room:fullscreen,
+      .native-call-window[data-maximized="true"] .call-room,
+      .call-public-page .call-room
+    )
     .call-room-body:has(.call-room-panel[open])
     .call-room-panels {
     max-height: none;
@@ -2875,7 +2931,11 @@ input.dashboard-date-input::-webkit-date-and-time-value {
   font-size: clamp(16px, min(9cqw, 14cqh), 56px);
 }
 
-:is(.call-room:fullscreen, .native-call-window[data-maximized="true"] .call-room)
+:is(
+    .call-room:fullscreen,
+    .native-call-window[data-maximized="true"] .call-room,
+    .call-public-page .call-room
+  )
   .call-room-controls {
   min-height: min-content;
   flex-shrink: 0;
@@ -3253,4 +3313,47 @@ input.dashboard-date-input::-webkit-date-and-time-value {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* Public invitation uses the available browser viewport without requesting fullscreen. */
+.call-public-page {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.call-public-page > div {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+}
+.call-public-page .call-room {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+}
+.call-public-page .call-video-grid[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.call-room-controls
+  button:is(
+    [aria-label="Pedir para participar"],
+    [aria-label="Solicitar participação"],
+    [title="Solicitar participação"]
+  ) {
+  width: auto !important;
+  min-width: max-content !important;
+  padding-inline: 12px !important;
+}
+.call-room-controls
+  button:is(
+    [aria-label="Pedir para participar"],
+    [aria-label="Solicitar participação"],
+    [title="Solicitar participação"]
+  )
+  .call-control-label {
+  display: inline !important;
 }
