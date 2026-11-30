@@ -1,4 +1,14 @@
-import { useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { Button, LogoMark } from "../ui-kit";
 /** Call-only dark surface. Media and admission are owned by the existing room controllers. */
@@ -86,7 +96,52 @@ export function CallRoomPanel({
   );
 }
 
-/** Enlarges the existing tile without recreating its media or leaving the conversation. */
+type VideoGridState = {
+  focused: string | null;
+  focus: (id: string | null) => void;
+  register: (id: string) => () => void;
+};
+const VideoGridContext = createContext<VideoGridState | null>(null);
+/** Focus changes only layout: every participant and media element remains mounted. */
+export function CallVideoGrid({
+  children,
+  live = false,
+  count = 0,
+}: {
+  children: ReactNode;
+  live?: boolean;
+  count?: number;
+}) {
+  const [focused, focus] = useState<string | null>(null);
+  const [tiles, setTiles] = useState<string[]>([]);
+  const register = useCallback((id: string) => {
+    setTiles((current) => (current.includes(id) ? current : [...current, id]));
+    return () => {
+      setTiles((current) => current.filter((item) => item !== id));
+      focus((current) => (current === id ? null : current));
+    };
+  }, []);
+  const size = tiles.length || count;
+  return (
+    <VideoGridContext.Provider value={{ focused, focus, register }}>
+      <div
+        className="call-video-grid"
+        data-live={live}
+        data-count={size}
+        data-focused={Boolean(focused)}
+        style={
+          {
+            "--call-thumbnail-rows": Math.max(1, size - 1),
+            "--call-grid-rows": Math.max(1, Math.ceil(size / 2)),
+          } as CSSProperties
+        }
+      >
+        {children}
+      </div>
+    </VideoGridContext.Provider>
+  );
+}
+/** Highlights one existing tile; the remaining videos become a participant strip. */
 export function CallVideoTile({
   children,
   local = false,
@@ -96,7 +151,12 @@ export function CallVideoTile({
   local?: boolean;
   className?: string;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const grid = useContext(VideoGridContext);
+  const id = useId();
+  const register = grid?.register;
+  useEffect(() => register?.(id), [register, id]);
+  const [standaloneExpanded, setStandaloneExpanded] = useState(false);
+  const expanded = grid ? grid.focused === id : standaloneExpanded;
   return (
     <div className={`call-video-tile ${className}`} data-local={local} data-expanded={expanded}>
       {children}
@@ -105,9 +165,9 @@ export function CallVideoTile({
         size="icon"
         className="call-tile-expand"
         aria-label={expanded ? "Restaurar grade de vídeos" : "Expandir vídeo ou tela compartilhada"}
-        title={expanded ? "Restaurar grade" : "Expandir"}
+        title={expanded ? "Restaurar grade" : "Destacar"}
         aria-pressed={expanded}
-        onClick={() => setExpanded(!expanded)}
+        onClick={() => (grid ? grid.focus(expanded ? null : id) : setStandaloneExpanded(!expanded))}
       >
         {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
       </Button>

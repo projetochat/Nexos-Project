@@ -48,6 +48,14 @@ it.each([false, true])(
     expect(region.style.maxHeight).toBe("min(520px, calc(100% - 24px))");
     expect(region.style.width).toBe("calc(100% - 24px)");
     await React.act(async () =>
+      container.querySelector<HTMLButtonElement>('[aria-label="Maximizar chamada na conversa"]')!.click(),
+    );
+    expect(region.getAttribute("data-maximized")).toBe("true");
+    expect(region.style.top).toBe("12px");
+    expect(region.style.left).toBe("12px");
+    expect(region.style.maxWidth).toBe("none");
+    expect(container.textContent).toContain("Room content");
+    await React.act(async () =>
       container.querySelector<HTMLButtonElement>('[aria-label="Minimizar chamada"]')!.click(),
     );
     expect(container.querySelector('[aria-label="Expandir chamada"]')).not.toBeNull();

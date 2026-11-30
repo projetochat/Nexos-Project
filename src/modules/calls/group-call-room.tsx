@@ -25,6 +25,7 @@ import {
   CallRoomLayout,
   CallRoomPanel,
   CallVideoTile,
+  CallVideoGrid,
 } from "@/components/trixus-library";
 import { groupCallTransport, type GroupCallState } from "./group-call-api";
 import { NativeCallSfu } from "./native-call-sfu";
@@ -379,10 +380,9 @@ export function GroupCallRoomView({
                   </p>
                 </div>
               )}
-              <div
-                className="call-video-grid"
-                data-live={joined}
-                data-count={room?.participants.filter((p) => p.joined).length ?? 0}
+              <CallVideoGrid
+                live={joined}
+                count={room?.participants.filter((p) => p.joined).length ?? 0}
               >
                 {!guestToken &&
                   room &&
@@ -445,7 +445,7 @@ export function GroupCallRoomView({
                       muted={muted}
                     />
                   ))}
-              </div>
+              </CallVideoGrid>
             </>
           )}
         </>

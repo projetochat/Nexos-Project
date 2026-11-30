@@ -117,4 +117,4 @@ export { CallDevices } from "./call-devices";
 export type { CallDeviceKind, CallDeviceState } from "./call-devices";
 
 export { CallInvitationPreview } from "./call-invitation-preview";
-export { CallRoomLayout, CallRoomPanel, CallVideoTile } from "./call-room-layout";
+export { CallRoomLayout, CallRoomPanel, CallVideoTile, CallVideoGrid } from "./call-room-layout";

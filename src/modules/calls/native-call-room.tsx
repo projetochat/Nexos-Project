@@ -26,6 +26,7 @@ import {
   CallRoomLayout,
   CallRoomPanel,
   CallVideoTile,
+  CallVideoGrid,
 } from "@/components/trixus-library";
 import { NativeCallPeer } from "./native-call-peer";
 import { nativeCallTransport, type NativeCallRoom } from "./native-call-api";
@@ -478,7 +479,7 @@ function BilateralCallRoomView({
                 </div>
               )}
               {room && (
-                <div className="call-video-grid" data-live={joined} data-count="2">
+                <CallVideoGrid live={joined} count={2}>
                   <CallVideoTile>
                     <video
                       ref={remoteVideo}
@@ -525,7 +526,7 @@ function BilateralCallRoomView({
                       {guestToken ? room.guestName : room.hostName} (você)
                     </span>
                   </CallVideoTile>
-                </div>
+                </CallVideoGrid>
               )}
             </>
           )}

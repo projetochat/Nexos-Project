@@ -23,6 +23,7 @@ export function NativeCallLauncher({
   onAvailable: (value: boolean) => void;
 }) {
   const [minimized, setMinimized] = useState(false),
+    [maximized, setMaximized] = useState(false),
     [inProgress, setInProgress] = useState<boolean>();
   const endRef = useRef<() => Promise<void>>(async () => {});
   const [canConfigure, setCanConfigure] = useState(false);
@@ -97,16 +98,31 @@ export function NativeCallLauncher({
       <section
         role="region"
         aria-label="Chamada TRIXUS"
-        className="trixus-call-surface pointer-events-auto absolute bottom-3 right-3 z-[190] flex flex-col overflow-hidden rounded-2xl border bg-card shadow-2xl"
+        data-maximized={maximized && !minimized}
+        className="native-call-window trixus-call-surface pointer-events-auto absolute bottom-3 right-3 z-[190] flex flex-col overflow-hidden rounded-2xl border bg-card shadow-2xl"
         style={{
           width: "calc(100% - 24px)",
-          maxWidth: 600,
-          maxHeight: "min(520px, calc(100% - 24px))",
+          maxWidth: maximized && !minimized ? "none" : 600,
+          maxHeight: maximized && !minimized ? "none" : "min(520px, calc(100% - 24px))",
+          ...(maximized && !minimized ? { top: 12, left: 12 } : {}),
         }}
       >
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2">
           <h2 className="text-sm font-semibold leading-5">Chamada TRIXUS</h2>
           <div className="flex items-center gap-2">
+            {!minimized && (
+              <Button
+                variant="secondary"
+                aria-label={
+                  maximized ? "Restaurar tamanho da chamada" : "Maximizar chamada na conversa"
+                }
+                title={maximized ? "Restaurar tamanho" : "Maximizar na conversa"}
+                aria-pressed={maximized}
+                onClick={() => setMaximized((value) => !value)}
+              >
+                <Maximize2 size={16} />
+              </Button>
+            )}
             <Button
               variant="secondary"
               aria-label={minimized ? "Expandir chamada" : "Minimizar chamada"}
@@ -121,7 +137,15 @@ export function NativeCallLauncher({
             )}
           </div>
         </div>
-        <div className={minimized ? "hidden" : "min-h-0 overflow-y-auto text-xs"}>
+        <div
+          className={
+            minimized
+              ? "hidden"
+              : maximized
+                ? "min-h-0 flex-1 overflow-hidden text-xs"
+                : "min-h-0 overflow-y-auto text-xs"
+          }
+        >
           {error && (
             <p role="alert" className="p-3 text-sm text-red-600">
               {error}

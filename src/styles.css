@@ -1741,23 +1741,32 @@ button[data-presentation-toggle][data-presentation-toggle], [data-listing-toolba
   background-image: none !important;
   color: #fff !important;
 }
-.call-video-grid:has(> .call-video-tile[data-expanded="true"]) {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) !important;
+/* Spotlight keeps the other participants mounted and visible in a side strip. */
+.call-video-grid[data-focused=true] {display:grid!important;grid-template-columns:minmax(0,1fr) minmax(100px,20%)!important;grid-template-rows:repeat(var(--call-thumbnail-rows),minmax(0,1fr));align-items:stretch;}
+.call-video-grid[data-focused=true]>.call-video-tile {display:block!important;position:relative!important;inset:auto!important;width:auto!important;grid-column:2;order:0!important;min-height:80px!important;}
+.call-video-grid[data-focused=true]>.call-video-tile[data-expanded=true] {grid-column:1;grid-row:1 / span var(--call-thumbnail-rows);min-height:240px!important;}
+.call-video-grid[data-focused=true]>.call-video-tile video {height:100%;min-height:80px;max-height:none;aspect-ratio:auto;}
+.call-video-grid[data-focused=true]>.call-video-tile[data-expanded=true] video {min-height:240px;}
+:is(.call-room:fullscreen,.native-call-window[data-maximized="true"] .call-room) {display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-content:stretch;overflow:hidden;}
+:is(.call-room:fullscreen,.native-call-window[data-maximized="true"] .call-room) .call-room-body {min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:12px;overflow:hidden;}
+:is(.call-room:fullscreen,.native-call-window[data-maximized="true"] .call-room) .call-room-stage {min-height:0;display:flex!important;flex-direction:column;gap:8px;overflow:hidden;}
+:is(.call-room:fullscreen,.native-call-window[data-maximized="true"] .call-room) .call-room-stage>.call-waiting {flex:0 0 auto;padding:8px 12px;}
+:is(.call-room:fullscreen,.native-call-window[data-maximized="true"] .call-room) .call-video-grid {flex:1;min-height:0;width:100%;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(var(--call-grid-rows),minmax(0,1fr));}
+:is(.call-room:fullscreen,.native-call-window[data-maximized="true"] .call-room) .call-video-tile {position:relative!important;inset:auto!important;width:auto!important;min-height:0!important;}
+:is(.call-room:fullscreen,.native-call-window[data-maximized="true"] .call-room) .call-video-tile video {height:100%;min-height:0!important;max-height:none;aspect-ratio:auto;}
+:is(.call-room:fullscreen,.native-call-window[data-maximized="true"] .call-room) .call-room-panels {min-height:0;max-height:30dvh;overflow:auto;}
+:is(.call-room:fullscreen,.native-call-window[data-maximized="true"] .call-room) .call-room-controls {position:relative;bottom:auto;margin:0;align-self:end;}
+:is(.call-room:fullscreen,.native-call-window[data-maximized="true"] .call-room) .call-video-grid[data-focused=true] {grid-template-rows:repeat(var(--call-thumbnail-rows),minmax(0,1fr));}
+:is(.call-room:fullscreen,.native-call-window[data-maximized="true"] .call-room) .call-video-grid[data-focused=true]>.call-video-tile[data-expanded=true] {min-height:0!important;}
+@container (min-width:850px) {
+ :is(.call-room:fullscreen,.native-call-window[data-maximized="true"] .call-room) .call-room-body:has(.call-room-panel[open]) {grid-template-columns:minmax(0,1fr) minmax(240px,25%);grid-template-rows:minmax(0,1fr);align-items:stretch;}
+ :is(.call-room:fullscreen,.native-call-window[data-maximized="true"] .call-room) .call-room-body:has(.call-room-panel[open]) .call-room-panels {max-height:none;}
 }
-.call-video-grid:has(> .call-video-tile[data-expanded="true"])
-  > .call-video-tile:not([data-expanded="true"]) {
-  display: none !important;
+@container (max-width:460px) {
+ .call-video-grid[data-focused=true] {grid-template-columns:minmax(0,1fr) minmax(75px,23%)!important;}
+ .call-video-grid[data-focused=true]>.call-video-tile:not([data-expanded=true]) .size-14 {width:32px;height:32px;}
+ .call-video-grid[data-focused=true]>.call-video-tile:not([data-expanded=true]) .call-tile-name {font-size:9px;}
 }
-.call-video-grid > .call-video-tile[data-expanded="true"] {
-  position: relative !important;
-  inset: auto !important;
-  width: 100% !important;
-  grid-column: 1/-1;
-  min-height: 240px !important;
-}
-.call-video-grid > .call-video-tile[data-expanded="true"] video {
-  max-height: 65dvh;
-  min-height: 240px;
-  aspect-ratio: 16/9;
-}
+
+.call-room:fullscreen {height:100dvh!important;width:100vw!important;}
+.native-call-window[data-maximized="true"] .call-room {height:100%;width:100%;}
