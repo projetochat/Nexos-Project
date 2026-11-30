@@ -7,7 +7,8 @@ describe("cabeçalho da conversa", () => {
   it("mantém telefone/protocolo em linha no desktop e protocolo compacto no mobile", () => {
     expect(source).toContain("maskBrazilPhone(formatPhoneVariable(conv.contact.telefone))");
     expect(source).toContain("conv.contact?.telefone && conv.protocolo");
-    expect(source).toContain('<span aria-hidden="true" className="hidden sm:inline">');
+    expect(source).toContain('<span aria-hidden="true" className="hidden md:inline">');
+    expect(source).not.toContain('<span aria-hidden="true" className="hidden sm:inline">');
     expect(source).toContain('<span className="hidden md:inline">Protocolo: </span>');
     expect(source).toContain('<span className="font-mono">#{conv.protocolo}</span>');
     expect(source).toContain("flex-col items-start");
