@@ -8,13 +8,13 @@ export function CallParticipantAvatar({ name, src }: { name: string; src?: strin
       src={src}
       referrerPolicy="no-referrer"
       alt={`Foto de ${name}`}
-      className="size-14 rounded-full object-cover"
+      className="call-participant-avatar rounded-full object-cover"
       onError={() => setFailed(true)}
     />
   ) : (
     <span
       aria-label={`Sem foto de ${name}`}
-      className="flex size-14 items-center justify-center rounded-full bg-surface-1 text-xl font-semibold"
+      className="call-participant-avatar flex items-center justify-center rounded-full bg-surface-1 font-semibold"
     >
       {name
         .trim()

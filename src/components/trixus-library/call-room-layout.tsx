@@ -11,6 +11,7 @@ import {
 } from "react";
 import { Maximize2, Minimize2, Fullscreen } from "lucide-react";
 import { Button, LogoMark } from "../ui-kit";
+import { CallWindowMaximizeContext } from "./call-window-context";
 /** Call-only dark surface. Media and admission are owned by the existing room controllers. */
 export function CallRoomLayout({
   title,
@@ -30,6 +31,7 @@ export function CallRoomLayout({
   logoUrl?: string | null;
 }) {
   const root = useRef<HTMLElement>(null);
+  const maximizeInConversation = useContext(CallWindowMaximizeContext);
   return (
     <section
       ref={root}
@@ -54,16 +56,23 @@ export function CallRoomLayout({
         <Button
           variant="ghost"
           size="sm"
-          aria-label="Tela cheia"
-          title="Tela cheia"
-          disabled={typeof document === "undefined" || !document.fullscreenEnabled}
+          aria-label={maximizeInConversation ? "Maximizar chamada na conversa" : "Tela cheia"}
+          title={maximizeInConversation ? "Maximizar na conversa" : "Tela cheia"}
+          disabled={
+            !maximizeInConversation &&
+            (typeof document === "undefined" || !document.fullscreenEnabled)
+          }
           onClick={() => {
+            if (maximizeInConversation) {
+              maximizeInConversation();
+              return;
+            }
             if (document.fullscreenElement) void document.exitFullscreen?.();
             else void root.current?.requestFullscreen?.().catch(() => {});
           }}
         >
-          <Fullscreen size={18} />
-          <span className="text-xs">Tela cheia</span>
+          {maximizeInConversation ? <Maximize2 size={18} /> : <Fullscreen size={18} />}
+          <span className="text-xs">{maximizeInConversation ? "Maximizar" : "Tela cheia"}</span>
         </Button>
       </header>
       <div className="call-room-body">

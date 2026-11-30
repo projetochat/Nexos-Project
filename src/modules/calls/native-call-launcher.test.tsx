@@ -1,3 +1,4 @@
+import { CallWindowMaximizeContext } from "@/components/trixus-library/call-window-context";
 // @vitest-environment jsdom
 import * as React from "react";
 import { createRoot } from "react-dom/client";
@@ -17,7 +18,15 @@ vi.mock("./native-call-settings", () => ({ NativeCallSettings: () => null }));
 vi.mock("./native-call-room", () => ({
   NativeCallRoomView: ({ onInProgress }: { onInProgress: (v: boolean) => void }) => {
     React.useEffect(() => onInProgress(state.active), [onInProgress]);
-    return <div>Room content</div>;
+    const maximize = React.useContext(CallWindowMaximizeContext);
+    return (
+      <div>
+        Room content
+        <button aria-label="Maximizar chamada na conversa" onClick={() => maximize?.()}>
+          Maximizar
+        </button>
+      </div>
+    );
   },
 }));
 let root: ReturnType<typeof createRoot>, container: HTMLDivElement;

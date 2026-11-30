@@ -1,6 +1,7 @@
+import { CallWindowMaximizeContext } from "@/components/trixus-library/call-window-context";
 import { CallInviteActions } from "./call-invite-actions";
 import type { CreatedCallInvitation } from "./native-call-context";
-import { X, Minus, Maximize2, Send } from "lucide-react";
+import { X, Minus, Fullscreen, Maximize2 } from "lucide-react";
 import { NativeCallHistory } from "./native-call-history";
 import { NativeCallSettings } from "./native-call-settings";
 import { useEffect, useRef, useState } from "react";
@@ -30,6 +31,7 @@ export function NativeCallLauncher({
   useEffect(() => {
     setMinimized(false);
   }, [openVersion]);
+  const windowRef = useRef<HTMLElement>(null);
   const endRef = useRef<() => Promise<void>>(async () => {});
   const [canConfigure, setCanConfigure] = useState(false);
   const [enabled, setEnabled] = useState(false),
@@ -101,6 +103,7 @@ export function NativeCallLauncher({
   return (
     <>
       <section
+        ref={windowRef}
         role="region"
         aria-label="Chamada TRIXUS"
         data-maximized={maximized && !minimized}
@@ -118,15 +121,20 @@ export function NativeCallLauncher({
             {!minimized && (
               <Button
                 variant="secondary"
-                aria-label={
-                  maximized ? "Restaurar tamanho da chamada" : "Maximizar chamada na conversa"
-                }
-                title={maximized ? "Restaurar tamanho" : "Maximizar na conversa"}
-                aria-pressed={maximized}
-                onClick={() => setMaximized((value) => !value)}
+                aria-label="Tela cheia"
+                title="Tela cheia"
+                disabled={typeof document === "undefined" || !document.fullscreenEnabled}
+                onClick={() => {
+                  if (document.fullscreenElement) void document.exitFullscreen?.();
+                  else
+                    void windowRef.current
+                      ?.querySelector<HTMLElement>(".call-room")
+                      ?.requestFullscreen?.()
+                      .catch(() => {});
+                }}
               >
-                <Maximize2 size={16} />
-                <span className="text-xs">{maximized ? "Restaurar" : "Maximizar"}</span>
+                <Fullscreen size={16} />
+                <span className="text-xs">Tela cheia</span>
               </Button>
             )}
             <Button
@@ -148,7 +156,7 @@ export function NativeCallLauncher({
             minimized
               ? "hidden"
               : maximized
-                ? "min-h-0 flex-1 overflow-hidden text-xs"
+                ? "flex min-h-0 flex-1 flex-col overflow-hidden text-xs"
                 : "min-h-0 overflow-y-auto text-xs"
           }
         >
@@ -160,40 +168,42 @@ export function NativeCallLauncher({
           {!room ? (
             <p className="p-3">Preparando chamada…</p>
           ) : (
-            <NativeCallRoomView
-              invitation={
-                <>
-                  <CallInviteActions url={room.inviteUrl} />
-                </>
-              }
-              contactAvatarUrl={contactAvatarUrl}
-              id={room.id}
-              endRef={endRef}
-              onInProgress={setInProgress}
-              details={
-                <>
-                  <NativeCallHistory dark conversationId={conversationId} />
-                  {canConfigure && (
-                    <section
-                      className="rounded-xl border border-border p-3"
-                      aria-label="Transcrição de chamadas"
-                    >
-                      <NativeCallSettings />
-                    </section>
-                  )}
-                  {!invited && (
-                    <div>
-                      <p className="mb-2 text-sm text-muted-foreground">
-                        Convite preparado para esta conversa.
-                      </p>
-                      <Button disabled={busy || !room.inviteToken} onClick={() => void invite()}>
-                        Enviar convite
-                      </Button>
-                    </div>
-                  )}
-                </>
-              }
-            />
+            <CallWindowMaximizeContext.Provider value={() => setMaximized((value) => !value)}>
+              <NativeCallRoomView
+                invitation={
+                  <>
+                    <CallInviteActions url={room.inviteUrl} />
+                    {!invited && (
+                      <div>
+                        <p className="mb-2 text-sm text-muted-foreground">
+                          Convite preparado para esta conversa.
+                        </p>
+                        <Button disabled={busy || !room.inviteToken} onClick={() => void invite()}>
+                          Enviar convite
+                        </Button>
+                      </div>
+                    )}
+                  </>
+                }
+                contactAvatarUrl={contactAvatarUrl}
+                id={room.id}
+                endRef={endRef}
+                onInProgress={setInProgress}
+                details={
+                  <>
+                    <NativeCallHistory dark conversationId={conversationId} />
+                    {canConfigure && (
+                      <section
+                        className="rounded-xl border border-border p-3"
+                        aria-label="Transcrição de chamadas"
+                      >
+                        <NativeCallSettings />
+                      </section>
+                    )}
+                  </>
+                }
+              />
+            </CallWindowMaximizeContext.Provider>
           )}
         </div>
       </section>
