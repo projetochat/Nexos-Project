@@ -1,8 +1,22 @@
 import { useState } from "react";
-import { Copy, Share2, Video } from "lucide-react";
+import { Copy, Share2, Video, Send, Info } from "lucide-react";
 import { Button } from "@/components/trixus-library";
 /** The server-generated invitation is reused; no new room or message is sent here. */
-export function CallInviteActions({ url }: { url: string }) {
+export function CallInviteActions({
+  url,
+  onInvite,
+  invited = false,
+  busy = false,
+  canInvite = true,
+  error,
+}: {
+  url: string;
+  onInvite?: () => void;
+  invited?: boolean;
+  busy?: boolean;
+  canInvite?: boolean;
+  error?: string;
+}) {
   const [status, setStatus] = useState("");
   return (
     <section className="call-waiting text-left" aria-label="Convite da chamada">
@@ -21,8 +35,20 @@ export function CallInviteActions({ url }: { url: string }) {
         {url}
       </a>
       <div className="flex flex-wrap gap-2">
+        {onInvite && !invited && (
+          <Button size="sm" disabled={busy || !canInvite} onClick={onInvite}>
+            <Send size={16} />
+            {busy ? "Enviando convite…" : "Enviar convite"}
+          </Button>
+        )}
+        {onInvite && invited && (
+          <p role="status" className="self-center">
+            Convite enviado.
+          </p>
+        )}
         <Button
           size="sm"
+          disabled={!url}
           onClick={() =>
             void navigator.clipboard
               .writeText(url)
@@ -43,6 +69,20 @@ export function CallInviteActions({ url }: { url: string }) {
           </Button>
         )}
       </div>
+      {error && (
+        <p
+          role="alert"
+          className="mt-2 flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-left text-xs !text-amber-200"
+        >
+          <Info size={16} className="shrink-0" />
+          <span>
+            {error ===
+            "Convite ainda não confirmado. Retome o envio preparado ou encerre esta chamada."
+              ? "O envio do convite ainda não foi confirmado. Tente enviá-lo novamente ou encerre a chamada."
+              : error}
+          </span>
+        </p>
+      )}
       {status && (
         <p role="status" className="mt-2">
           {status}

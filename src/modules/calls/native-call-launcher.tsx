@@ -59,6 +59,7 @@ export function NativeCallLauncher({
   async function invite() {
     if (!room) return;
     setBusy(true);
+    setError("");
     try {
       await nativeCallTransport(room.id).invite(room.inviteToken);
       setInvited(true);
@@ -160,30 +161,20 @@ export function NativeCallLauncher({
                 : "min-h-0 overflow-y-auto text-xs"
           }
         >
-          {error && (
-            <p role="alert" className="p-3 text-sm text-red-600">
-              {error}
-            </p>
-          )}
           {!room ? (
             <p className="p-3">Preparando chamada…</p>
           ) : (
             <CallWindowMaximizeContext.Provider value={() => setMaximized((value) => !value)}>
               <NativeCallRoomView
                 invitation={
-                  <>
-                    <CallInviteActions url={room.inviteUrl} />
-                    {!invited && (
-                      <div>
-                        <p className="mb-2 text-sm text-muted-foreground">
-                          Convite preparado para esta conversa.
-                        </p>
-                        <Button disabled={busy || !room.inviteToken} onClick={() => void invite()}>
-                          Enviar convite
-                        </Button>
-                      </div>
-                    )}
-                  </>
+                  <CallInviteActions
+                    url={room.inviteUrl}
+                    onInvite={() => void invite()}
+                    invited={invited}
+                    busy={busy}
+                    canInvite={!!room.inviteToken}
+                    error={error}
+                  />
                 }
                 contactAvatarUrl={contactAvatarUrl}
                 id={room.id}
