@@ -533,185 +533,169 @@ input.dashboard-date-input::-webkit-date-and-time-value {
 }
 
 @scope (:root) to ([data-wizard-library]) {
-  button[title*="Excluir"]:is(:hover, [data-dictionary-hover="true"]) svg,
-  button[aria-label*="Excluir"]:is(:hover, [data-dictionary-hover="true"]) svg {
-    color: var(--color-destructive);
-  }
+button[title*="Excluir"]:is(:hover, [data-dictionary-hover="true"]) svg,
+button[aria-label*="Excluir"]:is(:hover, [data-dictionary-hover="true"]) svg {
+  color: var(--color-destructive);
+}
 
-  button[title*="Editar"]:is(:hover, [data-dictionary-hover="true"]) svg,
-  button[aria-label*="Editar"]:is(:hover, [data-dictionary-hover="true"]) svg {
-    color: var(--color-warning);
-  }
+button[title*="Editar"]:is(:hover, [data-dictionary-hover="true"]) svg,
+button[aria-label*="Editar"]:is(:hover, [data-dictionary-hover="true"]) svg {
+  color: var(--color-warning);
+}
 
-  button[title*="Excluir"]:is(:hover, [data-dictionary-hover="true"]) svg,
-  button[aria-label*="Excluir"]:is(:hover, [data-dictionary-hover="true"]) svg,
-  button[title*="Arquivar"]:hover svg,
-  button[aria-label*="Arquivar"]:hover svg {
-    color: var(--color-destructive);
-  }
+button[title*="Excluir"]:is(:hover, [data-dictionary-hover="true"]) svg,
+button[aria-label*="Excluir"]:is(:hover, [data-dictionary-hover="true"]) svg,
+button[title*="Arquivar"]:hover svg,
+button[aria-label*="Arquivar"]:hover svg {
+  color: var(--color-destructive);
+}
 
-  /* Acao de lixeira padronizada a partir da listagem de contatos. */
-  button.trash-action {
-    border: 1px solid var(--border);
-    background-color: var(--surface-2);
-  }
+/* Acao de lixeira padronizada a partir da listagem de contatos. */
+button.trash-action {
+  border: 1px solid var(--border);
+  background-color: var(--surface-2);
+}
 
-  button.trash-action svg.lucide-trash-2 {
-    color: var(--foreground);
-  }
+button.trash-action svg.lucide-trash-2 {
+  color: var(--foreground);
+}
 
-  button.trash-action:hover {
-    background-color: var(--surface-3);
-  }
+button.trash-action:hover {
+  background-color: var(--surface-3);
+}
 
-  button.trash-action:hover svg.lucide-trash-2 {
-    color: var(--color-destructive);
-  }
+button.trash-action:hover svg.lucide-trash-2 {
+  color: var(--color-destructive);
+}
 
-  /* Hovers semanticos das acoes administrativas do acesso Dono. */
-  button.action-hover-primary:hover {
-    border-color: color-mix(in oklab, var(--color-primary) 45%, var(--border));
-    background-color: color-mix(in oklab, var(--color-primary) 12%, transparent);
-    color: var(--color-primary);
-  }
+/* Hovers semanticos das acoes administrativas do acesso Dono. */
+button.action-hover-primary:hover {
+  border-color: color-mix(in oklab, var(--color-primary) 45%, var(--border));
+  background-color: color-mix(in oklab, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+}
 
-  button.action-hover-warning:hover {
-    border-color: color-mix(in oklab, var(--color-warning) 45%, var(--border));
-    background-color: color-mix(in oklab, var(--color-warning) 12%, transparent);
-    color: var(--color-warning);
-  }
+button.action-hover-warning:hover {
+  border-color: color-mix(in oklab, var(--color-warning) 45%, var(--border));
+  background-color: color-mix(in oklab, var(--color-warning) 12%, transparent);
+  color: var(--color-warning);
+}
 
-  button.action-hover-success:hover {
-    border-color: color-mix(in oklab, var(--color-success) 45%, var(--border));
-    background-color: color-mix(in oklab, var(--color-success) 12%, transparent);
-    color: var(--color-success);
-  }
+button.action-hover-success:hover {
+  border-color: color-mix(in oklab, var(--color-success) 45%, var(--border));
+  background-color: color-mix(in oklab, var(--color-success) 12%, transparent);
+  color: var(--color-success);
+}
 
-  button.action-hover-destructive:hover,
-  button.trash-action:hover {
-    border-color: color-mix(in oklab, var(--color-destructive) 45%, var(--border));
-    background-color: color-mix(in oklab, var(--color-destructive) 12%, transparent);
-    color: var(--color-destructive);
-  }
+button.action-hover-destructive:hover,
+button.trash-action:hover {
+  border-color: color-mix(in oklab, var(--color-destructive) 45%, var(--border));
+  background-color: color-mix(in oklab, var(--color-destructive) 12%, transparent);
+  color: var(--color-destructive);
+}
 
-  button.action-hover-primary:hover svg,
-  button.action-hover-warning:hover svg,
-  button.action-hover-success:hover svg,
-  button.action-hover-destructive:hover svg,
-  button.trash-action:hover svg {
-    color: currentColor;
-  }
+button.action-hover-primary:hover svg,
+button.action-hover-warning:hover svg,
+button.action-hover-success:hover svg,
+button.action-hover-destructive:hover svg,
+button.trash-action:hover svg {
+  color: currentColor;
+}
 
-  /* Dimensões padronizadas das ações textuais de salvar. */
-  button.save-action-button {
-    height: auto;
-    min-height: 2rem;
-    min-width: 5rem;
-    border-radius: 0.5rem;
-  }
+/* Dimensões padronizadas das ações textuais de salvar. */
+button.save-action-button {
+  height: auto;
+  min-height: 2rem;
+  min-width: 5rem;
+  border-radius: 0.5rem;
+}
 
-  button[title*="Editar"]:is(:hover, [data-dictionary-hover="true"]),
-  button[aria-label*="Editar"]:is(:hover, [data-dictionary-hover="true"]) {
-    border-color: color-mix(in oklab, var(--color-warning) 45%, var(--border));
-    background-color: color-mix(in oklab, var(--color-warning) 12%, transparent);
-    color: var(--color-warning);
-  }
+button[title*="Editar"]:is(:hover, [data-dictionary-hover="true"]),
+button[aria-label*="Editar"]:is(:hover, [data-dictionary-hover="true"]) {
+  border-color: color-mix(in oklab, var(--color-warning) 45%, var(--border));
+  background-color: color-mix(in oklab, var(--color-warning) 12%, transparent);
+  color: var(--color-warning);
+}
 
-  button[title*="Excluir"]:is(:hover, [data-dictionary-hover="true"]),
-  button[aria-label*="Excluir"]:is(:hover, [data-dictionary-hover="true"]),
-  button[title*="Apagar"]:hover,
-  button[aria-label*="Apagar"]:hover,
-  button[title*="Remover"]:hover,
-  button[aria-label*="Remover"]:hover,
-  button[title*="Desabilitar"]:hover,
-  button[aria-label*="Desabilitar"]:hover {
-    border-color: color-mix(in oklab, var(--color-destructive) 45%, var(--border));
-    background-color: color-mix(in oklab, var(--color-destructive) 12%, transparent);
-    color: var(--color-destructive);
-  }
+button[title*="Excluir"]:is(:hover, [data-dictionary-hover="true"]),
+button[aria-label*="Excluir"]:is(:hover, [data-dictionary-hover="true"]),
+button[title*="Apagar"]:hover,
+button[aria-label*="Apagar"]:hover,
+button[title*="Remover"]:hover,
+button[aria-label*="Remover"]:hover,
+button[title*="Desabilitar"]:hover,
+button[aria-label*="Desabilitar"]:hover {
+  border-color: color-mix(in oklab, var(--color-destructive) 45%, var(--border));
+  background-color: color-mix(in oklab, var(--color-destructive) 12%, transparent);
+  color: var(--color-destructive);
+}
 
-  button[title*="Editar"]:is(:hover, [data-dictionary-hover="true"]) svg,
-  button[aria-label*="Editar"]:is(:hover, [data-dictionary-hover="true"]) svg,
-  button[title*="Excluir"]:is(:hover, [data-dictionary-hover="true"]) svg,
-  button[aria-label*="Excluir"]:is(:hover, [data-dictionary-hover="true"]) svg,
-  button[title*="Apagar"]:hover svg,
-  button[aria-label*="Apagar"]:hover svg,
-  button[title*="Remover"]:hover svg,
-  button[aria-label*="Remover"]:hover svg,
-  button[title*="Desabilitar"]:hover svg,
-  button[aria-label*="Desabilitar"]:hover svg {
-    color: currentColor;
-  }
+button[title*="Editar"]:is(:hover, [data-dictionary-hover="true"]) svg,
+button[aria-label*="Editar"]:is(:hover, [data-dictionary-hover="true"]) svg,
+button[title*="Excluir"]:is(:hover, [data-dictionary-hover="true"]) svg,
+button[aria-label*="Excluir"]:is(:hover, [data-dictionary-hover="true"]) svg,
+button[title*="Apagar"]:hover svg,
+button[aria-label*="Apagar"]:hover svg,
+button[title*="Remover"]:hover svg,
+button[aria-label*="Remover"]:hover svg,
+button[title*="Desabilitar"]:hover svg,
+button[aria-label*="Desabilitar"]:hover svg {
+  color: currentColor;
+}
 
-  button[title*="Abrir conversa"]:hover svg,
-  button[aria-label*="Abrir conversa"]:hover svg,
-  button[title*="Selecionar"]:hover svg,
-  button[aria-label*="Selecionar"]:hover svg {
-    color: currentColor;
-  }
+button[title*="Abrir conversa"]:hover svg,
+button[aria-label*="Abrir conversa"]:hover svg,
+button[title*="Selecionar"]:hover svg,
+button[aria-label*="Selecionar"]:hover svg {
+  color: currentColor;
+}
 
-  button[title*="Abrir conversa"]:hover,
-  button[aria-label*="Abrir conversa"]:hover,
-  button[title*="Selecionar"]:hover,
-  button[aria-label*="Selecionar"]:hover {
-    border-color: color-mix(in oklab, var(--color-primary) 45%, var(--border));
-    background-color: color-mix(in oklab, var(--color-primary) 12%, transparent);
-    color: var(--color-primary);
-  }
+button[title*="Abrir conversa"]:hover,
+button[aria-label*="Abrir conversa"]:hover,
+button[title*="Selecionar"]:hover,
+button[aria-label*="Selecionar"]:hover {
+  border-color: color-mix(in oklab, var(--color-primary) 45%, var(--border));
+  background-color: color-mix(in oklab, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+}
 
-  .select-action-button:hover {
-    color: var(--color-primary);
-  }
+.select-action-button:hover {
+  color: var(--color-primary);
+}
 
-  button[title*="Duplicar" i],
-  button[aria-label*="Duplicar" i],
-  .duplicate-action-button {
-    border-color: var(--border);
-    color: var(--foreground);
-  }
+button[title*="Duplicar" i],
+button[aria-label*="Duplicar" i],
+.duplicate-action-button {
+  border-color: var(--border);
+  color: var(--foreground);
+}
 
-  button[title*="Duplicar" i]:is(:hover, [data-dictionary-hover="true"]),
-  button[aria-label*="Duplicar" i]:is(:hover, [data-dictionary-hover="true"]),
-  .duplicate-action-button:hover {
-    border-color: color-mix(in oklab, var(--color-primary) 55%, var(--border));
-    background-color: color-mix(in oklab, var(--color-primary) 12%, transparent);
-    color: var(--color-primary);
-  }
+button[title*="Duplicar" i]:is(:hover, [data-dictionary-hover="true"]),
+button[aria-label*="Duplicar" i]:is(:hover, [data-dictionary-hover="true"]),
+.duplicate-action-button:hover {
+  border-color: color-mix(in oklab, var(--color-primary) 55%, var(--border));
+  background-color: color-mix(in oklab, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+}
 
-  button[title*="Duplicar" i]:is(:hover, [data-dictionary-hover="true"]) svg,
-  button[aria-label*="Duplicar" i]:is(:hover, [data-dictionary-hover="true"]) svg,
-  .duplicate-action-button:hover svg {
-    color: currentColor;
-  }
+button[title*="Duplicar" i]:is(:hover, [data-dictionary-hover="true"]) svg,
+button[aria-label*="Duplicar" i]:is(:hover, [data-dictionary-hover="true"]) svg,
+.duplicate-action-button:hover svg {
+  color: currentColor;
+}
 
-  /* Hover azul claro somente na ação Visualizar dos registros. Fotos/senhas preservam seu padrão. */
-  button:has(svg.lucide-eye):is(
-      [title*="Visualizar" i],
-      [aria-label*="Visualizar" i],
-      [title="Ver" i],
-      [aria-label="Ver" i],
-      [data-record-view="true"]
-    ):not([title*="foto" i]):not([aria-label*="foto" i]):not([title*="senha" i]):not(
-      [aria-label*="senha" i]
-    ):is(:hover, [data-dictionary-hover="true"]):not(:disabled):not([aria-disabled="true"]) {
-    border-color: color-mix(in oklab, #2e80ea 45%, var(--border));
-    background-color: color-mix(in oklab, #2e80ea 12%, transparent);
-    background-image: none;
-    color: #2e80ea;
-  }
+/* Hover azul claro somente na ação Visualizar dos registros. Fotos/senhas preservam seu padrão. */
+button:has(svg.lucide-eye):is([title*="Visualizar" i], [aria-label*="Visualizar" i], [title="Ver" i], [aria-label="Ver" i], [data-record-view="true"]):not([title*="foto" i]):not([aria-label*="foto" i]):not([title*="senha" i]):not([aria-label*="senha" i]):is(:hover, [data-dictionary-hover="true"]):not(:disabled):not([aria-disabled="true"]) {
+  border-color: color-mix(in oklab, #2e80ea 45%, var(--border));
+  background-color: color-mix(in oklab, #2e80ea 12%, transparent);
+  background-image: none;
+  color: #2e80ea;
+}
 
-  button:has(svg.lucide-eye):is(
-      [title*="Visualizar" i],
-      [aria-label*="Visualizar" i],
-      [title="Ver" i],
-      [aria-label="Ver" i],
-      [data-record-view="true"]
-    ):not([title*="foto" i]):not([aria-label*="foto" i]):not([title*="senha" i]):not(
-      [aria-label*="senha" i]
-    ):is(:hover, [data-dictionary-hover="true"]):not(:disabled):not([aria-disabled="true"])
-    svg.lucide-eye {
-    color: currentColor;
-  }
+button:has(svg.lucide-eye):is([title*="Visualizar" i], [aria-label*="Visualizar" i], [title="Ver" i], [aria-label="Ver" i], [data-record-view="true"]):not([title*="foto" i]):not([aria-label*="foto" i]):not([title*="senha" i]):not([aria-label*="senha" i]):is(:hover, [data-dictionary-hover="true"]):not(:disabled):not([aria-disabled="true"]) svg.lucide-eye {
+  color: currentColor;
+}
+
 }
 
 /* Variante "revelar no hover" — usada quando a sidebar está recolhida.
@@ -821,1199 +805,609 @@ input.dashboard-date-input::-webkit-date-and-time-value {
   background-image: url("/inbox-background-dark.png");
 }
 
-:root {
-  --trixus-section-gap: 12px;
-}
+:root { --trixus-section-gap: 12px; }
 
 /* Shared toggle tracks must not inherit the neutral field/button surface. */
-:root {
-  --toggle-track-on: #4654d6;
-  --toggle-track-off: #d9dade;
-}
+:root { --toggle-track-on: #4654d6; --toggle-track-off: #d9dade; }
 [data-toggle-track][aria-checked="true"],
 [data-toggle-track][data-state="checked"],
 [role="switch"][aria-checked="true"] [data-toggle-track] {
-  background-color: var(--toggle-track-on) !important;
+  background-color:var(--toggle-track-on) !important;
 }
 [data-toggle-track][aria-checked="false"],
 [data-toggle-track][data-state="unchecked"],
 [role="switch"][aria-checked="false"] [data-toggle-track] {
-  background-color: var(--toggle-track-off) !important;
+  background-color:var(--toggle-track-off) !important;
 }
-[data-toggle-track] > span {
-  background-color: #fff;
-}
+[data-toggle-track] > span { background-color:#fff; }
 [data-toggle-track]:disabled,
-[role="switch"]:disabled [data-toggle-track] {
-  opacity: 0.5;
-}
+[role="switch"]:disabled [data-toggle-track] { opacity:0.5; }
 
 /* Screen-library standards do not style the independent wizard library. */
 @scope (:root) to ([data-wizard-library]) {
-  /* Mobile editing: prevent iOS focus zoom without disabling user zoom. */
-  @media (max-width: 767px) {
-    input:not([type="checkbox"]):not([type="radio"]),
-    select,
-    textarea {
-      font-size: max(16px, 1rem) !important;
-    }
+/* Mobile editing: prevent iOS focus zoom without disabling user zoom. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: max(16px, 1rem) !important;
   }
+}
 
-  /* A quantidade por página acompanha visualmente o fundo do próprio rodapé. */
-  select[aria-label^="Itens por página" i],
-  select[aria-label^="Registros por página" i] {
-    background-color: transparent;
-  }
+/* A quantidade por página acompanha visualmente o fundo do próprio rodapé. */
+select[aria-label^="Itens por página" i],
+select[aria-label^="Registros por página" i] {
+  background-color: transparent;
+}
 
-  /* Fundo normal das ações: referência do cadastro compartilhado de Clientes.
+/* Fundo normal das ações: referência do cadastro compartilhado de Clientes.
    Confirmações destrutivas sem ícone, fotos e senhas mantêm seus estilos próprios. */
-  button.record-action-button:not([data-confirm-action]):not(:hover):not(
-      [data-dictionary-hover="true"]
-    ),
-  button:is(
-      [title^="Visualizar" i],
-      [aria-label^="Visualizar" i],
-      [title="Ver" i],
-      [aria-label="Ver" i],
-      [data-record-view="true"],
-      [title^="Duplicar" i],
-      [aria-label^="Duplicar" i],
-      .duplicate-action-button,
-      [title^="Editar" i],
-      [aria-label^="Editar" i],
-      [title^="Excluir" i],
-      [aria-label^="Excluir" i],
-      .trash-action,
-      [title^="Sair" i],
-      [aria-label^="Sair" i],
-      [title^="Desligar" i],
-      [aria-label^="Desligar" i],
-      [title^="Desconectar" i],
-      [aria-label^="Desconectar" i]
-    ):not([data-confirm-action]):not([aria-pressed]):not([title*="foto" i]):not(
-      [aria-label*="foto" i]
-    ):not([title*="senha" i]):not([aria-label*="senha" i]):not(:hover):not(
-      [data-dictionary-hover="true"]
-    ),
-  button:has(> svg.lucide-log-out):not(:hover):not([data-dictionary-hover="true"]),
-  button:has(> svg.lucide-power):not(:hover):not([data-dictionary-hover="true"]) {
-    background-color: var(--surface-1);
-    background-image: none;
-    border-color: var(--border);
-  }
+button.record-action-button:not([data-confirm-action]):not(:hover):not([data-dictionary-hover="true"]),
+button:is(
+  [title^="Visualizar" i], [aria-label^="Visualizar" i],
+  [title="Ver" i], [aria-label="Ver" i], [data-record-view="true"],
+  [title^="Duplicar" i], [aria-label^="Duplicar" i], .duplicate-action-button,
+  [title^="Editar" i], [aria-label^="Editar" i],
+  [title^="Excluir" i], [aria-label^="Excluir" i], .trash-action,
+  [title^="Sair" i], [aria-label^="Sair" i],
+  [title^="Desligar" i], [aria-label^="Desligar" i],
+  [title^="Desconectar" i], [aria-label^="Desconectar" i]
+):not([data-confirm-action]):not([aria-pressed]):not([title*="foto" i]):not([aria-label*="foto" i]):not([title*="senha" i]):not([aria-label*="senha" i]):not(:hover):not([data-dictionary-hover="true"]),
+button:has(> svg.lucide-log-out):not(:hover):not([data-dictionary-hover="true"]),
+button:has(> svg.lucide-power):not(:hover):not([data-dictionary-hover="true"]) {
+  background-color: var(--surface-1);
+  background-image: none;
+  border-color: var(--border);
+}
 
-  /* Ações textuais de cadastro: tamanho pequeno, inclusive antigos size=sm e durante loading. */
-  button.registration-action-button {
-    height: auto !important;
-    min-height: 2rem !important;
-    padding: 0.375rem 0.625rem !important;
-    font-size: 0.75rem !important;
-    line-height: 1rem !important;
-  }
+/* Ações textuais de cadastro: tamanho pequeno, inclusive antigos size=sm e durante loading. */
+button.registration-action-button {
+  height: auto !important;
+  min-height: 2rem !important;
+  padding: 0.375rem 0.625rem !important;
+  font-size: 0.75rem !important;
+  line-height: 1rem !important;
+}
 
-  @media (max-width: 639px) {
-    button.registration-action-button[data-compact-on-mobile] {
-      padding-inline: 0 !important;
-    }
-  }
+@media (max-width: 639px) {
+  button.registration-action-button[data-compact-on-mobile] { padding-inline: 0 !important; }
+}
 
-  /* Auxiliary operational header actions: Importar/Exportar reference, normal state only. */
-  [data-section-header-actions]
-    button:is(
-      [data-ui-variant="secondary"],
-      [data-ui-variant="outline"],
-      [data-ui-variant="ghost"]
-    ):not(:hover):not([role="menuitem"]):not([role="tab"]) {
-    background-color: var(--control-background);
-    background-image: none;
-  }
+/* Auxiliary operational header actions: Importar/Exportar reference, normal state only. */
+[data-section-header-actions] button:is([data-ui-variant="secondary"],[data-ui-variant="outline"],[data-ui-variant="ghost"]):not(:hover):not([role="menuitem"]):not([role="tab"]) {
+  background-color: var(--control-background);
+  background-image: none;
+}
 
-  /* Same record actions in table rows and card footers; hover keeps its own meaning. */
-  [data-record-actions]
-    button:not([data-confirm-action]):not(:hover):not([data-dictionary-hover="true"]) {
-    background-color: var(--surface-1);
-    background-image: none;
-    color: var(--foreground);
-    border-color: var(--border);
-  }
+/* Same record actions in table rows and card footers; hover keeps its own meaning. */
+[data-record-actions] button:not([data-confirm-action]):not(:hover):not([data-dictionary-hover="true"]) {
+  background-color: var(--surface-1);
+  background-image: none;
+  color: var(--foreground);
+  border-color: var(--border);
+}
 
-  /* Textual cancel/dismiss actions: gray in every screen, outside wizard-library. */
-  button[data-cancel-action="true"] {
-    background-color: var(--control-background);
-    background-image: none;
-    color: var(--secondary-foreground);
-    border: 1px solid var(--border);
-    box-shadow: none;
-  }
-  button[data-cancel-action="true"]:hover {
-    background-color: var(--surface-3);
-  }
+/* Textual cancel/dismiss actions: gray in every screen, outside wizard-library. */
+button[data-cancel-action="true"] {
+  background-color: var(--control-background);
+  background-image: none;
+  color: var(--secondary-foreground);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+button[data-cancel-action="true"]:hover { background-color: var(--surface-3); }
 
-  /* Final destructive confirmation is never styled as a record-row action. */
-  button[data-delete-confirm] {
-    background-color: var(--destructive);
-    background-image: none;
-    color: var(--destructive-foreground);
-    border-color: var(--destructive);
-  }
-  button[data-delete-confirm]:hover {
-    filter: brightness(1.1);
-  }
-  button[data-delete-confirm] svg {
-    color: currentColor;
-  }
+/* Final destructive confirmation is never styled as a record-row action. */
+button[data-delete-confirm] {
+  background-color: var(--destructive);
+  background-image: none;
+  color: var(--destructive-foreground);
+  border-color: var(--destructive);
+}
+button[data-delete-confirm]:hover { filter: brightness(1.1); }
+button[data-delete-confirm] svg { color: currentColor; }
 
-  /* Record controls use Clientes dimensions in both rows and card footers. */
-  [data-record-actions],
-  [data-record-actions] :is(div, span):has(> button) {
-    gap: 0.5rem;
-  }
-  :is([data-record-actions] button, button[data-record-control="true"]):not(
-      [data-confirm-action]
-    ):not([role="menuitem"]) {
-    height: 2.25rem !important;
-    min-height: 2.25rem !important;
-    min-width: 2.25rem;
-    flex-shrink: 0;
-    border-radius: 0.5rem;
-  }
-  :is([data-record-actions] button, button[data-record-control="true"])[data-icon-only="true"]:not(
-      [data-confirm-action]
-    ):not([role="menuitem"]) {
-    width: 2.25rem !important;
-    padding: 0 !important;
-  }
-  :is([data-record-actions] button, button[data-record-control="true"]):not(
-      [data-confirm-action]
-    ):not([role="menuitem"])
-    > svg {
-    width: 1rem;
-    height: 1rem;
-    flex-shrink: 0;
-  }
+/* Record controls use Clientes dimensions in both rows and card footers. */
+[data-record-actions], [data-record-actions] :is(div, span):has(> button) { gap: 0.5rem; }
+:is([data-record-actions] button, button[data-record-control="true"]):not([data-confirm-action]):not([role="menuitem"]) {
+  height: 2.25rem !important;
+  min-height: 2.25rem !important;
+  min-width: 2.25rem;
+  flex-shrink: 0;
+  border-radius: 0.5rem;
+}
+:is([data-record-actions] button, button[data-record-control="true"])[data-icon-only="true"]:not([data-confirm-action]):not([role="menuitem"]) {
+  width: 2.25rem !important;
+  padding: 0 !important;
+}
+:is([data-record-actions] button, button[data-record-control="true"]):not([data-confirm-action]):not([role="menuitem"]) > svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
 
-  :is(div, span):has(> button[data-record-control="true"]) {
-    gap: 0.5rem;
-  }
-  div[class*="grid-cols-4"]:has(> button[data-record-control="true"]) {
-    width: max-content;
-  }
-  td > button[data-record-control="true"] ~ button[data-record-control="true"] {
-    margin-inline-start: 0.5rem;
-  }
+:is(div, span):has(> button[data-record-control="true"]) { gap: 0.5rem; }
+div[class*="grid-cols-4"]:has(> button[data-record-control="true"]) { width: max-content; }
+td > button[data-record-control="true"] ~ button[data-record-control="true"] { margin-inline-start: 0.5rem; }
 
-  /* Session 15/11/2026: explicit filter panels; never forms or modals. */
-  @media (max-width: 1023px) {
-    [data-filter-grid] {
-      display: grid !important;
-      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-      grid-auto-flow: row !important;
-      gap: 12px;
-    }
-    [data-filter-grid] [data-filter-group] {
-      display: contents !important;
-    }
-    [data-filter-grid] [data-filter-item] {
-      grid-column: auto / span 1 !important;
-      min-width: 0 !important;
-      width: auto !important;
-      order: initial !important;
-    }
-    [data-filter-grid] [data-filter-wide] {
-      grid-column: span 2 !important;
-    }
-  }
-  @media (min-width: 768px) and (max-width: 1023px) {
-    [data-filter-grid] {
-      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-    }
-  }
-  @media (max-width: 767px) {
-    [data-screen-subtitle="description"] {
-      display: none !important;
-    }
-    button[aria-pressed][aria-label*="cards" i],
-    button[aria-pressed][aria-label*="lista" i],
-    button[aria-pressed][title="Cards"],
-    button[aria-pressed][title="Lista"] {
-      display: none !important;
-    }
-  }
-  @media (max-width: 767px) {
-    [data-presentation-toggle] {
-      display: none !important;
-    }
-  }
-  /* Revised tablet rule: every field occupies exactly one of four columns. */
-  @media (min-width: 768px) and (max-width: 1023px) {
-    [data-filter-grid] [data-filter-wide] {
-      grid-column: auto / span 1 !important;
-    }
-  }
+/* Session 15/11/2026: explicit filter panels; never forms or modals. */
+@media (max-width: 1023px) {
+  [data-filter-grid] { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; grid-auto-flow:row !important; gap:12px; }
+  [data-filter-grid] [data-filter-group] { display:contents !important; }
+  [data-filter-grid] [data-filter-item] { grid-column:auto / span 1 !important; min-width:0 !important; width:auto !important; order:initial !important; }
+  [data-filter-grid] [data-filter-wide] { grid-column:span 2 !important; }
+}
+@media (min-width:768px) and (max-width:1023px) {
+  [data-filter-grid] { grid-template-columns:repeat(4,minmax(0,1fr)) !important; }
+}
+@media (max-width:767px) {
+  [data-screen-subtitle="description"] { display:none !important; }
+  button[aria-pressed][aria-label*="cards" i], button[aria-pressed][aria-label*="lista" i],
+  button[aria-pressed][title="Cards"], button[aria-pressed][title="Lista"] { display:none !important; }
+}
+@media (max-width:767px) {
+  [data-presentation-toggle] { display:none !important; }
+}
+/* Revised tablet rule: every field occupies exactly one of four columns. */
+@media (min-width:768px) and (max-width:1023px) {
+  [data-filter-grid] [data-filter-wide] { grid-column:auto / span 1 !important; }
+}
 
-  /* Desktop: max eight fields per row; shared date-filter ordering at all sizes. */
-  [data-filter-grid] [data-filter-item] {
-    order: 0 !important;
-  }
-  [data-filter-grid] [data-filter-date-order="1"] {
-    order: 101 !important;
-  }
-  [data-filter-grid] [data-filter-date-order="2"] {
-    order: 102 !important;
-  }
-  [data-filter-grid] [data-filter-date-order="3"] {
-    order: 103 !important;
-  }
-  [data-filter-grid] [data-filter-action] {
-    order: 200 !important;
-  }
-  @media (min-width: 1024px) {
-    [data-filter-grid] {
-      display: grid !important;
-      grid-template-columns: repeat(var(--filter-columns, 8), minmax(0, 1fr)) !important;
-      grid-auto-flow: row !important;
-      grid-auto-columns: auto !important;
-      grid-template-rows: none !important;
-      gap: 12px;
-    }
-    [data-filter-grid] [data-filter-group] {
-      display: contents !important;
-    }
-    [data-filter-grid] [data-filter-item] {
-      grid-column: auto / span 1 !important;
-      min-width: 0 !important;
-      width: auto !important;
-    }
-  }
-  @media (min-width: 1024px) {
-    [data-filter-grid] [data-filter-date-order] input[type="date"] {
-      font-size: 12px;
-      padding-inline-start: 8px;
-      padding-inline-end: 28px;
-    }
-  }
+/* Desktop: max eight fields per row; shared date-filter ordering at all sizes. */
+[data-filter-grid] [data-filter-item] { order:0 !important; }
+[data-filter-grid] [data-filter-date-order="1"] { order:101 !important; }
+[data-filter-grid] [data-filter-date-order="2"] { order:102 !important; }
+[data-filter-grid] [data-filter-date-order="3"] { order:103 !important; }
+[data-filter-grid] [data-filter-action] { order:200 !important; }
+@media (min-width:1024px) {
+  [data-filter-grid] { display:grid !important; grid-template-columns:repeat(var(--filter-columns,8),minmax(0,1fr)) !important; grid-auto-flow:row !important; grid-auto-columns:auto !important; grid-template-rows:none !important; gap:12px; }
+  [data-filter-grid] [data-filter-group] { display:contents !important; }
+  [data-filter-grid] [data-filter-item] { grid-column:auto / span 1 !important; min-width:0 !important; width:auto !important; }
+}
+@media (min-width:1024px) {
+  [data-filter-grid] [data-filter-date-order] input[type="date"] { font-size:12px; padding-inline-start:8px; padding-inline-end:28px; }
+}
 
-  /* Save actions use the same rounded-lg token as destructive modal confirmations. */
-  button.save-action-button,
-  button[data-save-action="true"] {
-    border-radius: var(--radius) !important;
-  }
+/* Save actions use the same rounded-lg token as destructive modal confirmations. */
+button.save-action-button, button[data-save-action="true"] {
+  border-radius:var(--radius) !important;
+}
 
-  /* Header actions remain right-aligned even when they wrap below the title. */
-  [data-section-header-actions] {
-    margin-inline-start: auto;
-    justify-self: end;
-    justify-content: flex-end !important;
-    max-width: 100%;
-  }
-  [data-section-header-actions] > .flex {
-    justify-content: flex-end !important;
-  }
+/* Header actions remain right-aligned even when they wrap below the title. */
+[data-section-header-actions] {
+  margin-inline-start:auto;
+  justify-self:end;
+  justify-content:flex-end !important;
+  max-width:100%;
+}
+[data-section-header-actions] > .flex { justify-content:flex-end !important; }
 
-  /* Dashboard indicator cards only: mobile2 / tablet4; record listings retain their layout. */
-  @media (max-width: 1023px) {
-    [data-card-grid] {
-      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-      grid-auto-flow: row !important;
-      grid-auto-columns: auto !important;
-    }
-    [data-card-grid] > * {
-      min-width: 0;
-      max-width: 100%;
-      grid-column: auto / span 1 !important;
-      overflow-wrap: anywhere;
-    }
-    [data-card-grid="widgets"] > :not(:has(> .indicator-card)) {
-      grid-column: 1 / -1 !important;
-    }
-  }
-  @media (min-width: 768px) and (max-width: 1023px) {
-    [data-card-grid] {
-      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-    }
-  }
+/* Dashboard indicator cards only: mobile2 / tablet4; record listings retain their layout. */
+@media (max-width:1023px) {
+  [data-card-grid] { grid-template-columns:repeat(2,minmax(0,1fr)) !important; grid-auto-flow:row !important; grid-auto-columns:auto !important; }
+  [data-card-grid] > * { min-width:0; max-width:100%; grid-column:auto / span 1 !important; overflow-wrap:anywhere; }
+  [data-card-grid="widgets"] > :not(:has(> .indicator-card)) { grid-column:1 / -1 !important; }
+}
+@media (min-width:768px) and (max-width:1023px) {
+  [data-card-grid] { grid-template-columns:repeat(4,minmax(0,1fr)) !important; }
+}
 
-  @media (max-width: 1023px) {
-    [data-card-grid] > * > .flex {
-      flex-wrap: wrap;
-    }
-  }
+@media (max-width:1023px) {
+  [data-card-grid] > * > .flex { flex-wrap:wrap; }
+}
 
-  /* Grid configuration is a desktop/tablet action, never a mobile action. */
-  @media (max-width: 767px) {
-    button[data-grid-configuration] {
-      display: none !important;
-    }
-  }
+/* Grid configuration is a desktop/tablet action, never a mobile action. */
+@media (max-width:767px) {
+  button[data-grid-configuration] { display:none !important; }
+}
 
-  /* Mobile indicator layout follows Dashboard Chat; record cards are never targeted. */
-  @media (max-width: 767px) {
-    .mobile-indicator-card {
-      display: grid !important;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: start;
-      gap: 0 !important;
-      padding: 12px !important;
-      min-height: 0 !important;
-    }
-    .mobile-indicator-card [data-indicator-body] {
-      display: contents !important;
-    }
-    .mobile-indicator-card [data-indicator-title] {
-      grid-column: 1 / -1;
-      grid-row: 1;
-      width: 100%;
-      margin: 0;
-      min-width: 0;
-    }
-    .mobile-indicator-card [data-indicator-value] {
-      grid-column: 1;
-      grid-row: 2;
-      margin: 8px 0 0;
-      min-width: 0;
-      align-self: center;
-      overflow-wrap: anywhere;
-      font-size: 23.4px !important;
-      line-height: 32px;
-    }
-    .mobile-indicator-card [data-indicator-icon] {
-      grid-column: 2;
-      grid-row: 2;
-      position: static !important;
-      margin: 8px 0 0 8px;
-      justify-self: end;
-      align-self: center;
-      height: 24px !important;
-      width: 24px !important;
-      padding: 0 !important;
-    }
-    .mobile-indicator-card [data-indicator-caption] {
-      grid-column: 1;
-      grid-row: 3;
-      margin: 4px 0 0;
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-  }
 
-  /* Chat only: refresh and bulk actions follow the original new-conversation radius. */
-  [data-chat-list-actions]
-    > button:is([aria-label="Atualizar"], [aria-label="Ações das conversas"]) {
-    border-radius: 0.5rem !important;
-  }
+/* Mobile indicator layout follows Dashboard Chat; record cards are never targeted. */
+@media (max-width:767px) {
+  .mobile-indicator-card { display:grid !important; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:0 !important; padding:12px !important; min-height:0 !important; }
+  .mobile-indicator-card [data-indicator-body] { display:contents !important; }
+  .mobile-indicator-card [data-indicator-title] { grid-column:1 / -1; grid-row:1; width:100%; margin:0; min-width:0; }
+  .mobile-indicator-card [data-indicator-value] { grid-column:1; grid-row:2; margin:8px 0 0; min-width:0; align-self:center; overflow-wrap:anywhere; font-size:23.4px !important; line-height:32px; }
+  .mobile-indicator-card [data-indicator-icon] { grid-column:2; grid-row:2; position:static !important; margin:8px 0 0 8px; justify-self:end; align-self:center; height:24px !important; width:24px !important; padding:0 !important; }
+  .mobile-indicator-card [data-indicator-caption] { grid-column:1; grid-row:3; margin:4px 0 0; min-width:0; overflow-wrap:anywhere; }
+}
 
-  /* Chat toolbar: search yields width; the three main action controls never shrink. */
-  [data-chat-list-actions]
-    > button:is(
-      [aria-label="Atualizar"],
-      [aria-label="Nova Conversa"],
-      [aria-label="Ações das conversas"]
-    ) {
-    flex: 0 0 2.25rem !important;
-    width: 2.25rem !important;
-    min-width: 2.25rem !important;
-    max-width: 2.25rem !important;
-    height: 2.25rem !important;
-    min-height: 2.25rem !important;
-    max-height: 2.25rem !important;
-    padding: 0 !important;
-  }
-  [data-chat-list-actions] > [data-filter-search] {
-    flex: 1 1 0%;
-    min-width: 0;
-    width: 0;
-  }
+/* Chat only: refresh and bulk actions follow the original new-conversation radius. */
+[data-chat-list-actions] > button:is([aria-label="Atualizar"],[aria-label="Ações das conversas"]) {
+  border-radius:0.5rem !important;
+}
 
-  .indicator-label-short {
-    display: none;
-  }
-  @media (max-width: 767px) {
-    .ticket-dashboard-mobile-density [data-indicator-title] .indicator-label-full {
-      display: none;
-    }
-    .ticket-dashboard-mobile-density [data-indicator-title] .indicator-label-short {
-      display: inline;
-    }
-  }
 
-  /* A zero indicator uses the plain zero glyph, keeping its size, weight and color. */
-  [data-indicator-zero="true"] {
-    font-family: var(--font-sans) !important;
-    font-variant-numeric: lining-nums tabular-nums;
-    font-feature-settings: "zero" 0;
-  }
+/* Chat toolbar: search yields width; the three main action controls never shrink. */
+[data-chat-list-actions] > button:is([aria-label="Atualizar"],[aria-label="Nova Conversa"],[aria-label="Ações das conversas"]) {
+  flex:0 0 2.25rem !important;
+  width:2.25rem !important;
+  min-width:2.25rem !important;
+  max-width:2.25rem !important;
+  height:2.25rem !important;
+  min-height:2.25rem !important;
+  max-height:2.25rem !important;
+  padding:0 !important;
+}
+[data-chat-list-actions] > [data-filter-search] { flex:1 1 0%; min-width:0; width:0; }
 
-  /* REGPAD: current mobile indicator density, including icon size; excludes record cards. */
-  @media (max-width: 767px) {
-    .mobile-indicator-card [data-indicator-icon] svg {
-      height: 24px !important;
-      width: 24px !important;
-    }
-    .dashboard-indicator-widget {
-      padding: 12px !important;
-    }
-    .dashboard-indicator-widget [data-testid="dashboard-preview-cards"] {
-      min-height: 0 !important;
-    }
-  }
 
-  /* Clear actions share the final filter cell at every breakpoint. */
-  [data-filter-grid] {
-    position: relative;
-  }
-  [data-filter-grid] [data-filter-last] {
-    padding-inline-end: var(--filter-action-space, 52px);
-  }
-  [data-filter-grid] [data-filter-action] {
-    position: absolute;
-    bottom: auto;
-    width: max-content;
-  }
+.indicator-label-short { display:none; }
+@media (max-width:767px) {
+  .ticket-dashboard-mobile-density [data-indicator-title] .indicator-label-full { display:none; }
+  .ticket-dashboard-mobile-density [data-indicator-title] .indicator-label-short { display:inline; }
+}
 
-  /* Mobile profile: keep the avatar/menu target without an enclosing field. */
-  @media (max-width: 767px) {
-    [data-profile-menu-trigger] {
-      border-color: transparent !important;
-      background: transparent !important;
-      box-shadow: none !important;
-      padding: 0 !important;
-    }
-  }
 
-  /* Volumetry stays readable inside its native one-column dashboard width. */
-  .platform-client-volumetry {
-    container-type: inline-size;
-  }
-  @container (max-width:400px) {
-    .platform-client-volumetry table {
-      font-size: 10px;
-    }
-    .platform-client-volumetry th:first-child {
-      width: 24%;
-      padding-left: 8px;
-    }
-    .platform-client-volumetry tbody td:first-child,
-    .platform-client-volumetry tfoot td:first-child {
-      padding-left: 8px;
-    }
-    .platform-client-volumetry [data-header-label],
-    .platform-client-volumetry [data-header-label] > span {
-      white-space: nowrap;
-      overflow-wrap: normal;
-      word-break: normal;
-    }
-    .platform-client-volumetry thead button {
-      overflow-wrap: normal;
-      word-break: normal;
-      letter-spacing: -0.02em;
-    }
-    .platform-client-volumetry [data-header-icon-row] svg {
-      width: 14px;
-      height: 14px;
-    }
-  }
+/* A zero indicator uses the plain zero glyph, keeping its size, weight and color. */
+[data-indicator-zero="true"] { font-family:var(--font-sans) !important; font-variant-numeric:lining-nums tabular-nums; font-feature-settings:"zero" 0; }
 
-  select[data-vehicle-page-size] {
-    background-color: var(--listing-chrome-background, var(--surface-1)) !important;
-  }
 
-  /* REGPAD: table chrome matches the normal search/action surface. */
-  table thead,
-  table thead > tr,
-  table thead > tr > :is(th, td),
-  table tfoot,
-  table tfoot > tr,
-  table tfoot > tr > :is(th, td),
-  [data-listing-footer],
-  [class~="border-t"]:has(
-    select:is([aria-label^="Itens por página" i], [aria-label^="Registros por página" i])
-  ),
-  .bg-surface-2:has(
-    select:is([aria-label^="Itens por página" i], [aria-label^="Registros por página" i])
-  ) {
-    background-color: var(--listing-chrome-background, var(--surface-1)) !important;
-  }
-  select:is([aria-label^="Itens por página" i], [aria-label^="Registros por página" i]),
-  [data-listing-footer] select {
-    background-color: var(--listing-chrome-background, var(--surface-1)) !important;
-  }
+/* REGPAD: current mobile indicator density, including icon size; excludes record cards. */
+@media (max-width:767px) {
+  .mobile-indicator-card [data-indicator-icon] svg { height:24px !important; width:24px !important; }
+  .dashboard-indicator-widget { padding:12px !important; }
+  .dashboard-indicator-widget [data-testid="dashboard-preview-cards"] { min-height:0 !important; }
+}
 
-  @media (max-width: 767px) {
-    [data-profile-menu-trigger] {
-      width: 36px;
-      height: 36px;
-      justify-content: center;
-    }
-    [data-profile-menu-trigger] > span:last-child:not(:first-child) {
-      display: none;
-    }
-  }
+/* Clear actions share the final filter cell at every breakpoint. */
+[data-filter-grid] { position:relative; }
+[data-filter-grid] [data-filter-last] { padding-inline-end:var(--filter-action-space,52px); }
+[data-filter-grid] [data-filter-action] { position:absolute; bottom:auto; width:max-content; }
 
-  /* Vehicles keep the shared search/action surface. */
-  [data-vehicle-table-chrome] {
-    --listing-chrome-background: var(--surface-1);
-  }
+/* Mobile profile: keep the avatar/menu target without an enclosing field. */
+@media (max-width:767px) {
+  [data-profile-menu-trigger] { border-color:transparent !important; background:transparent !important; box-shadow:none !important; padding:0 !important; }
+}
 
-  /* Vehicles page-size value centered within the selector's text area. */
-  select[data-vehicle-page-size] {
-    text-align: center;
-    text-align-last: center;
-  }
+/* Volumetry stays readable inside its native one-column dashboard width. */
+.platform-client-volumetry { container-type:inline-size; }
+@container (max-width:400px) {
+  .platform-client-volumetry table { font-size:10px; }
+  .platform-client-volumetry th:first-child { width:24%; padding-left:8px; }
+  .platform-client-volumetry tbody td:first-child,
+  .platform-client-volumetry tfoot td:first-child { padding-left:8px; }
+  .platform-client-volumetry [data-header-label],
+  .platform-client-volumetry [data-header-label] > span { white-space:nowrap; overflow-wrap:normal; word-break:normal; }
+  .platform-client-volumetry thead button { overflow-wrap:normal; word-break:normal; letter-spacing:-0.02em; }
+  .platform-client-volumetry [data-header-icon-row] svg { width:14px; height:14px; }
+}
 
-  /* Only the chosen vehicle page-size value is centered; popup options stay left. */
-  select[data-vehicle-page-size] option {
-    text-align: left;
-    text-align-last: left;
-  }
+select[data-vehicle-page-size] { background-color:var(--listing-chrome-background,var(--surface-1)) !important; }
 
-  /* REGPAD: inactive presentation/ordering controls match normal record actions. */
-  button:is(
-      [data-presentation-toggle],
-      [data-grid-configuration],
-      [aria-label="Exportar Excel"],
-      [title="Exportar Excel"],
-      [aria-label="Configuração de grade"],
-      [title="Configuração de grade"],
-      [aria-label^="Ordenar "],
-      [title^="Ordenação:"],
-      [aria-label*="em cards"],
-      [aria-label*="em lista"]
-    ):not([data-financial-header-sort]):not([data-column-header-sort]):not(
-      [aria-pressed="true"]
-    ):not([data-state="active"]):not([data-ui-variant="primary"]):not(.bg-gradient-brand):not(
-      .bg-primary
-    ):not(:hover) {
-    background-color: var(--surface-1) !important;
-  }
+/* REGPAD: table chrome matches the normal search/action surface. */
+table thead, table thead > tr, table thead > tr > :is(th,td),
+table tfoot, table tfoot > tr, table tfoot > tr > :is(th,td),
+[data-listing-footer],
+[class~="border-t"]:has(select:is([aria-label^="Itens por página" i],[aria-label^="Registros por página" i])),
+.bg-surface-2:has(select:is([aria-label^="Itens por página" i],[aria-label^="Registros por página" i])) {
+  background-color:var(--listing-chrome-background,var(--surface-1)) !important;
+}
+select:is([aria-label^="Itens por página" i],[aria-label^="Registros por página" i]),
+[data-listing-footer] select { background-color:var(--listing-chrome-background,var(--surface-1)) !important; }
 
-  /* REGPAD: refresh/configuration controls and the Chat toolbar normal surface. */
-  button:is(
-      [data-normal-surface-control],
-      [title="Atualizar" i],
-      [aria-label="Atualizar" i],
-      [aria-label="Configuração de Menu" i],
-      [aria-label="Config. Dashboard" i],
-      [aria-label="Ações das conversas" i]
-    ):not(:hover):not(:active) {
-    background-color: var(--surface-1) !important;
-    background-image: none !important;
-  }
+@media (max-width:767px) {
+  [data-profile-menu-trigger] { width:36px; height:36px; justify-content:center; }
+  [data-profile-menu-trigger] > span:last-child:not(:first-child) { display:none; }
+}
 
-  /* Explicit exception: New conversation keeps its hover appearance at rest. */
-  button[data-emphasized-new-conversation="chat"] {
-    background-image: var(--gradient-brand) !important;
-    color: white !important;
-    filter: brightness(1.1);
-  }
-  button[data-emphasized-new-conversation="history"] {
-    background-color: var(--primary) !important;
-    background-image: none !important;
-    border-color: var(--primary) !important;
-    color: var(--primary-foreground) !important;
-  }
+/* Vehicles keep the shared search/action surface. */
+[data-vehicle-table-chrome] { --listing-chrome-background:var(--surface-1); }
 
-  /* Contextual refresh skeletons: retain real geometry, never reveal stale content. */
-  [data-refresh-content][aria-busy="true"] > * {
-    visibility: hidden;
-  }
-  [data-refresh-content][aria-busy="true"] [data-ui-card]:not(:has([data-ui-card])),
-  [data-refresh-conversations][aria-busy="true"] > li {
-    position: relative;
-  }
-  [data-refresh-content][aria-busy="true"] [data-ui-card]:not(:has([data-ui-card]))::after,
-  [data-refresh-conversations][aria-busy="true"] > li::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    visibility: visible;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: inherit;
-    animation: contextual-refresh-pulse 1.4s ease-in-out infinite;
-    pointer-events: none;
-  }
-  [data-refresh-conversations][aria-busy="true"] > li::after {
-    inset: 4px 8px;
-    border-radius: 0.75rem;
-  }
-  [data-refresh-content][aria-busy="true"] table :is(th, td) {
-    visibility: visible;
-    color: transparent !important;
-    background: var(--surface-2) !important;
-    border-color: var(--border);
-    animation: contextual-refresh-pulse 1.4s ease-in-out infinite;
-  }
-  [data-refresh-content][aria-busy="true"] table :is(th, td) > * {
-    visibility: hidden;
-  }
-  @keyframes contextual-refresh-pulse {
-    50% {
-      opacity: 0.5;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [data-refresh-content][aria-busy="true"] [data-ui-card]::after,
-    [data-refresh-conversations][aria-busy="true"] > li::after,
-    [data-refresh-content][aria-busy="true"] table :is(th, td) {
-      animation: none;
-    }
-  }
+/* Vehicles page-size value centered within the selector's text area. */
+select[data-vehicle-page-size] { text-align:center; text-align-last:center; }
 
-  @media (max-width: 767px) {
-    .platform-client-volumetry {
-      padding: 8px !important;
-    }
-  }
+/* Only the chosen vehicle page-size value is centered; popup options stay left. */
+select[data-vehicle-page-size] option { text-align:left; text-align-last:left; }
 
-  /* Explicit exception: general restore launcher matches the adjacent search height. */
-  button[data-general-restore-launcher] {
-    height: 2.5rem !important;
-    min-height: 2.5rem !important;
-    background-color: var(--surface-1);
-    background-image: none;
-  }
-  button[data-general-restore-launcher]:hover:not(:disabled) {
-    background-color: var(--destructive) !important;
-    border-color: var(--destructive);
-    color: var(--destructive-foreground);
-  }
+/* REGPAD: inactive presentation/ordering controls match normal record actions. */
+button:is([data-presentation-toggle],[data-grid-configuration],[aria-label="Exportar Excel"],[title="Exportar Excel"],[aria-label="Configuração de grade"],[title="Configuração de grade"],[aria-label^="Ordenar "],[title^="Ordenação:"],[aria-label*="em cards"],[aria-label*="em lista"]):not([data-financial-header-sort]):not([data-column-header-sort]):not([aria-pressed="true"]):not([data-state="active"]):not([data-ui-variant="primary"]):not(.bg-gradient-brand):not(.bg-primary):not(:hover) {
+  background-color:var(--surface-1) !important;
+}
 
-  /* General restore: emphasize text and icon only while hovering. */
-  button[data-general-restore-launcher]:hover:not(:disabled) {
-    font-weight: 700;
-  }
-  button[data-general-restore-launcher]:hover:not(:disabled) > svg {
-    stroke-width: 3;
-  }
+/* REGPAD: refresh/configuration controls and the Chat toolbar normal surface. */
+button:is([data-normal-surface-control],[title="Atualizar" i],[aria-label="Atualizar" i],[aria-label="Configuração de Menu" i],[aria-label="Config. Dashboard" i],[aria-label="Ações das conversas" i]):not(:hover):not(:active) {
+  background-color:var(--surface-1) !important;
+  background-image:none !important;
+}
 
-  /* REGPAD102: semantic message boxes, excluding cards, badges and field errors. */
-  [data-standard-alert],
-  div.border:is(
-      [class*="bg-destructive/"],
-      [class*="bg-warning/"],
-      [class*="bg-info/"],
-      [class*="bg-primary/"]
-    ):has(
-      > svg:is(.lucide-triangle-alert, .lucide-alert-triangle, .lucide-info, .lucide-circle-alert)
-    ),
-  div.border:is([class*="bg-sky-50"], [class*="bg-blue-50"]):has(> svg.lucide-info) {
-    align-items: center;
-    text-align: left;
-  }
-  [data-standard-alert] > svg,
-  div.border:is(
-      [class*="bg-destructive/"],
-      [class*="bg-warning/"],
-      [class*="bg-info/"],
-      [class*="bg-primary/"],
-      [class*="bg-sky-50"],
-      [class*="bg-blue-50"]
-    )
-    > svg:is(.lucide-triangle-alert, .lucide-alert-triangle, .lucide-info, .lucide-circle-alert) {
-    width: 30px;
-    height: 30px;
-    flex-shrink: 0;
-    align-self: center;
-    margin-top: 0;
-  }
+/* Explicit exception: New conversation keeps its hover appearance at rest. */
+button[data-emphasized-new-conversation="chat"] {
+  background-image:var(--gradient-brand) !important;
+  color:white !important;
+  filter:brightness(1.1);
+}
+button[data-emphasized-new-conversation="history"] {
+  background-color:var(--primary) !important;
+  background-image:none !important;
+  border-color:var(--primary) !important;
+  color:var(--primary-foreground) !important;
+}
 
-  /* REGPAD103: message typography follows the red restoration warning. */
-  :is(
-    [data-standard-alert],
-    [data-profile-info-alert],
-    div.border[class*="bg-warning/"],
-    div.border[class*="bg-info/"],
-    div.border[class*="bg-blue-50"],
-    div.border[class*="bg-sky-50"],
-    div.border-b[class*="bg-warning/"]
-  ) {
-    font-family: inherit;
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 400;
-    text-align: left;
-  }
-  :is(
-      [data-standard-alert],
-      [data-profile-info-alert],
-      div.border[class*="bg-warning/"],
-      div.border[class*="bg-info/"],
-      div.border[class*="bg-blue-50"],
-      div.border[class*="bg-sky-50"],
-      div.border-b[class*="bg-warning/"]
-    )
-    :is(p, span) {
-    font-family: inherit;
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 400;
-  }
+/* Contextual refresh skeletons: retain real geometry, never reveal stale content. */
+[data-refresh-content][aria-busy="true"] > * { visibility: hidden; }
+[data-refresh-content][aria-busy="true"] [data-ui-card]:not(:has([data-ui-card])),
+[data-refresh-conversations][aria-busy="true"] > li { position: relative; }
+[data-refresh-content][aria-busy="true"] [data-ui-card]:not(:has([data-ui-card]))::after,
+[data-refresh-conversations][aria-busy="true"] > li::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  visibility: visible;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: inherit;
+  animation: contextual-refresh-pulse 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+[data-refresh-conversations][aria-busy="true"] > li::after { inset: 4px 8px; border-radius: 0.75rem; }
+[data-refresh-content][aria-busy="true"] table :is(th,td) {
+  visibility: visible;
+  color: transparent !important;
+  background: var(--surface-2) !important;
+  border-color: var(--border);
+  animation: contextual-refresh-pulse 1.4s ease-in-out infinite;
+}
+[data-refresh-content][aria-busy="true"] table :is(th,td) > * { visibility: hidden; }
+@keyframes contextual-refresh-pulse { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-refresh-content][aria-busy="true"] [data-ui-card]::after,
+  [data-refresh-conversations][aria-busy="true"] > li::after,
+  [data-refresh-content][aria-busy="true"] table :is(th,td) { animation: none; }
+}
 
-  /* REGPAD103: message text is foreground; tone stays on the box and icon. */
-  :is(
-      [data-standard-alert],
-      [data-profile-info-alert],
-      div.border[class*="bg-warning/"],
-      div.border[class*="bg-info/"],
-      div.border[class*="bg-blue-50"],
-      div.border[class*="bg-sky-50"],
-      div.border-b[class*="bg-warning/"]
-    )
-    > :is(p, span, div):not(:has(> svg:only-child)),
-  :is(
-      [data-standard-alert],
-      [data-profile-info-alert],
-      div.border[class*="bg-warning/"],
-      div.border[class*="bg-info/"],
-      div.border[class*="bg-blue-50"],
-      div.border[class*="bg-sky-50"],
-      div.border-b[class*="bg-warning/"]
-    )
-    :is(p, span):not(button span):not(a span) {
-    color: var(--foreground);
-  }
+@media (max-width:767px) {
+  .platform-client-volumetry { padding:8px !important; }
+}
 
-  /* REGPAD103: measured text rows determine icon size (one15, two25, three-plus30). */
-  [data-adaptive-alert-icon] {
-    width: var(--alert-icon-size, 30px) !important;
-    height: var(--alert-icon-size, 30px) !important;
-    flex-shrink: 0;
-    align-self: center;
-    margin-top: 0;
-  }
+/* Explicit exception: general restore launcher matches the adjacent search height. */
+button[data-general-restore-launcher] { height: 2.5rem !important; min-height: 2.5rem !important; background-color: var(--surface-1); background-image: none; }
+button[data-general-restore-launcher]:hover:not(:disabled) { background-color: var(--destructive) !important; border-color: var(--destructive); color: var(--destructive-foreground); }
 
-  /* New schedule period uses the New registration hover, while keeping the normal action surface. */
-  button.new-hour-action:hover:not(:disabled) {
-    background-image: var(--gradient-brand);
-    color: white;
-    border-color: transparent;
-    filter: brightness(1.1);
-  }
+/* General restore: emphasize text and icon only while hovering. */
+button[data-general-restore-launcher]:hover:not(:disabled) { font-weight: 700; }
+button[data-general-restore-launcher]:hover:not(:disabled) > svg { stroke-width: 3; }
 
-  /* Profile editor tabs must remain reachable on narrow screens. */
-  .profile-editor-tabs {
-    scrollbar-width: thin;
-    scrollbar-color: var(--muted-foreground) var(--surface-1);
-    overscroll-behavior-x: contain;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 4px;
-  }
-  .profile-editor-tabs::-webkit-scrollbar {
-    height: 6px;
-  }
-  .profile-editor-tabs::-webkit-scrollbar-thumb {
-    background: var(--muted-foreground);
-    border-radius: 999px;
-  }
-  .profile-editor-tabs::-webkit-scrollbar-track {
-    background: var(--surface-1);
-  }
+/* REGPAD102: semantic message boxes, excluding cards, badges and field errors. */
+[data-standard-alert],
+div.border:is([class*="bg-destructive/"],[class*="bg-warning/"],[class*="bg-info/"],[class*="bg-primary/"]):has(> svg:is(.lucide-triangle-alert,.lucide-alert-triangle,.lucide-info,.lucide-circle-alert)),
+div.border:is([class*="bg-sky-50"],[class*="bg-blue-50"]):has(> svg.lucide-info) { align-items:center; text-align:left; }
+[data-standard-alert] > svg,
+div.border:is([class*="bg-destructive/"],[class*="bg-warning/"],[class*="bg-info/"],[class*="bg-primary/"],[class*="bg-sky-50"],[class*="bg-blue-50"]) > svg:is(.lucide-triangle-alert,.lucide-alert-triangle,.lucide-info,.lucide-circle-alert) { width:30px; height:30px; flex-shrink:0; align-self:center; margin-top:0; }
 
-  @media (max-width: 639px) {
-    .customer-mobile-location > :nth-child(3) {
-      grid-column: 1 / -1;
-    }
-  }
+/* REGPAD103: message typography follows the red restoration warning. */
+:is([data-standard-alert],[data-profile-info-alert],div.border[class*="bg-warning/"],div.border[class*="bg-info/"],div.border[class*="bg-blue-50"],div.border[class*="bg-sky-50"],div.border-b[class*="bg-warning/"]) { font-family:inherit; font-size:14px; line-height:20px; font-weight:400; text-align:left; }
+:is([data-standard-alert],[data-profile-info-alert],div.border[class*="bg-warning/"],div.border[class*="bg-info/"],div.border[class*="bg-blue-50"],div.border[class*="bg-sky-50"],div.border-b[class*="bg-warning/"]) :is(p,span) { font-family:inherit; font-size:14px; line-height:20px; font-weight:400; }
 
-  /* Customer layout experiment: compact embedded dial-code spacing on mobile only. */
-  @media (max-width: 767px) {
-    .customer-experiment-phone > div {
-      width: 44px;
-    }
-    .customer-experiment-phone > div > button {
-      gap: 2px;
-      padding-left: 7px;
-      padding-right: 4px;
-    }
-    .customer-experiment-phone > div > button > svg {
-      width: 12px;
-      height: 12px;
-    }
-    .customer-experiment-phone > input {
-      padding-inline: 2px !important;
-    }
-  }
+/* REGPAD103: message text is foreground; tone stays on the box and icon. */
+:is([data-standard-alert],[data-profile-info-alert],div.border[class*="bg-warning/"],div.border[class*="bg-info/"],div.border[class*="bg-blue-50"],div.border[class*="bg-sky-50"],div.border-b[class*="bg-warning/"]) > :is(p,span,div):not(:has(> svg:only-child)),
+:is([data-standard-alert],[data-profile-info-alert],div.border[class*="bg-warning/"],div.border[class*="bg-info/"],div.border[class*="bg-blue-50"],div.border[class*="bg-sky-50"],div.border-b[class*="bg-warning/"]) :is(p,span):not(button span):not(a span) { color:var(--foreground); }
 
-  /* Mobile pagination controls are compact; this exception does not affect form fields. */
-  @media (max-width: 767px) {
-    select[aria-label*="por página"],
-    [data-listing-footer] select,
-    [data-customers-list-footer] select,
-    select[data-vehicle-page-size] {
-      width: 64px !important;
-      min-width: 64px !important;
-      height: 24px !important;
-      min-height: 24px !important;
-      font-size: 12px !important;
-      line-height: 16px !important;
-      padding-top: 0 !important;
-      padding-bottom: 0 !important;
-    }
-  }
+/* REGPAD103: measured text rows determine icon size (one15, two25, three-plus30). */
+[data-adaptive-alert-icon] { width:var(--alert-icon-size,30px) !important; height:var(--alert-icon-size,30px) !important; flex-shrink:0; align-self:center; margin-top:0; }
 
-  /* Selected page quantity is centered; the expanded native options stay left aligned. */
+/* New schedule period uses the New registration hover, while keeping the normal action surface. */
+button.new-hour-action:hover:not(:disabled) { background-image:var(--gradient-brand); color:white; border-color:transparent; filter:brightness(1.1); }
+
+/* Profile editor tabs must remain reachable on narrow screens. */
+.profile-editor-tabs { scrollbar-width:thin; scrollbar-color:var(--muted-foreground) var(--surface-1); overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; padding-bottom:4px; }
+.profile-editor-tabs::-webkit-scrollbar { height:6px; }
+.profile-editor-tabs::-webkit-scrollbar-thumb { background:var(--muted-foreground); border-radius:999px; }
+.profile-editor-tabs::-webkit-scrollbar-track { background:var(--surface-1); }
+
+@media (max-width:639px) { .customer-mobile-location > :nth-child(3) { grid-column:1 / -1; } }
+
+/* Customer layout experiment: compact embedded dial-code spacing on mobile only. */
+@media (max-width:767px) {
+ .customer-experiment-phone > div { width:44px; }
+ .customer-experiment-phone > div > button { gap:2px; padding-left:7px; padding-right:4px; }
+ .customer-experiment-phone > div > button > svg { width:12px; height:12px; }
+ .customer-experiment-phone > input { padding-inline:2px !important; }
+}
+
+/* Mobile pagination controls are compact; this exception does not affect form fields. */
+@media (max-width: 767px) {
   select[aria-label*="por página"],
   [data-listing-footer] select,
   [data-customers-list-footer] select,
   select[data-vehicle-page-size] {
-    padding-left: 16px !important;
-    padding-right: 16px !important;
-    text-align: center !important;
-    text-align-last: center !important;
+    width: 64px !important;
+    min-width: 64px !important;
+    height: 24px !important;
+    min-height: 24px !important;
+    font-size: 12px !important;
+    line-height: 16px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
   }
-  select[aria-label*="por página"] option,
-  [data-listing-footer] select option,
-  [data-customers-list-footer] select option,
-  select[data-vehicle-page-size] option {
-    text-align: left !important;
-    text-align-last: left !important;
-  }
+}
 
-  /* Customer telephone hint uses exactly the entered number typography and alignment. */
-  .customer-experiment-phone > input::placeholder {
-    font-family: inherit;
-    font-size: inherit;
-    font-weight: inherit;
-    font-style: inherit;
-    line-height: inherit;
-    letter-spacing: inherit;
-    text-align: inherit;
-    text-indent: inherit;
-    opacity: 1;
-  }
+/* Selected page quantity is centered; the expanded native options stay left aligned. */
+select[aria-label*="por página"],
+[data-listing-footer] select,
+[data-customers-list-footer] select,
+select[data-vehicle-page-size] {
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+  text-align: center !important;
+  text-align-last: center !important;
+}
+select[aria-label*="por página"] option,
+[data-listing-footer] select option,
+[data-customers-list-footer] select option,
+select[data-vehicle-page-size] option {
+  text-align: left !important;
+  text-align-last: left !important;
+}
 
-  /* Biblioteca: intervalo entre blocos independentes de página. */
+/* Customer telephone hint uses exactly the entered number typography and alignment. */
+.customer-experiment-phone > input::placeholder {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  font-style: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  text-indent: inherit;
+  opacity: 1;
+}
 
-  main:not(:has([data-chat-spacing-exempt]))
-    [data-refresh-content]
-    > :is([data-ui-card], [data-platform-card-shell], [data-platform-desktop-table]) {
-    margin-top: var(--trixus-section-gap);
-  }
-  main:not(:has([data-chat-spacing-exempt]))
-    :not(.grid):not(.flex)
-    > [data-ui-card]
-    + [data-ui-card],
-  main:not(:has([data-chat-spacing-exempt]))
-    :not(.grid):not(.flex)
-    > [data-platform-card-shell]
-    + [data-pagination-placement="cards"] {
-    margin-top: var(--trixus-section-gap);
-  }
-  [data-pagination-placement="cards"] {
-    margin-top: var(--trixus-section-gap);
-  }
+/* Biblioteca: intervalo entre blocos independentes de página. */
 
-  /* Filtros → conteúdo; conjuntos de indicadores, registros e BIs.
+main:not(:has([data-chat-spacing-exempt])) [data-refresh-content] > :is([data-ui-card], [data-platform-card-shell], [data-platform-desktop-table]) {
+  margin-top: var(--trixus-section-gap);
+}
+main:not(:has([data-chat-spacing-exempt])) :not(.grid):not(.flex) > [data-ui-card] + [data-ui-card],
+main:not(:has([data-chat-spacing-exempt])) :not(.grid):not(.flex) > [data-platform-card-shell] + [data-pagination-placement="cards"] {
+  margin-top: var(--trixus-section-gap);
+}
+[data-pagination-placement="cards"] { margin-top: var(--trixus-section-gap); }
+
+/* Filtros → conteúdo; conjuntos de indicadores, registros e BIs.
    O conteúdo interno de cada componente conserva seu próprio espaçamento. */
-  main:not(:has([data-chat-spacing-exempt])) [data-refresh-content] > .grid,
-  main:not(:has([data-chat-spacing-exempt])) [data-card-grid],
-  main:not(:has([data-chat-spacing-exempt])) .grid:has(> .indicator-card),
-  main:not(:has([data-chat-spacing-exempt])) .grid:has(> .mobile-indicator-card),
-  main:not(:has([data-chat-spacing-exempt])) .grid:has(> [data-ui-card]),
-  main:not(:has([data-chat-spacing-exempt])) [data-platform-mobile-list] {
-    gap: var(--trixus-section-gap) !important;
-  }
-  main:not(:has([data-chat-spacing-exempt])) [data-refresh-content] > .grid {
-    margin-top: var(--trixus-section-gap);
-  }
-  main:not(:has([data-chat-spacing-exempt]))
-    [data-ui-card]:has([data-filter-grid])
-    + :is(.grid, [data-ui-card], [data-platform-card-shell], [data-platform-desktop-table]),
-  main:not(:has([data-chat-spacing-exempt]))
-    [data-filter-grid]
-    + :is(.grid, [data-ui-card], [data-platform-card-shell], [data-platform-desktop-table]) {
-    margin-top: var(--trixus-section-gap);
-  }
+main:not(:has([data-chat-spacing-exempt])) [data-refresh-content] > .grid,
+main:not(:has([data-chat-spacing-exempt])) [data-card-grid],
+main:not(:has([data-chat-spacing-exempt])) .grid:has(> .indicator-card),
+main:not(:has([data-chat-spacing-exempt])) .grid:has(> .mobile-indicator-card),
+main:not(:has([data-chat-spacing-exempt])) .grid:has(> [data-ui-card]),
+main:not(:has([data-chat-spacing-exempt])) [data-platform-mobile-list] {
+  gap: var(--trixus-section-gap) !important;
+}
+main:not(:has([data-chat-spacing-exempt])) [data-refresh-content] > .grid { margin-top: var(--trixus-section-gap); }
+main:not(:has([data-chat-spacing-exempt])) [data-ui-card]:has([data-filter-grid]) + :is(.grid, [data-ui-card], [data-platform-card-shell], [data-platform-desktop-table]),
+main:not(:has([data-chat-spacing-exempt])) [data-filter-grid] + :is(.grid, [data-ui-card], [data-platform-card-shell], [data-platform-desktop-table]) {
+  margin-top: var(--trixus-section-gap);
+}
 
-  /* Contadores de registros são uma unidade, também em cabeçalhos compactos. */
-  [data-screen-subtitle="count"] {
-    white-space: nowrap;
-    width: max-content;
-    max-width: none;
-  }
+/* Contadores de registros são uma unidade, também em cabeçalhos compactos. */
+[data-screen-subtitle="count"] { white-space: nowrap; width: max-content; max-width: none; }
 
-  /* Editor mobile: uma linha, sem menu adicional; desktop/tablet completos. */
-  @media (max-width: 767px) {
-    [data-rich-editor-toolbar] {
-      width: 100%;
-      flex-wrap: nowrap;
-      justify-content: space-between;
-    }
-    [data-rich-editor-toolbar]
-      > :not([title="Tamanho da fonte"]):not([title="Cor do texto"]):not([title="Maximizar"]):not(
-        [title="Negrito"]
-      ):not([title="Itálico"]):not([title="Sublinhado"]):not([title="Marcadores"]) {
-      display: none;
-    }
-    [data-rich-editor-toolbar] > [title="Tamanho da fonte"] {
-      order: -2;
-      flex-shrink: 0;
-    }
-    [data-rich-editor-toolbar] > [title="Cor do texto"] {
-      order: -1;
-      flex-shrink: 0;
-    }
-    [data-rich-editor-toolbar] > [title="Maximizar"] {
-      order: 1;
-    }
-    [data-rich-editor-toolbar] > :is(button, label) {
-      padding-inline: 4px;
-    }
-    [data-rich-editor-toolbar] > button {
-      flex-shrink: 0;
-    }
-  }
+/* Editor mobile: uma linha, sem menu adicional; desktop/tablet completos. */
+@media (max-width:767px) {
+ [data-rich-editor-toolbar] { width:100%; flex-wrap:nowrap; justify-content:space-between; }
+ [data-rich-editor-toolbar] > :not([title="Tamanho da fonte"]):not([title="Cor do texto"]):not([title="Maximizar"]):not([title="Negrito"]):not([title="Itálico"]):not([title="Sublinhado"]):not([title="Marcadores"]) { display:none; }
+ [data-rich-editor-toolbar] > [title="Tamanho da fonte"] { order:-2; flex-shrink:0; }
+ [data-rich-editor-toolbar] > [title="Cor do texto"] { order:-1; flex-shrink:0; }
+ [data-rich-editor-toolbar] > [title="Maximizar"] { order:1; }
+ [data-rich-editor-toolbar] > :is(button,label) { padding-inline:4px; }
+ [data-rich-editor-toolbar] > button { flex-shrink:0; }
+}
 
-  /* SectionStack owns spacing: margin from children must not add to the 12px gap. */
-  [data-section-stack] > *,
-  [data-section-stack] > [data-refresh-content] > * {
-    margin-block: 0 !important;
-  }
+/* SectionStack owns spacing: margin from children must not add to the 12px gap. */
+[data-section-stack] > *,
+[data-section-stack] > [data-refresh-content] > * { margin-block:0 !important; }
 
-  /* Barra de apresentação: intervalo de 12px acima/abaixo, sem acumular no SectionStack. */
-  [data-listing-toolbar] {
-    margin-block: var(--trixus-section-gap);
-  }
-  [data-listing-toolbar]:empty {
-    display: none;
-  }
-  @media (max-width: 767px) {
-    [data-listing-toolbar]:not(:has(button:not([data-presentation-toggle]))) {
-      display: none;
-    }
-  }
-  [data-section-stack] > [data-listing-toolbar],
-  [data-section-stack] > [data-refresh-content] > [data-listing-toolbar] {
-    margin-block: 0 !important;
-  }
+/* Barra de apresentação: intervalo de 12px acima/abaixo, sem acumular no SectionStack. */
+[data-listing-toolbar] { margin-block:var(--trixus-section-gap); }
+[data-listing-toolbar]:empty { display:none; }
+@media (max-width:767px) {
+ [data-listing-toolbar]:not(:has(button:not([data-presentation-toggle]))) { display:none; }
+}
+[data-section-stack] > [data-listing-toolbar],
+[data-section-stack] > [data-refresh-content] > [data-listing-toolbar] { margin-block:0 !important; }
 
-  /* Aggregate native required validation preserves per-field correction and native constraints. */
-  [data-native-required-invalid="true"] {
-    border-color: var(--destructive) !important;
-  }
+/* Aggregate native required validation preserves per-field correction and native constraints. */
+[data-native-required-invalid="true"] { border-color:var(--destructive) !important; }
 
-  /* Schedules: preserve one action row and one horizontally accessible tab row. */
-  @media (max-width: 1023px) {
-    [data-schedule-header-actions] {
-      flex-wrap: nowrap !important;
-      justify-content: flex-end !important;
-      max-width: 100%;
-      gap: 4px !important;
-    }
-    [data-schedule-header-actions] > button {
-      flex-shrink: 0;
-      white-space: nowrap;
-      padding-inline: 6px;
-      font-size: 11px;
-    }
-    [data-schedule-view-tabs] {
-      flex-wrap: nowrap !important;
-      scrollbar-width: thin;
-    }
-    [data-schedule-view-tabs] > button {
-      flex-shrink: 0;
-      white-space: nowrap;
-    }
-  }
-  @media (max-width: 767px) {
-    [data-schedule-view-tabs] > button {
-      padding-inline: 8px !important;
-      font-size: 11px !important;
-      height: 32px !important;
-    }
-  }
+/* Schedules: preserve one action row and one horizontally accessible tab row. */
+@media(max-width:1023px){
+ [data-schedule-header-actions]{flex-wrap:nowrap!important;justify-content:flex-end!important;max-width:100%;gap:4px!important}
+ [data-schedule-header-actions] > button{flex-shrink:0;white-space:nowrap;padding-inline:6px;font-size:11px}
+ [data-schedule-view-tabs]{flex-wrap:nowrap!important;scrollbar-width:thin}
+ [data-schedule-view-tabs] > button{flex-shrink:0;white-space:nowrap}
+}
+@media(max-width:767px){[data-schedule-view-tabs] > button{padding-inline:8px!important;font-size:11px!important;height:32px!important}}
 
-  /* Mobile fields: preserve keyboard focus without a decorative focus ring. */
-  @media (max-width: 767px) {
-    :is(input, textarea, select, [role="combobox"], [role="textbox"], [contenteditable="true"]):is(
-      :focus,
-      :focus-visible
-    ) {
-      outline: none !important;
-      box-shadow: none !important;
-      --tw-ring-shadow: 0 0 #0000 !important;
-      --tw-ring-offset-shadow: 0 0 #0000 !important;
-    }
-    :is(input, textarea, select, [role="combobox"], [role="textbox"]):is(
-        :focus,
-        :focus-visible
-      ):not([aria-invalid="true"]) {
-      border-color: var(--border) !important;
-    }
-    :is([data-rich-editor], [data-rich-editor-container], .ql-container, .ql-editor):focus-within {
-      outline: none !important;
-      box-shadow: none !important;
-    }
-  }
-  /* A new conversation uses the same primary hover in every record presentation. */
-  [data-record-actions] button[data-new-conversation]:hover:not(:disabled) {
-    background: linear-gradient(110deg, var(--primary), var(--info)) !important;
-    color: white !important;
-    border-color: var(--primary) !important;
-  }
-  [data-record-actions] button[data-new-conversation]:hover:not(:disabled) svg {
-    color: inherit !important;
-  }
+/* Mobile fields: preserve keyboard focus without a decorative focus ring. */
+@media(max-width:767px){
+ :is(input,textarea,select,[role="combobox"],[role="textbox"],[contenteditable="true"]):is(:focus,:focus-visible){outline:none!important;box-shadow:none!important;--tw-ring-shadow:0 0 #0000!important;--tw-ring-offset-shadow:0 0 #0000!important}
+ :is(input,textarea,select,[role="combobox"],[role="textbox"]):is(:focus,:focus-visible):not([aria-invalid="true"]){border-color:var(--border)!important}
+ :is([data-rich-editor],[data-rich-editor-container],.ql-container,.ql-editor):focus-within{outline:none!important;box-shadow:none!important}
+}
+/* A new conversation uses the same primary hover in every record presentation. */
+[data-record-actions] button[data-new-conversation]:hover:not(:disabled){background:linear-gradient(110deg,var(--primary),var(--info))!important;color:white!important;border-color:var(--primary)!important}
+[data-record-actions] button[data-new-conversation]:hover:not(:disabled) svg{color:inherit!important}
 
-  /* Operational Chat has a compact two-column panel, not a full-page filter row. */
-  [data-filter-grid][data-compact-chat-filters] {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 8px !important;
-  }
-  [data-filter-grid][data-compact-chat-filters] [data-filter-item] {
-    grid-column: span 1 !important;
-  }
+/* Operational Chat has a compact two-column panel, not a full-page filter row. */
+[data-filter-grid][data-compact-chat-filters]{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+[data-filter-grid][data-compact-chat-filters] [data-filter-item]{grid-column:span 1!important}
 
-  /* Listing panels must not add a second margin to the toolbar's shared 12px. */
-  [data-ui-card]:has([data-filter-grid]):has(+ [data-listing-toolbar]) {
-    margin-block-end: 0 !important;
-  }
+/* Listing panels must not add a second margin to the toolbar's shared 12px. */
+[data-ui-card]:has([data-filter-grid]):has(+ [data-listing-toolbar]){margin-block-end:0!important}
 
-  /* Card/List presentation controls share the reference radius in all consumers. */
-  button[data-presentation-toggle] {
-    border-radius: 8px !important;
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    flex-shrink: 0;
-  }
+/* Card/List presentation controls share the reference radius in all consumers. */
+button[data-presentation-toggle]{border-radius:8px!important;width:36px;height:36px;padding:0;flex-shrink:0}
 
-  /* Listing toolbar controls share the 8px radius of RecordAction (Visualizar). */
-  :is(
-    [data-listing-toolbar] button,
-    button[data-presentation-toggle],
-    button[data-grid-configuration],
-    button[aria-label="Exportar Excel"],
-    button[title="Exportar Excel"],
-    button[aria-label^="Ordenar "],
-    button[title^="Ordenação:"]
-  ) {
-    border-radius: 0.5rem !important;
-  }
+/* Listing toolbar controls share the 8px radius of RecordAction (Visualizar). */
+:is([data-listing-toolbar] button, button[data-presentation-toggle], button[data-grid-configuration], button[aria-label="Exportar Excel"], button[title="Exportar Excel"], button[aria-label^="Ordenar "], button[title^="Ordenação:"]) { border-radius:0.5rem !important; }
 
-  /* Explicit specificity also overrides contextual selected/unselected presentation rules. */
-  button[data-presentation-toggle][data-presentation-toggle],
-  [data-listing-toolbar] button[data-presentation-toggle],
-  button[aria-label*="em cards"],
-  button[aria-label*="em lista"] {
-    border-radius: 8px !important;
-  }
+/* Explicit specificity also overrides contextual selected/unselected presentation rules. */
+button[data-presentation-toggle][data-presentation-toggle], [data-listing-toolbar] button[data-presentation-toggle], button[aria-label*="em cards"], button[aria-label*="em lista"] { border-radius:8px !important; }
 
-  /* Mobile composed fields also retain their resting border while focused. Invalid borders remain visible. */
-  @media (max-width: 767px) {
-    [class*="focus-within:border-primary"]:focus-within:not([class*="border-destructive"]) {
-      border-color: var(--border) !important;
-      outline: none !important;
-      box-shadow: none !important;
-      --tw-ring-shadow: 0 0 #0000 !important;
-      --tw-ring-offset-shadow: 0 0 #0000 !important;
-    }
-    [class*="focus-within:border-primary"][class*="border-input"]:focus-within:not(
-        [class*="border-destructive"]
-      ) {
-      border-color: var(--input) !important;
-    }
-  }
+/* Mobile composed fields also retain their resting border while focused. Invalid borders remain visible. */
+@media(max-width:767px){
+ [class*="focus-within:border-primary"]:focus-within:not([class*="border-destructive"]){border-color:var(--border)!important;outline:none!important;box-shadow:none!important;--tw-ring-shadow:0 0 #0000!important;--tw-ring-offset-shadow:0 0 #0000!important}
+ [class*="focus-within:border-primary"][class*="border-input"]:focus-within:not([class*="border-destructive"]){border-color:var(--input)!important}
+}
 
-  /* Appearance responds to its available panel width, including narrow desktops. */
-  [data-profile-appearance] {
-    container-type: inline-size;
-    container-name: profile-appearance;
-  }
-  .profile-appearance-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: stretch;
-    gap: 12px;
-  }
-  .profile-message-color-sections {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-  @container profile-appearance (min-width: 980px) {
-    .profile-appearance-layout {
-      grid-template-columns: minmax(0, 1fr) 320px;
-    }
-  }
+/* Appearance responds to its available panel width, including narrow desktops. */
+[data-profile-appearance] { container-type:inline-size; container-name:profile-appearance; }
+.profile-appearance-layout { display:grid; grid-template-columns:minmax(0,1fr); align-items:stretch; gap:12px; }
+.profile-message-color-sections { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+@container profile-appearance (min-width: 980px) {
+  .profile-appearance-layout { grid-template-columns:minmax(0,1fr) 320px; }
+}
 
-  @container profile-appearance (max-width: 651px) {
-    .profile-message-color-sections {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
+@container profile-appearance (max-width: 651px) {
+  .profile-message-color-sections { grid-template-columns:minmax(0,1fr); }
+}
 
-  /* Mobile telephone placeholder: one pixel smaller than the 16px entered value. */
-  @media (max-width: 639px) {
-    input[type="tel"]::placeholder,
-    .customer-experiment-phone > input::placeholder {
-      font-size: 15px;
-    }
-  }
+/* Mobile telephone placeholder: one pixel smaller than the 16px entered value. */
+@media (max-width: 639px) {
+  input[type="tel"]::placeholder,
+  .customer-experiment-phone > input::placeholder { font-size:15px; }
+}
 
-  /* Record lists share the navigation sidebar's hover surface. */
-  @media (hover: hover) {
-    table[data-library-table] > tbody > tr:has(> td:not([colspan])):hover,
-    table[data-library-table] > tbody > tr:has(> td:not([colspan])):hover > td {
-      background-color: var(--surface-2) !important;
-    }
+/* Record lists share the navigation sidebar's hover surface. */
+@media (hover: hover) {
+  table[data-library-table] > tbody > tr:has(> td:not([colspan])):hover,
+  table[data-library-table] > tbody > tr:has(> td:not([colspan])):hover > td {
+    background-color: var(--surface-2) !important;
   }
+}
+
 }
 
 /* Financial entry reference: compact section titles, separate from page titles. */
-.financial-entry-form h3 {
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
-}
-.financial-entry-form textarea {
-  min-height: 80px;
-}
+.financial-entry-form h3 { font-size:14px; line-height:20px; font-weight:600; }
+.financial-entry-form textarea { min-height:80px; }
 
 /* Catalog dropdowns: scrolling options with a permanently visible thumb on overflow. */
 .catalog-options-scroll {
   scrollbar-width: thin;
   scrollbar-color: #94a3b8 var(--control, #f6f7fb);
 }
-.catalog-options-scroll::-webkit-scrollbar {
-  width: 6px;
-}
-.catalog-options-scroll::-webkit-scrollbar-track {
-  background: var(--control, #f6f7fb);
-}
-.catalog-options-scroll::-webkit-scrollbar-thumb {
-  background: #94a3b8;
-  border-radius: 4px;
-}
+.catalog-options-scroll::-webkit-scrollbar { width: 6px; }
+.catalog-options-scroll::-webkit-scrollbar-track { background: var(--control, #f6f7fb); }
+.catalog-options-scroll::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
 
 /* Financial KPI density: mobile-only reduction requested on 16/11/2026. */
 @media (max-width: 639px) {
-  .financial-summary-indicator [data-indicator-title] {
-    font-size: 10px !important;
-  }
-  .financial-summary-indicator [data-indicator-value] {
-    font-size: 11px !important;
-    line-height: 17px !important;
-  }
+  .financial-summary-indicator [data-indicator-title] { font-size: 10px !important; }
+  .financial-summary-indicator [data-indicator-value] { font-size: 11px !important; line-height: 17px !important; }
 }
 
 /* Financial summary icons fill the existing colored circle. */
-.financial-summary-indicator [data-indicator-icon] > svg {
-  width: 80% !important;
-  height: 80% !important;
-}
+.financial-summary-indicator [data-indicator-icon] > svg { width: 80% !important; height: 80% !important; }
 
 /* Financeiro only: half the title/value spacing (12 -> 6px; mobile 8 -> 4px). */
 @media (min-width: 768px) {
-  .financial-summary-indicator > [data-indicator-body] {
-    margin-top: 6px;
-  }
+  .financial-summary-indicator > [data-indicator-body] { margin-top: 6px; }
 }
 @media (max-width: 767px) {
   .financial-summary-indicator [data-indicator-value],
-  .financial-summary-indicator [data-indicator-icon] {
-    margin-top: 4px !important;
-  }
+  .financial-summary-indicator [data-indicator-icon] { margin-top: 4px !important; }
 }
 
 /* Financial KPI cards: content determines height, with 12px at every edge. */
@@ -2023,27 +1417,17 @@ input.dashboard-date-input::-webkit-date-and-time-value {
   height: auto;
   align-self: start;
 }
-.financial-summary-indicator > [data-indicator-title] {
-  margin: 0;
-}
-.financial-summary-indicator > [data-indicator-body] {
-  align-items: flex-end;
-}
-.financial-summary-indicator [data-indicator-value] {
-  margin-bottom: 0 !important;
-}
+.financial-summary-indicator > [data-indicator-title] { margin: 0; }
+.financial-summary-indicator > [data-indicator-body] { align-items: flex-end; }
+.financial-summary-indicator [data-indicator-value] { margin-bottom: 0 !important; }
 @media (max-width: 767px) {
-  .financial-summary-indicator [data-indicator-value] {
-    align-self: end;
-  }
+  .financial-summary-indicator [data-indicator-value] { align-self: end; }
 }
 
 /* Financeiro: reserve the clearing action from search, preserving date widths. */
 @media (min-width: 1280px) {
   [data-filter-grid][data-financial-filters]:has([data-filter-action]) {
-    grid-template-columns:
-      minmax(0, calc((100% - 96px) / 9 - var(--filter-action-space, 52px)))
-      repeat(8, minmax(0, 1fr)) max-content !important;
+    grid-template-columns: minmax(0, calc((100% - 96px) / 9 - var(--filter-action-space, 52px))) repeat(8, minmax(0, 1fr)) max-content !important;
   }
   [data-filter-grid][data-financial-filters]:has([data-filter-action]) [data-filter-last] {
     padding-inline-end: 0;
@@ -2069,12 +1453,10 @@ input.dashboard-date-input::-webkit-date-and-time-value {
 /* Financeiro: give the released date width to search (15%, then another 10%). */
 @media (min-width: 1280px) {
   [data-filter-grid][data-financial-filters] {
-    grid-template-columns: minmax(0, 1.47fr) repeat(6, minmax(0, 1fr)) repeat(2, minmax(0, 0.765fr)) !important;
+    grid-template-columns: minmax(0, 1.47fr) repeat(6, minmax(0, 1fr)) repeat(2, minmax(0, .765fr)) !important;
   }
   [data-filter-grid][data-financial-filters]:has([data-filter-action]) {
-    grid-template-columns:
-      minmax(0, calc((100% - 96px) / 9 * 1.47 - var(--filter-action-space, 52px)))
-      repeat(6, minmax(0, 1fr)) repeat(2, minmax(0, 0.765fr)) max-content !important;
+    grid-template-columns: minmax(0, calc((100% - 96px) / 9 * 1.47 - var(--filter-action-space, 52px))) repeat(6, minmax(0, 1fr)) repeat(2, minmax(0, .765fr)) max-content !important;
   }
 }
 
@@ -2131,183 +1513,87 @@ input.dashboard-date-input::-webkit-date-and-time-value {
 }
 
 /* Preserve the existing Contacts mobile proportion; tablet/desktop use FilterGrid. */
-@media (max-width: 767px) {
-  [data-filter-grid][data-contact-search-tags="true"][data-filter-count="2"] {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) !important;
-  }
-  [data-filter-grid][data-contact-search-tags="true"][data-filter-count="2"] > [data-filter-item] {
-    grid-column: span 1 !important;
-  }
+@media (max-width:767px) {
+ [data-filter-grid][data-contact-search-tags="true"][data-filter-count="2"] { grid-template-columns:minmax(0,3fr) minmax(0,2fr) !important; }
+ [data-filter-grid][data-contact-search-tags="true"][data-filter-count="2"] > [data-filter-item] { grid-column:span 1 !important; }
 }
 
 /* Perfil: preferências compactas, mantendo todos os controles visíveis. */
 @media (min-width: 1024px) {
-  [data-profile-preferences-panel] [aria-label="Preferências"] > .grid {
-    margin-top: 8px;
-  }
-  [data-profile-preferences-panel] [aria-label="Preferências"] > .grid > div {
-    padding: 8px 12px;
-  }
-  [data-profile-preferences-panel] fieldset {
-    margin-top: 8px;
-    padding-top: 8px;
-  }
-  [data-profile-preferences-panel] fieldset > .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    margin-top: 8px;
-  }
-  [data-profile-preferences-panel] [aria-label="Preferências"] > h3 {
-    margin-top: 8px;
-    padding-top: 8px;
-  }
-  [data-profile-preferences-panel] [aria-label="Preferências"] > h3:first-child {
-    margin-top: 0;
-    padding-top: 0;
-  }
+  [data-profile-preferences-panel] [aria-label="Preferências"] > .grid { margin-top: 8px; }
+  [data-profile-preferences-panel] [aria-label="Preferências"] > .grid > div { padding: 8px 12px; }
+  [data-profile-preferences-panel] fieldset { margin-top: 8px; padding-top: 8px; }
+  [data-profile-preferences-panel] fieldset > .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 8px; }
+  [data-profile-preferences-panel] [aria-label="Preferências"] > h3 { margin-top: 8px; padding-top: 8px; }
+  [data-profile-preferences-panel] [aria-label="Preferências"] > h3:first-child { margin-top: 0; padding-top: 0; }
 }
 @media (min-width: 1024px) {
-  [data-profile-preferences-panel] > div:first-child {
-    margin-bottom: 6px;
-  }
-  [data-profile-preferences-panel] [aria-label="Preferências"] > div.rounded-xl {
-    padding-top: 6px;
-    padding-bottom: 6px;
-  }
+  [data-profile-preferences-panel] > div:first-child { margin-bottom: 6px; }
+  [data-profile-preferences-panel] [aria-label="Preferências"] > div.rounded-xl { padding-top: 6px; padding-bottom: 6px; }
 }
 
 /* REGPAD 18/11: Search takes remaining width; each other field is 15% for 2–5 fields after gaps. 6+ unchanged. */
-@media (min-width: 768px) {
-  [data-filter-grid][data-filter-proportional] {
-    grid-template-columns: var(--filter-proportional-columns) !important;
-  }
-  [data-filter-grid][data-filter-proportional] [data-filter-item] {
-    grid-column: auto / span 1 !important;
-  }
+@media (min-width:768px) {
+ [data-filter-grid][data-filter-proportional] { grid-template-columns:var(--filter-proportional-columns) !important; }
+ [data-filter-grid][data-filter-proportional] [data-filter-item] { grid-column:auto / span 1 !important; }
 }
 
 /* Clear filter action takes Search space only; opt-in while screens are verified. */
-@media (min-width: 768px) {
-  [data-filter-grid][data-filter-search-action] {
-    grid-template-columns: var(--filter-action-columns) !important;
-  }
-  [data-filter-grid][data-filter-search-action] [data-filter-item] {
-    grid-column: auto / span 1 !important;
-  }
+@media (min-width:768px){
+ [data-filter-grid][data-filter-search-action]{grid-template-columns:var(--filter-action-columns)!important;}
+ [data-filter-grid][data-filter-search-action] [data-filter-item]{grid-column:auto / span 1!important;}
 }
-@media (max-width: 767px) {
-  [data-filter-grid] [data-filter-search-clear] {
-    padding-inline-end: var(--filter-action-space);
-  }
+@media (max-width:767px){
+ [data-filter-grid] [data-filter-search-clear]{padding-inline-end:var(--filter-action-space);}
 }
+
 
 /* Without Search, the clear action takes an equal share from all filter tracks. */
-[data-filter-grid][data-filter-equal-action] {
-  padding-inline-end: var(--filter-action-space);
-}
+[data-filter-grid][data-filter-equal-action]{padding-inline-end:var(--filter-action-space);}
 
 /* BI distribution uses available panel width. Cards retain their existing tracks. */
-.dashboard-layout-boundary {
-  container: dashboard-layout / inline-size;
-}
-.dashboard-layout-grid {
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: var(--trixus-section-gap, 12px);
-}
-.dashboard-layout-grid > [data-dashboard-columns] {
-  --dashboard-span: 12;
-  min-width: 0;
-  grid-column: auto / span var(--dashboard-span, 12) !important;
-}
+.dashboard-layout-boundary { container: dashboard-layout / inline-size; }
+.dashboard-layout-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--trixus-section-gap, 12px); }
+.dashboard-layout-grid > [data-dashboard-columns] { --dashboard-span: 12; min-width: 0; grid-column: auto / span var(--dashboard-span, 12) !important; }
 @media (min-width: 768px) {
   @container dashboard-layout (min-width: 640px) {
-    .dashboard-layout-grid
-      > [data-dashboard-columns="1"]:not([data-dashboard-visualization="cards"]) {
-      --dashboard-span: 6;
-    }
+    .dashboard-layout-grid > [data-dashboard-columns="1"]:not([data-dashboard-visualization="cards"]) { --dashboard-span: 6; }
   }
   @container dashboard-layout (min-width: 900px) {
-    .dashboard-layout-grid
-      > [data-dashboard-columns="1"]:not([data-dashboard-visualization="cards"]) {
-      --dashboard-span: 4;
-    }
-    .dashboard-layout-grid
-      > [data-dashboard-columns="2"]:not([data-dashboard-visualization="cards"]) {
-      --dashboard-span: 8;
-    }
+    .dashboard-layout-grid > [data-dashboard-columns="1"]:not([data-dashboard-visualization="cards"]) { --dashboard-span: 4; }
+    .dashboard-layout-grid > [data-dashboard-columns="2"]:not([data-dashboard-visualization="cards"]) { --dashboard-span: 8; }
   }
   @container dashboard-layout (min-width: 1280px) {
-    .dashboard-layout-grid
-      > [data-dashboard-columns="1"]:not([data-dashboard-visualization="cards"]) {
-      --dashboard-span: 3;
-    }
-    .dashboard-layout-grid
-      > [data-dashboard-columns="2"]:not([data-dashboard-visualization="cards"]) {
-      --dashboard-span: 6;
-    }
-    .dashboard-layout-grid
-      > [data-dashboard-columns="3"]:not([data-dashboard-visualization="cards"]) {
-      --dashboard-span: 9;
-    }
+    .dashboard-layout-grid > [data-dashboard-columns="1"]:not([data-dashboard-visualization="cards"]) { --dashboard-span: 3; }
+    .dashboard-layout-grid > [data-dashboard-columns="2"]:not([data-dashboard-visualization="cards"]) { --dashboard-span: 6; }
+    .dashboard-layout-grid > [data-dashboard-columns="3"]:not([data-dashboard-visualization="cards"]) { --dashboard-span: 9; }
   }
-  .dashboard-layout-grid > [data-dashboard-visualization="cards"][data-dashboard-columns="1"] {
-    --dashboard-span: 3;
-  }
-  .dashboard-layout-grid > [data-dashboard-visualization="cards"][data-dashboard-columns="2"] {
-    --dashboard-span: 6;
-  }
-  .dashboard-layout-grid > [data-dashboard-visualization="cards"][data-dashboard-columns="3"] {
-    --dashboard-span: 9;
-  }
+  .dashboard-layout-grid > [data-dashboard-visualization="cards"][data-dashboard-columns="1"] { --dashboard-span: 3; }
+  .dashboard-layout-grid > [data-dashboard-visualization="cards"][data-dashboard-columns="2"] { --dashboard-span: 6; }
+  .dashboard-layout-grid > [data-dashboard-visualization="cards"][data-dashboard-columns="3"] { --dashboard-span: 9; }
 }
 /* Preserve the old widget-card layout; only chart/table distribution changes. */
 @media (max-width: 1023px) {
-  .dashboard-layout-grid[data-dashboard-layout^="widgets"]
-    > [data-dashboard-visualization="cards"] {
-    --dashboard-span: 12;
-  }
-  .dashboard-layout-grid[data-dashboard-layout^="widgets"]
-    > [data-dashboard-visualization="cards"]:has(> .indicator-card) {
-    --dashboard-span: 6;
-  }
+  .dashboard-layout-grid[data-dashboard-layout^="widgets"] > [data-dashboard-visualization="cards"] { --dashboard-span: 12; }
+  .dashboard-layout-grid[data-dashboard-layout^="widgets"] > [data-dashboard-visualization="cards"]:has(> .indicator-card) { --dashboard-span: 6; }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
-  .dashboard-layout-grid[data-dashboard-layout^="widgets"]
-    > [data-dashboard-visualization="cards"]:has(> .indicator-card) {
-    --dashboard-span: 3;
-  }
+  .dashboard-layout-grid[data-dashboard-layout^="widgets"] > [data-dashboard-visualization="cards"]:has(> .indicator-card) { --dashboard-span: 3; }
 }
 @media (min-width: 1024px) and (max-width: 1279px) {
-  .dashboard-layout-grid[data-dashboard-layout="widgets-two"]
-    > [data-dashboard-visualization="cards"][data-dashboard-columns="1"] {
-    --dashboard-span: 6;
-  }
-  .dashboard-layout-grid[data-dashboard-layout="widgets-two"]
-    > [data-dashboard-visualization="cards"]:not([data-dashboard-columns="1"]) {
-    --dashboard-span: 12;
-  }
+  .dashboard-layout-grid[data-dashboard-layout="widgets-two"] > [data-dashboard-visualization="cards"][data-dashboard-columns="1"] { --dashboard-span: 6; }
+  .dashboard-layout-grid[data-dashboard-layout="widgets-two"] > [data-dashboard-visualization="cards"]:not([data-dashboard-columns="1"]) { --dashboard-span: 12; }
 }
 
-.dashboard-layout-grid > :not([data-dashboard-columns]) {
-  grid-column: 1 / -1;
-}
+.dashboard-layout-grid > :not([data-dashboard-columns]) { grid-column: 1 / -1; }
 @media (max-width: 1023px) {
-  .dashboard-layout-grid[data-dashboard-layout^="widgets"]
-    > [data-dashboard-visualization="cards"] {
-    max-width: 100%;
-    overflow-wrap: anywhere;
-  }
-  .dashboard-layout-grid[data-dashboard-layout^="widgets"]
-    > [data-dashboard-visualization="cards"]
-    > .flex {
-    flex-wrap: wrap;
-  }
+  .dashboard-layout-grid[data-dashboard-layout^="widgets"] > [data-dashboard-visualization="cards"] { max-width: 100%; overflow-wrap: anywhere; }
+  .dashboard-layout-grid[data-dashboard-layout^="widgets"] > [data-dashboard-visualization="cards"] > .flex { flex-wrap: wrap; }
 }
 
 /* Full-row operational indicator, including the waiting-customers card. */
 @media (max-width: 767px) {
-  [data-card-grid] > [data-indicator-full-row] {
-    grid-column: 1 / -1 !important;
-  }
+  [data-card-grid] > [data-indicator-full-row] { grid-column: 1 / -1 !important; }
 }
 
 /* Chat counters share one desktop row when the optional waiting indicator is enabled. */
@@ -2320,10 +1606,7 @@ input.dashboard-date-input::-webkit-date-and-time-value {
 }
 
 /* Contacts reserve the natural width of five actions, using compact spacing. */
-[data-contact-actions],
-[data-contact-actions] :is(div, span):has(> button) {
-  gap: 0.25rem !important;
-}
+[data-contact-actions], [data-contact-actions] :is(div, span):has(> button) { gap: 0.25rem !important; }
 
 /* Listing controls express focus through their existing border, without a second ring. */
 [data-listing-toolbar] button:focus-visible {
@@ -2338,54 +1621,25 @@ input.dashboard-date-input::-webkit-date-and-time-value {
    while retaining pinch zoom and the existing accessible keyboard focus. */
 @media (max-width: 767px) {
   input:not([type="checkbox"]):not([type="radio"]),
-  select,
-  textarea {
-    font-size: max(16px, 1rem) !important;
-  }
+  select, textarea { font-size: max(16px, 1rem) !important; }
 }
 
 /* Department identity: preserve mobile rows; desktop/tablet use 63.4/15/21.6 so the color value remains readable. */
-.department-identity-grid {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.department-name-field {
-  min-width: 0;
-  grid-column: 1 / -1;
-}
+.department-identity-grid { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.department-name-field { min-width: 0; grid-column: 1 / -1; }
 @media (min-width: 640px) {
-  .department-identity-grid {
-    grid-template-columns: minmax(0, 6.34fr) minmax(0, 1.5fr) minmax(0, 2.16fr);
-  }
-  .department-name-field {
-    grid-column: auto;
-  }
+  .department-identity-grid { grid-template-columns: minmax(0, 6.34fr) minmax(0, 1.5fr) minmax(0, 2.16fr); }
+  .department-name-field { grid-column: auto; }
 }
 
 /* Menu preferences are a pair, independent of the notification queue grid. */
-.profile-sidebar-options-grid {
-  display: grid;
-  width: 100%;
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  margin-top: 12px;
-}
+.profile-sidebar-options-grid { display: grid; width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
 @media (min-width: 640px) {
-  .profile-sidebar-options-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  .profile-sidebar-options-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .chat-kanban-back-button:hover:not(:disabled),
-.chat-kanban-back-button:focus-visible:not(:disabled) {
-  color: #2e80ea;
-  border-color: #2e80ea66;
-  background-color: #2e80ea1a;
-  background-image: none;
-}
+.chat-kanban-back-button:focus-visible:not(:disabled) { color: #2e80ea; border-color: #2e80ea66; background-color: #2e80ea1a; background-image: none; }
 
 /* Shared call palette: TRIXUS blue accents for desktop/mobile; destructive actions retain red. */
 .trixus-call-surface {
