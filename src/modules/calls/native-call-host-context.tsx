@@ -84,6 +84,18 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
     if (activeRef.current) throw new Error("Encerre a chamada ativa antes de abrir outra.");
     sending.current = true;
     try {
+      const existing = await apiRequest<
+        (CreatedCallInvitation & { conversationId: string }) | null
+      >("/chat/calls/current");
+      if (existing) {
+        const current = { conversationId: existing.conversationId, room: existing };
+        activeRef.current = current;
+        setActive(current);
+        if (existing.conversationId !== conversationId)
+          throw new Error("Encerre a chamada ativa antes de abrir outra.");
+        setOpenVersion((v) => v + 1);
+        return;
+      }
       const room = await apiRequest<CreatedCallInvitation>("/chat/calls", {
         method: "POST",
         body: JSON.stringify({
