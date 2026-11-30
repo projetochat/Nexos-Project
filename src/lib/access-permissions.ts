@@ -55,6 +55,7 @@ export const TENANT_ADMIN_PERMISSIONS = [
   "leads.read",
   "conversations.assign",
   "messages.send",
+  "chat.calls.create",
   "connections.read",
   "connections.create",
   "connections.update",

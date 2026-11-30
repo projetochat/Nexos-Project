@@ -1,3 +1,4 @@
+import { CallAudioActivity } from "./call-audio-activity";
 import { CallParticipantAvatar } from "./call-participant-avatar";
 import { GroupCallRoomView } from "./group-call-room";
 import { Switch } from "@/components/ui/switch";
@@ -12,8 +13,20 @@ import {
   Volume2,
   VolumeX,
   Users,
+  Settings2,
+  MoreHorizontal,
+  LoaderCircle,
 } from "lucide-react";
-import { Button, Field, Select, LogoMark, CallDevices } from "@/components/trixus-library";
+import {
+  Button,
+  Field,
+  Select,
+  LogoMark,
+  CallDevices,
+  CallRoomLayout,
+  CallRoomPanel,
+  CallVideoTile,
+} from "@/components/trixus-library";
 import { NativeCallPeer } from "./native-call-peer";
 import { nativeCallTransport, type NativeCallRoom } from "./native-call-api";
 import { NativeCallTranscription } from "./native-call-transcription";
@@ -22,6 +35,7 @@ type CallRoomProps = {
   contactAvatarUrl?: string | null;
   onInProgress?: (active: boolean) => void;
   details?: ReactNode;
+  invitation?: ReactNode;
   id: string;
   guestToken?: () => string;
   onToken?: (token: string) => void;
@@ -49,14 +63,20 @@ export function NativeCallRoomView(props: CallRoomProps) {
   }, [props.id, props.guestToken, attempt]);
   if (error)
     return (
-      <div className="space-y-3 p-3">
+      <div className="trixus-call-surface call-waiting space-y-3 p-3">
+        <h2>Chamada indisponível</h2>
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
         <Button onClick={() => setAttempt((value) => value + 1)}>Tentar novamente</Button>
       </div>
     );
-  if (!transport) return <p className="p-3 text-sm">Preparando sala…</p>;
+  if (!transport)
+    return (
+      <p className="trixus-call-surface p-3 text-sm" role="status">
+        Preparando sala…
+      </p>
+    );
   return transport === "SFU" ? (
     <GroupCallRoomView {...props} />
   ) : (
@@ -70,6 +90,7 @@ function BilateralCallRoomView({
   onEnd,
   endRef,
   details,
+  invitation,
   onInProgress,
   contactAvatarUrl,
 }: CallRoomProps) {
@@ -87,6 +108,9 @@ function BilateralCallRoomView({
     [receivedMuted, setReceivedMuted] = useState(false),
     [remoteCamera, setRemoteCamera] = useState(false),
     [participants, setParticipants] = useState(false),
+    [showDevices, setShowDevices] = useState(false),
+    [showMore, setShowMore] = useState(false),
+    [transcribing, setTranscribing] = useState(false),
     [now, setNow] = useState(Date.now());
   const [, refreshDevices] = useState(0);
   const devices = useRef<CallDevices | undefined>(undefined),
@@ -101,7 +125,8 @@ function BilateralCallRoomView({
     flush = useRef<() => Promise<void>>(async () => {}),
     finalizing = useRef(false),
     finalWork = useRef<Promise<void>>(Promise.resolve()),
-    notified = useRef(false);
+    notified = useRef(false),
+    stoppedAt = useRef<number | null>(null);
   const api = useRef(nativeCallTransport(id, guestToken)).current;
   async function listDevices() {
     try {
@@ -113,6 +138,7 @@ function BilateralCallRoomView({
   function cut() {
     if (!finalizing.current) {
       finalizing.current = true;
+      stoppedAt.current = Date.now();
       setLocalClosed(true);
       finalWork.current = flush.current();
       peer.current?.stop();
@@ -392,7 +418,14 @@ function BilateralCallRoomView({
     hasAudio = !!controller?.stream.getAudioTracks().some((t) => t.readyState !== "ended"),
     hasVideo = !!controller?.stream.getVideoTracks().some((t) => t.readyState !== "ended");
   const duration = room?.startedAt
-    ? Math.max(0, Math.floor((now - Date.parse(room.startedAt)) / 1000))
+    ? Math.max(
+        0,
+        Math.floor(
+          ((room.endedAt ? Date.parse(room.endedAt) : (stoppedAt.current ?? now)) -
+            Date.parse(room.startedAt)) /
+            1000,
+        ),
+      )
     : 0;
   const statusText = (kind: "audio" | "video") =>
     controller?.errors[kind] ??
@@ -403,83 +436,218 @@ function BilateralCallRoomView({
       denied: "Permissão negada; você pode participar como ouvinte",
       unavailable: "Dispositivo indisponível; você pode participar como ouvinte",
     }[controller?.state[kind] ?? "unprepared"];
+  const ended = !!room?.endedAt || localClosed;
+  const waiting = guestToken && room?.admission === "REQUESTED";
   return (
-    <section className="flex min-w-0 flex-col gap-3 p-3" aria-label="Sala de chamada TRIXUS">
-      <div className="flex items-center gap-3">
-        {room?.logoUrl ? (
-          <img
-            src={room.logoUrl}
-            referrerPolicy="no-referrer"
-            alt="Logo da instância"
-            className="h-10 w-16 object-contain"
-          />
-        ) : (
-          <LogoMark />
-        )}
-        <div>
-          <h1 className="text-base font-semibold">{room?.instanceName ?? "Chamada TRIXUS"}</h1>
-          <p className="text-xs text-muted-foreground">
-            {room?.hostName} · {room?.guestName}
-            {room?.protocol ? ` · #${room.protocol}` : ""}
-          </p>
-        </div>
-      </div>
-      <p role="status" className="text-sm">
-        {status}
-        {joined &&
-          ` · ${Math.floor(duration / 60)
-            .toString()
-            .padStart(2, "0")}:${(duration % 60).toString().padStart(2, "0")}`}
-      </p>
-      {room && (
-        <div className="order-first grid grid-cols-2 gap-2">
-          <div className="relative overflow-hidden rounded-xl bg-surface-2">
-            <video
-              ref={remoteVideo}
-              autoPlay
-              playsInline
-              muted={receivedMuted}
-              className="aspect-video w-full"
-              aria-label="Outro participante"
-            />
-            {!remoteCamera && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-                <CallParticipantAvatar
-                  name={guestToken ? room.hostName : room.guestName}
-                  src={guestToken ? room.logoUrl : contactAvatarUrl}
-                />
-                <span className="text-xs">{guestToken ? room.hostName : room.guestName}</span>
-              </div>
+    <CallRoomLayout
+      logoUrl={room?.logoUrl}
+      title={room?.instanceName ?? "Chamada TRIXUS"}
+      subtitle={
+        <>
+          {room?.protocol ? `#${room.protocol} · ` : ""}
+          {status}
+          {joined || ended
+            ? ` · ${Math.floor(duration / 60)}:${String(duration % 60).padStart(2, "0")}`
+            : ""}
+        </>
+      }
+      ended={ended}
+      stage={
+        <>
+          {ended ? (
+            <div className="call-waiting" role="status">
+              <h2>Chamada encerrada</h2>
+              <p>A comunicação foi finalizada.</p>
+            </div>
+          ) : (
+            <>
+              {!joined && (
+                <div className="call-waiting" role="status">
+                  <h2>
+                    {waiting
+                      ? "Pedindo para participar..."
+                      : guestToken
+                        ? "Pronto para participar?"
+                        : "Apenas você está na sala"}
+                  </h2>
+                  <p>
+                    {waiting
+                      ? "Você entrará na chamada assim que o atendente autorizar."
+                      : "Configure seus dispositivos antes de participar."}
+                  </p>
+                </div>
+              )}
+              {room && (
+                <div className="call-video-grid" data-live={joined} data-count="2">
+                  <CallVideoTile>
+                    <video
+                      ref={remoteVideo}
+                      autoPlay
+                      playsInline
+                      muted={receivedMuted}
+                      className="aspect-video w-full"
+                      aria-label="Outro participante"
+                    />
+                    {!remoteCamera && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
+                        <CallParticipantAvatar
+                          name={guestToken ? room.hostName : room.guestName}
+                          src={guestToken ? room.logoUrl : contactAvatarUrl}
+                        />
+                      </div>
+                    )}
+                    <span className="call-tile-name">
+                      <CallAudioActivity
+                        stream={remoteVideo.current?.srcObject as MediaStream | null}
+                      />
+                      {guestToken ? room.hostName : room.guestName}
+                    </span>
+                  </CallVideoTile>
+                  <CallVideoTile local>
+                    <video
+                      ref={localVideo}
+                      autoPlay
+                      playsInline
+                      muted
+                      className="aspect-video w-full"
+                      aria-label="Sua câmera"
+                    />
+                    {(!hasVideo || controller?.state.video !== "ready") && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
+                        <CallParticipantAvatar
+                          name={guestToken ? room.guestName : room.hostName}
+                          src={guestToken ? undefined : room.logoUrl}
+                        />
+                      </div>
+                    )}
+                    <span className="call-tile-name">
+                      <CallAudioActivity stream={controller?.stream} />
+                      {guestToken ? room.guestName : room.hostName} (você)
+                    </span>
+                  </CallVideoTile>
+                </div>
+              )}
+            </>
+          )}
+        </>
+      }
+      controls={
+        !ended && (
+          <>
+            {!joined && (
+              <>
+                <Button disabled={!room || busy} onClick={() => void prepare()}>
+                  Preparar dispositivos
+                </Button>
+                {guestToken && room?.admission !== "APPROVED" ? (
+                  <Button
+                    variant="secondary"
+                    disabled={!room || busy || room.admission === "REQUESTED"}
+                    onClick={() => void requestAdmission()}
+                  >
+                    {room?.admission === "REQUESTED"
+                      ? "Aguardando autorização"
+                      : "Solicitar participação"}
+                  </Button>
+                ) : (
+                  <Button disabled={!room || busy} onClick={() => void enter()}>
+                    Participar agora
+                  </Button>
+                )}
+              </>
             )}
-          </div>
-          <div className="relative overflow-hidden rounded-xl bg-surface-2">
-            <video
-              ref={localVideo}
-              autoPlay
-              playsInline
-              muted
-              className="aspect-video w-full"
-              aria-label="Sua câmera"
-            />
-            {(!hasVideo || controller?.state.video !== "ready") && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-                <CallParticipantAvatar
-                  name={guestToken ? room.guestName : room.hostName}
-                  src={guestToken ? undefined : room.logoUrl}
-                />
-                <span className="text-xs">{guestToken ? room.guestName : room.hostName}</span>
-              </div>
+            <Button
+              variant="secondary"
+              disabled={busy}
+              title={statusText("audio")}
+              aria-label={controller?.enabled("audio") ? "Desligar microfone" : "Ligar microfone"}
+              aria-pressed={controller?.enabled("audio")}
+              onClick={() => controller?.toggle("audio")}
+            >
+              {controller?.enabled("audio") ? <Mic size={18} /> : <MicOff size={18} />}
+            </Button>
+            {room?.mode === "VIDEO" && (
+              <Button
+                variant="secondary"
+                disabled={busy}
+                title={statusText("video")}
+                aria-label={controller?.enabled("video") ? "Desligar câmera" : "Ligar câmera"}
+                aria-pressed={controller?.enabled("video")}
+                onClick={() => controller?.toggle("video")}
+              >
+                {controller?.enabled("video") ? <Video size={18} /> : <VideoOff size={18} />}
+              </Button>
             )}
-          </div>
-        </div>
+            <Button
+              variant="secondary"
+              aria-label={receivedMuted ? "Ligar áudio recebido" : "Desligar áudio recebido"}
+              aria-pressed={!receivedMuted}
+              onClick={() => setReceivedMuted(!receivedMuted)}
+            >
+              {receivedMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+            </Button>
+            {joined && (
+              <Button
+                variant="secondary"
+                disabled={!navigator.mediaDevices?.getDisplayMedia}
+                aria-label="Compartilhar tela"
+                onClick={() => void peer.current?.shareScreen().catch((e) => setError(e.message))}
+              >
+                <MonitorUp size={18} />
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              aria-label="Visualizar participantes"
+              onClick={() => setParticipants(!participants)}
+            >
+              <Users size={18} />
+            </Button>
+            <Button
+              variant="secondary"
+              className="call-end-button"
+              aria-label="Encerrar chamada"
+              disabled={busy || !room}
+              onClick={() => void end().catch(() => {})}
+            >
+              <PhoneOff size={18} /> Encerrar
+            </Button>
+            <Button
+              variant="secondary"
+              aria-label="Configurar dispositivos"
+              aria-expanded={showDevices}
+              onClick={() => setShowDevices(!showDevices)}
+            >
+              <Settings2 size={18} />
+            </Button>
+            <Button
+              variant="secondary"
+              aria-label="Mais opções da chamada"
+              aria-expanded={showMore}
+              onClick={() => setShowMore(!showMore)}
+            >
+              <MoreHorizontal size={18} />
+            </Button>
+          </>
+        )
+      }
+    >
+      {transcribing && (
+        <p role="status" className="text-xs text-blue-300">
+          ● Transcrição ativa
+        </p>
       )}
+      {!joined && !ended && invitation}
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p
+          role="alert"
+          className="rounded-xl border border-red-800 bg-red-950 p-3 text-sm text-red-200"
+        >
           {error}
         </p>
       )}
-      {!room?.endedAt && !localClosed && (
-        <>
+      {!ended && showDevices && (
+        <CallRoomPanel title="Dispositivos de áudio e vídeo" open>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <Field label="Microfone" hint={statusText("audio")}>
               <Select
@@ -536,129 +704,74 @@ function BilateralCallRoomView({
               </Field>
             )}
           </div>
+
           {!joined && (
-            <>
-              <label className="flex items-center gap-2 text-sm">
-                <Switch
-                  checked={listenOnly}
-                  onCheckedChange={(checked) => {
-                    setListenOnly(checked);
-                    if (checked) {
-                      controller?.setEnabled("audio", false);
-                      controller?.setEnabled("video", false);
-                    }
-                  }}
-                />
-                Participar como ouvinte
-              </label>
-              <p className="text-xs text-muted-foreground">
-                Prepare os dispositivos ou participe como ouvinte. O TRIXUS não grava esta chamada.
-              </p>
-            </>
+            <label className="mt-3 flex items-center gap-2 text-sm">
+              <Switch
+                checked={listenOnly}
+                onCheckedChange={(checked) => {
+                  setListenOnly(checked);
+                  if (checked) {
+                    controller?.setEnabled("audio", false);
+                    controller?.setEnabled("video", false);
+                  }
+                }}
+              />
+              Participar como ouvinte
+            </label>
           )}
-          {!guestToken && room?.admission === "REQUESTED" && (
-            <div role="status" className="rounded-xl border bg-blue-50 p-3 text-sm">
-              <p>{room.guestName} solicita participação.</p>
-              <div className="mt-2 flex gap-2">
-                <Button disabled={busy} onClick={() => void decide(true)}>
-                  Aceitar participação
-                </Button>
-                <Button disabled={busy} onClick={() => void decide(false)}>
-                  Recusar participação
-                </Button>
-              </div>
-            </div>
-          )}
-          <div className="sticky bottom-0 order-last flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto border-t border-border bg-card py-3 [&>button]:shrink-0">
-            {!joined && (
-              <>
-                <Button disabled={!room || busy} onClick={() => void prepare()}>
-                  Preparar dispositivos
-                </Button>
-                {guestToken && room?.admission !== "APPROVED" ? (
-                  <Button
-                    disabled={!room || busy || room.admission === "REQUESTED"}
-                    onClick={() => void requestAdmission()}
-                  >
-                    {room?.admission === "REQUESTED"
-                      ? "Aguardando autorização"
-                      : "Solicitar participação"}
-                  </Button>
-                ) : (
-                  <Button disabled={!room || busy} onClick={() => void enter()}>
-                    Participar agora
-                  </Button>
-                )}
-              </>
-            )}
-            <Button
-              disabled={busy}
-              title={statusText("audio")}
-              aria-label={controller?.enabled("audio") ? "Desligar microfone" : "Ligar microfone"}
-              aria-pressed={controller?.enabled("audio")}
-              onClick={() => controller?.toggle("audio")}
-            >
-              {controller?.enabled("audio") ? <Mic size={18} /> : <MicOff size={18} />}
+          <p className="mt-2 text-xs text-muted-foreground">
+            O TRIXUS não grava esta chamada. Câmera e microfone dependem da autorização do
+            navegador.
+          </p>
+        </CallRoomPanel>
+      )}
+      {!guestToken && room?.admission === "REQUESTED" && (
+        <div role="status" className="call-admission text-sm">
+          <p>
+            Alguém está tentando entrar na chamada: <strong>{room.guestName}</strong>.
+          </p>
+          <div className="mt-2 flex gap-2">
+            <Button disabled={busy} onClick={() => void decide(true)}>
+              Aceitar participação
             </Button>
-            {room?.mode === "VIDEO" && (
-              <Button
-                disabled={busy}
-                title={statusText("video")}
-                aria-label={controller?.enabled("video") ? "Desligar câmera" : "Ligar câmera"}
-                aria-pressed={controller?.enabled("video")}
-                onClick={() => controller?.toggle("video")}
-              >
-                {controller?.enabled("video") ? <Video size={18} /> : <VideoOff size={18} />}
-              </Button>
-            )}
-            <Button
-              aria-label={receivedMuted ? "Ligar áudio recebido" : "Desligar áudio recebido"}
-              aria-pressed={!receivedMuted}
-              onClick={() => setReceivedMuted(!receivedMuted)}
-            >
-              {receivedMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-            </Button>
-            {joined && (
-              <Button
-                disabled={!navigator.mediaDevices?.getDisplayMedia}
-                aria-label="Compartilhar tela"
-                onClick={() => void peer.current?.shareScreen().catch((e) => setError(e.message))}
-              >
-                <MonitorUp size={18} />
-              </Button>
-            )}
-            <Button
-              aria-label="Visualizar participantes"
-              onClick={() => setParticipants(!participants)}
-            >
-              <Users size={18} />
-            </Button>
-            <Button disabled={busy || !room} onClick={() => void end().catch(() => {})}>
-              <PhoneOff size={18} /> Encerrar
+            <Button disabled={busy} onClick={() => void decide(false)}>
+              Recusar participação
             </Button>
           </div>
-        </>
+        </div>
       )}
-      {localClosed && !room?.endedAt && (
-        <Button disabled={busy} onClick={() => void end().catch(() => {})}>
-          Confirmar encerramento
-        </Button>
-      )}
+
       {participants && (
-        <p className="text-xs">
-          {room?.hostName}: {room?.hostJoined ? "na sala" : "aguardando"} · {room?.guestName}:{" "}
-          {room?.guestJoined ? "na sala" : "aguardando"}
-        </p>
+        <CallRoomPanel title="Pessoas na chamada" open>
+          <p className="text-xs">
+            {room?.hostName}: {room?.hostJoined ? "na sala" : "aguardando"} · {room?.guestName}:{" "}
+            {room?.guestJoined ? "na sala" : "aguardando"}
+          </p>
+        </CallRoomPanel>
       )}
       {joined && room && controller && (
         <NativeCallTranscription
+          onStatus={setTranscribing}
+          expanded={showMore}
           room={room}
           stream={controller.stream}
           guestToken={guestToken}
           flushRef={flush}
         />
       )}
-      {details}
-    </section>
+
+      <div hidden={!showMore}>{details}</div>
+      {localClosed && !room?.endedAt && (
+        <Button
+          variant="secondary"
+          className="call-end-button"
+          disabled={busy}
+          onClick={() => void end().catch(() => {})}
+        >
+          Confirmar encerramento
+        </Button>
+      )}
+    </CallRoomLayout>
   );
 }

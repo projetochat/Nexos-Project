@@ -1044,7 +1044,7 @@ export function ConversationPage({ conversationId }: { conversationId: string })
   return (
     <InboxLayout>
       <ConversationWorkspace key="conversation-workspace" sidebar={contactPanel}>
-        <div className="relative flex min-w-0 flex-1 flex-col">
+        <div className="conversation-width relative flex min-w-0 flex-1 flex-col">
           <header className="grid grid-cols-[32px_38px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0 border-b border-border bg-surface-1 px-3 py-3 md:flex md:flex-wrap md:gap-x-3 md:gap-y-2 md:px-5">
             <Button
               type="button"
@@ -1087,7 +1087,7 @@ export function ConversationPage({ conversationId }: { conversationId: string })
                       </span>
                     )}
                     {perms.visualiza_numero && conv.contact?.telefone && conv.protocolo && (
-                      <span aria-hidden="true" className="hidden sm:inline">
+                      <span aria-hidden="true" className="hidden md:inline">
                         -
                       </span>
                     )}
@@ -1153,7 +1153,9 @@ export function ConversationPage({ conversationId }: { conversationId: string })
                       title={`${startLabel} Atendimento`}
                     >
                       <Play className="h-3.5 w-3.5 transition-colors group-hover:text-green-500" />{" "}
-                      <span className="hidden md:inline">{startLabel}</span>
+                      <span className="conversation-action-label hidden md:inline">
+                        {startLabel}
+                      </span>
                     </Button>
                   )}
                   {canAssignConversations && (
@@ -1166,7 +1168,7 @@ export function ConversationPage({ conversationId }: { conversationId: string })
                       title="Transferir Atendimento"
                     >
                       <ArrowRightLeft className="h-3.5 w-3.5 transition-colors group-hover:text-amber-500" />{" "}
-                      <span className="hidden lg:inline">Transferir</span>
+                      <span className="conversation-action-label hidden lg:inline">Transferir</span>
                     </Button>
                   )}
 
@@ -1180,7 +1182,7 @@ export function ConversationPage({ conversationId }: { conversationId: string })
                       title="Encerrar Atendimento"
                     >
                       <CircleCheckBig className="h-3.5 w-3.5 transition-colors" />{" "}
-                      <span className="hidden lg:inline">Encerrar</span>
+                      <span className="conversation-action-label hidden lg:inline">Encerrar</span>
                     </Button>
                   )}
                 </>

@@ -58,7 +58,7 @@ export class CallTranscriptionSettingsController {
 }
 @Controller("chat/calls/:id/transcription")
 @UseGuards(JwtAuthGuard, PermissionsGuard)
-@RequirePermissions("conversations.read", "messages.send")
+@RequirePermissions("conversations.read", "messages.send", "chat.calls.create")
 export class CallTranscriptionController {
   constructor(
     @Inject(CallTranscriptionService) private readonly service: CallTranscriptionService,

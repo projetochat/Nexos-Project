@@ -1,3 +1,7 @@
+import {
+  automaticAudioTranscriptionEnabled,
+  setAutomaticAudioTranscription,
+} from "@/lib/automatic-audio-transcription";
 import { useSelectorDismiss } from "@/components/trixus-library/use-selector-dismiss";
 import { CompanyPlan } from "@/components/company-plan";
 import { useQuery } from "@tanstack/react-query";
@@ -121,6 +125,9 @@ function PerfilPage() {
           : current,
       );
   }, [aba, canViewCompany]);
+  const [automaticAudio, setAutomaticAudio] = React.useState(() =>
+    automaticAudioTranscriptionEnabled(useSession.getState().user?.id),
+  );
   const [soundEnabled, setSoundEnabled] = React.useState(() =>
     inboxNotificationSoundEnabled(useSession.getState().user?.id),
   );
@@ -147,11 +154,13 @@ function PerfilPage() {
     inboxNotificationQueues(useSession.getState().user?.id),
   );
   const [savedNotifications, setSavedNotifications] = React.useState(() => ({
+    automaticAudio: automaticAudioTranscriptionEnabled(useSession.getState().user?.id),
     sound: inboxNotificationSoundEnabled(useSession.getState().user?.id),
     tags: inboxTagNotificationSoundEnabled(useSession.getState().user?.id),
     queues: inboxNotificationQueues(useSession.getState().user?.id),
   }));
   const notificationsDirty =
+    automaticAudio !== savedNotifications.automaticAudio ||
     soundEnabled !== savedNotifications.sound ||
     tagSoundEnabled !== savedNotifications.tags ||
     NOTIFICATION_QUEUES.some(
@@ -159,10 +168,12 @@ function PerfilPage() {
     );
   React.useEffect(() => {
     const saved = {
+      automaticAudio: automaticAudioTranscriptionEnabled(user?.id),
       sound: inboxNotificationSoundEnabled(user?.id),
       tags: inboxTagNotificationSoundEnabled(user?.id),
       queues: inboxNotificationQueues(user?.id),
     };
+    setAutomaticAudio(saved.automaticAudio);
     setSoundEnabled(saved.sound);
     setTagSoundEnabled(saved.tags);
     setNotificationQueues(saved.queues);
@@ -339,6 +350,7 @@ function PerfilPage() {
     sidebarCollapsedDraft !== (user?.keepSidebarCollapsed ?? false) ||
     sidebarHoverDraft !== sidebarHoverEnabled;
   const cancelPreferences = () => {
+    setAutomaticAudio(savedNotifications.automaticAudio);
     setSoundEnabled(savedNotifications.sound);
     setTagSoundEnabled(savedNotifications.tags);
     setNotificationQueues([...savedNotifications.queues]);
@@ -374,10 +386,12 @@ function PerfilPage() {
       }
       if (sidebarHoverDraft !== sidebarHoverEnabled) setSidebarHoverEnabled(sidebarHoverDraft);
       if (notificationsDirty) {
+        setAutomaticAudioTranscription(user.id, automaticAudio);
         setInboxNotificationQueues(user.id, notificationQueues);
         setInboxNotificationSoundEnabled(user.id, soundEnabled);
         setInboxTagNotificationSoundEnabled(user.id, tagSoundEnabled);
         setSavedNotifications({
+          automaticAudio,
           sound: soundEnabled,
           tags: tagSoundEnabled,
           queues: [...notificationQueues],
@@ -792,6 +806,23 @@ function PerfilPage() {
                       />
                     </div>
                   </div>
+                  <section className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-border p-3">
+                    <div>
+                      <label htmlFor="profile-automatic-audio" className="text-sm font-medium">
+                        Transcrever áudio automaticamente
+                      </label>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Transcreve os áudios recebidos ao visualizá-los na conversa, mantendo o
+                        áudio original.
+                      </p>
+                    </div>
+                    <Switch
+                      id="profile-automatic-audio"
+                      aria-label="Transcrever áudio automaticamente"
+                      checked={automaticAudio}
+                      onCheckedChange={setAutomaticAudio}
+                    />
+                  </section>
                   <div className="mt-3 flex justify-end gap-2 border-t border-border pt-3">
                     <Button
                       type="button"

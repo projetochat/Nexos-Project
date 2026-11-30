@@ -168,6 +168,11 @@ const PERMISSION_GROUPS: Array<{
         description: "Permite visualizar as conversas.",
       },
       {
+        id: "chat.calls.create",
+        label: "Fazer chamada de vídeo",
+        description: "Permite iniciar e utilizar chamadas de áudio e vídeo pelo Chat.",
+      },
+      {
         id: "messages.send",
         label: "Enviar mensagens",
         description: "Permite enviar mensagens para os contatos.",

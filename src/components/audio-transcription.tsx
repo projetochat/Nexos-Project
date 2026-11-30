@@ -1,3 +1,7 @@
+import {
+  automaticAudioTranscriptionEnabled,
+  queueAutomaticAudioTranscription,
+} from "@/lib/automatic-audio-transcription";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { audioTranscriptionApi } from "@/lib/trixus-api";
@@ -30,8 +34,96 @@ export function AudioTranscription({
   });
   const [busy, setBusy] = React.useState(false),
     [error, setError] = React.useState("");
+  const element = React.useRef<HTMLDivElement>(null);
+  const [automatic, setAutomatic] = React.useState(() =>
+    automaticAudioTranscriptionEnabled(user?.id),
+  );
+  const [visible, setVisible] = React.useState(false);
+  const attempted = React.useRef("");
+  const visibility = React.useRef(false);
+  visibility.current = visible;
+  const mounted = React.useRef(true);
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  React.useEffect(() => {
+    const update = () => setAutomatic(automaticAudioTranscriptionEnabled(user?.id));
+    update();
+    window.addEventListener("trixus:automatic-audio-transcription-changed", update);
+    window.addEventListener("storage", update);
+    return () => {
+      window.removeEventListener("trixus:automatic-audio-transcription-changed", update);
+      window.removeEventListener("storage", update);
+    };
+  }, [user?.id]);
+  React.useEffect(() => {
+    if (!element.current || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    observer.observe(element.current);
+    return () => observer.disconnect();
+  }, []);
+  React.useEffect(() => {
+    const requestKey = JSON.stringify(key);
+    if (
+      !automatic ||
+      !visible ||
+      !query.isSuccess ||
+      query.data !== null ||
+      attempted.current === requestKey
+    )
+      return;
+    attempted.current = requestKey;
+    const guard = captureUnifiedSessionRequestGuard();
+    setBusy(true);
+    void queueAutomaticAudioTranscription(requestKey, async () => {
+      guard();
+      if (
+        !mounted.current ||
+        !visibility.current ||
+        !automaticAudioTranscriptionEnabled(user?.id)
+      ) {
+        attempted.current = "";
+        return null;
+      }
+      let result = await audioTranscriptionApi.start(conversationId, messageId);
+      guard();
+      qc.setQueryData(key, result);
+      // Hold the queue until the local worker finishes, rather than only until POST returns.
+      const deadline = Date.now() + 210000;
+      while (result?.status === "processing" && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        guard();
+        try {
+          const status = await audioTranscriptionApi.status(conversationId, messageId);
+          guard();
+          if (status) {
+            result = status;
+            qc.setQueryData(key, status);
+          }
+        } catch {
+          guard();
+        }
+      }
+      return result;
+    })
+      .then((result) => {
+        guard();
+        if (result) qc.setQueryData(key, result);
+      })
+      .catch((reason) => {
+        try {
+          guard();
+          setError(reason instanceof Error ? reason.message : "Transcrição indisponível.");
+        } catch {}
+      })
+      .finally(() => setBusy(false));
+  }, [automatic, visible, query.isSuccess, query.data, user?.id, conversationId, messageId, qc]);
   return (
     <div
+      ref={element}
       data-transcription-ready={query.data?.status === "ready" ? "true" : undefined}
       className="min-w-0 flex-1 text-xs data-[transcription-ready]:basis-full"
     >

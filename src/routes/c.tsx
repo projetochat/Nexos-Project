@@ -15,7 +15,14 @@ function ShortCallInvitation() {
   const invitation = useRef<string | null>(null);
   useEffect(() => {
     let active = true;
-    const token = invitation.current ?? window.location.hash.slice(1);
+    const fragment = window.location.hash.slice(1);
+    let token = invitation.current ?? fragment;
+    try {
+      if (fragment) sessionStorage.setItem("trixus-call-short-pending", fragment);
+      else if (!token) token = sessionStorage.getItem("trixus-call-short-pending") ?? "";
+    } catch {
+      // Keep the in-memory token when browser storage is unavailable.
+    }
     invitation.current = token;
     window.history.replaceState(null, "", window.location.pathname);
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
@@ -34,7 +41,14 @@ function ShortCallInvitation() {
         if (!response.ok) throw Error("Convite inválido ou expirado.");
         const room = (await response.json()) as { id: string };
         if (!/^[a-f0-9-]{36}$/i.test(room.id)) throw Error("Convite inválido.");
-        if (active) window.location.replace("/chamada/" + room.id + "#convite=" + token);
+        if (active) {
+          try {
+            sessionStorage.removeItem("trixus-call-short-pending");
+          } catch {
+            /* Optional storage. */
+          }
+          window.location.replace("/chamada/" + room.id + "#convite=" + token);
+        }
       })
       .catch(() => {
         if (active)

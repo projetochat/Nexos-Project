@@ -214,7 +214,11 @@ export class NativeCallService implements OnModuleInit, OnModuleDestroy {
       m.role,
       room.hostMembershipId,
     );
-    if (!permissions.includes("conversations.read") || !permissions.includes("messages.send"))
+    if (
+      !permissions.includes("conversations.read") ||
+      !permissions.includes("messages.send") ||
+      !permissions.includes("chat.calls.create")
+    )
       throw new ForbiddenException("Acesso à chamada encerrado.");
     const current: AuthenticatedUser = {
       tenantId: room.tenantId,
@@ -366,6 +370,8 @@ export class NativeCallService implements OnModuleInit, OnModuleDestroy {
     transport: "P2P" | "SFU" = "P2P",
   ) {
     this.assertEnabled();
+    if (!current.permissions?.includes("chat.calls.create"))
+      throw new ForbiddenException("Sem permissão para fazer chamada de vídeo.");
     if (!current.sid || current.impersonationSessionId)
       throw new ForbiddenException("Use sua própria sessão para iniciar uma chamada.");
     if (requestToken && !validCallToken(requestToken))

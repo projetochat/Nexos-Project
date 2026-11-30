@@ -3,6 +3,10 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { NativeCallHostProvider, NativeCallConversationHost } from "./native-call-host-context";
+vi.mock("@/lib/unified-session-runtime", () => ({
+  usePresentedSession: (selector: (s: unknown) => unknown) =>
+    selector({ user: { permissions: ["chat.calls.create"] } }),
+}));
 const counters = vi.hoisted(() => ({ mounts: 0, ends: 0 }));
 vi.mock("@/lib/trixus-api", () => ({
   apiRequest: vi.fn(async (path: string) =>

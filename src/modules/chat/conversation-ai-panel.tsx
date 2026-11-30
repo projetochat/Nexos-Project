@@ -29,12 +29,14 @@ export function ConversationAiPanel({
   const agents = useQuery({
     queryKey: ["trixus", "ai", "chat-agents", user?.empresaId, user?.id],
     queryFn: () => aiApi.listAgents({ all: true }),
-    enabled: canRead && open,
+    enabled: canRead,
+    refetchInterval: 30000,
   });
+  const hasChatAgent = (agents.data ?? []).some((agent) => agent.module === "CHAT");
   const control = useQuery({
     queryKey: ["trixus", "ai", "control", user?.empresaId, user?.id, conversationId],
     queryFn: () => aiApi.control(conversationId),
-    enabled: canRead,
+    enabled: canRead && hasChatAgent,
     refetchInterval: 5000,
   });
   React.useEffect(() => {
@@ -62,7 +64,7 @@ export function ConversationAiPanel({
       setBusy(false);
     }
   }
-  if (!canRead) return null;
+  if (!canRead || !hasChatAgent) return null;
   return (
     <>
       <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-surface-1 px-3 py-2 text-xs">

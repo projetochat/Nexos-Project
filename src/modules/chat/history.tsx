@@ -527,7 +527,7 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
           >
             {active ? (
               <>
-                <div className="flex min-w-0 flex-1 flex-col">
+                <div className="conversation-width flex min-w-0 flex-1 flex-col">
                   <header className="grid grid-cols-[32px_40px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 border-b border-border px-3 py-3 md:flex md:flex-wrap md:justify-between md:gap-3 md:px-4">
                     <Button
                       type="button"
@@ -587,8 +587,10 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
                             title="Imprimir conversa"
                             onClick={printConversation}
                           >
-                            <Printer className="h-4 w-4" aria-hidden="true" />
-                            <span className="hidden sm:inline">Imprimir conversa</span>
+                            <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span className="conversation-action-label hidden sm:inline">
+                              Imprimir conversa
+                            </span>
                           </Button>
                           <Button
                             variant="ghost"
@@ -598,11 +600,10 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
                             title="Exportar conversa"
                             onClick={exportConversation}
                           >
-                            <Download
-                              className="h-[18px] w-[18px] shrink-0 sm:h-4 sm:w-4"
-                              aria-hidden="true"
-                            />
-                            <span className="hidden sm:inline">Exportar conversa</span>
+                            <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span className="conversation-action-label hidden sm:inline">
+                              Exportar conversa
+                            </span>
                           </Button>
                         </>
                       )}
@@ -617,7 +618,9 @@ export function HistoricoPage({ initialConversationId }: { initialConversationId
                         title="Nova conversa"
                       >
                         <MessageSquarePlus className="h-3.5 w-3.5" />
-                        <span className="hidden sm:inline">Nova conversa</span>
+                        <span className="conversation-action-label hidden sm:inline">
+                          Nova conversa
+                        </span>
                       </Button>
                     </div>
                   </header>

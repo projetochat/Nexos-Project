@@ -12,8 +12,12 @@ export function NativeCallTranscription({
   guestToken,
   flushRef,
   group = false,
+  onStatus,
+  expanded = true,
 }: {
   group?: boolean;
+  onStatus?: (active: boolean) => void;
+  expanded?: boolean;
   room: NativeCallRoom;
   stream: MediaStream;
   guestToken?: () => string;
@@ -104,6 +108,10 @@ export function NativeCallTranscription({
       setBusy(false);
     }
   }
+  useEffect(() => {
+    onStatus?.(state?.active === true);
+    return () => onStatus?.(false);
+  }, [onStatus, state?.active]);
   if (!state?.enabled)
     return error ? (
       <p role="status" className="text-xs text-muted-foreground">
@@ -142,7 +150,7 @@ export function NativeCallTranscription({
           {error}
         </p>
       )}
-      {!guestToken && (
+      {!guestToken && expanded && (
         <div className="max-h-48 space-y-2 overflow-y-auto text-sm" aria-live="polite">
           {state.chunks.map((c) => (
             <p key={`${c.speaker}:${c.sequence}`}>

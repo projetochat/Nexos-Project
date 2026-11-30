@@ -41,8 +41,8 @@ function PublicCall() {
     }
   }, [callId]);
   return (
-    <main className="min-h-dvh bg-background p-3 text-foreground">
-      <div className="mx-auto max-w-4xl rounded-xl border bg-surface-1">
+    <main className="trixus-call-surface call-public-page">
+      <div className="rounded-2xl border border-border">
         {ready && (
           <NativeCallRoomView
             key={callId}

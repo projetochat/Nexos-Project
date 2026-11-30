@@ -38,7 +38,7 @@ class DecideGroupDto {
 }
 @Controller("chat")
 @UseGuards(JwtAuthGuard, PermissionsGuard)
-@RequirePermissions("conversations.read", "messages.send")
+@RequirePermissions("conversations.read", "messages.send", "chat.calls.create")
 export class GroupCallController {
   constructor(
     @Inject(GroupCallService) private readonly group: GroupCallService,

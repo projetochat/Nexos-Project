@@ -39,9 +39,11 @@ function lines(value: Transcript) {
 export function NativeCallHistory({
   conversationId,
   canExport = false,
+  dark = false,
 }: {
   conversationId: string;
   canExport?: boolean;
+  dark?: boolean;
 }) {
   const [open, setOpen] = useState(false),
     [calls, setCalls] = useState<Call[]>(),
@@ -84,9 +86,15 @@ export function NativeCallHistory({
         aria-label="Histórico de chamadas"
         onClick={() => setOpen(true)}
       >
-        <Phone className="h-4 w-4" />
+        <Phone className="h-3.5 w-3.5" />
       </Button>
-      <Modal open={open} onClose={() => setOpen(false)} title="Histórico de chamadas" size="xl">
+      <Modal
+        className={dark ? "trixus-call-surface" : undefined}
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Histórico de chamadas"
+        size="xl"
+      >
         <div className="space-y-3">
           {error && <p role="alert">{error}</p>}
           {!calls && !error && <p role="status">Carregando chamadas…</p>}

@@ -1,3 +1,4 @@
+import { CallInviteActions } from "./call-invite-actions";
 import type { CreatedCallInvitation } from "./native-call-context";
 import { X, Minus, Maximize2 } from "lucide-react";
 import { NativeCallHistory } from "./native-call-history";
@@ -96,7 +97,7 @@ export function NativeCallLauncher({
       <section
         role="region"
         aria-label="Chamada TRIXUS"
-        className="pointer-events-auto absolute bottom-3 right-3 z-[190] flex flex-col overflow-hidden rounded-2xl border bg-card shadow-2xl"
+        className="trixus-call-surface pointer-events-auto absolute bottom-3 right-3 z-[190] flex flex-col overflow-hidden rounded-2xl border bg-card shadow-2xl"
         style={{
           width: "calc(100% - 24px)",
           maxWidth: 600,
@@ -107,6 +108,7 @@ export function NativeCallLauncher({
           <h2 className="text-sm font-semibold leading-5">Chamada TRIXUS</h2>
           <div className="flex items-center gap-2">
             <Button
+              variant="secondary"
               aria-label={minimized ? "Expandir chamada" : "Minimizar chamada"}
               onClick={() => setMinimized((value) => !value)}
             >
@@ -119,13 +121,7 @@ export function NativeCallLauncher({
             )}
           </div>
         </div>
-        <div
-          className={
-            minimized
-              ? "hidden"
-              : "min-h-0 overflow-y-auto text-xs [&_video]:max-h-32 [&_h1]:text-sm [&_h3]:text-sm [&_section]:gap-2 [&_section]:p-2"
-          }
-        >
+        <div className={minimized ? "hidden" : "min-h-0 overflow-y-auto text-xs"}>
           {error && (
             <p role="alert" className="p-3 text-sm text-red-600">
               {error}
@@ -135,13 +131,14 @@ export function NativeCallLauncher({
             <p className="p-3">Preparando chamada…</p>
           ) : (
             <NativeCallRoomView
+              invitation={<CallInviteActions url={room.inviteUrl} />}
               contactAvatarUrl={contactAvatarUrl}
               id={room.id}
               endRef={endRef}
               onInProgress={setInProgress}
               details={
                 <>
-                  <NativeCallHistory conversationId={conversationId} />
+                  <NativeCallHistory dark conversationId={conversationId} />
                   {canConfigure && (
                     <section
                       className="rounded-xl border border-border p-3"

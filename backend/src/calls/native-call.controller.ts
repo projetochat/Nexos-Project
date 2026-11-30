@@ -53,7 +53,7 @@ class JoinCallDto {
 }
 @Controller("chat/calls")
 @UseGuards(JwtAuthGuard, PermissionsGuard)
-@RequirePermissions("conversations.read", "messages.send")
+@RequirePermissions("conversations.read", "messages.send", "chat.calls.create")
 export class NativeCallController {
   constructor(
     @Inject(NativeCallService) private readonly calls: NativeCallService,

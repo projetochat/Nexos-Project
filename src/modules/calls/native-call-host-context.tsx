@@ -1,3 +1,4 @@
+import { usePresentedSession } from "@/lib/unified-session-runtime";
 import { createPortal } from "react-dom";
 import {
   useCallback,
@@ -17,6 +18,9 @@ import {
 import { NativeCallLauncher } from "./native-call-launcher";
 /** The Chat route owns the room; preparation in the composer creates no room and sends nothing. */
 export function NativeCallHostProvider({ children }: { children: ReactNode }) {
+  const canCall = usePresentedSession(
+    (state) => state.user?.permissions?.includes("chat.calls.create") ?? false,
+  );
   const [portalHost, setPortalHost] = useState<HTMLDivElement>();
   const [target, setTarget] = useState<{ id: string; node: HTMLElement }>();
   const photos = useRef(new Map<string, string | null>());
@@ -39,6 +43,8 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
   activeRef.current = active;
   useEffect(() => {
     let alive = true;
+    setAvailable(false);
+    if (!canCall) return;
     void apiRequest<{ enabled: boolean }>("/chat/calls/capabilities")
       .then(async (c) => {
         if (!alive) return;
@@ -58,7 +64,7 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [canCall]);
   const activeConversationId = active?.conversationId;
   useLayoutEffect(() => {
     if (!portalHost) return;
@@ -68,6 +74,7 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
     return () => portalHost.remove();
   }, [portalHost, target, activeConversationId]);
   async function send(conversationId: string, draft: PreparedCallInvitation) {
+    if (!canCall) throw new Error("Sem permissão para fazer chamada de vídeo.");
     if (
       sending.current ||
       (activeRef.current &&
@@ -88,9 +95,10 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
     }
   }
   return (
-    <Context.Provider value={{ available, send, mount }}>
+    <Context.Provider value={{ available: canCall && available, send, mount }}>
       {children}
-      {active &&
+      {canCall &&
+        active &&
         portalHost &&
         createPortal(
           <NativeCallLauncher
