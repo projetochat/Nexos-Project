@@ -541,7 +541,7 @@ function BilateralCallRoomView({
                 </Button>
                 {guestToken && room?.admission !== "APPROVED" ? (
                   <Button
-                    variant="secondary"
+                    variant="primary"
                     disabled={!room || busy || room.admission === "REQUESTED"}
                     onClick={() => void requestAdmission()}
                   >
