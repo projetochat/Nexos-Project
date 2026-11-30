@@ -1,4 +1,8 @@
-import { usePresentedSession } from "@/lib/unified-session-runtime";
+import {
+  usePresentedSession,
+  captureUnifiedSessionRequestGuard,
+  onUnifiedSessionContextBoundary,
+} from "@/lib/unified-session-runtime";
 import { createPortal } from "react-dom";
 import {
   useCallback,
@@ -21,6 +25,35 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
   const canCall = usePresentedSession(
     (state) => state.user?.permissions?.includes("chat.calls.create") ?? false,
   );
+  const identity = usePresentedSession(
+    (state) => `${state.user?.empresaId ?? ""}:${state.user?.id ?? ""}`,
+  );
+  const [boundary, setBoundary] = useState(0);
+  const cacheKey = `trixus-call-room:${identity}`;
+  const recover = useCallback(
+    (room: CreatedCallInvitation & { conversationId: string }) => {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(cacheKey) ?? "null");
+        if (
+          saved?.conversationId === room.conversationId &&
+          (!saved.id || saved.id === room.id) &&
+          /^[A-Za-z0-9_-]{43}$/.test(saved.inviteToken)
+        )
+          return {
+            ...room,
+            inviteToken: saved.inviteToken,
+            inviteUrl:
+              saved.inviteUrl ||
+              new URL("/c", window.location.origin).href + "#" + saved.inviteToken,
+            inviteError: null,
+          };
+      } catch {
+        /* Storage may be unavailable; never bypass server authority. */
+      }
+      return room;
+    },
+    [cacheKey],
+  );
   const [portalHost, setPortalHost] = useState<HTMLDivElement>();
   const [target, setTarget] = useState<{ id: string; node: HTMLElement }>();
   const photos = useRef(new Map<string, string | null>());
@@ -42,20 +75,34 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
   const sending = useRef(false),
     activeRef = useRef(active);
   activeRef.current = active;
+  useEffect(
+    () =>
+      onUnifiedSessionContextBoundary(() => {
+        activeRef.current = undefined;
+        setActive(undefined);
+        setBoundary((v) => v + 1);
+      }),
+    [],
+  );
   useEffect(() => {
     let alive = true;
+    const assertCurrent = captureUnifiedSessionRequestGuard();
+    activeRef.current = undefined;
+    setActive(undefined);
     setAvailable(false);
     if (!canCall) return;
     void apiRequest<{ enabled: boolean }>("/chat/calls/capabilities")
       .then(async (c) => {
+        assertCurrent();
         if (!alive) return;
         setAvailable(c.enabled);
         if (c.enabled) {
           const restored = await apiRequest<
             (CreatedCallInvitation & { conversationId: string }) | null
           >("/chat/calls/current");
+          assertCurrent();
           if (alive && restored && !activeRef.current) {
-            const current = { conversationId: restored.conversationId, room: restored };
+            const current = { conversationId: restored.conversationId, room: recover(restored) };
             activeRef.current = current;
             setActive(current);
           }
@@ -65,7 +112,7 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
     return () => {
       alive = false;
     };
-  }, [canCall]);
+  }, [canCall, identity, boundary, recover]);
   const activeConversationId = active?.conversationId;
   useLayoutEffect(() => {
     if (!portalHost) return;
@@ -76,25 +123,32 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
   }, [portalHost, target, activeConversationId]);
   async function send(conversationId: string, draft: PreparedCallInvitation) {
     if (!canCall) throw new Error("Sem permissão para fazer chamada de vídeo.");
-    if (activeRef.current?.conversationId === conversationId) {
-      setOpenVersion((v) => v + 1);
-      return;
-    }
     if (sending.current) return;
-    if (activeRef.current) throw new Error("Encerre a chamada ativa antes de abrir outra.");
+    const assertCurrent = captureUnifiedSessionRequestGuard();
     sending.current = true;
     try {
       const existing = await apiRequest<
         (CreatedCallInvitation & { conversationId: string }) | null
       >("/chat/calls/current");
+      assertCurrent();
       if (existing) {
-        const current = { conversationId: existing.conversationId, room: existing };
+        const current = { conversationId: existing.conversationId, room: recover(existing) };
         activeRef.current = current;
         setActive(current);
         if (existing.conversationId !== conversationId)
           throw new Error("Encerre a chamada ativa antes de abrir outra.");
         setOpenVersion((v) => v + 1);
         return;
+      }
+      activeRef.current = undefined;
+      setActive(undefined);
+      try {
+        sessionStorage.setItem(
+          cacheKey,
+          JSON.stringify({ conversationId, inviteToken: draft.requestToken }),
+        );
+      } catch {
+        /* Memory-only fallback remains available. */
       }
       const room = await apiRequest<CreatedCallInvitation>("/chat/calls", {
         method: "POST",
@@ -105,6 +159,12 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
           requestToken: draft.requestToken,
         }),
       });
+      assertCurrent();
+      try {
+        sessionStorage.setItem(cacheKey, JSON.stringify({ ...room, conversationId }));
+      } catch {
+        /* Memory-only fallback remains available. */
+      }
       setActive({ conversationId, room });
       activeRef.current = { conversationId, room };
     } finally {
@@ -125,6 +185,11 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
             openVersion={openVersion}
             contactAvatarUrl={photos.current.get(active.conversationId)}
             onClose={() => {
+              try {
+                sessionStorage.removeItem(cacheKey);
+              } catch {
+                /* No persistent cache to clear. */
+              }
               activeRef.current = undefined;
               setActive(undefined);
             }}

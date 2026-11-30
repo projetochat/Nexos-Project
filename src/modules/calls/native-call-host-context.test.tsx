@@ -6,10 +6,12 @@ import { useNativeCallHost, prepareCallInvitation } from "./native-call-context"
 import { apiRequest } from "@/lib/trixus-api";
 import { NativeCallHostProvider, NativeCallConversationHost } from "./native-call-host-context";
 vi.mock("@/lib/unified-session-runtime", () => ({
+  captureUnifiedSessionRequestGuard: () => () => {},
+  onUnifiedSessionContextBoundary: () => () => {},
   usePresentedSession: (selector: (s: unknown) => unknown) =>
-    selector({ user: { permissions: ["chat.calls.create"] } }),
+    selector({ user: { id: "user", empresaId: "tenant", permissions: ["chat.calls.create"] } }),
 }));
-const counters = vi.hoisted(() => ({ mounts: 0, ends: 0 }));
+const counters = vi.hoisted(() => ({ mounts: 0, ends: 0, token: "" }));
 vi.mock("@/lib/trixus-api", () => ({
   apiRequest: vi.fn(async (path: string) =>
     path.endsWith("/capabilities")
@@ -24,7 +26,8 @@ vi.mock("@/lib/trixus-api", () => ({
   ),
 }));
 vi.mock("./native-call-launcher", () => ({
-  NativeCallLauncher: () => {
+  NativeCallLauncher: ({ initialRoom }: { initialRoom: { inviteToken: string } }) => {
+    counters.token = initialRoom.inviteToken;
     React.useEffect(() => {
       counters.mounts++;
       return () => {
@@ -40,6 +43,7 @@ afterEach(async () => {
   container?.remove();
   counters.mounts = 0;
   counters.ends = 0;
+  sessionStorage.clear();
 });
 it("keeps the room in its originating conversation without recreating media while switching contacts", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -81,4 +85,29 @@ it("keeps the room in its originating conversation without recreating media whil
   expect(
     vi.mocked(apiRequest).mock.calls.filter(([, options]) => options?.method === "POST"),
   ).toHaveLength(0);
+});
+
+it("recovers the prepared invitation only after the server restores the same authorized room", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const token = "a".repeat(43);
+  sessionStorage.setItem(
+    "trixus-call-room:tenant:user",
+    JSON.stringify({
+      id: "room-a",
+      conversationId: "a",
+      inviteToken: token,
+      inviteUrl: "https://own.invalid/c#" + token,
+    }),
+  );
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await React.act(async () =>
+    root!.render(
+      <NativeCallHostProvider>
+        <NativeCallConversationHost conversationId="a" />
+      </NativeCallHostProvider>,
+    ),
+  );
+  expect(counters.token).toBe(token);
 });

@@ -126,6 +126,7 @@ export function NativeCallLauncher({
                 onClick={() => setMaximized((value) => !value)}
               >
                 <Maximize2 size={16} />
+                <span className="text-xs">{maximized ? "Restaurar" : "Maximizar"}</span>
               </Button>
             )}
             <Button

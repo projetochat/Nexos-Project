@@ -9,7 +9,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { Maximize2, Minimize2 } from "lucide-react";
+import { Maximize2, Minimize2, Fullscreen } from "lucide-react";
 import { Button, LogoMark } from "../ui-kit";
 /** Call-only dark surface. Media and admission are owned by the existing room controllers. */
 export function CallRoomLayout({
@@ -53,7 +53,7 @@ export function CallRoomLayout({
         </div>
         <Button
           variant="ghost"
-          size="icon"
+          size="sm"
           aria-label="Tela cheia"
           title="Tela cheia"
           disabled={typeof document === "undefined" || !document.fullscreenEnabled}
@@ -62,7 +62,8 @@ export function CallRoomLayout({
             else void root.current?.requestFullscreen?.().catch(() => {});
           }}
         >
-          <Maximize2 size={18} />
+          <Fullscreen size={18} />
+          <span className="text-xs">Tela cheia</span>
         </Button>
       </header>
       <div className="call-room-body">
