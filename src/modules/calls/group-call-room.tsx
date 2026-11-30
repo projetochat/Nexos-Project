@@ -1,3 +1,8 @@
+import { isMediaPermissionDenied } from "./media-permission";
+import { screenShareOptions } from "./screen-share-options";
+import { CallMutedIndicator } from "./call-muted-indicator";
+import { CallDeviceMenu } from "./call-device-menu";
+import { usePresentedSession } from "@/lib/unified-session-runtime";
 import { CallAudioActivity } from "./call-audio-activity";
 import { CallParticipantAvatar } from "./call-participant-avatar";
 import { NativeCallTranscription } from "./native-call-transcription";
@@ -9,11 +14,8 @@ import {
   VideoOff,
   MonitorUp,
   PhoneOff,
-  Volume2,
-  VolumeX,
   Settings2,
-  Users,
-  MoreHorizontal,
+  Settings,
   LoaderCircle,
   LogIn,
 } from "lucide-react";
@@ -62,6 +64,14 @@ function MediaTile({
   }, [output, local, onOutputError]);
   return (
     <CallVideoTile className={local ? "order-last" : "order-first"} local={local}>
+      <CallMutedIndicator
+        muted={
+          !tile.screen &&
+          !tile.stream
+            ?.getAudioTracks()
+            .some((track) => track.enabled && track.readyState === "live")
+        }
+      />
       <div className="absolute inset-0 flex items-center justify-center">
         <CallParticipantAvatar name={tile.name} src={logoUrl} />
       </div>
@@ -103,6 +113,22 @@ export function GroupCallRoomView({
   onEnd?: () => void;
   endRef?: RefObject<() => Promise<void>>;
 }) {
+  const pendingScreen = useRef<MediaStream | null>(null);
+  useEffect(
+    () => () => {
+      pendingScreen.current?.getTracks().forEach((track) => track.stop());
+    },
+    [],
+  );
+  async function prepareScreen() {
+    try {
+      pendingScreen.current?.getTracks().forEach((track) => track.stop());
+      pendingScreen.current = await navigator.mediaDevices.getDisplayMedia(screenShareOptions);
+    } catch (error) {
+      if (!isMediaPermissionDenied(error)) setError("Não foi possível compartilhar a tela.");
+    }
+  }
+  const attendantAvatarUrl = usePresentedSession((state) => state.user?.avatarUrl);
   const flush = useRef<() => Promise<void>>(async () => {}),
     finalWork = useRef<Promise<void>>(Promise.resolve()),
     notified = useRef(false);
@@ -124,11 +150,10 @@ export function GroupCallRoomView({
     [microphone, setMicrophone] = useState(""),
     [camera, setCamera] = useState(""),
     [output, setOutput] = useState(""),
-    [muted, setMuted] = useState(false),
+    [muted] = useState(false),
     [tiles, setTiles] = useState<Tile[]>([]),
     [, refresh] = useState(0),
     [showDevices, setShowDevices] = useState(false),
-    [showPeople, setShowPeople] = useState(false),
     [showMore, setShowMore] = useState(false),
     [transcribing, setTranscribing] = useState(false),
     [now, setNow] = useState(Date.now());
@@ -169,7 +194,8 @@ export function GroupCallRoomView({
       await fn();
     } catch (e) {
       if (alive.current)
-        setError(e instanceof Error ? e.message : "Não foi possível concluir a ação.");
+        if (!isMediaPermissionDenied(e))
+          setError(e instanceof Error ? e.message : "Não foi possível concluir a ação.");
     } finally {
       busyRef.current = false;
       if (alive.current) setBusy(false);
@@ -307,32 +333,32 @@ export function GroupCallRoomView({
       joinedRef.current = true;
       setJoined(true);
       setRoom(grant);
+      if (pendingScreen.current) {
+        const screen = pendingScreen.current;
+        pendingScreen.current = null;
+        await client.shareScreen(screen);
+      }
     });
   }
   async function toggle(kind: "audio" | "video") {
     const controller = devices.current;
     if (!controller) return;
-    controller.toggle(kind);
-    if (
-      joinedRef.current &&
-      controller.enabled(kind) &&
-      !controller.stream.getTracks().some((t) => t.kind === kind && t.readyState === "live")
-    )
-      await act(() => controller.select(kind, kind === "audio" ? microphone : camera));
+    await act(() => controller.toggleAvailable(kind, kind === "audio" ? microphone : camera));
   }
   useEffect(() => {
-    if (room)
-      onInProgress?.(
-        !room.endedAt && (joined || !!room.startedAt || room.participants.some((p) => p.joined)),
-      );
-  }, [room, joined, onInProgress]);
+    if (room) onInProgress?.(!room.endedAt && (joined || busy));
+  }, [room, joined, busy, onInProgress]);
+  const microphoneAvailable =
+    list.some((device) => device.kind === "audioinput") || !!devices.current?.active("audio");
+  const cameraAvailable =
+    list.some((device) => device.kind === "videoinput") || !!devices.current?.active("video");
   const controller = devices.current,
-    duration = room?.startedAt
+    duration = room?.hostJoinedAt
       ? Math.max(
           0,
           Math.floor(
             ((room.endedAt ? Date.parse(room.endedAt) : (stoppedAt.current ?? now)) -
-              Date.parse(room.startedAt)) /
+              Date.parse(room.hostJoinedAt!)) /
               1000,
           ),
         )
@@ -343,14 +369,8 @@ export function GroupCallRoomView({
     <CallRoomLayout
       logoUrl={room?.logoUrl}
       title={room?.instanceName || "Chamada TRIXUS"}
-      subtitle={
-        <>
-          {room?.protocol ? "#" + room.protocol + " · " : ""}Até 8 participantes{" "}
-          {joined || ended
-            ? `· ${Math.floor(duration / 60)}:${String(duration % 60).padStart(2, "0")}`
-            : ""}
-        </>
-      }
+      subtitle={<>{room?.protocol ? "#" + room.protocol : ""}</>}
+      elapsedSeconds={room?.hostJoinedAt ? duration : undefined}
       ended={ended}
       stage={
         <>
@@ -365,15 +385,9 @@ export function GroupCallRoomView({
             </div>
           ) : (
             <>
-              {!joined && (
+              {!joined && guestToken && (
                 <div className="call-waiting" role="status">
-                  <h2>
-                    {waiting
-                      ? "Pedindo para participar..."
-                      : guestToken
-                        ? "Pronto para participar?"
-                        : "Apenas você está na sala"}
-                  </h2>
+                  <h2>{waiting ? "Pedindo para participar..." : "Pronto para participar?"}</h2>
                   <p>
                     {waiting
                       ? "Você entrará na chamada assim que o atendente autorizar."
@@ -385,20 +399,9 @@ export function GroupCallRoomView({
                 live={joined}
                 count={room?.participants.filter((p) => p.joined).length ?? 0}
               >
-                {!guestToken &&
-                  room &&
-                  !room.participants.some((p) => p.role === "GUEST" && p.joined) && (
-                    <MediaTile
-                      logoUrl={contactAvatarUrl}
-                      output={output}
-                      onOutputError={setError}
-                      tile={{ id: "contact-waiting", name: room.guestName, screen: false }}
-                      muted={muted}
-                    />
-                  )}
                 {controller && (
                   <MediaTile
-                    logoUrl={guestToken ? undefined : room?.logoUrl}
+                    logoUrl={guestToken ? undefined : attendantAvatarUrl}
                     output={output}
                     onOutputError={setError}
                     tile={{
@@ -456,20 +459,6 @@ export function GroupCallRoomView({
           <>
             {!joined && (
               <>
-                <Button
-                  variant="secondary"
-                  aria-label="Preparar dispositivos"
-                  title="Preparar dispositivos"
-                  disabled={busy}
-                  onClick={() =>
-                    void act(
-                      () => controller?.prepare(true, microphone, camera) ?? Promise.resolve(),
-                    )
-                  }
-                >
-                  <Settings2 size={18} />
-                  <span className="call-control-label">Preparar dispositivos</span>
-                </Button>
                 {guestToken && room?.admission === "INVITED" ? (
                   <Button
                     variant="primary"
@@ -490,44 +479,73 @@ export function GroupCallRoomView({
                   <Button
                     variant="primary"
                     disabled={busy || room?.admission !== "APPROVED"}
-                    aria-label="Participar agora"
-                    title="Participar agora"
+                    aria-label="Entrar na reunião"
+                    title="Entrar na reunião"
                     onClick={() => void enter()}
                   >
                     <LogIn size={18} />
-                    <span className="call-control-label">Participar agora</span>
+                    <span className="call-control-label">Entrar na reunião</span>
                   </Button>
                 )}
               </>
             )}
-            <Button
-              variant="secondary"
-              aria-pressed={controller?.enabled("audio") ?? false}
-              title={controller?.errors.audio ?? "Microfone"}
+            <CallDeviceMenu
+              kind="audio"
+              devices={list}
+              value={microphone}
               disabled={busy}
-              aria-label={controller?.enabled("audio") ? "Desligar microfone" : "Ligar microfone"}
-              onClick={() => void toggle("audio")}
+              onChange={(value) => {
+                setMicrophone(value);
+                void act(() => controller?.select("audio", value) ?? Promise.resolve());
+              }}
             >
-              {controller?.enabled("audio") ? <Mic size={18} /> : <MicOff size={18} />}
-            </Button>
-            <Button
-              variant="secondary"
-              aria-pressed={controller?.enabled("video") ?? false}
-              title={controller?.errors.video ?? "Câmera"}
+              <Button
+                variant="secondary"
+                aria-pressed={controller?.active("audio") ?? false}
+                data-manually-muted={microphoneAvailable && controller?.enabled("audio") === false}
+                title={
+                  !microphoneAvailable
+                    ? "Microfone indisponível"
+                    : controller?.active("audio")
+                      ? "Desligar microfone"
+                      : "Ligar microfone"
+                }
+                disabled={busy || !microphoneAvailable}
+                aria-label={controller?.active("audio") ? "Desligar microfone" : "Ligar microfone"}
+                onClick={() => void toggle("audio")}
+              >
+                {controller?.active("audio") ? <Mic size={18} /> : <MicOff size={18} />}
+              </Button>
+            </CallDeviceMenu>
+            <CallDeviceMenu
+              kind="video"
+              devices={list}
+              value={camera}
               disabled={busy}
-              aria-label={controller?.enabled("video") ? "Desligar câmera" : "Ligar câmera"}
-              onClick={() => void toggle("video")}
+              onChange={(value) => {
+                setCamera(value);
+                void act(() => controller?.select("video", value) ?? Promise.resolve());
+              }}
             >
-              {controller?.enabled("video") ? <Video size={18} /> : <VideoOff size={18} />}
-            </Button>
-            <Button
-              variant="secondary"
-              aria-label={muted ? "Ligar áudio recebido" : "Desligar áudio recebido"}
-              onClick={() => setMuted(!muted)}
-            >
-              {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-            </Button>
-            {joined && (
+              <Button
+                variant="secondary"
+                aria-pressed={controller?.active("video") ?? false}
+                data-manually-muted={cameraAvailable && controller?.enabled("video") === false}
+                title={
+                  !cameraAvailable
+                    ? "Câmera indisponível"
+                    : controller?.active("video")
+                      ? "Desligar câmera"
+                      : "Ligar câmera"
+                }
+                disabled={busy || !cameraAvailable}
+                aria-label={controller?.active("video") ? "Desligar câmera" : "Ligar câmera"}
+                onClick={() => void toggle("video")}
+              >
+                {controller?.active("video") ? <Video size={18} /> : <VideoOff size={18} />}
+              </Button>
+            </CallDeviceMenu>
+            {
               <Button
                 variant="secondary"
                 disabled={busy || !navigator.mediaDevices?.getDisplayMedia}
@@ -536,50 +554,48 @@ export function GroupCallRoomView({
                     ? "Parar compartilhamento de tela"
                     : "Compartilhar tela"
                 }
+                title={
+                  media.current?.sharingScreen
+                    ? "Parar compartilhamento de tela"
+                    : "Compartilhar tela"
+                }
                 onClick={() =>
-                  void act(
-                    () =>
-                      (media.current?.sharingScreen
-                        ? media.current.stopScreen()
-                        : media.current?.shareScreen()) ?? Promise.resolve(),
-                  )
+                  !joined
+                    ? void prepareScreen()
+                    : void act(
+                        () =>
+                          (media.current?.sharingScreen
+                            ? media.current.stopScreen()
+                            : media.current?.shareScreen()) ?? Promise.resolve(),
+                      )
                 }
               >
                 <MonitorUp size={18} />
               </Button>
+            }
+            {joined && (
+              <Button
+                variant="secondary"
+                className="call-end-button"
+                aria-label={guestToken ? "Sair da chamada" : "Encerrar chamada"}
+                title={guestToken ? "Sair da chamada" : "Encerrar chamada"}
+                onClick={() => void end().catch((e) => setError(e.message))}
+              >
+                <PhoneOff size={18} />
+                <span className="call-control-label">{guestToken ? "Sair" : "Encerrar"}</span>
+              </Button>
             )}
             <Button
               variant="secondary"
-              className="call-end-button"
-              aria-label={guestToken ? "Sair da chamada" : "Encerrar chamada"}
-              onClick={() => void end().catch((e) => setError(e.message))}
-            >
-              <PhoneOff size={18} />
-              <span className="call-control-label">{guestToken ? "Sair" : "Encerrar"}</span>
-            </Button>
-            <Button
-              variant="secondary"
-              aria-label="Configurar dispositivos"
-              aria-expanded={showDevices}
-              onClick={() => setShowDevices(!showDevices)}
-            >
-              <Settings2 size={18} />
-            </Button>
-            <Button
-              variant="secondary"
-              aria-label="Visualizar participantes"
-              aria-expanded={showPeople}
-              onClick={() => setShowPeople(!showPeople)}
-            >
-              <Users size={18} />
-            </Button>
-            <Button
-              variant="secondary"
               aria-label="Mais opções da chamada"
+              title="Mais opções da chamada"
               aria-expanded={showMore}
-              onClick={() => setShowMore(!showMore)}
+              onClick={() => {
+                setShowMore(!showMore);
+                setShowDevices(!showMore);
+              }}
             >
-              <MoreHorizontal size={18} />
+              <Settings size={18} />
             </Button>
           </>
         )
@@ -593,7 +609,7 @@ export function GroupCallRoomView({
         </p>
       )}
       {!joined && !ended && invitation}
-      {error && (
+      {error && !isMediaPermissionDenied(error) && (
         <p
           role="alert"
           className="rounded-xl border border-red-800 bg-red-950 p-3 text-sm text-red-200"
@@ -708,25 +724,6 @@ export function GroupCallRoomView({
         </div>
       )}
 
-      {showPeople && (
-        <CallRoomPanel title="Pessoas na chamada" open>
-          <div className="rounded-xl border p-3">
-            <h4 className="text-sm font-semibold">
-              Participantes ({room?.participants.filter((p) => p.status === "APPROVED").length ?? 0}
-              /8)
-            </h4>
-            {room?.participants
-              .filter((p) => p.status === "APPROVED")
-              .map((p) => (
-                <p key={p.id} className="text-sm">
-                  {p.name}
-                  {p.role === "HOST" ? " — Responsável" : ""}
-                  {p.joined ? "" : " — Aguardando"}
-                </p>
-              ))}
-          </div>
-        </CallRoomPanel>
-      )}
       {joined && room && controller && (
         <NativeCallTranscription
           onStatus={setTranscribing}

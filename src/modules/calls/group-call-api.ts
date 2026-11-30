@@ -13,6 +13,7 @@ export type GroupCallState = {
   mode: "VIDEO";
   hostName: string;
   guestName: string;
+  hostJoinedAt?: string | null;
   startedAt: string | null;
   endedAt: string | null;
   expiresAt: string;

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Copy, Share2, Video, Send, Info } from "lucide-react";
+import { Copy, Share2, Video, Send, Info, CheckCheck } from "lucide-react";
 import { Button } from "@/components/trixus-library";
 /** The server-generated invitation is reused; no new room or message is sent here. */
 export function CallInviteActions({
@@ -19,12 +19,11 @@ export function CallInviteActions({
 }) {
   const [status, setStatus] = useState("");
   return (
-    <section className="call-waiting text-left" aria-label="Convite da chamada">
+    <section className="call-waiting call-invitation" aria-label="Convite da chamada">
       <h3 className="flex items-center gap-2 text-sm font-semibold">
         <Video size={18} />
         Convite da chamada
       </h3>
-      <p className="mt-1">Compartilhe somente com as pessoas que deseja convidar.</p>
       <a
         href={url}
         target="_blank"
@@ -35,19 +34,22 @@ export function CallInviteActions({
         {url}
       </a>
       <div className="flex flex-wrap gap-2">
-        {onInvite && !invited && (
-          <Button size="sm" disabled={busy || !canInvite} onClick={onInvite}>
-            <Send size={16} />
-            {busy ? "Enviando convite…" : "Enviar convite"}
+        {onInvite && (
+          <Button
+            size="sm"
+            title={invited ? "Enviar convite novamente" : "Enviar convite"}
+            className={invited ? "call-invite-confirmed" : undefined}
+            disabled={busy || !canInvite}
+            onClick={onInvite}
+          >
+            {invited ? <CheckCheck size={16} /> : <Send size={16} />}
+            {busy ? "Enviando convite…" : invited ? "Convite enviado" : "Enviar convite"}
           </Button>
-        )}
-        {onInvite && invited && (
-          <p role="status" className="self-center">
-            Convite enviado.
-          </p>
         )}
         <Button
           size="sm"
+          title={status === "Link copiado." ? "Copiar link novamente" : "Copiar link"}
+          className={status === "Link copiado." ? "call-invite-confirmed" : undefined}
           disabled={!url}
           onClick={() =>
             void navigator.clipboard
@@ -56,12 +58,17 @@ export function CallInviteActions({
               .catch(() => setStatus("Não foi possível copiar o link."))
           }
         >
-          <Copy size={16} />
-          Copiar link
+          {status === "Link copiado." ? <CheckCheck size={16} /> : <Copy size={16} />}
+          {status === "Link copiado."
+            ? "Link copiado"
+            : status === "Não foi possível copiar o link."
+              ? "Tentar copiar novamente"
+              : "Copiar link"}
         </Button>
         {typeof navigator !== "undefined" && !!navigator.share && (
           <Button
             size="sm"
+            title="Compartilhar convite"
             onClick={() => void navigator.share({ title: "Chamada TRIXUS", url }).catch(() => {})}
           >
             <Share2 size={16} />
@@ -81,11 +88,6 @@ export function CallInviteActions({
               ? "O envio do convite ainda não foi confirmado. Tente enviá-lo novamente ou encerre a chamada."
               : error}
           </span>
-        </p>
-      )}
-      {status && (
-        <p role="status" className="mt-2">
-          {status}
         </p>
       )}
     </section>

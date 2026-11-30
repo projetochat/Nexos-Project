@@ -1,3 +1,4 @@
+import { screenShareOptions } from "./screen-share-options";
 /** Two-party media transport. Admission and signaling stay in the TRIXUS API. */
 export type CallSignal = RTCSessionDescriptionInit | ({ type: "candidate" } & RTCIceCandidateInit);
 export class NativeCallPeer {
@@ -126,12 +127,12 @@ export class NativeCallPeer {
     for (const track of this.local.getVideoTracks()) track.enabled = enabled;
     this.publishState();
   }
-  async shareScreen() {
+  async shareScreen(prepared?: MediaStream) {
     if (!navigator.mediaDevices?.getDisplayMedia)
       throw new Error("Compartilhamento de tela indisponível neste navegador.");
     const sender = this.senders.get("video");
     if (!sender) throw new Error("Compartilhamento de tela indisponível nesta chamada.");
-    const screen = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+    const screen = prepared ?? (await navigator.mediaDevices.getDisplayMedia(screenShareOptions));
     if (this.stopped) {
       screen.getTracks().forEach((t) => t.stop());
       return;

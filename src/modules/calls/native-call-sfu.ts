@@ -1,3 +1,4 @@
+import { screenShareOptions } from "./screen-share-options";
 import {
   Room,
   RoomEvent,
@@ -208,10 +209,10 @@ export class NativeCallSfu {
       }).catch(this.failure);
     }
   }
-  async shareScreen() {
+  async shareScreen(prepared?: MediaStream) {
     if (!navigator.mediaDevices?.getDisplayMedia)
       throw new Error("Compartilhamento de tela indisponível neste navegador.");
-    const acquired = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+    const acquired = prepared ?? (await navigator.mediaDevices.getDisplayMedia(screenShareOptions));
     if (this.stopped) {
       acquired.getTracks().forEach((t) => t.stop());
       return;

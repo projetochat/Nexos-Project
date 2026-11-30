@@ -286,7 +286,13 @@ export class NativeCallService implements OnModuleInit, OnModuleDestroy {
       first.inviteTokenHash,
       JSON.stringify([room.tenantId, room.conversationId, binding.protocol, first.id]),
     );
-    return { token, url: new URL("/c", this.url()).href + "#" + token };
+    return {
+      token,
+      url: new URL(
+        `/chamada/${encodeURIComponent(binding.protocol || room.conversationId)}/${token}`,
+        this.url(),
+      ).href,
+    };
   }
   async isProtocolInvitation(tx: Db, room: NativeCall, token: string) {
     return (
@@ -338,6 +344,7 @@ export class NativeCallService implements OnModuleInit, OnModuleDestroy {
       expiresAt: room.expiresAt,
       hostJoined: !!room.hostJoinedAt,
       guestJoined: !!room.guestJoinedAt,
+      hostJoinedAt: room.hostJoinedAt,
       startedAt: room.startedAt,
       endedAt: room.endedAt,
       endReason: room.endReason,
@@ -406,10 +413,8 @@ export class NativeCallService implements OnModuleInit, OnModuleDestroy {
       const c = await this.messages.findVisibleConversation(tx, conversationId, current, {
         contact: true,
       });
-      if (c.status !== "EM_ANDAMENTO" || c.isGroup || !c.connectionId)
-        throw new BadRequestException(
-          "Inicie um atendimento individual antes de convidar para chamada.",
-        );
+      if (c.status !== "EM_ANDAMENTO" || !c.connectionId)
+        throw new BadRequestException("Inicie o atendimento antes de convidar para chamada.");
       await assertProductConnectionUse(tx, current.tenantId, c.connectionId, "chat");
       const retry = await tx.nativeCall.findFirst({
         where: {
@@ -428,13 +433,6 @@ export class NativeCallService implements OnModuleInit, OnModuleDestroy {
         await this.host(tx, retry.id, current);
         return retry;
       }
-      if (
-        await tx.nativeCall.findFirst({
-          where: { tenantId: current.tenantId, hostSessionId: current.sid!, endedAt: null },
-          select: { id: true },
-        })
-      )
-        throw new ConflictException("Encerre a chamada ativa desta sessão antes de criar outra.");
       const old = await tx.nativeCall.findFirst({
         where: { tenantId: current.tenantId, conversationId, endedAt: null },
       });
@@ -443,12 +441,20 @@ export class NativeCallService implements OnModuleInit, OnModuleDestroy {
         if (!checked.endedAt)
           throw new ConflictException("Já existe uma chamada aberta neste atendimento.");
       }
-      const max = Number(this.config.get("TRIXUS_CALLS_MAX_CONCURRENT") ?? 2);
+      const max = Number(this.config.get("TRIXUS_CALLS_MAX_CONCURRENT") ?? 5);
       if (
-        (await tx.nativeCall.count({ where: { tenantId: current.tenantId, endedAt: null } })) >=
-        Math.max(1, Math.min(20, max || 2))
+        (await tx.nativeCall.count({
+          where: {
+            tenantId: current.tenantId,
+            endedAt: null,
+            expiresAt: { gt: new Date() },
+            OR: [{ startedAt: { not: null } }, { inviteExpiresAt: { gt: new Date() } }],
+          },
+        })) >= Math.max(1, Math.min(20, max || 5))
       )
-        throw new ConflictException("Limite de chamadas simultâneas atingido.");
+        throw new ConflictException(
+          `Limite de ${Math.max(1, Math.min(20, max || 5))} chamadas simultâneas atingido.`,
+        );
       const member = await tx.tenantMembership.findUnique({
         where: { id: current.membershipId },
         select: { presentationName: true },
@@ -542,8 +548,13 @@ export class NativeCallService implements OnModuleInit, OnModuleDestroy {
       return { id: room.id };
     });
   }
-  async invite(id: string, token: string, current: AuthenticatedUser) {
+  async invite(id: string, token: string, current: AuthenticatedUser, attemptId?: string) {
     this.assertEnabled();
+    if (
+      attemptId !== undefined &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(attemptId)
+    )
+      throw new BadRequestException("Tentativa de envio inválida.");
     const caps = this.capabilities();
     const localLayout =
       this.config.get<string>("TRIXUS_ENVIRONMENT") === "local" &&
@@ -569,7 +580,7 @@ export class NativeCallService implements OnModuleInit, OnModuleDestroy {
       room.conversationId,
       {
         content: `Convite para chamada ${room.mode === "VIDEO" ? "de vídeo" : "de áudio"} pelo TRIXUS.${localLayout ? "\nConvite de teste DEV para validação visual. O endereço local não é acessível ao destinatário." : ""}\nEntrar na chamada: ${url}\nLink exclusivo deste protocolo. Esta sessão de chamada expira em ${room.inviteExpiresAt.toISOString()}.`,
-        clientMessageId: "native-call-invite:" + id,
+        clientMessageId: "native-call-invite:" + id + (attemptId ? ":" + attemptId : ""),
       },
       current,
     );
@@ -646,13 +657,14 @@ export class NativeCallService implements OnModuleInit, OnModuleDestroy {
       return this.present(tx, room, "HOST");
     });
   }
-  async currentHostCall(current: AuthenticatedUser) {
+  async currentHostCall(current: AuthenticatedUser, conversationId?: string) {
     if (!current.sid) return null;
     const found = await this.db.nativeCall.findFirst({
       where: {
         tenantId: current.tenantId,
         hostMembershipId: current.membershipId,
         hostSessionId: current.sid,
+        ...(conversationId ? { conversationId } : {}),
         endedAt: null,
       },
       orderBy: { createdAt: "desc" },

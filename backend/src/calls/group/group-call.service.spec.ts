@@ -111,20 +111,20 @@ function fixture(approved: number, pending: number) {
     current = { tenantId: tenant, membershipId: "membership", sid: "session" } as never;
   return { service, current, people, tx };
 }
-it("counts the responsible person in the eight participant admission limit", async () => {
-  const f = fixture(7, 1);
-  await expect(f.service.decide(id, f.current, "pending-0", 1, true)).rejects.toThrow("até 8");
-  expect(f.people.filter((p) => p.status === "APPROVED")).toHaveLength(8);
+it("counts the responsible person in the ten participant admission limit", async () => {
+  const f = fixture(9, 1);
+  await expect(f.service.decide(id, f.current, "pending-0", 1, true)).rejects.toThrow("até 10");
+  expect(f.people.filter((p) => p.status === "APPROVED")).toHaveLength(10);
   expect(f.tx.$executeRaw).not.toHaveBeenCalled();
 });
-it("serial admission cannot allocate the eighth place twice", async () => {
-  const f = fixture(6, 2);
+it("serial admission cannot allocate the tenth place twice", async () => {
+  const f = fixture(8, 2);
   const result = await Promise.allSettled([
     f.service.decide(id, f.current, "pending-0", 1, true),
     f.service.decide(id, f.current, "pending-1", 1, true),
   ]);
   expect(result.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-  expect(f.people.filter((p) => p.status === "APPROVED")).toHaveLength(8);
+  expect(f.people.filter((p) => p.status === "APPROVED")).toHaveLength(10);
 });
 it("rejects another tenant or session before approving", async () => {
   const f = fixture(0, 1);

@@ -99,3 +99,32 @@ it("applies mute immediately while a replacement is awaiting attachment", async 
   expect(track.enabled).toBe(false);
   expect(d.state.audio).toBe("off");
 });
+it("opens an unprepared camera on the first click and reports only live enabled video as active", async () => {
+  const track = { kind: "video", readyState: "live", enabled: true, onended: null, stop: vi.fn() };
+  const getUserMedia = vi.fn().mockResolvedValue(new Stream([track]));
+  vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
+  const d = new CallDevices(vi.fn());
+  expect(d.active("video")).toBe(false);
+  await d.toggleAvailable("video", "camera-usb");
+  expect(getUserMedia).toHaveBeenCalledWith({
+    audio: false,
+    video: { deviceId: { exact: "camera-usb" } },
+  });
+  expect(d.active("video")).toBe(true);
+  await d.toggleAvailable("video");
+  expect(d.active("video")).toBe(false);
+  await d.toggleAvailable("video");
+  expect(d.active("video")).toBe(true);
+  expect(getUserMedia).toHaveBeenCalledOnce();
+  d.stop();
+  expect(d.active("video")).toBe(false);
+});
+it("does not present an unavailable camera as active after acquisition fails", async () => {
+  vi.stubGlobal("navigator", {
+    mediaDevices: { getUserMedia: vi.fn().mockRejectedValue(new Error("no camera")) },
+  });
+  const d = new CallDevices(vi.fn());
+  await d.toggleAvailable("video");
+  expect(d.active("video")).toBe(false);
+  expect(d.state.video).toBe("unavailable");
+});

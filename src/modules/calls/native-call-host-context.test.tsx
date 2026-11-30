@@ -111,3 +111,54 @@ it("recovers the prepared invitation only after the server restores the same aut
   );
   expect(counters.token).toBe(token);
 });
+
+it("opens a second contact room without unmounting the first room", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  vi.mocked(apiRequest).mockImplementation(async (path, options) => {
+    if (path.endsWith("/capabilities")) return { enabled: true } as never;
+    if (options?.method === "POST") {
+      const { conversationId } = JSON.parse(options.body as string);
+      return {
+        id: `room-${conversationId}`,
+        conversationId,
+        inviteUrl: "https://own.invalid",
+        inviteToken: "test",
+      } as never;
+    }
+    if (path.includes("conversationId=b")) return null as never;
+    return {
+      id: "room-a",
+      conversationId: "a",
+      inviteUrl: "https://own.invalid",
+      inviteToken: "test",
+    } as never;
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  function OpenCall() {
+    const call = useNativeCallHost();
+    return <button onClick={() => void call.send("b", prepareCallInvitation())}>Open B</button>;
+  }
+  const render = async (id: string) =>
+    React.act(async () =>
+      root!.render(
+        <NativeCallHostProvider>
+          <NativeCallConversationHost conversationId={id} />
+          <OpenCall />
+        </NativeCallHostProvider>,
+      ),
+    );
+  await render("a");
+  expect(counters.mounts).toBe(1);
+  await render("b");
+  await React.act(async () => container.querySelector<HTMLButtonElement>("button")!.click());
+  expect(counters.mounts).toBe(2);
+  expect(counters.ends).toBe(0);
+  await render("a");
+  expect(
+    container.querySelector('[data-native-call-conversation="a"] [data-testid="call"]'),
+  ).not.toBeNull();
+  expect(counters.mounts).toBe(2);
+  expect(counters.ends).toBe(0);
+});

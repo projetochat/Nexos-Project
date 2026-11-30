@@ -56,16 +56,22 @@ export function NativeCallLauncher({
       active = false;
     };
   }, [onAvailable]);
+  const inviteAttempt = useRef<string | undefined>(undefined);
+  const sendingInvite = useRef(false);
   async function invite() {
-    if (!room) return;
+    if (!room || sendingInvite.current) return;
+    sendingInvite.current = true;
+    inviteAttempt.current ??= crypto.randomUUID();
     setBusy(true);
     setError("");
     try {
-      await nativeCallTransport(room.id).invite(room.inviteToken);
+      await nativeCallTransport(room.id).invite(room.inviteToken, inviteAttempt.current);
+      inviteAttempt.current = undefined;
       setInvited(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível enviar o convite.");
     } finally {
+      sendingInvite.current = false;
       setBusy(false);
     }
   }
@@ -79,14 +85,12 @@ export function NativeCallLauncher({
             ? (() => groupCallTransport(room.id).state())()
             : Promise.resolve(null);
         const group = await started;
+        // Closing a preview must not end a room another participant has already joined.
         if (
           !state.endedAt &&
-          (state.startedAt ||
-            state.hostJoined ||
-            state.guestJoined ||
-            group?.participants.some((p) => p.joined))
+          (state.hostJoined || state.guestJoined || group?.participants.some((p) => p.joined))
         ) {
-          setInProgress(true);
+          onClose();
           return;
         }
         await endRef.current();
@@ -112,7 +116,7 @@ export function NativeCallLauncher({
         style={{
           width: "calc(100% - 24px)",
           maxWidth: maximized && !minimized ? "none" : 600,
-          maxHeight: maximized && !minimized ? "none" : "min(520px, calc(100% - 24px))",
+          maxHeight: maximized && !minimized ? "none" : "calc(100% - 24px)",
           ...(maximized && !minimized ? { top: 12, left: 12 } : {}),
         }}
       >
@@ -141,12 +145,19 @@ export function NativeCallLauncher({
             <Button
               variant="secondary"
               aria-label={minimized ? "Expandir chamada" : "Minimizar chamada"}
+              title={minimized ? "Expandir chamada" : "Minimizar chamada"}
               onClick={() => setMinimized((value) => !value)}
             >
               {minimized ? <Maximize2 size={16} /> : <Minus size={16} />}
             </Button>
             {inProgress === false && (
-              <Button aria-label="Fechar chamada" disabled={busy} onClick={() => void close()}>
+              <Button
+                variant="secondary"
+                aria-label="Fechar chamada"
+                title="Fechar chamada"
+                disabled={busy}
+                onClick={() => void close()}
+              >
                 <X size={16} />
               </Button>
             )}
@@ -181,8 +192,8 @@ export function NativeCallLauncher({
                 endRef={endRef}
                 onInProgress={setInProgress}
                 details={
-                  <>
-                    <NativeCallHistory dark conversationId={conversationId} />
+                  <div className="space-y-3 p-3">
+                    <NativeCallHistory dark inline conversationId={conversationId} />
                     {canConfigure && (
                       <section
                         className="rounded-xl border border-border p-3"
@@ -191,7 +202,7 @@ export function NativeCallLauncher({
                         <NativeCallSettings />
                       </section>
                     )}
-                  </>
+                  </div>
                 }
               />
             </CallWindowMaximizeContext.Provider>

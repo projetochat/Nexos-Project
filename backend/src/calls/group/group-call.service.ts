@@ -164,6 +164,7 @@ export class GroupCallService implements OnModuleInit, OnModuleDestroy {
       mode: room.mode,
       hostName: room.hostName,
       guestName: room.guestName,
+      hostJoinedAt: room.hostJoinedAt,
       startedAt: room.startedAt,
       endedAt: room.endedAt,
       expiresAt: room.expiresAt,
@@ -307,7 +308,7 @@ export class GroupCallService implements OnModuleInit, OnModuleDestroy {
         accepted &&
         all.filter((p) => p.status === "APPROVED").length >= GROUP_CALL_MAX_PARTICIPANTS
       )
-        throw new ConflictException("A sala permite até 8 pessoas, incluindo o responsável.");
+        throw new ConflictException("A sala permite até 10 pessoas, incluindo o responsável.");
       await tx.$executeRaw`UPDATE trixus_chat_workspace.group_call_participants SET status=${accepted ? "APPROVED" : "REFUSED"},revision=revision+1,decided_at=CURRENT_TIMESTAMP,consent=false WHERE tenant_id=${room.tenantId} AND call_id=${id} AND id=${participantId}`;
       await this.revision(tx, room);
       await this.event(

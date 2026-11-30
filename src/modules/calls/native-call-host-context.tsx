@@ -33,7 +33,11 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
   const recover = useCallback(
     (room: CreatedCallInvitation & { conversationId: string }) => {
       try {
-        const saved = JSON.parse(sessionStorage.getItem(cacheKey) ?? "null");
+        const saved = JSON.parse(
+          sessionStorage.getItem(`${cacheKey}:${room.conversationId}`) ??
+            sessionStorage.getItem(cacheKey) ??
+            "null",
+        );
         if (
           saved?.conversationId === room.conversationId &&
           (!saved.id || saved.id === room.id) &&
@@ -55,7 +59,6 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
     },
     [cacheKey],
   );
-  const [portalHost, setPortalHost] = useState<HTMLDivElement>();
   const [target, setTarget] = useState<{ id: string; node: HTMLElement }>();
   const photos = useRef(new Map<string, string | null>());
   const mount = useCallback((id: string, node: HTMLElement, contactAvatarUrl?: string | null) => {
@@ -64,23 +67,18 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
     return () =>
       setTarget((current) => (current?.id === id && current.node === node ? undefined : current));
   }, []);
-  useEffect(() => {
-    const node = document.createElement("div");
-    node.className = "pointer-events-none absolute inset-0 z-[190]";
-    setPortalHost(node);
-    return () => node.remove();
-  }, []);
   const [available, setAvailable] = useState(false),
-    [active, setActive] = useState<{ conversationId: string; room: CreatedCallInvitation }>();
-  const [openVersion, setOpenVersion] = useState(0);
+    [active, setActive] = useState<
+      Record<string, { conversationId: string; room: CreatedCallInvitation; openVersion: number }>
+    >({});
   const sending = useRef(false),
     activeRef = useRef(active);
   activeRef.current = active;
   useEffect(
     () =>
       onUnifiedSessionContextBoundary(() => {
-        activeRef.current = undefined;
-        setActive(undefined);
+        activeRef.current = {};
+        setActive({});
         setBoundary((v) => v + 1);
       }),
     [],
@@ -88,8 +86,8 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true;
     const assertCurrent = captureUnifiedSessionRequestGuard();
-    activeRef.current = undefined;
-    setActive(undefined);
+    activeRef.current = {};
+    setActive({});
     setAvailable(false);
     if (!canCall) return;
     void apiRequest<{ enabled: boolean }>("/chat/calls/capabilities")
@@ -102,10 +100,14 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
             (CreatedCallInvitation & { conversationId: string }) | null
           >("/chat/calls/current");
           assertCurrent();
-          if (alive && restored && !activeRef.current) {
-            const current = { conversationId: restored.conversationId, room: recover(restored) };
-            activeRef.current = current;
-            setActive(current);
+          if (alive && restored && !activeRef.current[restored.conversationId]) {
+            const current = {
+              conversationId: restored.conversationId,
+              room: recover(restored),
+              openVersion: 0,
+            };
+            activeRef.current = { ...activeRef.current, [current.conversationId]: current };
+            setActive(activeRef.current);
           }
         }
       })
@@ -114,14 +116,34 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
       alive = false;
     };
   }, [canCall, identity, boundary, recover]);
-  const activeConversationId = active?.conversationId;
-  useLayoutEffect(() => {
-    if (!portalHost) return;
-    if (activeConversationId && target?.id === activeConversationId)
-      target.node.appendChild(portalHost);
-    else portalHost.remove();
-    return () => portalHost.remove();
-  }, [portalHost, target, activeConversationId]);
+  useEffect(() => {
+    if (!canCall || !available || !target || activeRef.current[target.id]) return;
+    let alive = true;
+    const assertCurrent = captureUnifiedSessionRequestGuard();
+    const conversationId = target.id;
+    void apiRequest<(CreatedCallInvitation & { conversationId: string }) | null>(
+      `/chat/calls/current?conversationId=${encodeURIComponent(conversationId)}`,
+    )
+      .then((restored) => {
+        assertCurrent();
+        if (
+          !alive ||
+          !restored ||
+          restored.conversationId !== conversationId ||
+          activeRef.current[conversationId]
+        )
+          return;
+        activeRef.current = {
+          ...activeRef.current,
+          [conversationId]: { conversationId, room: recover(restored), openVersion: 0 },
+        };
+        setActive(activeRef.current);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [canCall, available, target, recover]);
   async function send(conversationId: string, draft: PreparedCallInvitation) {
     if (!canCall) throw new Error("Sem permissão para fazer chamada de vídeo.");
     if (sending.current) return;
@@ -130,22 +152,21 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
     try {
       const existing = await apiRequest<
         (CreatedCallInvitation & { conversationId: string }) | null
-      >("/chat/calls/current");
+      >(`/chat/calls/current?conversationId=${encodeURIComponent(conversationId)}`);
       assertCurrent();
       if (existing) {
-        const current = { conversationId: existing.conversationId, room: recover(existing) };
-        activeRef.current = current;
-        setActive(current);
-        if (existing.conversationId !== conversationId)
-          throw new Error("Encerre a chamada ativa antes de abrir outra.");
-        setOpenVersion((v) => v + 1);
+        const current = {
+          conversationId,
+          room: recover(existing),
+          openVersion: (activeRef.current[conversationId]?.openVersion ?? 0) + 1,
+        };
+        activeRef.current = { ...activeRef.current, [conversationId]: current };
+        setActive(activeRef.current);
         return;
       }
-      activeRef.current = undefined;
-      setActive(undefined);
       try {
         sessionStorage.setItem(
-          cacheKey,
+          `${cacheKey}:${conversationId}`,
           JSON.stringify({ conversationId, inviteToken: draft.requestToken }),
         );
       } catch {
@@ -162,12 +183,18 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
       });
       assertCurrent();
       try {
-        sessionStorage.setItem(cacheKey, JSON.stringify({ ...room, conversationId }));
+        sessionStorage.setItem(
+          `${cacheKey}:${conversationId}`,
+          JSON.stringify({ ...room, conversationId }),
+        );
       } catch {
         /* Memory-only fallback remains available. */
       }
-      setActive({ conversationId, room });
-      activeRef.current = { conversationId, room };
+      activeRef.current = {
+        ...activeRef.current,
+        [conversationId]: { conversationId, room, openVersion: 0 },
+      };
+      setActive(activeRef.current);
     } finally {
       sending.current = false;
     }
@@ -176,28 +203,31 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
     <Context.Provider value={{ available: canCall && available, send, mount }}>
       {children}
       {canCall &&
-        active &&
-        portalHost &&
-        createPortal(
-          <NativeCallLauncher
-            key={active.room.id}
-            conversationId={active.conversationId}
-            initialRoom={active.room}
-            openVersion={openVersion}
-            contactAvatarUrl={photos.current.get(active.conversationId)}
-            onClose={() => {
-              try {
-                sessionStorage.removeItem(cacheKey);
-              } catch {
-                /* No persistent cache to clear. */
-              }
-              activeRef.current = undefined;
-              setActive(undefined);
-            }}
-            onAvailable={setAvailable}
-          />,
-          portalHost,
-        )}
+        Object.values(active).map((current) => (
+          <ConversationCallPortal
+            key={current.room.id}
+            target={target?.id === current.conversationId ? target.node : undefined}
+          >
+            <NativeCallLauncher
+              conversationId={current.conversationId}
+              initialRoom={current.room}
+              openVersion={current.openVersion}
+              contactAvatarUrl={photos.current.get(current.conversationId)}
+              onClose={() => {
+                try {
+                  sessionStorage.removeItem(`${cacheKey}:${current.conversationId}`);
+                } catch {
+                  /* Storage unavailable. */
+                }
+                const next = { ...activeRef.current };
+                delete next[current.conversationId];
+                activeRef.current = next;
+                setActive(next);
+              }}
+              onAvailable={setAvailable}
+            />
+          </ConversationCallPortal>
+        ))}
     </Context.Provider>
   );
 }
@@ -221,4 +251,25 @@ export function NativeCallConversationHost({
       data-native-call-conversation={conversationId}
     />
   );
+}
+
+/** Detach hidden rooms without unmounting their media or signaling. */
+function ConversationCallPortal({
+  target,
+  children,
+}: {
+  target?: HTMLElement;
+  children: ReactNode;
+}) {
+  const [host] = useState(() => {
+    const node = document.createElement("div");
+    node.className = "pointer-events-none absolute inset-0 z-[190]";
+    return node;
+  });
+  useLayoutEffect(() => {
+    if (target) target.appendChild(host);
+    else host.remove();
+    return () => host.remove();
+  }, [host, target]);
+  return createPortal(children, host);
 }

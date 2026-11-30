@@ -1,3 +1,4 @@
+import { formatCallElapsed } from "@/lib/call-clock";
 import {
   createContext,
   useCallback,
@@ -9,7 +10,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { Maximize2, Minimize2, Fullscreen } from "lucide-react";
+import { Maximize2, Minimize2, Fullscreen, Timer } from "lucide-react";
 import { Button, LogoMark } from "../ui-kit";
 import { CallWindowMaximizeContext } from "./call-window-context";
 /** Call-only dark surface. Media and admission are owned by the existing room controllers. */
@@ -20,6 +21,7 @@ export function CallRoomLayout({
   children,
   controls,
   ended = false,
+  elapsedSeconds,
   logoUrl,
 }: {
   title: string;
@@ -28,6 +30,7 @@ export function CallRoomLayout({
   children?: ReactNode;
   controls?: ReactNode;
   ended?: boolean;
+  elapsedSeconds?: number;
   logoUrl?: string | null;
 }) {
   const root = useRef<HTMLElement>(null);
@@ -53,6 +56,22 @@ export function CallRoomLayout({
           <h1>{title}</h1>
           <p>{subtitle}</p>
         </div>
+        {elapsedSeconds !== undefined && (
+          <span
+            className="call-elapsed-clock"
+            role="timer"
+            aria-label="Tempo de reunião"
+            title="Tempo desde a entrada do atendente"
+          >
+            <span
+              className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-blue-500/25"
+              aria-hidden="true"
+            >
+              <Timer size={16} />
+            </span>
+            <span>{formatCallElapsed(elapsedSeconds)}</span>
+          </span>
+        )}
         <Button
           variant="ghost"
           size="sm"

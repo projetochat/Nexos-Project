@@ -177,6 +177,7 @@ import { Route as AdminAssinaturasRouteImport } from './routes/admin.assinaturas
 import { Route as ChatHistoricoConversasIndexRouteImport } from './routes/chat.historico-conversas.index'
 import { Route as ChatInboxConversationIdRouteImport } from './routes/chat.inbox.$conversationId'
 import { Route as ChatHistoricoConversasConversationIdRouteImport } from './routes/chat.historico-conversas.$conversationId'
+import { Route as ChamadaProtocolInvitationRouteImport } from './routes/chamada.$protocol.$invitation'
 import { Route as AssinaturasTenantsTenantIdRouteImport } from './routes/assinaturas_.tenants_.$tenantId'
 import { Route as AdminTenantsTenantIdRouteImport } from './routes/admin.tenants.$tenantId'
 
@@ -1054,6 +1055,12 @@ const ChatHistoricoConversasConversationIdRoute =
     path: '/$conversationId',
     getParentRoute: () => ChatHistoricoConversasRoute,
   } as any)
+const ChamadaProtocolInvitationRoute =
+  ChamadaProtocolInvitationRouteImport.update({
+    id: '/chamada/$protocol/$invitation',
+    path: '/chamada/$protocol/$invitation',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AssinaturasTenantsTenantIdRoute =
   AssinaturasTenantsTenantIdRouteImport.update({
     id: '/assinaturas_/tenants_/$tenantId',
@@ -1234,6 +1241,7 @@ export interface FileRoutesByFullPath {
   '/configuracoes/': typeof ConfiguracoesIndexRoute
   '/admin/tenants/$tenantId': typeof AdminTenantsTenantIdRoute
   '/assinaturas/tenants/$tenantId': typeof AssinaturasTenantsTenantIdRoute
+  '/chamada/$protocol/$invitation': typeof ChamadaProtocolInvitationRoute
   '/chat/historico-conversas/$conversationId': typeof ChatHistoricoConversasConversationIdRoute
   '/chat/inbox/$conversationId': typeof ChatInboxConversationIdRoute
   '/chat/historico-conversas/': typeof ChatHistoricoConversasIndexRoute
@@ -1401,6 +1409,7 @@ export interface FileRoutesByTo {
   '/configuracoes': typeof ConfiguracoesIndexRoute
   '/admin/tenants/$tenantId': typeof AdminTenantsTenantIdRoute
   '/assinaturas/tenants/$tenantId': typeof AssinaturasTenantsTenantIdRoute
+  '/chamada/$protocol/$invitation': typeof ChamadaProtocolInvitationRoute
   '/chat/historico-conversas/$conversationId': typeof ChatHistoricoConversasConversationIdRoute
   '/chat/inbox/$conversationId': typeof ChatInboxConversationIdRoute
   '/chat/historico-conversas': typeof ChatHistoricoConversasIndexRoute
@@ -1574,6 +1583,7 @@ export interface FileRoutesById {
   '/configuracoes/': typeof ConfiguracoesIndexRoute
   '/admin/tenants/$tenantId': typeof AdminTenantsTenantIdRoute
   '/assinaturas_/tenants_/$tenantId': typeof AssinaturasTenantsTenantIdRoute
+  '/chamada/$protocol/$invitation': typeof ChamadaProtocolInvitationRoute
   '/chat/historico-conversas/$conversationId': typeof ChatHistoricoConversasConversationIdRoute
   '/chat/inbox/$conversationId': typeof ChatInboxConversationIdRoute
   '/chat/historico-conversas/': typeof ChatHistoricoConversasIndexRoute
@@ -1748,6 +1758,7 @@ export interface FileRouteTypes {
     | '/configuracoes/'
     | '/admin/tenants/$tenantId'
     | '/assinaturas/tenants/$tenantId'
+    | '/chamada/$protocol/$invitation'
     | '/chat/historico-conversas/$conversationId'
     | '/chat/inbox/$conversationId'
     | '/chat/historico-conversas/'
@@ -1915,6 +1926,7 @@ export interface FileRouteTypes {
     | '/configuracoes'
     | '/admin/tenants/$tenantId'
     | '/assinaturas/tenants/$tenantId'
+    | '/chamada/$protocol/$invitation'
     | '/chat/historico-conversas/$conversationId'
     | '/chat/inbox/$conversationId'
     | '/chat/historico-conversas'
@@ -2087,6 +2099,7 @@ export interface FileRouteTypes {
     | '/configuracoes/'
     | '/admin/tenants/$tenantId'
     | '/assinaturas_/tenants_/$tenantId'
+    | '/chamada/$protocol/$invitation'
     | '/chat/historico-conversas/$conversationId'
     | '/chat/inbox/$conversationId'
     | '/chat/historico-conversas/'
@@ -2197,6 +2210,7 @@ export interface RootRouteChildren {
   TelemetriaVeiculosRoute: typeof TelemetriaVeiculosRoute
   TenantsTenantIdRoute: typeof TenantsTenantIdRoute
   AssinaturasTenantsTenantIdRoute: typeof AssinaturasTenantsTenantIdRoute
+  ChamadaProtocolInvitationRoute: typeof ChamadaProtocolInvitationRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -3377,6 +3391,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatHistoricoConversasConversationIdRouteImport
       parentRoute: typeof ChatHistoricoConversasRoute
     }
+    '/chamada/$protocol/$invitation': {
+      id: '/chamada/$protocol/$invitation'
+      path: '/chamada/$protocol/$invitation'
+      fullPath: '/chamada/$protocol/$invitation'
+      preLoaderRoute: typeof ChamadaProtocolInvitationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/assinaturas_/tenants_/$tenantId': {
       id: '/assinaturas_/tenants_/$tenantId'
       path: '/assinaturas/tenants/$tenantId'
@@ -3715,6 +3736,7 @@ const rootRouteChildren: RootRouteChildren = {
   TelemetriaVeiculosRoute: TelemetriaVeiculosRoute,
   TenantsTenantIdRoute: TenantsTenantIdRoute,
   AssinaturasTenantsTenantIdRoute: AssinaturasTenantsTenantIdRoute,
+  ChamadaProtocolInvitationRoute: ChamadaProtocolInvitationRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

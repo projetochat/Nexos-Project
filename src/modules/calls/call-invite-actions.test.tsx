@@ -34,3 +34,39 @@ it("keeps the invitation status and explicit send action together without sendin
     container.remove();
   }
 });
+it("keeps send and copy available after success and confirms inside each button", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const host = document.createElement("div"),
+    root = createRoot(host),
+    send = vi.fn(),
+    copy = vi.fn(async () => {});
+  const previous = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: copy } });
+  try {
+    await React.act(() =>
+      root.render(
+        <CallInviteActions url="https://example.invalid/c#stable" onInvite={send} invited />,
+      ),
+    );
+    const sendButton = host.querySelector<HTMLButtonElement>('[title="Enviar convite novamente"]')!;
+    expect(sendButton.textContent).toContain("Convite enviado");
+    expect(sendButton.disabled).toBe(false);
+    await React.act(() => {
+      sendButton.click();
+      sendButton.click();
+    });
+    expect(send).toHaveBeenCalledTimes(2);
+    await React.act(async () =>
+      host.querySelector<HTMLButtonElement>('[title="Copiar link"]')!.click(),
+    );
+    const copyButton = host.querySelector<HTMLButtonElement>('[title="Copiar link novamente"]')!;
+    expect(copyButton.textContent).toContain("Link copiado");
+    await React.act(async () => copyButton.click());
+    expect(copy).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('[role="status"]')).toBeNull();
+  } finally {
+    await React.act(() => root.unmount());
+    if (previous) Object.defineProperty(navigator, "clipboard", previous);
+    else Reflect.deleteProperty(navigator, "clipboard");
+  }
+});

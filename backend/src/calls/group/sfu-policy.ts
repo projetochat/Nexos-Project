@@ -1,6 +1,6 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 /** Server-only grants. Browser input never chooses the SFU destination or room identity. */
-export const GROUP_CALL_MAX_PARTICIPANTS = 8;
+export const GROUP_CALL_MAX_PARTICIPANTS = 10;
 export function sfuRoomName(tenantId: string, callId: string) {
   if (!/^[a-f0-9-]{36}$/i.test(tenantId) || !/^[a-f0-9-]{36}$/i.test(callId))
     throw new Error("INVALID_CALL_IDENTITY");

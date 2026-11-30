@@ -158,7 +158,7 @@ export function NativeCallSettings() {
           </label>
         </>
       )}
-      <p className="rounded-xl bg-blue-50 p-3 text-xs text-blue-700">
+      <p className="call-transcription-notice rounded-xl bg-blue-50 p-3 text-xs text-blue-700">
         A transcrição exige autorização de todos os participantes. O TRIXUS não armazena gravação de
         áudio ou vídeo. A conexão escolhida será informada aos participantes antes da autorização.
       </p>
@@ -168,7 +168,11 @@ export function NativeCallSettings() {
         </p>
       )}
       <div className="flex justify-end">
-        <Button disabled={busy} onClick={() => void save()}>
+        <Button
+          title="Salvar configuração de transcrição"
+          disabled={busy}
+          onClick={() => void save()}
+        >
           Salvar configuração
         </Button>
       </div>

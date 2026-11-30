@@ -21,6 +21,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
 } from "class-validator";
 import type { Request, Response } from "express";
@@ -37,6 +38,7 @@ class CreateCallDto {
   @IsIn(["AUDIO", "VIDEO"]) mode!: "AUDIO" | "VIDEO";
 }
 class InviteCallDto {
+  @IsOptional() @IsUUID() attemptId?: string;
   @IsString() @MaxLength(100) token!: string;
 }
 class RequestAdmissionDto {
@@ -87,10 +89,11 @@ export class NativeCallController {
   @Header("Cache-Control", "no-store")
   @Get("current")
   async current(
+    @Query("conversationId") conversationId: string | undefined,
     @CurrentUser() current: AuthenticatedUser,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const room = await this.calls.currentHostCall(current);
+    const room = await this.calls.currentHostCall(current, conversationId);
     if (!room) response.status(204);
     return room;
   }
@@ -106,7 +109,7 @@ export class NativeCallController {
     @Body() body: InviteCallDto,
     @CurrentUser() current: AuthenticatedUser,
   ) {
-    return this.calls.invite(id, body.token, current);
+    return this.calls.invite(id, body.token, current, body.attemptId);
   }
   @Header("Cache-Control", "no-store")
   @Post(":id/join")

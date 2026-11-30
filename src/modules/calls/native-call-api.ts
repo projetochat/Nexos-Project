@@ -9,6 +9,7 @@ export type NativeCallRoom = {
   guestName: string;
   hostJoined: boolean;
   guestJoined: boolean;
+  hostJoinedAt?: string | null;
   startedAt: string | null;
   endedAt: string | null;
   expiresAt: string;
@@ -87,6 +88,7 @@ export function nativeCallTransport(id: string, guestToken?: () => string, group
     poll: (cursor: string) => request<CallPoll>(`/signals?after=${encodeURIComponent(cursor)}`),
     signal: (signal: CallSignal) => request<{ accepted: boolean }>("/signals", { signal }),
     end: () => request<NativeCallRoom>("/end", {}),
-    invite: (token: string) => request<unknown>("/invite", { token }),
+    invite: (token: string, attemptId?: string) =>
+      request<unknown>("/invite", { token, attemptId }),
   };
 }

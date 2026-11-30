@@ -54,7 +54,7 @@ it.each([false, true])(
     );
     expect(!!container.querySelector('[aria-label="Fechar chamada"]')).toBe(!active);
     const region = container.querySelector("section")!;
-    expect(region.style.maxHeight).toBe("min(520px, calc(100% - 24px))");
+    expect(region.style.maxHeight).toBe("calc(100% - 24px)");
     expect(region.style.width).toBe("calc(100% - 24px)");
     await React.act(async () =>
       container

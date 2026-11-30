@@ -52,6 +52,6 @@ it("returns no content when no current room exists instead of an empty JSON resp
   const response = { status: vi.fn() };
   const calls = { currentHostCall: vi.fn(async () => null) };
   const controller = new NativeCallController(calls as never, {} as never);
-  expect(await controller.current({} as never, response as never)).toBeNull();
+  expect(await controller.current(undefined, {} as never, response as never)).toBeNull();
   expect(response.status).toHaveBeenCalledWith(204);
 });

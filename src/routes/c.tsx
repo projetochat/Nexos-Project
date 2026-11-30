@@ -10,13 +10,13 @@ export const Route = createFileRoute("/c")({
   }),
   component: ShortCallInvitation,
 });
-function ShortCallInvitation() {
+export function ShortCallInvitation({ initialToken }: { initialToken?: string } = {}) {
   const [error, setError] = useState("");
   const invitation = useRef<string | null>(null);
   useEffect(() => {
     let active = true;
     const fragment = window.location.hash.slice(1);
-    let token = invitation.current ?? fragment;
+    let token = invitation.current ?? initialToken ?? fragment;
     try {
       if (fragment) sessionStorage.setItem("trixus-call-short-pending", fragment);
       else if (!token) token = sessionStorage.getItem("trixus-call-short-pending") ?? "";
@@ -57,7 +57,7 @@ function ShortCallInvitation() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialToken]);
   return (
     <main className="flex min-h-dvh items-center justify-center bg-background p-4 text-foreground">
       <p role={error ? "alert" : "status"}>{error || "Abrindo chamada TRIXUS…"}</p>

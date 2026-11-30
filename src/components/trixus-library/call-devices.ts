@@ -107,6 +107,23 @@ export class CallDevices {
     )
       await this.select("video", camera);
   }
+  active(kind: CallDeviceKind) {
+    return (
+      !this.closed &&
+      this.stream
+        .getTracks()
+        .some((track) => track.kind === kind && track.readyState === "live" && track.enabled)
+    );
+  }
+  async toggleAvailable(kind: CallDeviceKind, deviceId = "") {
+    const enable = !this.active(kind);
+    this.setEnabled(kind, enable);
+    if (
+      enable &&
+      !this.stream.getTracks().some((track) => track.kind === kind && track.readyState === "live")
+    )
+      await this.select(kind, deviceId);
+  }
   enabled(kind: CallDeviceKind) {
     return this.intent[kind];
   }

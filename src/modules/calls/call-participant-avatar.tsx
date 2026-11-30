@@ -14,7 +14,7 @@ export function CallParticipantAvatar({ name, src }: { name: string; src?: strin
   ) : (
     <span
       aria-label={`Sem foto de ${name}`}
-      className="call-participant-avatar flex items-center justify-center rounded-full bg-surface-1 font-semibold"
+      className="call-participant-avatar flex items-center justify-center rounded-full bg-gradient-brand text-white font-semibold"
     >
       {name
         .trim()

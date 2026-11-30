@@ -83,7 +83,10 @@ it.each(["HOST", "GUEST"] as const)(
     expect(getDisplayMedia).not.toHaveBeenCalled();
     expect(f.connection.addTransceiver).toHaveBeenCalledWith("video", { direction: "sendrecv" });
     await f.peer.shareScreen();
-    expect(getDisplayMedia).toHaveBeenCalledWith({ video: true, audio: false });
+    expect(getDisplayMedia).toHaveBeenCalledWith({
+      video: { displaySurface: "monitor" },
+      audio: false,
+    });
     const sender = f.connection.addTransceiver.mock.results[0].value.sender;
     expect(sender.replaceTrack).toHaveBeenCalledWith(track);
     f.peer.stop();

@@ -12,7 +12,7 @@ describe("self hosted eight participant authority", () => {
   it("isolates room identity by tenant and call", () => {
     const a = "00000000-0000-4000-8000-000000000001",
       b = "00000000-0000-4000-8000-000000000002";
-    expect(GROUP_CALL_MAX_PARTICIPANTS).toBe(8);
+    expect(GROUP_CALL_MAX_PARTICIPANTS).toBe(10);
     expect(sfuRoomName(a, b)).not.toBe(sfuRoomName(b, a));
     expect(() => sfuRoomName("../x", a)).toThrow();
   });

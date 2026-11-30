@@ -531,6 +531,7 @@ function PerfilPage() {
               <ProfilePhotoMenu
                 open={photoMenuOpen}
                 anchorRef={photoButtonRef}
+                fileInputRef={inputRef}
                 onClose={() => setPhotoMenuOpen(false)}
               >
                 <ProfilePhotoMenuButton
@@ -1560,11 +1561,13 @@ function ProfilePhotoMenuButton({
 function ProfilePhotoMenu({
   open,
   anchorRef,
+  fileInputRef,
   onClose,
   children,
 }: {
   open: boolean;
   anchorRef: React.RefObject<HTMLElement | null>;
+  fileInputRef: React.RefObject<HTMLInputElement | null>;
   onClose: () => void;
   children: React.ReactNode;
 }) {
@@ -1590,7 +1593,7 @@ function ProfilePhotoMenu({
     };
   }, [anchorRef, open]);
 
-  useSelectorDismiss(open, [menuRef, anchorRef], onClose);
+  useSelectorDismiss(open, [menuRef, anchorRef, fileInputRef], onClose);
 
   if (!open || typeof document === "undefined") return null;
   return createPortal(
