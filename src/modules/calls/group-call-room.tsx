@@ -15,6 +15,7 @@ import {
   Users,
   MoreHorizontal,
   LoaderCircle,
+  LogIn,
 } from "lucide-react";
 import {
   Button,
@@ -457,6 +458,8 @@ export function GroupCallRoomView({
               <>
                 <Button
                   variant="secondary"
+                  aria-label="Preparar dispositivos"
+                  title="Preparar dispositivos"
                   disabled={busy}
                   onClick={() =>
                     void act(
@@ -464,28 +467,35 @@ export function GroupCallRoomView({
                     )
                   }
                 >
-                  Preparar dispositivos
+                  <Settings2 size={18} />
+                  <span className="call-control-label">Preparar dispositivos</span>
                 </Button>
                 {guestToken && room?.admission === "INVITED" ? (
                   <Button
                     variant="primary"
                     disabled={busy || !name.trim()}
+                    aria-label="Pedir para participar"
+                    title="Pedir para participar"
                     onClick={() => void request()}
                   >
-                    Pedir para participar
+                    <LogIn size={18} />
+                    <span className="call-control-label">Pedir para participar</span>
                   </Button>
                 ) : waiting ? (
                   <span role="status" className="flex items-center gap-2 text-xs">
                     <LoaderCircle className="size-4 animate-spin" />
-                    Aguardando autorização
+                    <span className="call-control-label">Aguardando autorização</span>
                   </span>
                 ) : (
                   <Button
                     variant="primary"
                     disabled={busy || room?.admission !== "APPROVED"}
+                    aria-label="Participar agora"
+                    title="Participar agora"
                     onClick={() => void enter()}
                   >
-                    Participar agora
+                    <LogIn size={18} />
+                    <span className="call-control-label">Participar agora</span>
                   </Button>
                 )}
               </>
@@ -545,7 +555,7 @@ export function GroupCallRoomView({
               onClick={() => void end().catch((e) => setError(e.message))}
             >
               <PhoneOff size={18} />
-              {guestToken ? "Sair" : "Encerrar"}
+              <span className="call-control-label">{guestToken ? "Sair" : "Encerrar"}</span>
             </Button>
             <Button
               variant="secondary"

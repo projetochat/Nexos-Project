@@ -16,6 +16,7 @@ import {
   Settings2,
   MoreHorizontal,
   LoaderCircle,
+  LogIn,
 } from "lucide-react";
 import {
   Button,
@@ -537,22 +538,43 @@ function BilateralCallRoomView({
           <>
             {!joined && (
               <>
-                <Button disabled={!room || busy} onClick={() => void prepare()}>
-                  Preparar dispositivos
+                <Button
+                  disabled={!room || busy}
+                  aria-label="Preparar dispositivos"
+                  title="Preparar dispositivos"
+                  onClick={() => void prepare()}
+                >
+                  <Settings2 size={18} />
+                  <span className="call-control-label">Preparar dispositivos</span>
                 </Button>
                 {guestToken && room?.admission !== "APPROVED" ? (
                   <Button
                     variant="primary"
                     disabled={!room || busy || room.admission === "REQUESTED"}
+                    aria-label={
+                      room?.admission === "REQUESTED"
+                        ? "Aguardando autorização"
+                        : "Solicitar participação"
+                    }
+                    title="Solicitar participação"
                     onClick={() => void requestAdmission()}
                   >
-                    {room?.admission === "REQUESTED"
-                      ? "Aguardando autorização"
-                      : "Solicitar participação"}
+                    <LogIn size={18} />
+                    <span className="call-control-label">
+                      {room?.admission === "REQUESTED"
+                        ? "Aguardando autorização"
+                        : "Solicitar participação"}
+                    </span>
                   </Button>
                 ) : (
-                  <Button disabled={!room || busy} onClick={() => void enter()}>
-                    Participar agora
+                  <Button
+                    disabled={!room || busy}
+                    aria-label="Participar agora"
+                    title="Participar agora"
+                    onClick={() => void enter()}
+                  >
+                    <LogIn size={18} />
+                    <span className="call-control-label">Participar agora</span>
                   </Button>
                 )}
               </>
@@ -611,7 +633,8 @@ function BilateralCallRoomView({
               disabled={busy || !room}
               onClick={() => void end().catch(() => {})}
             >
-              <PhoneOff size={18} /> Encerrar
+              <PhoneOff size={18} />
+              <span className="call-control-label">Encerrar</span>
             </Button>
             <Button
               variant="secondary"

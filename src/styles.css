@@ -1776,3 +1776,16 @@ button[data-presentation-toggle][data-presentation-toggle], [data-listing-toolba
 .call-participant-avatar {width:clamp(32px,min(25cqw,40cqh),180px);height:clamp(32px,min(25cqw,40cqh),180px);flex-shrink:0;font-size:clamp(16px,min(9cqw,14cqh),56px);}
 
 :is(.call-room:fullscreen,.native-call-window[data-maximized="true"] .call-room) .call-room-controls {min-height:min-content;flex-shrink:0;max-width:100%;flex-wrap:wrap;box-sizing:border-box;}
+
+/* Call controls stay in one row; captions yield before controls overflow. */
+.call-room-controls {flex-wrap:nowrap!important;gap:6px;max-width:100%;min-width:0;}
+.call-room-controls button {flex:0 1 auto;min-width:32px;white-space:nowrap;}
+@container (max-width:900px) {
+ .call-room-controls .call-control-label {display:none;}
+ .call-room-controls button {width:36px;min-width:30px;padding:6px;}
+}
+@container (max-width:390px) {
+ .call-room-controls {gap:3px;padding:6px;}
+ .call-room-controls button {width:30px;min-width:26px;min-height:32px;padding:4px;}
+ .call-room-controls button svg {width:16px;height:16px;}
+}
