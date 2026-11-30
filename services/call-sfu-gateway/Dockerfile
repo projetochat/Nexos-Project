@@ -7,7 +7,7 @@ FROM node@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6e
 WORKDIR /app
 COPY --from=media /livekit-server /livekit-server
 COPY --from=dependencies /app/node_modules ./node_modules
-COPY server.mjs ./server.mjs
+COPY server.mjs capacity-policy.mjs ./
 COPY guest-assets/ ./guest/
 USER 10001:10001
 EXPOSE 8443 7881 7882/udp
