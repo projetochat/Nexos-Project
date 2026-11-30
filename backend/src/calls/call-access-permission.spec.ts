@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { NativeCallController, NativeCallPublicController } from "./native-call.controller";
 import { GroupCallController, GroupCallPublicController } from "./group/group-call.controller";
 import { CallTranscriptionController } from "./call-transcription.controller";
@@ -23,4 +23,27 @@ it("does not auto-grant ordinary profiles and masks calls without Chat", () => {
   expect(chatModulePermissionAllowed("chat.calls.create", { chat: false, campaigns: false })).toBe(
     false,
   );
+});
+
+it("opens a prepared room without sending an invitation until explicitly requested", async () => {
+  const calls = {
+    create: vi.fn(async () => ({ id: "room" })),
+    createAndInvite: vi.fn(),
+    invite: vi.fn(),
+  };
+  const group = { capabilities: () => ({ groupEnabled: false }), create: vi.fn() };
+  const controller = new NativeCallController(calls as never, group as never);
+  await controller.create(
+    { conversationId: "conversation", mode: "VIDEO", sendInvite: false },
+    {} as never,
+  );
+  expect(calls.create).toHaveBeenCalledOnce();
+  expect(calls.createAndInvite).not.toHaveBeenCalled();
+  expect(calls.invite).not.toHaveBeenCalled();
+  group.capabilities = () => ({ groupEnabled: true });
+  await controller.create(
+    { conversationId: "conversation", mode: "VIDEO", requestToken: "token", sendInvite: false },
+    {} as never,
+  );
+  expect(group.create).toHaveBeenCalledWith("conversation", "VIDEO", {}, "token", false);
 });

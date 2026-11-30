@@ -16,7 +16,7 @@ import {
   type CreatedCallInvitation,
 } from "./native-call-context";
 import { NativeCallLauncher } from "./native-call-launcher";
-/** The Chat route owns the room; preparation in the composer creates no room and sends nothing. */
+/** The Chat route owns the room; opening it does not send the invitation. */
 export function NativeCallHostProvider({ children }: { children: ReactNode }) {
   const canCall = usePresentedSession(
     (state) => state.user?.permissions?.includes("chat.calls.create") ?? false,
@@ -38,6 +38,7 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
   }, []);
   const [available, setAvailable] = useState(false),
     [active, setActive] = useState<{ conversationId: string; room: CreatedCallInvitation }>();
+  const [openVersion, setOpenVersion] = useState(0);
   const sending = useRef(false),
     activeRef = useRef(active);
   activeRef.current = active;
@@ -75,18 +76,22 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
   }, [portalHost, target, activeConversationId]);
   async function send(conversationId: string, draft: PreparedCallInvitation) {
     if (!canCall) throw new Error("Sem permissão para fazer chamada de vídeo.");
-    if (
-      sending.current ||
-      (activeRef.current &&
-        (activeRef.current.conversationId !== conversationId ||
-          activeRef.current.room.inviteStatus === "QUEUED"))
-    )
-      throw new Error("Encerre a chamada ativa antes de enviar outro convite.");
+    if (activeRef.current?.conversationId === conversationId) {
+      setOpenVersion((v) => v + 1);
+      return;
+    }
+    if (sending.current) return;
+    if (activeRef.current) throw new Error("Encerre a chamada ativa antes de abrir outra.");
     sending.current = true;
     try {
       const room = await apiRequest<CreatedCallInvitation>("/chat/calls", {
         method: "POST",
-        body: JSON.stringify({ conversationId, mode: "VIDEO", requestToken: draft.requestToken }),
+        body: JSON.stringify({
+          conversationId,
+          mode: "VIDEO",
+          sendInvite: false,
+          requestToken: draft.requestToken,
+        }),
       });
       setActive({ conversationId, room });
       activeRef.current = { conversationId, room };
@@ -105,6 +110,7 @@ export function NativeCallHostProvider({ children }: { children: ReactNode }) {
             key={active.room.id}
             conversationId={active.conversationId}
             initialRoom={active.room}
+            openVersion={openVersion}
             contactAvatarUrl={photos.current.get(active.conversationId)}
             onClose={() => {
               activeRef.current = undefined;

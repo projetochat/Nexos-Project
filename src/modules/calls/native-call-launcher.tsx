@@ -1,6 +1,6 @@
 import { CallInviteActions } from "./call-invite-actions";
 import type { CreatedCallInvitation } from "./native-call-context";
-import { X, Minus, Maximize2 } from "lucide-react";
+import { X, Minus, Maximize2, Send } from "lucide-react";
 import { NativeCallHistory } from "./native-call-history";
 import { NativeCallSettings } from "./native-call-settings";
 import { useEffect, useRef, useState } from "react";
@@ -11,11 +11,13 @@ import { groupCallTransport } from "./group-call-api";
 import { nativeCallTransport } from "./native-call-api";
 export function NativeCallLauncher({
   conversationId,
+  openVersion = 0,
   initialRoom,
   onClose,
   onAvailable,
   contactAvatarUrl,
 }: {
+  openVersion?: number;
   contactAvatarUrl?: string | null;
   conversationId: string;
   initialRoom: CreatedCallInvitation;
@@ -25,6 +27,9 @@ export function NativeCallLauncher({
   const [minimized, setMinimized] = useState(false),
     [maximized, setMaximized] = useState(false),
     [inProgress, setInProgress] = useState<boolean>();
+  useEffect(() => {
+    setMinimized(false);
+  }, [openVersion]);
   const endRef = useRef<() => Promise<void>>(async () => {});
   const [canConfigure, setCanConfigure] = useState(false);
   const [enabled, setEnabled] = useState(false),
@@ -155,7 +160,11 @@ export function NativeCallLauncher({
             <p className="p-3">Preparando chamada…</p>
           ) : (
             <NativeCallRoomView
-              invitation={<CallInviteActions url={room.inviteUrl} />}
+              invitation={
+                <>
+                  <CallInviteActions url={room.inviteUrl} />
+                </>
+              }
               contactAvatarUrl={contactAvatarUrl}
               id={room.id}
               endRef={endRef}
@@ -177,7 +186,7 @@ export function NativeCallLauncher({
                         Convite preparado para esta conversa.
                       </p>
                       <Button disabled={busy || !room.inviteToken} onClick={() => void invite()}>
-                        Tentar enviar convite
+                        Enviar convite
                       </Button>
                     </div>
                   )}

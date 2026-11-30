@@ -3529,7 +3529,7 @@ function Composer({
         ["AUDIO", "VIDEO"].includes(saved.mode) &&
         /^[A-Za-z0-9_-]{43}$/.test(saved.requestToken)
       )
-        setPendingCall(saved);
+        sessionStorage.removeItem(`trixus-call-draft:${authorId}:${conversationId}`);
     } catch {
       /* Preserve the existing fallback when this operation fails. */
     }
@@ -4271,6 +4271,11 @@ function Composer({
         </div>
       )}
       <div className="w-full">
+        {callInvitationError && !pendingCall && (
+          <p role="alert" className="text-sm text-destructive">
+            {callInvitationError}
+          </p>
+        )}
         {pendingCall && (
           <CallInvitationPreview
             error={callInvitationError}
@@ -4511,7 +4516,18 @@ function Composer({
                 onAttach={() => fileRef.current?.click()}
                 onCamera={() => setShowCamera(true)}
                 onContact={() => setShowContacts(true)}
-                onCall={() => updateCallDraft(prepareCallInvitation())}
+                onCall={() => {
+                  updateCallDraft(null);
+                  void calls
+                    .send(conversationId, prepareCallInvitation())
+                    .catch((error) =>
+                      setCallInvitationError(
+                        error instanceof Error
+                          ? error.message
+                          : "Não foi possível abrir a chamada.",
+                      ),
+                    );
+                }}
                 onTicket={onTicket}
                 onSchedule={() => setShowSchedule(true)}
                 onPrint={onPrint}

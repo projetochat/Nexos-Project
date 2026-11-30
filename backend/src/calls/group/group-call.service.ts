@@ -192,6 +192,7 @@ export class GroupCallService implements OnModuleInit, OnModuleDestroy {
     mode: "AUDIO" | "VIDEO",
     current: AuthenticatedUser,
     requestToken: string,
+    sendInvite = true,
   ) {
     const cfg = this.settings();
     const created = await this.calls.create(conversationId, mode, current, requestToken, "SFU");
@@ -204,6 +205,13 @@ export class GroupCallService implements OnModuleInit, OnModuleDestroy {
       if (!(await this.participants(tx, room)).some((p) => p.role === "HOST"))
         await tx.$executeRaw`INSERT INTO trixus_chat_workspace.group_call_participants(tenant_id,call_id,id,name,role,status,decided_at) VALUES(${room.tenantId},${room.id},${randomUUID()},${room.hostName},'HOST','APPROVED',CURRENT_TIMESTAMP)`;
     });
+    if (!sendInvite)
+      return {
+        ...created,
+        transport: "SFU",
+        maxParticipants: GROUP_CALL_MAX_PARTICIPANTS,
+        inviteStatus: "PREPARED",
+      };
     try {
       await cfg.admin.ensure(sfuRoomName(current.tenantId, created.id));
       const sent = await this.calls.invite(created.id, created.inviteToken, current);

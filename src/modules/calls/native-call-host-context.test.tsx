@@ -2,6 +2,8 @@
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+import { useNativeCallHost, prepareCallInvitation } from "./native-call-context";
+import { apiRequest } from "@/lib/trixus-api";
 import { NativeCallHostProvider, NativeCallConversationHost } from "./native-call-host-context";
 vi.mock("@/lib/unified-session-runtime", () => ({
   usePresentedSession: (selector: (s: unknown) => unknown) =>
@@ -44,11 +46,20 @@ it("keeps the room in its originating conversation without recreating media whil
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
+  function OpenCall() {
+    const call = useNativeCallHost();
+    return (
+      <button onClick={() => void call.send("a", prepareCallInvitation())}>
+        Open existing call
+      </button>
+    );
+  }
   const render = (id: string) =>
     React.act(async () => {
       root!.render(
         <NativeCallHostProvider>
           <NativeCallConversationHost conversationId={id} />
+          <OpenCall />
         </NativeCallHostProvider>,
       );
     });
@@ -65,4 +76,9 @@ it("keeps the room in its originating conversation without recreating media whil
     container.querySelector('[data-native-call-conversation="a"] [data-testid="call"]'),
   ).not.toBeNull();
   expect(counters.mounts).toBe(1);
+  await React.act(async () => container.querySelector<HTMLButtonElement>("button")!.click());
+  expect(counters.mounts).toBe(1);
+  expect(
+    vi.mocked(apiRequest).mock.calls.filter(([, options]) => options?.method === "POST"),
+  ).toHaveLength(0);
 });

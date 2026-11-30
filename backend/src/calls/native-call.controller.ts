@@ -31,6 +31,7 @@ import { PermissionsGuard } from "../auth/permissions.guard";
 import { RequirePermissions } from "../auth/permissions.decorator";
 import { NativeCallService } from "./native-call.service";
 class CreateCallDto {
+  @IsOptional() @IsBoolean() sendInvite?: boolean;
   @IsOptional() @IsString() @MaxLength(100) requestToken?: string;
   @IsString() conversationId!: string;
   @IsIn(["AUDIO", "VIDEO"]) mode!: "AUDIO" | "VIDEO";
@@ -72,8 +73,16 @@ export class NativeCallController {
   @Post()
   create(@Body() body: CreateCallDto, @CurrentUser() current: AuthenticatedUser) {
     return this.group.capabilities().groupEnabled
-      ? this.group.create(body.conversationId, "VIDEO", current, body.requestToken ?? "")
-      : this.calls.createAndInvite(body.conversationId, "VIDEO", current, body.requestToken);
+      ? this.group.create(
+          body.conversationId,
+          "VIDEO",
+          current,
+          body.requestToken ?? "",
+          body.sendInvite !== false,
+        )
+      : body.sendInvite === false
+        ? this.calls.create(body.conversationId, "VIDEO", current, body.requestToken)
+        : this.calls.createAndInvite(body.conversationId, "VIDEO", current, body.requestToken);
   }
   @Header("Cache-Control", "no-store")
   @Get("current")
