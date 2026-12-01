@@ -2195,7 +2195,9 @@ export function MessageBubble({
     // Reserve the tab during the click; opening it after downloading can lose user activation.
     const popup = window.open("", "_blank");
     if (!popup) {
-      setMediaRecoveryError("Permita a abertura de uma nova janela para visualizar o documento ou use Baixar.");
+      setMediaRecoveryError(
+        "Permita a abertura de uma nova janela para visualizar o documento ou use Baixar.",
+      );
       return;
     }
     let url: string | undefined;
