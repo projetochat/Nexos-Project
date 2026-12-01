@@ -636,7 +636,8 @@ it("previews only safe document MIME types and keeps other formats downloadable"
   const createUrl = vi.fn(() => "blob:isolated-document");
   URL.createObjectURL = createUrl;
   URL.revokeObjectURL = vi.fn();
-  const open = vi.spyOn(window, "open").mockImplementation(() => null);
+  const popup = { opener: window, closed: false, close: vi.fn(), location: { replace: vi.fn() } };
+  const open = vi.spyOn(window, "open").mockImplementation(() => popup as unknown as Window);
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -712,15 +713,56 @@ it("previews only safe document MIME types and keeps other formats downloadable"
         "isolated-xml",
         true,
       );
-      expect(open).not.toHaveBeenCalled();
+      expect(open).toHaveBeenLastCalledWith("", "_blank");
+      expect(popup.opener).toBeNull();
+      expect(popup.close).toHaveBeenCalled();
+      expect(popup.location.replace).not.toHaveBeenCalled();
       expect(createUrl).not.toHaveBeenCalled();
       expect(host.textContent).toContain("Este documento está disponível somente para download.");
     }
-    vi.mocked(messageApi.downloadMedia).mockResolvedValueOnce(
-      new Blob(["%PDF-synthetic"], { type: "application/pdf" }),
-    );
+    open.mockClear();
+    vi.mocked(messageApi.downloadMedia).mockClear();
+    open.mockReturnValueOnce(null);
     await React.act(async () => preview.click());
-    expect(open).toHaveBeenCalledWith("blob:isolated-document", "_blank", "noopener,noreferrer");
+    expect(messageApi.downloadMedia).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("Permita a abertura de uma nova janela");
+    expect(createUrl).not.toHaveBeenCalled();
+
+    let resolveDownload!: (value: Blob) => void;
+    vi.mocked(messageApi.downloadMedia).mockImplementationOnce(
+      () => new Promise<Blob>((resolve) => { resolveDownload = resolve; }),
+    );
+    open.mockClear();
+    await React.act(async () => preview.click());
+    expect(open).toHaveBeenCalledWith("", "_blank");
+    expect(createUrl).not.toHaveBeenCalled();
+    const timer = vi.spyOn(window, "setTimeout");
+    await React.act(async () => resolveDownload(new Blob(["%PDF-synthetic"], { type: "application/pdf" })));
+    expect(popup.location.replace).toHaveBeenLastCalledWith("blob:isolated-document");
+    const cleanup = timer.mock.calls.find((call) => call[1] === 30_000)?.[0];
+    expect(cleanup).toBeTypeOf("function");
+    (cleanup as () => void)();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:isolated-document");
+    timer.mockRestore();
+
+    for (const type of ["text/plain", "text/csv"]) {
+      vi.mocked(messageApi.downloadMedia).mockResolvedValueOnce(new Blob(["synthetic"], { type }));
+      await React.act(async () => preview.click());
+      expect(popup.location.replace).toHaveBeenLastCalledWith("blob:isolated-document");
+    }
+    popup.close.mockClear();
+    vi.mocked(messageApi.downloadMedia).mockRejectedValueOnce(new Error("Falha de download sintética"));
+    await React.act(async () => preview.click());
+    expect(popup.close).toHaveBeenCalledOnce();
+    expect(host.textContent).toContain("Falha de download sintética");
+
+    popup.close.mockClear();
+    vi.mocked(messageApi.downloadMedia).mockResolvedValueOnce(new Blob(["%PDF-synthetic"], { type: "application/pdf" }));
+    popup.location.replace.mockImplementationOnce(() => { throw new Error("Falha de navegação sintética"); });
+    vi.mocked(URL.revokeObjectURL).mockClear();
+    await React.act(async () => preview.click());
+    expect(popup.close).toHaveBeenCalledOnce();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:isolated-document");
   } finally {
     await React.act(async () => root.unmount());
     client.clear();
@@ -962,5 +1004,59 @@ it("gives sent and received images the same responsive thumbnail width with or w
     await React.act(async () => root.unmount());
     client.clear();
     host.remove();
+  }
+});
+
+
+it("keeps the document download URL alive after clicking an attached anchor and cleans up failures", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const createUrl = vi.fn(() => "blob:isolated-download");
+  const revokeUrl = vi.fn();
+  URL.createObjectURL = createUrl;
+  URL.revokeObjectURL = revokeUrl;
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const message = {
+    id: "download-message", conversation_id: "download-conversation", sender: "contact",
+    direction: "inbound", type: "document", content: "", created_at: "2026-10-27T12:00:00Z",
+    media_data: { mime_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file_name: "synthetic.xlsx", state: "ready" },
+  } as ApiMessage;
+  const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    expect(this.isConnected).toBe(true);
+    expect(this.hidden).toBe(true);
+    expect(this.download).toBe("synthetic.xlsx");
+    expect(this.href).toBe("blob:isolated-download");
+    expect(revokeUrl).not.toHaveBeenCalled();
+  });
+  const timer = vi.spyOn(window, "setTimeout");
+  try {
+    await React.act(async () => root.render(
+      <QueryClientProvider client={client}><MessageBubble mediaAccessAllowed m={message} agents={[]} contactName="Synthetic contact" galleryImages={[]} readOnly /></QueryClientProvider>,
+    ));
+    vi.mocked(messageApi.downloadMedia).mockClear().mockResolvedValueOnce(new Blob(["synthetic spreadsheet"]));
+    const download = host.querySelector('[aria-label="Baixar synthetic.xlsx"]') as HTMLButtonElement;
+    await React.act(async () => download.click());
+    expect(messageApi.downloadMedia).toHaveBeenLastCalledWith("download-conversation", "download-message");
+    expect(clicked).toHaveBeenCalledOnce();
+    expect(document.querySelector('a[download="synthetic.xlsx"]')).toBeNull();
+    expect(revokeUrl).not.toHaveBeenCalled();
+    const cleanup = timer.mock.calls.find((call) => call[1] === 30_000)?.[0];
+    expect(cleanup).toBeTypeOf("function");
+    (cleanup as () => void)();
+    expect(revokeUrl).toHaveBeenCalledWith("blob:isolated-download");
+
+    revokeUrl.mockClear();
+    clicked.mockImplementationOnce(() => { throw new Error("Falha sintética ao iniciar download"); });
+    vi.mocked(messageApi.downloadMedia).mockResolvedValueOnce(new Blob(["synthetic spreadsheet"]));
+    await React.act(async () => download.click());
+    expect(revokeUrl).toHaveBeenCalledWith("blob:isolated-download");
+    expect(document.querySelector('a[download="synthetic.xlsx"]')).toBeNull();
+    expect(host.textContent).toContain("Falha sintética ao iniciar download");
+  } finally {
+    clicked.mockRestore(); timer.mockRestore();
+    await React.act(async () => root.unmount());
+    client.clear(); host.remove();
   }
 });

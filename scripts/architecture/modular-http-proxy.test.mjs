@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer, request } from "node:http";
 import { connect, createServer as createTcpServer } from "node:net";
 import { once } from "node:events";
-import { createModularProxy } from "./modular-http-proxy.mjs";
+import { createModularProxy, normalizeResponseContentDisposition } from "./modular-http-proxy.mjs";
 const rawFetch = (url, options) =>
   new Promise((resolve, reject) => {
     const req = request(url, options, (res) => {
@@ -23,18 +23,18 @@ const listen = async (server) => {
   await once(server, "listening");
   return `http://127.0.0.1:${server.address().port}`;
 };
-test("upstream filename serialization failure returns 502 and keeps proxy alive", async () => {
+test("response header serialization failure returns 502 and keeps proxy alive", async () => {
   const backend = createTcpServer((socket) => {
     socket.once("data", (bytes) => {
       if (bytes.toString().startsWith("GET /api/bad-file ")) {
-        // Node's content-disposition serialization with content-length can
-        // reinterpret these accepted wire bytes as a non-Latin-1 character.
+        // The invalid output header below is injected only by this test server.
+        // Node must really reject its serialization inside the proxy boundary.
         socket.end(
           Buffer.concat([
             Buffer.from(
               'HTTP/1.1 200 OK\r\nContent-Length: 8\r\nContent-Disposition: attachment; filename="',
             ),
-            Buffer.from("📄.pdf", "utf8"),
+            Buffer.from("ordinary.pdf", "ascii"),
             Buffer.from('"\r\nConnection: close\r\n\r\nSENTINEL'),
           ]),
         );
@@ -53,6 +53,18 @@ test("upstream filename serialization failure returns 502 and keeps proxy alive"
       { method: "GET", path: "/api/bad-file", service: "chat" },
       { method: "GET", path: "/api/good", service: "chat" },
     ],
+  });
+  proxy.server.on("request", (req, res) => {
+    if (req.url !== "/api/bad-file") return;
+    const writeHead = res.writeHead;
+    let inject = true;
+    res.writeHead = function (status, headers) {
+      if (inject) {
+        inject = false;
+        headers = { ...headers, "x-invalid-test": "\u0100" };
+      }
+      return writeHead.call(this, status, headers);
+    };
   });
   const url = await listen(proxy.server);
   try {
@@ -272,3 +284,87 @@ test(
     }
   },
 );
+
+test("normalizes accented and Unicode response filenames without changing valid ASCII or extended headers", () => {
+  for (const value of ['attachment; filename="report.pdf"', "inline; filename*=UTF-8''j%C3%A1.pdf"])
+    assert.equal(normalizeResponseContentDisposition(value), value);
+  assert.equal(
+    normalizeResponseContentDisposition('attachment; filename="açao.pdf"'),
+    `attachment; filename="acao.pdf"; filename*=UTF-8''a%C3%A7ao.pdf`,
+  );
+  const encoded = Buffer.from("📄 relatório.pdf", "utf8").toString("latin1");
+  assert.equal(
+    normalizeResponseContentDisposition(`inline; filename="${encoded}"`),
+    `inline; filename="_ relatorio.pdf"; filename*=UTF-8''%F0%9F%93%84%20relat%C3%B3rio.pdf`,
+  );
+  assert.throws(() => normalizeResponseContentDisposition('attachment; filename="broken'));
+  assert.throws(() =>
+    normalizeResponseContentDisposition('attachment; filename="bad\r\nInjected: 1"'),
+  );
+});
+
+test("streams Unicode downloads intact and preserves cookies/cache/range headers and incoming disposition", async () => {
+  const payload = Buffer.from([0, 255, 13, 10, 65, 128, 66]);
+  let incoming;
+  const backend = createTcpServer((socket) =>
+    socket.once("data", (bytes) => {
+      incoming = bytes.toString("latin1");
+      socket.end(
+        Buffer.concat([
+          Buffer.from(
+            `HTTP/1.1 206 Partial Content\r\nContent-Length: ${payload.length}\r\nContent-Type: application/pdf\r\nContent-Disposition: inline; filename="`,
+            "ascii",
+          ),
+          Buffer.from("📄 ação.pdf", "utf8"),
+          Buffer.from(
+            '"\r\nCache-Control: private, no-store\r\nSet-Cookie: one=1; HttpOnly\r\nSet-Cookie: two=2; SameSite=Strict\r\nContent-Range: bytes 0-6/20\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n',
+            "ascii",
+          ),
+          payload,
+        ]),
+      );
+    }),
+  );
+  const address = await listen(backend);
+  const proxy = createModularProxy({
+    schemaVersion: 1,
+    activationApproved: false,
+    upstreamTimeoutMs: 500,
+    drainTimeoutMs: 80,
+    backends: { chat: address, realtime: address },
+    realtimeService: "realtime",
+    routes: [{ method: "GET", path: "/api/unicode-file", service: "chat" }],
+  });
+  const url = await listen(proxy.server);
+  try {
+    const result = await new Promise((resolve, reject) => {
+      const req = request(
+        url + "/api/unicode-file",
+        { headers: { "content-disposition": 'attachment; filename="client.txt"' } },
+        (res) => {
+          const chunks = [];
+          res.on("data", (chunk) => chunks.push(chunk));
+          res.on("end", () =>
+            resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }),
+          );
+        },
+      );
+      req.on("error", reject);
+      req.end();
+    });
+    assert.equal(result.status, 206);
+    assert.deepEqual(result.body, payload);
+    assert.equal(
+      result.headers["content-disposition"],
+      `inline; filename="_ acao.pdf"; filename*=UTF-8''%F0%9F%93%84%20a%C3%A7%C3%A3o.pdf`,
+    );
+    assert.equal(result.headers["cache-control"], "private, no-store");
+    assert.deepEqual(result.headers["set-cookie"], ["one=1; HttpOnly", "two=2; SameSite=Strict"]);
+    assert.equal(result.headers["content-range"], "bytes 0-6/20");
+    assert.equal(result.headers["accept-ranges"], "bytes");
+    assert.ok(incoming.includes('content-disposition: attachment; filename="client.txt"'));
+  } finally {
+    await proxy.close();
+    await new Promise((resolve) => backend.close(resolve));
+  }
+});

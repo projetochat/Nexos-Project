@@ -2145,17 +2145,26 @@ export function MessageBubble({
       return;
     }
     setMediaRecoveryError(null);
+    let url: string | undefined;
+    let anchor: HTMLAnchorElement | undefined;
     try {
       const blob = await messageApi.downloadMedia(message.conversation_id, message.id);
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
+      url = URL.createObjectURL(blob);
+      anchor = document.createElement("a");
       anchor.href = url;
       anchor.download = message.media_data?.file_name ?? "media";
+      anchor.hidden = true;
+      document.body.append(anchor);
       anchor.click();
-      URL.revokeObjectURL(url);
+      // Keep the URL alive while the browser starts consuming the download.
+      const downloadUrl = url;
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 30_000);
     } catch (error) {
+      if (url) URL.revokeObjectURL(url);
       setMediaRecoveryError((error as Error).message);
       await qc.invalidateQueries({ queryKey: ["trixus", "messages", message.conversation_id] });
+    } finally {
+      anchor?.remove();
     }
   };
 
@@ -2183,16 +2192,29 @@ export function MessageBubble({
       return;
     }
     setMediaRecoveryError(null);
+    // Reserve the tab during the click; opening it after downloading can lose user activation.
+    const popup = window.open("", "_blank");
+    if (!popup) {
+      setMediaRecoveryError("Permita a abertura de uma nova janela para visualizar o documento ou use Baixar.");
+      return;
+    }
+    let url: string | undefined;
     try {
+      popup.opener = null;
       const blob = await messageApi.downloadMedia(message.conversation_id, message.id, true);
       if (!isSafeDocumentPreviewMimeType(blob.type)) {
+        popup.close();
         setMediaRecoveryError("Este documento está disponível somente para download.");
         return;
       }
-      const url = URL.createObjectURL(blob);
-      window.open(url, "_blank", "noopener,noreferrer");
-      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      if (popup.closed) return;
+      url = URL.createObjectURL(blob);
+      popup.location.replace(url);
+      const previewUrl = url;
+      window.setTimeout(() => URL.revokeObjectURL(previewUrl), 30_000);
     } catch (error) {
+      if (url) URL.revokeObjectURL(url);
+      popup.close();
       setMediaRecoveryError((error as Error).message);
       await qc.invalidateQueries({ queryKey: ["trixus", "messages", message.conversation_id] });
     }

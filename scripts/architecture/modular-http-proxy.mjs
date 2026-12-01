@@ -45,6 +45,86 @@ function forwardHeaders(headers, upgrade = false) {
   }
   return result;
 }
+
+/** Convert only the response filename to an ASCII/RFC 5987 representation.
+ * Incoming HTTP field bytes are Latin-1; accept valid UTF-8 wire filenames too.
+ * Invalid syntax is rejected by the existing generic 502 response boundary.
+ */
+export function normalizeResponseContentDisposition(value) {
+  if (value === undefined) return value;
+  if (typeof value !== "string" || /[\x00-\x1f\x7f]/.test(value))
+    throw Error("INVALID_RESPONSE_CONTENT_DISPOSITION");
+  const parts = [];
+  let part = "",
+    quoted = false,
+    escaped = false;
+  for (const character of value) {
+    if (escaped) {
+      part += character;
+      escaped = false;
+      continue;
+    }
+    if (quoted && character === "\\") {
+      part += character;
+      escaped = true;
+      continue;
+    }
+    if (character === '"') quoted = !quoted;
+    if (character === ";" && !quoted) {
+      parts.push(part);
+      part = "";
+    } else part += character;
+  }
+  if (quoted || escaped) throw Error("INVALID_RESPONSE_CONTENT_DISPOSITION");
+  parts.push(part);
+  if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(parts[0].trim()))
+    throw Error("INVALID_RESPONSE_CONTENT_DISPOSITION");
+  const filenameIndex = parts.findIndex(
+    (item, index) => index > 0 && /^\s*filename\s*=/i.test(item),
+  );
+  // RFC 5987 headers already encoded by the upstream stay byte-for-byte unchanged.
+  if (filenameIndex < 0 || !/[^\x20-\x7e]/.test(parts[filenameIndex])) return value;
+  const raw = parts[filenameIndex].replace(/^\s*filename\s*=\s*/i, "").trim();
+  let filename;
+  if (raw.startsWith('"')) {
+    if (!raw.endsWith('"')) throw Error("INVALID_RESPONSE_CONTENT_DISPOSITION");
+    filename = raw.slice(1, -1).replace(/\\(.)/g, "$1");
+  } else {
+    if (/[\s"\\]/.test(raw)) throw Error("INVALID_RESPONSE_CONTENT_DISPOSITION");
+    filename = raw;
+  }
+  // Recover UTF-8 sent on the wire only when it round-trips exactly; genuine
+  // Latin-1 accents are otherwise kept as their original Unicode code points.
+  if ([...filename].every((character) => character.codePointAt(0) <= 255)) {
+    const bytes = Buffer.from(filename, "latin1"),
+      decoded = bytes.toString("utf8");
+    if (Buffer.from(decoded, "utf8").equals(bytes)) filename = decoded;
+  }
+  const fallback =
+    filename
+      .normalize("NFKD")
+      .replace(/\p{M}/gu, "")
+      .replace(/[^\x20-\x7e]/gu, "_")
+      .replace(/["\\]/g, "_") || "download";
+  const extended = encodeURIComponent(filename).replace(
+    /[!'()*]/g,
+    (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase(),
+  );
+  parts[filenameIndex] = ` filename="${fallback}"`;
+  // An existing valid filename* is authoritative and is not overwritten.
+  if (!parts.some((item, index) => index > 0 && /^\s*filename\*\s*=/i.test(item)))
+    parts.splice(filenameIndex + 1, 0, ` filename*=UTF-8''${extended}`);
+  return parts.join(";");
+}
+function forwardResponseHeaders(headers) {
+  const result = forwardHeaders(headers);
+  if (result["content-disposition"] !== undefined)
+    result["content-disposition"] = normalizeResponseContentDisposition(
+      result["content-disposition"],
+    );
+  return result;
+}
+
 export function createModularProxy(config) {
   if (
     config?.schemaVersion !== 1 ||
@@ -171,7 +251,7 @@ export function createModularProxy(config) {
       (reply) => {
         reply.on("error", () => response.destroy());
         try {
-          response.writeHead(reply.statusCode ?? 502, forwardHeaders(reply.headers));
+          response.writeHead(reply.statusCode ?? 502, forwardResponseHeaders(reply.headers));
           reply.pipe(response);
         } catch {
           // Header serialization can throw after parsing a valid upstream response.
