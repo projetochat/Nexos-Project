@@ -7,7 +7,7 @@ const rejected = (status: number) => async () => new Response(null, { status });
 describe("SSX upstream authorization failures", () => {
   const credentials = {
     username: "operator@example.test",
-    password: "test-password",
+    password: "mock-value",
     hashAuth: "test-hash",
   };
 

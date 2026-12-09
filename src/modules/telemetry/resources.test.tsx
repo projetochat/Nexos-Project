@@ -155,7 +155,7 @@ it("tests SSX credentials through the dedicated API while keeping the provider i
   expect(button("Iniciar recebimento").disabled).toBe(true);
   const provider = [...document.querySelectorAll<HTMLSelectElement>("select")].find((item) => [...item.options].some((option) => option.value === "ssx"));
   expect(provider?.disabled).toBe(true);
-  const credentials = { username: "cliente@example.test", password: "SSX-test-password", hashCentral: "central-test", hashAuth: "auth-test", clientIntegrationCodeBus: "client-test" };
+  const credentials = { username: "cliente@example.test", password: "mock-value", hashCentral: "central-test", hashAuth: "auth-test", clientIntegrationCodeBus: "client-test" };
   for (const [label, value] of Object.entries({
     "Usuário SSX": credentials.username,
     "Senha SSX": credentials.password,

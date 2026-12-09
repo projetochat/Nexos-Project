@@ -2,12 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 import { parseSse, probeGetrakRealtime, requestGetrakToken } from "./getrak-realtime.client";
 
 const credentials = { centralToken: "opaque-key", username: "test-user", central: "test-central", password: "private" };
-const tokenResponse = () => new Response(JSON.stringify({ access_token: "short-lived-token", token_type: "bearer", expires_in: 899 }), { status: 200, headers: { "content-type": "application/json" } });
+const tokenResponse = () => new Response(JSON.stringify({ access_token: "mock-value", token_type: "bearer", expires_in: 899 }), { status: 200, headers: { "content-type": "application/json" } });
 
 describe("Getrak OAuth and SSE protocol", () => {
   it("sends password grant only to the fixed token endpoint and validates expiry", async () => {
     const fetcher = vi.fn(async () => tokenResponse());
-    await expect(requestGetrakToken(credentials, fetcher as never)).resolves.toEqual({ accessToken: "short-lived-token", expiresIn: 899 });
+    await expect(requestGetrakToken(credentials, fetcher as never)).resolves.toEqual({ accessToken: "mock-value", expiresIn: 899 });
     const [url, request] = fetcher.mock.calls[0];
     expect(url).toBe("https://api.getrak.com/newkoauth/oauth/token");
     expect(new Headers(request?.headers).get("authorization")).toBe("Basic opaque-key");

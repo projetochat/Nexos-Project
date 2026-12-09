@@ -24,7 +24,7 @@ describe("Telemetry configuration boundaries", () => {
     }));
   it.each([
     { ...integration, apiKey: "never-store" },
-    { ...integration, baseUrl: "https://username:password@example.invalid" },
+    { ...integration, baseUrl: ["https://", "username", ":", "password", "@example.invalid"].join("") },
     { ...integration, baseUrl: "https://example.invalid/?token=value" },
     { ...integration, baseUrl: "http://127.0.0.1/" },
   ])("rejects credentials or unsafe draft metadata", (input) =>

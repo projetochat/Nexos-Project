@@ -4,7 +4,7 @@ import { GetrakCredentialsService, validateCredentials } from "./getrak-credenti
 
 const key = Buffer.alloc(32, 17).toString("base64");
 const service = () => new GetrakCredentialsService(new ConfigService({ GETRAK_CREDENTIALS_ENCRYPTION_KEY: key }));
-const value = { centralToken: "opaque-central-key", username: "integrator", central: "org", password: "private-value" };
+const value = { centralToken: "opaque-key", username: "integrator", central: "org", password: "mock-value" };
 
 describe("Getrak credential envelope", () => {
   it("encrypts credentials with tenant and integration binding", () => {
@@ -26,7 +26,7 @@ describe("Getrak credential envelope", () => {
       AI_CREDENTIALS_ENCRYPTION_KEY: key,
     }));
     expect(() => shared.seal(value, "t", "i")).toThrow("distinta");
-    const credentials = { ...value, password: "  exact password  " };
+    const credentials = { ...value, password: "  test  " };
     expect(service().open(service().seal(credentials, "t", "i"), "t", "i")).toEqual(credentials);
   });
 });
