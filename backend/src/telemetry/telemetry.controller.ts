@@ -10,6 +10,7 @@ import {
   UseGuards,
   StreamableFile,
   Header,
+  Delete,
 } from "@nestjs/common";
 import {
   IsIn,
@@ -20,6 +21,7 @@ import {
   IsUUID,
   MaxLength,
   Min,
+  IsNotEmpty,
 } from "class-validator";
 import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -32,6 +34,8 @@ import { strictDto } from "../common/dto-validation";
 import { TelemetryCatalog, type ResourceKind } from "./telemetry-catalog";
 import { BadRequestException, ForbiddenException } from "@nestjs/common";
 import { TelemetryService, type TelemetryQuery } from "./telemetry.service";
+import { GetrakIntegrationService } from "./getrak-integration.service";
+import { SsxIntegrationService } from "./ssx-integration.service";
 class ResourceDto {
   @IsInt() @Min(0) revision!: number;
   @IsOptional() @IsIn(["delete"]) action?: "delete";
@@ -51,6 +55,23 @@ class RecordDto {
 }
 class VersionDto {
   @IsInt() @Min(1) version!: number;
+}
+class GetrakCredentialsDto {
+  @IsString() @IsNotEmpty() @MaxLength(1024) centralToken!: string;
+  @IsString() @IsNotEmpty() @MaxLength(1024) username!: string;
+  @IsString() @IsNotEmpty() @MaxLength(1024) central!: string;
+  @IsString() @IsNotEmpty() @MaxLength(1024) password!: string;
+}
+class GetrakProbeDto {
+  @IsOptional() @IsString() @MaxLength(191) clientId?: string;
+  @IsOptional() @IsString() @MaxLength(191) vehicleId?: string;
+}
+class SsxCredentialsDto {
+  @IsString() @IsNotEmpty() @MaxLength(1024) username!: string;
+  @IsString() @IsNotEmpty() @MaxLength(1024) password!: string;
+  @IsOptional() @IsString() @MaxLength(1024) hashCentral?: string;
+  @IsString() @IsNotEmpty() @MaxLength(1024) hashAuth!: string;
+  @IsOptional() @IsString() @MaxLength(191) clientIntegrationCodeBus?: string;
 }
 class AssignDto extends VersionDto {
   @IsString() @MaxLength(191) membershipId!: string;
@@ -72,11 +93,73 @@ export class TelemetryController {
   constructor(
     @Inject(TelemetryService) private readonly telemetry: TelemetryService,
     @Inject(TelemetryCatalog) private readonly catalog: TelemetryCatalog,
+    @Inject(GetrakIntegrationService) private readonly getrak: GetrakIntegrationService,
+    @Inject(SsxIntegrationService) private readonly ssx: SsxIntegrationService,
   ) {}
   private kind(value: string): ResourceKind {
     if (!["integrations", "vehicles", "rules"].includes(value))
       throw new BadRequestException("Cadastro inválido.");
     return value as ResourceKind;
+  }
+
+  @Put("integrations/:id/credentials")
+  @RequirePermissions("telemetry.settings.configure")
+  saveGetrakCredentials(@Param("id") id: string, @Body(strictDto(GetrakCredentialsDto)) body: GetrakCredentialsDto, @CurrentUser() c: AuthenticatedUser) {
+    return this.getrak.saveCredentials(id, body, c);
+  }
+
+  @Delete("integrations/:id/credentials")
+  @RequirePermissions("telemetry.settings.configure")
+  removeGetrakCredentials(@Param("id") id: string, @CurrentUser() c: AuthenticatedUser) {
+    return this.getrak.removeCredentials(id, c);
+  }
+
+  @Post("integrations/:id/test")
+  @RequirePermissions("telemetry.settings.configure")
+  testGetrakConnection(@Param("id") id: string, @Body(strictDto(GetrakProbeDto)) body: GetrakProbeDto, @CurrentUser() c: AuthenticatedUser) {
+    return this.getrak.testConnection(id, body, c);
+  }
+
+  @Post("integrations/:id/receiving/start")
+  @RequirePermissions("telemetry.settings.configure")
+  startGetrakReceiving(@Param("id") id: string, @CurrentUser() c: AuthenticatedUser) {
+    return this.getrak.startReceiving(id, c);
+  }
+
+  @Post("integrations/:id/receiving/stop")
+  @RequirePermissions("telemetry.settings.configure")
+  stopGetrakReceiving(@Param("id") id: string, @CurrentUser() c: AuthenticatedUser) {
+    return this.getrak.stopReceiving(id, c);
+  }
+
+  @Put("integrations/:id/ssx-credentials")
+  @RequirePermissions("telemetry.settings.configure")
+  saveSsxCredentials(@Param("id") id: string, @Body(strictDto(SsxCredentialsDto)) body: SsxCredentialsDto, @CurrentUser() c: AuthenticatedUser) {
+    return this.ssx.saveCredentials(id, body, c);
+  }
+
+  @Delete("integrations/:id/ssx-credentials")
+  @RequirePermissions("telemetry.settings.configure")
+  removeSsxCredentials(@Param("id") id: string, @CurrentUser() c: AuthenticatedUser) {
+    return this.ssx.removeCredentials(id, c);
+  }
+
+  @Post("integrations/:id/ssx-test")
+  @RequirePermissions("telemetry.settings.configure")
+  testSsxConnection(@Param("id") id: string, @CurrentUser() c: AuthenticatedUser) {
+    return this.ssx.testConnection(id, undefined, c);
+  }
+
+  @Post("integrations/:id/ssx-receiving/start")
+  @RequirePermissions("telemetry.settings.configure")
+  startSsxReceiving(@Param("id") id: string, @CurrentUser() c: AuthenticatedUser) {
+    return this.ssx.startReceiving(id, c);
+  }
+
+  @Post("integrations/:id/ssx-receiving/stop")
+  @RequirePermissions("telemetry.settings.configure")
+  stopSsxReceiving(@Param("id") id: string, @CurrentUser() c: AuthenticatedUser) {
+    return this.ssx.stopReceiving(id, c);
   }
 
   @Get("lookup/:kind")

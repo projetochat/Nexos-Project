@@ -35,6 +35,8 @@ import {
 import { ClearFiltersButton } from "@/components/trixus-library";
 import { GridPaginationFooter } from "@/components/trixus-library";
 import { registrationSaveLabel } from "@/lib/registration-button";
+import { PasswordVisibilityInput } from "@/components/trixus-library/password-input";
+import { apiErrorMessageWithRequestId, TrixusApiError } from "@/lib/trixus-api";
 import { SettingsBackLink } from "@/components/settings-hub";
 import { VehiclesWorkspace } from "./vehicles-workspace";
 import {
@@ -84,6 +86,7 @@ import {
   type TelemetryResource,
   type TelemetryReferences,
 } from "./api";
+import { loadAllIntegrationPages } from "./resource-pagination";
 const titles = { integrations: "Integrações", vehicles: "Veículos", rules: "Eventos" };
 const singular = { integrations: "integração", vehicles: "veículo", rules: "evento" };
 export function TelemetryResources({
@@ -171,14 +174,11 @@ function ResourceWorkspace({ kind }: { kind: ResourceKind }) {
           sortBy: columnSort?.field,
           sortDirection: columnSort?.direction,
         });
-      const first = await api.resources(kind, "", 1, signal, 100);
-      const items = [...first.items];
-      for (let next = 2; next <= Math.ceil(first.total / 100); next++) {
-        signal.throwIfAborted();
-        const result = await api.resources(kind, "", next, signal, 100);
-        items.push(...result.items);
-      }
-      return { ...first, items: [...new Map(items.map((item) => [item.id, item])).values()] };
+      return loadAllIntegrationPages(
+        (integrationPage, integrationPageSize, requestSignal) =>
+          api.resources(kind, "", integrationPage, requestSignal, integrationPageSize),
+        signal,
+      );
     },
     enabled: access.allowed,
     ...(kind === "integrations"
@@ -619,12 +619,24 @@ function ResourceWorkspace({ kind }: { kind: ResourceKind }) {
                 </RecordCardSection>
                 <RecordCardSection className="space-y-2 border-t border-border p-4 text-sm">
                   {kind === "integrations" ? (
-                    <>
-                      <span className="inline-flex rounded-full bg-amber-50 px-2 py-1 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-                        Conexão preparada · API não implementada
-                      </span>
-                      <p className="text-muted-foreground">Última sincronização: não realizada</p>
-                    </>
+                    row.provider === "ssx" ? (
+                      <>
+                        <span className={`inline-flex rounded-full px-2 py-1 text-xs ${row.connectionStatus === "streaming" || row.connectionStatus === "test_succeeded" ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : row.connectionStatus === "error" ? "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200" : "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200"}`}>
+                          {row.connectionStatus === "streaming" ? "Recebendo eventos" : row.connectionStatus === "reconnecting" ? "Reconectando" : row.connectionStatus === "stopped" ? "Recebimento pausado" : row.connectionStatus === "test_succeeded" ? "Conexão aprovada" : row.connectionStatus === "error" ? "Falha de conexão" : "Aguardando teste"}
+                        </span>
+                        <p className="text-muted-foreground">Credencial: {row.credentialConfigured === true ? "configurada" : "não configurada"}</p>
+                        <p className="text-muted-foreground">Última sincronização: {typeof row.lastSyncAt === "string" ? new Date(row.lastSyncAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }).replace(", ", " ") : "nenhuma"}</p>
+                      </>
+                    ) : (
+                      <>
+                        <span className={`inline-flex rounded-full px-2 py-1 text-xs ${row.connectionStatus === "streaming" || row.connectionStatus === "test_succeeded" ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : row.connectionStatus === "error" ? "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200" : "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200"}`}>
+                          {row.connectionStatus === "streaming" ? "Recebendo eventos" : row.connectionStatus === "reconnecting" ? "Reconectando" : row.connectionStatus === "stopped" ? "Recebimento pausado" : row.connectionStatus === "test_succeeded" ? "Conexão aprovada" : row.connectionStatus === "error" ? "Falha de conexão" : "Aguardando teste"}
+                        </span>
+                        <p className="text-muted-foreground">Credencial: {row.credentialConfigured === true ? "configurada" : "não configurada"}</p>
+                        <p className="text-muted-foreground">Último ping: {typeof row.lastPingAt === "string" ? new Date(row.lastPingAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }).replace(", ", " ") : "ainda não observado"}</p>
+                        <p className="text-muted-foreground">Último evento: {typeof row.lastSyncAt === "string" ? new Date(row.lastSyncAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }).replace(", ", " ") : "nenhum recebido"}</p>
+                      </>
+                    )
                   ) : kind === "vehicles" ? (
                     <>
                       <p>
@@ -736,7 +748,7 @@ export function ResourceForm({
 }) {
   const defaults: Record<string, unknown> =
     kind === "integrations"
-      ? { name: "", provider: "getrak", mode: "api", baseUrl: "", intervalMinutes: 60 }
+      ? { name: "", provider: "getrak", mode: "api", baseUrl: "", intervalMinutes: 60, centralToken: "", username: "", central: "", password: "", clientId: "", vehicleId: "", timeZone: "America/Sao_Paulo", hashCentral: "", hashAuth: "", clientIntegrationCodeBus: "" }
       : kind === "vehicles"
         ? {
             identification: "",
@@ -769,7 +781,7 @@ export function ResourceForm({
           };
   const [draft, setDraft] = React.useState(() =>
     Object.fromEntries(
-      Object.keys(defaults).map((k) => [k, initialData?.[k] ?? record?.[k] ?? defaults[k]]),
+      Object.keys(defaults).map((k) => [k, initialData?.[k] ?? (k === "timeZone" ? record?.[k] || defaults[k] : record?.[k] ?? defaults[k])]),
     ),
   );
   const photoInput = React.useRef<HTMLInputElement>(null);
@@ -784,6 +796,10 @@ export function ResourceForm({
     } else setErrorState(message);
   };
   const [saving, setSaving] = React.useState(false);
+  const [connectionTesting, setConnectionTesting] = React.useState(false);
+  const [editingSsxCredentials, setEditingSsxCredentials] = React.useState(
+    record?.provider !== "ssx" || record.credentialConfigured !== true,
+  );
   const [tab, setTab] = React.useState("general");
   const [requiredAttempted, setRequiredAttempted] = React.useState(false);
   const set = (key: string, value: unknown) => setDraft((d) => ({ ...d, [key]: value }));
@@ -812,36 +828,54 @@ export function ResourceForm({
     "Formato de placa inválido. Use ABC-1234 (antiga) ou ABC1D23 (Mercosul, sem hífen).";
   const input = (key: string, label: string, required = false, type = "text", disabled = false) => (
     <Field label={required ? label + " *" : label}>
-      <Input
-        type={type}
-        required={required}
-        value={String(draft[key] ?? "")}
-        disabled={readOnly || disabled || saving}
-        maxLength={
-          key === "chassis" ? 30 : key === "identification" && draft.withoutPlate !== true ? 8 : 191
-        }
-        aria-invalid={
-          (key === "identification" && plateInvalid) ||
-          (requiredAttempted && required && !String(draft[key] ?? "").trim()) ||
-          undefined
-        }
-        aria-describedby={key === "identification" && plateInvalid ? plateErrorId : undefined}
-        autoCapitalize={key === "identification" && isPlate ? "characters" : undefined}
-        onBlur={
-          key === "identification" && kind === "vehicles"
-            ? (event) => {
-                if (readOnly || draft.withoutPlate === true) return;
-                setPlateTouched(true);
-                if (!validPlate) return;
-                const plate = event.target.value.trim().toUpperCase().replace(/[\s-]/g, "");
-                if (/^[A-Z]{3}[0-9]{4}$/.test(plate))
-                  set(key, `${plate.slice(0, 3)}-${plate.slice(3)}`);
-                else if (/^[A-Z]{3}[0-9][A-Z][0-9]{2}$/.test(plate)) set(key, plate);
-              }
-            : undefined
-        }
-        onChange={(e) => set(key, type === "number" ? Number(e.target.value) : e.target.value)}
-      />
+      {type === "password" ? (
+        <PasswordVisibilityInput
+          required={required}
+          value={String(draft[key] ?? "")}
+          disabled={readOnly || disabled || saving}
+          maxLength={1024}
+          autoComplete="new-password"
+          autoCapitalize="off"
+          spellCheck={false}
+          aria-invalid={
+            (key === "identification" && plateInvalid) ||
+            (requiredAttempted && required && !String(draft[key] ?? "").trim()) ||
+            undefined
+          }
+          onChange={(e) => set(key, e.target.value)}
+        />
+      ) : (
+        <Input
+          type={type}
+          required={required}
+          value={String(draft[key] ?? "")}
+          disabled={readOnly || disabled || saving}
+          maxLength={
+            ["centralToken", "password"].includes(key) ? 1024 : key === "chassis" ? 30 : key === "identification" && draft.withoutPlate !== true ? 8 : 191
+          }
+          aria-invalid={
+            (key === "identification" && plateInvalid) ||
+            (requiredAttempted && required && !String(draft[key] ?? "").trim()) ||
+            undefined
+          }
+          aria-describedby={key === "identification" && plateInvalid ? plateErrorId : undefined}
+          autoCapitalize={key === "identification" && isPlate ? "characters" : undefined}
+          onBlur={
+            key === "identification" && kind === "vehicles"
+              ? (event) => {
+                  if (readOnly || draft.withoutPlate === true) return;
+                  setPlateTouched(true);
+                  if (!validPlate) return;
+                  const plate = event.target.value.trim().toUpperCase().replace(/[\s-]/g, "");
+                  if (/^[A-Z]{3}[0-9]{4}$/.test(plate))
+                    set(key, `${plate.slice(0, 3)}-${plate.slice(3)}`);
+                  else if (/^[A-Z]{3}[0-9][A-Z][0-9]{2}$/.test(plate)) set(key, plate);
+                }
+              : undefined
+          }
+          onChange={(e) => set(key, type === "number" ? Number(e.target.value) : e.target.value)}
+        />
+      )}
       {key === "identification" && plateInvalid && (
         <span id={plateErrorId} role="alert" className="text-xs text-red-600">
           {plateMessage}
@@ -854,6 +888,7 @@ export function ResourceForm({
     label: string,
     items: { id: string; name: string }[],
     disabled = false,
+    required = true,
   ) =>
     ["integrationId", "customerId"].includes(key) ? (
       <TelemetryLookup
@@ -866,15 +901,15 @@ export function ResourceForm({
         disabled={readOnly || saving || disabled}
       />
     ) : (
-      <Field label={label + " *"}>
+      <Field label={required ? label + " *" : label}>
         <Select
           value={String(draft[key] ?? "")}
-          required
-          aria-invalid={requiredAttempted && !String(draft[key] ?? "").trim()}
+          required={required}
+          aria-invalid={required && requiredAttempted && !String(draft[key] ?? "").trim()}
           disabled={readOnly || saving || disabled}
           onChange={(e) => set(key, e.target.value)}
         >
-          <option value="">Selecione...</option>
+          {!required && <option value="">Selecione...</option>}
           {items.map((i) => (
             <option key={i.id} value={i.id}>
               {i.name}
@@ -917,7 +952,45 @@ export function ResourceForm({
     setSaving(true);
     try {
       const payload = { ...draft };
-      if (kind === "integrations") delete payload.notes;
+      if (kind === "integrations") {
+        delete payload.notes;
+        if (draft.provider === "ssx") {
+          const credentialKeys = ["username", "password", "hashCentral", "hashAuth", "clientIntegrationCodeBus"];
+          const supplied = credentialKeys.filter((key) => String(payload[key] ?? "").trim());
+          if (supplied.length > 0 && (!String(payload.username ?? "").trim() || !String(payload.password ?? "").trim() || !String(payload.hashAuth ?? "").trim())) {
+            setError("Para salvar credenciais SSX, informe usuário, senha e HashAuth. Hashcentral é necessário quando o usuário não for um e-mail.");
+            return;
+          }
+          const credentials = Object.fromEntries(credentialKeys.map((key) => [key, payload[key]]));
+          const configureCredentials = supplied.length > 0;
+          for (const key of credentialKeys) delete payload[key];
+          // These values are part of the shared form draft, but belong only to Getrak.
+          // Leaving them in the SSX resource payload makes the strict backend catalog
+          // reject the integration before its SSX credentials can be stored.
+          delete payload.centralToken;
+          delete payload.central;
+          payload.baseUrl = "https://integration.systemsatx.com.br";
+          payload.mode = "api";
+          const saved = await api.save(kind, record?.id ?? null, record?.revision ?? 0, payload);
+          if (configureCredentials) await api.saveSsxCredentials(saved.id, credentials as { username: string; password: string; hashCentral?: string; hashAuth: string; clientIntegrationCodeBus?: string });
+          await onSaved();
+          return;
+        }
+        const credentialKeys = ["centralToken", "username", "central", "password"];
+        const supplied = credentialKeys.filter((key) => String(payload[key] ?? "").trim());
+        if (supplied.length > 0 && supplied.length !== credentialKeys.length) {
+          setError("Preencha todos os dados de autenticação Getrak ou deixe todos em branco.");
+          return;
+        }
+        const credentials = Object.fromEntries(credentialKeys.map((key) => [key, payload[key]]));
+        const configureCredentials = supplied.length === credentialKeys.length;
+        if (!String(payload.timeZone ?? "").trim()) payload.timeZone = "America/Sao_Paulo";
+        for (const key of credentialKeys) delete payload[key];
+        const saved = await api.save(kind, record?.id ?? null, record?.revision ?? 0, payload);
+        if (configureCredentials) await api.saveGetrakCredentials(saved.id, credentials as { centralToken: string; username: string; central: string; password: string });
+        await onSaved();
+        return;
+      }
       if (kind === "vehicles") {
         delete payload.integrationId;
         delete payload.externalId;
@@ -925,7 +998,7 @@ export function ResourceForm({
       await api.save(kind, record?.id ?? null, record?.revision ?? 0, payload);
       await onSaved();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível salvar.");
+      setError(apiErrorMessageWithRequestId(e));
     } finally {
       setSaving(false);
     }
@@ -945,6 +1018,113 @@ export function ResourceForm({
     oscillator.start();
     oscillator.stop(context.currentTime + 0.35);
     oscillator.onended = () => void context.close();
+  };
+  const testGetrakConnection = async () => {
+    if (!record?.id || connectionTesting || saving) return;
+    const credentials = { centralToken: String(draft.centralToken ?? "").trim(), username: String(draft.username ?? "").trim(), central: String(draft.central ?? "").trim(), password: String(draft.password ?? "") };
+    const supplied = Object.values(credentials).filter(Boolean).length;
+    if (supplied > 0 && supplied !== 4) {
+      setError("Preencha todos os dados de autenticação Getrak ou deixe todos em branco para usar a credencial já salva.");
+      return;
+    }
+    const clientId = String(draft.clientId ?? "").trim(), vehicleId = String(draft.vehicleId ?? "").trim();
+    if (Boolean(clientId) !== Boolean(vehicleId)) { setError("Para filtrar a assinatura, informe os dois IDs Getrak ou deixe ambos vazios para testar todos os eventos autorizados."); return; }
+    setError(""); setConnectionTesting(true);
+    try {
+      if (supplied === 4) await api.saveGetrakCredentials(record.id, credentials);
+      await api.testGetrakConnection(record.id, { clientId, vehicleId });
+      toast.success("Autenticação e assinatura SSE aceitas pela Getrak.");
+      await onSaved();
+    } catch (e) {
+      setError(apiErrorMessageWithRequestId(e));
+    } finally { setConnectionTesting(false); }
+  };
+  const removeGetrakCredentials = async () => {
+    if (!record?.id || record.credentialConfigured !== true || saving || connectionTesting) return;
+    if (!window.confirm("Remover a credencial Getrak cifrada desta integração? O recebimento será pausado.")) return;
+    setError(""); setConnectionTesting(true);
+    try {
+      await api.removeGetrakCredentials(record.id);
+      setDraft((current) => ({ ...current, centralToken: "", username: "", central: "", password: "" }));
+      toast.success("Credencial Getrak removida.");
+      await onSaved();
+    } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível remover a credencial Getrak."); }
+    finally { setConnectionTesting(false); }
+  };
+  const toggleGetrakReceiving = async () => {
+    if (!record?.id || saving || connectionTesting) return;
+    setError(""); setConnectionTesting(true);
+    try {
+      if (record.active === true) {
+        await api.stopGetrakReceiving(record.id);
+        toast.success("Recebimento Getrak pausado.");
+      } else {
+        await api.startGetrakReceiving(record.id);
+        toast.success("Recebimento Getrak iniciado.");
+      }
+      await onSaved();
+    } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível alterar o recebimento Getrak."); }
+    finally { setConnectionTesting(false); }
+  };
+  const saveSsxDraftCredentials = async () => {
+    if (!record?.id) throw new Error("Salve a integração antes de configurar as credenciais SSX.");
+    const credentials = {
+      username: String(draft.username ?? "").trim(),
+      password: String(draft.password ?? ""),
+      hashCentral: String(draft.hashCentral ?? "").trim(),
+      hashAuth: String(draft.hashAuth ?? "").trim(),
+      clientIntegrationCodeBus: String(draft.clientIntegrationCodeBus ?? "").trim(),
+    };
+    const anySupplied = Object.values(credentials).some(Boolean);
+    if (anySupplied) {
+      if (!credentials.username || !credentials.password || !credentials.hashAuth) throw new Error("Informe usuário, senha e HashAuth. Hashcentral é necessário quando o usuário não for um e-mail.");
+      await api.saveSsxCredentials(record.id, credentials);
+      return true;
+    }
+    if (record.credentialConfigured !== true) throw new Error("Informe as credenciais SSX ou salve-as antes de testar.");
+    return false;
+  };
+  const testSsxConnection = async () => {
+    if (!record?.id || connectionTesting || saving) return;
+    setError(""); setConnectionTesting(true);
+    try {
+      await saveSsxDraftCredentials();
+      const result = await api.testSsxConnection(record.id);
+      toast.success(`Login SSX e consulta aceitos. Ocorrências retornadas: ${result.rowsObserved}.`);
+      await onSaved();
+    } catch (e) {
+      setError(e instanceof TrixusApiError && e.code === "SSX_LOGIN_UNREACHABLE"
+        ? `O serviço SSX não pôde ser alcançado a partir do DEV. As credenciais foram localizadas e não foram rejeitadas; verifique a saída de rede/DNS do servidor.${e.requestId ? ` (requestId: ${e.requestId})` : ""}`
+        : apiErrorMessageWithRequestId(e));
+    }
+    finally { setConnectionTesting(false); }
+  };
+  const removeSsxCredentials = async () => {
+    if (!record?.id || record.credentialConfigured !== true || saving || connectionTesting) return;
+    if (!window.confirm("Remover a credencial SSX cifrada desta integração? O recebimento será pausado.")) return;
+    setError(""); setConnectionTesting(true);
+    try {
+      await api.removeSsxCredentials(record.id);
+      setDraft((current) => ({ ...current, username: "", password: "", hashCentral: "", hashAuth: "", clientIntegrationCodeBus: "" }));
+      toast.success("Credencial SSX removida.");
+      await onSaved();
+    } catch (e) { setError(apiErrorMessageWithRequestId(e)); }
+    finally { setConnectionTesting(false); }
+  };
+  const toggleSsxReceiving = async () => {
+    if (!record?.id || saving || connectionTesting) return;
+    setError(""); setConnectionTesting(true);
+    try {
+      if (record.active === true) {
+        await api.stopSsxReceiving(record.id);
+        toast.success("Recebimento SSX pausado.");
+      } else {
+        await api.startSsxReceiving(record.id);
+        toast.success("Recebimento SSX iniciado.");
+      }
+      await onSaved();
+    } catch (e) { setError(apiErrorMessageWithRequestId(e)); }
+    finally { setConnectionTesting(false); }
   };
   const Frame = inline ? InlineEditorFrame : Modal;
   const FieldsFrame = kind === "rules" ? Card : "div";
@@ -1175,7 +1355,7 @@ export function ResourceForm({
                   {select("provider", "Plataforma", [
                     { id: "getrak", name: "Getrak" },
                     { id: "ssx", name: "System Sat / SSX" },
-                  ])}
+                  ], Boolean(record))}
                 </>
               ) : kind === "vehicles" ? (
                 <>
@@ -1233,53 +1413,129 @@ export function ResourceForm({
           )}
           {kind === "integrations" && (
             <>
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
-                A configuração pode ser salva. A conexão, a autenticação e a sincronização externas
-                ainda não estão implementadas.
-              </div>
+              {draft.provider === "getrak" ? (
+                <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 dark:bg-blue-950 dark:text-blue-100">
+                  A integração Getrak usa autenticação OAuth e assinatura SSE no endereço oficial. A credencial é cifrada e nunca volta na consulta. O teste abre uma assinatura temporária e a encerra sem iniciar processamento contínuo.
+                </div>
+              ) : (
+                <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 dark:bg-blue-950 dark:text-blue-100">
+                  A SSX autentica no serviço oficial e consulta ocorrências de regras por intervalo. As credenciais ficam cifradas; “Testar conexão” valida o login e a consulta sem iniciar recebimento contínuo.
+                </div>
+              )}
               <div className="grid gap-3 sm:grid-cols-2">
-                {select("mode", "Forma de integração", [
+                {draft.provider === "ssx" ? (
+                  <Field label="Forma de integração"><Input value="API" disabled /></Field>
+                ) : select("mode", "Forma de integração", [
                   { id: "api", name: "API" },
                   { id: "webhook", name: "Webhook" },
                   { id: "scheduled", name: "Sincronização periódica" },
                 ])}
-                {input("intervalMinutes", "Intervalo previsto (minutos)", true, "number")}
-                {input("baseUrl", "URL base HTTPS")}
-                <Field label="Chave da API">
-                  <Input
-                    disabled
-                    type="password"
-                    autoComplete="off"
-                    placeholder="Disponível após implementação da API"
-                  />
-                </Field>
-                <Field label="Usuário integrador">
-                  <Input disabled placeholder="Disponível após implementação da API" />
-                </Field>
-                <Field label="Segredo / token">
-                  <Input
-                    disabled
-                    type="password"
-                    autoComplete="off"
-                    placeholder="Nenhuma credencial armazenada"
-                  />
-                </Field>
+                {input("intervalMinutes", "Intervalo de consulta (minutos)", true, "number")}
+                {draft.provider === "getrak" ? (
+                  <>
+                    {input("centralToken", "Chave única da central", false, "password")}
+                    {input("username", "Usuário integrador")}
+                    {input("central", "Central Getrak")}
+                    {input("password", "Senha do usuário", false, "password")}
+                    {input("clientId", "ID do cliente Getrak (opcional)")}
+                    {input("vehicleId", "ID do veículo Getrak (opcional)")}
+                    {select("timeZone", "Fuso horário da Getrak", [
+                      { id: "America/Sao_Paulo", name: "America/Sao_Paulo (Brasília e maior parte do Brasil)" },
+                      { id: "America/Manaus", name: "America/Manaus" },
+                      { id: "America/Boa_Vista", name: "America/Boa_Vista" },
+                      { id: "America/Porto_Velho", name: "America/Porto_Velho" },
+                      { id: "America/Rio_Branco", name: "America/Rio_Branco" },
+                      { id: "America/Eirunepe", name: "America/Eirunepe" },
+                      { id: "America/Noronha", name: "America/Noronha" },
+                      { id: "America/Belem", name: "America/Belem" },
+                      { id: "America/Fortaleza", name: "America/Fortaleza" },
+                      { id: "America/Recife", name: "America/Recife" },
+                      { id: "America/Bahia", name: "America/Bahia" },
+                      { id: "America/Araguaina", name: "America/Araguaina" },
+                      { id: "America/Cuiaba", name: "America/Cuiaba" },
+                      { id: "America/Campo_Grande", name: "America/Campo_Grande" },
+                      { id: "UTC", name: "UTC" },
+                    ], false, false)}
+                    <p className="text-xs text-muted-foreground sm:col-span-2">
+                      Deixe os dois IDs vazios para testar e receber todos os eventos liberados para essa credencial Getrak. Para limitar o escopo, preencha ambos. Eventos de veículos sem vínculo cadastrado no Trixus ficam isolados para conferência.
+                    </p>
+                    <p className="text-xs text-muted-foreground sm:col-span-2">
+                      {record?.credentialConfigured === true
+                        ? "Já existe uma credencial cifrada. Deixe os campos de autenticação vazios para mantê-la ou preencha os quatro para substituí-la."
+                        : "As chaves podem ser cadastradas quando você iniciar os testes físicos. O servidor DEV também precisa da chave de cifragem configurada fora do banco."}
+                    </p>
+                    <p className="text-xs text-muted-foreground sm:col-span-2">O fuso padrão é America/Sao_Paulo. Ele converte datas locais da Getrak sem deslocamento UTC; horários inexistentes ou ambíguos são isolados para conferência.</p>
+                  </>
+                ) : (
+                  <>
+                    {record?.credentialConfigured === true && !editingSsxCredentials ? (
+                      <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
+                        <span>Credenciais SSX salvas e protegidas. Por segurança, os valores originais não podem ser consultados; você pode testar a conexão com elas.</span>
+                        <Button size="sm" type="button" variant="secondary" disabled={readOnly || saving || connectionTesting} onClick={() => setEditingSsxCredentials(true)}>
+                          Substituir credenciais
+                        </Button>
+                      </div>
+                    ) : (
+                      <>
+                        {input("username", "Usuário SSX", false)}
+                        {input("password", "Senha SSX", false, "password")}
+                        {input("hashCentral", "Hashcentral (se o usuário não for e-mail)", false, "password")}
+                        {input("hashAuth", "HashAuth da integração", false, "password")}
+                        {input("clientIntegrationCodeBus", "Código de integração do cliente (opcional)")}
+                        <p className="text-xs text-muted-foreground sm:col-span-2">
+                          {record?.credentialConfigured === true
+                            ? "Informe o conjunto novo completo para substituir o salvo. O ícone de olho mostra apenas o que você digitar agora; os dados anteriores permanecem protegidos e não são retornados."
+                            : "Informe usuário, senha e HashAuth. O Hashcentral é exigido quando o usuário não é um e-mail; o código de integração é opcional. Os campos de segredo têm um ícone de olho para conferir o que foi digitado."}
+                        </p>
+                        {record?.credentialConfigured === true && (
+                          <Button className="sm:col-span-2 justify-self-start" size="sm" type="button" variant="ghost" disabled={saving || connectionTesting} onClick={() => {
+                            setDraft((current) => ({ ...current, username: "", password: "", hashCentral: "", hashAuth: "", clientIntegrationCodeBus: "" }));
+                            setEditingSsxCredentials(false);
+                          }}>
+                            Cancelar substituição
+                          </Button>
+                        )}
+                      </>
+                    )}
+                    <p className="text-xs text-muted-foreground sm:col-span-2">O teste consulta ocorrências a partir do momento do teste; ele não inicia o recebimento contínuo.</p>
+                  </>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <Button
-                  size="sm"
-                  data-registration-action
-                  type="button"
-                  variant="secondary"
-                  disabled
-                >
-                  Testar conexão
-                </Button>
+                {draft.provider === "getrak" ? (
+                  <>
+                    <Button size="sm" data-registration-action type="button" variant="secondary" disabled={readOnly || !record?.id || saving || connectionTesting} onClick={() => void testGetrakConnection()}>
+                      {connectionTesting ? "Testando..." : "Testar conexão"}
+                    </Button>
+                    <Button size="sm" data-registration-action type="button" variant={record?.active === true ? "secondary" : "primary"} disabled={readOnly || !record?.id || saving || connectionTesting} onClick={() => void toggleGetrakReceiving()}>
+                      {record?.active === true ? "Pausar recebimento" : "Iniciar recebimento"}
+                    </Button>
+                    {record?.credentialConfigured === true && (
+                      <Button size="sm" data-registration-action type="button" variant="ghost" disabled={readOnly || saving || connectionTesting} onClick={() => void removeGetrakCredentials()}>
+                        Remover credencial
+                      </Button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <Button size="sm" data-registration-action type="button" variant="secondary" disabled={readOnly || !record?.id || saving || connectionTesting} onClick={() => void testSsxConnection()}>
+                      {connectionTesting ? "Testando..." : "Testar conexão"}
+                    </Button>
+                    <Button size="sm" data-registration-action type="button" variant={record?.active === true ? "secondary" : "primary"} disabled={readOnly || !record?.id || record?.credentialConfigured !== true || saving || connectionTesting} onClick={() => void toggleSsxReceiving()}>
+                      {record?.active === true ? "Pausar recebimento" : "Iniciar recebimento"}
+                    </Button>
+                    {record?.credentialConfigured === true && (
+                      <Button size="sm" data-registration-action type="button" variant="ghost" disabled={readOnly || saving || connectionTesting} onClick={() => void removeSsxCredentials()}>
+                        Remover credencial
+                      </Button>
+                    )}
+                  </>
+                )}
                 <a
                   className="inline-flex items-center gap-1 text-sm text-primary"
                   href={
                     draft.provider === "ssx"
-                      ? "https://integration.systemsatx.com.br/index.html?urls.primaryName=SSX_Administration_Integration"
+                      ? "https://integration.systemsatx.com.br/index.html?urls.primaryName=SSX_Tracking_Integration"
                       : "https://ajuda.getrak.com.br/hc/pt-br/articles/36703200138395-WebService"
                   }
                   target="_blank"

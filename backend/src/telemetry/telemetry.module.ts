@@ -7,6 +7,10 @@ import { TenantFeatureGuard } from "../platform/tenant-feature.guard";
 import { TelemetryController } from "./telemetry.controller";
 import { TelemetryService } from "./telemetry.service";
 import { TelemetryCatalog } from "./telemetry-catalog";
+import { GetrakCredentialsService } from "./getrak-credentials.service";
+import { GetrakIntegrationService } from "./getrak-integration.service";
+import { SsxCredentialsService } from "./ssx-credentials.service";
+import { SsxIntegrationService } from "./ssx-integration.service";
 @Module({
   imports: [AccessValidationModule, PrismaModule],
   controllers: [TelemetryController],
@@ -16,6 +20,10 @@ import { TelemetryCatalog } from "./telemetry-catalog";
     TelemetryCatalog,
     PlanEntitlementService,
     TenantFeatureGuard,
+    GetrakCredentialsService,
+    GetrakIntegrationService,
+    SsxCredentialsService,
+    SsxIntegrationService,
   ],
 })
 export class TelemetryModule {}

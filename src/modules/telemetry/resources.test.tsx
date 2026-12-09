@@ -2,7 +2,19 @@
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { it, expect, vi, beforeEach, afterEach } from "vitest";
-const api = vi.hoisted(() => ({ save: vi.fn() }));
+const api = vi.hoisted(() => ({
+  save: vi.fn(),
+  saveGetrakCredentials: vi.fn(),
+  removeGetrakCredentials: vi.fn(),
+  testGetrakConnection: vi.fn(),
+  startGetrakReceiving: vi.fn(),
+  stopGetrakReceiving: vi.fn(),
+  saveSsxCredentials: vi.fn(),
+  removeSsxCredentials: vi.fn(),
+  testSsxConnection: vi.fn(),
+  startSsxReceiving: vi.fn(),
+  stopSsxReceiving: vi.fn(),
+}));
 vi.mock("./api", () => ({ telemetryManagementApi: api }));
 vi.mock("./lookup", () => ({
   TelemetryLookup: ({
@@ -82,17 +94,18 @@ async function changeName(name: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-it("prepares connection metadata while external tests and credential fields remain disabled", async () => {
+it("shows the Getrak credential fields and keeps physical connection testing explicit", async () => {
   await setup();
   expect(document.querySelector("[role=tablist]")).toBeNull();
   expect(button("Testar conexão").disabled).toBe(true);
   expect(document.querySelectorAll('input[type="password"]')).toHaveLength(2);
   expect(
     [...document.querySelectorAll<HTMLInputElement>('input[type="password"]')].every(
-      (x) => x.disabled,
+      (x) => !x.disabled,
     ),
   ).toBe(true);
-  expect(document.body.textContent).toContain("ainda não estão implementadas");
+  expect(document.body.textContent).toContain("As chaves podem ser cadastradas quando você iniciar os testes físicos");
+  expect(document.body.textContent).not.toContain("ainda não estão implementadas");
   expect(api.save).not.toHaveBeenCalled();
 });
 it("saves only the connection draft, without tokens or invented connected state", async () => {
@@ -114,6 +127,52 @@ it("saves only the connection draft, without tokens or invented connected state"
   expect(payload).not.toHaveProperty("token");
   expect(payload).not.toHaveProperty("connectionStatus");
   expect(saved).toHaveBeenCalledOnce();
+});
+it("persists explicit Getrak client/vehicle filters and timezone without saving credentials as metadata", async () => {
+  await setup();
+  await changeName("Getrak teste");
+  for (const [label, value] of [["ID explícito do cliente para o teste", "client-17"], ["ID explícito do veículo para o teste", "vehicle-42"], ["Fuso horário IANA da data Getrak", "America/Sao_Paulo"]]) {
+    const input = [...document.querySelectorAll<HTMLInputElement>("input")].find((item) => item.getAttribute("aria-label") === label || item.closest("label")?.textContent?.includes(label));
+    expect(input).toBeDefined();
+    await React.act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  await React.act(() => document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  const payload = api.save.mock.calls[0][3];
+  expect(payload).toMatchObject({ clientId: "client-17", vehicleId: "vehicle-42", timeZone: "America/Sao_Paulo" });
+  expect(payload).not.toHaveProperty("centralToken");
+  expect(payload).not.toHaveProperty("username");
+  expect(payload).not.toHaveProperty("central");
+  expect(payload).not.toHaveProperty("password");
+});
+it("tests SSX credentials through the dedicated API while keeping the provider immutable", async () => {
+  api.testSsxConnection.mockResolvedValue({ authenticated: true, queryAccepted: true, rowsObserved: 2, checkedAt: "2026-12-09T12:00:00.000Z" });
+  await setup({ tenantId: "synthetic-tenant", id: "ssx-a", name: "SSX", provider: "ssx", mode: "api", revision: 1, credentialConfigured: false });
+  expect(document.body.textContent).toContain("A SSX autentica no serviço oficial e consulta ocorrências de regras por intervalo.");
+  expect(button("Testar conexão").disabled).toBe(false);
+  expect(button("Iniciar recebimento").disabled).toBe(true);
+  const provider = [...document.querySelectorAll<HTMLSelectElement>("select")].find((item) => [...item.options].some((option) => option.value === "ssx"));
+  expect(provider?.disabled).toBe(true);
+  const credentials = { username: "cliente@example.test", password: "SSX-test-password", hashCentral: "central-test", hashAuth: "auth-test", clientIntegrationCodeBus: "client-test" };
+  for (const [label, value] of Object.entries({
+    "Usuário SSX": credentials.username,
+    "Senha SSX": credentials.password,
+    "Hashcentral (se o usuário não for e-mail)": credentials.hashCentral,
+    "HashAuth da integração": credentials.hashAuth,
+    "Código de integração do cliente (opcional)": credentials.clientIntegrationCodeBus,
+  })) {
+    const input = document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+    await React.act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  await click("Testar conexão");
+  expect(api.saveSsxCredentials).toHaveBeenCalledWith("ssx-a", credentials);
+  expect(api.testSsxConnection).toHaveBeenCalledWith("ssx-a");
+  expect(api.save).not.toHaveBeenCalled();
 });
 it("preserves the saved revision and does not close after a conflicting edit", async () => {
   api.save.mockRejectedValue(new Error("O registro mudou. Atualize antes de salvar."));
@@ -344,7 +403,7 @@ it("removes the plate hyphen when switching to without plate and keeps the name 
   expect(field.getAttribute("aria-invalid")).toBeNull();
 });
 
-it("shows all integration fields together without tabs and preserves credential protection", async () => {
+it("shows the Getrak setup fields together without tabs or a generic credential editor", async () => {
   await React.act(() =>
     root.render(
       <ResourceForm
@@ -362,15 +421,13 @@ it("shows all integration fields together without tabs and preserves credential 
     "Plataforma *",
     "Forma de integração *",
     "Intervalo previsto (minutos) *",
-    "URL base HTTPS",
+    "Chave única da central",
+    "ID explícito do cliente para o teste",
+    "ID explícito do veículo para o teste",
+    "Fuso horário IANA da data Getrak",
   ])
     expect(document.body.textContent).toContain(label);
-  for (const label of ["Chave da API", "Usuário integrador", "Segredo / token"]) {
-    const field = [...document.querySelectorAll("label")].find((x) =>
-      x.textContent?.startsWith(label),
-    )!;
-    expect(field.querySelector<HTMLInputElement>("input")!.disabled).toBe(true);
-  }
+  expect(document.body.textContent).toContain("A credencial é cifrada e nunca volta na consulta");
   expect(api.save).not.toHaveBeenCalled();
 });
 

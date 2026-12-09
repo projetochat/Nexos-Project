@@ -8,10 +8,20 @@ export type SsXAlert = {
   IdRuleViolation: number | string;
   RuleIntegrationCode: string | null;
   TrackedUnitIntegrationCode: string | null;
-  Date: string;
+  IdTrackedUnitType?: number;
+  InitialDate?: string;
+  Date?: string;
+  LatitudeStartViolation?: number | null;
+  LongitudeStartViolation?: number | null;
   LatitudeViolation?: number;
   LongitudeViolation?: number;
-  TelemetryList?: Array<{ IdTelemetry: number; Value: number | string | boolean | null }>;
+  TelemetryList?: Array<{
+    IdTelemetry: number;
+    Value?: number | string | boolean | null;
+    Minimum?: number | null;
+    Average?: number | null;
+    Maximum?: number | null;
+  }>;
 };
 /** Names/plates are display values, never a fallback for a missing integration identity. */
 export function normalizeSsxAlert(
@@ -43,18 +53,28 @@ export function normalizeSsxAlert(
       Object.hasOwn(measurements, String(telemetry.IdTelemetry))
     )
       throw new TelemetryDomainError("INVALID_MEASUREMENTS");
-    measurements[String(telemetry.IdTelemetry)] = telemetry.Value;
+    if (Object.hasOwn(telemetry, "Value")) {
+      measurements[String(telemetry.IdTelemetry)] = telemetry.Value ?? null;
+      continue;
+    }
+    for (const field of ["Minimum", "Average", "Maximum"] as const) {
+      const value = telemetry[field];
+      if (value !== undefined) measurements[`${telemetry.IdTelemetry}:${field.toLowerCase()}`] = value;
+    }
   }
+  const occurredAt = row.InitialDate ?? row.Date;
+  if (row.IdTrackedUnitType !== undefined && row.IdTrackedUnitType !== 1)
+    throw new TelemetryDomainError("UNSUPPORTED_TRACKED_UNIT_TYPE");
   return validateEvent({
     ...scope,
     provider: "ssx",
     externalId: String(row.IdRuleViolation),
     vehicleExternalId: requiredText(row.TrackedUnitIntegrationCode),
     code: requiredText(row.RuleIntegrationCode),
-    occurredAt: row.Date,
+    occurredAt: occurredAt as string,
     receivedAt,
-    latitude: row.LatitudeViolation,
-    longitude: row.LongitudeViolation,
+    latitude: row.LatitudeStartViolation ?? row.LatitudeViolation,
+    longitude: row.LongitudeStartViolation ?? row.LongitudeViolation,
     measurements,
   });
 }

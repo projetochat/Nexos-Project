@@ -5,7 +5,7 @@ const integration = {
   name: "Getrak DEV",
   provider: "getrak",
   mode: "api",
-  baseUrl: "https://example.invalid/",
+  baseUrl: "https://api.getrak.com/",
   intervalMinutes: 60,
 };
 const event = {
@@ -16,9 +16,9 @@ const event = {
   active: true,
 };
 describe("Telemetry configuration boundaries", () => {
-  it("saves connection metadata without inventing a connection, token or successful synchronization", () =>
+  it("saves connection metadata without inventing a tested connection or stored credential", () =>
     expect(validateResource("integrations", integration)).toMatchObject({
-      connectionStatus: "not_implemented",
+      connectionStatus: "not_tested",
       credentialConfigured: false,
       lastSyncAt: null,
     }));
@@ -30,6 +30,23 @@ describe("Telemetry configuration boundaries", () => {
   ])("rejects credentials or unsafe draft metadata", (input) =>
     expect(() => validateResource("integrations", input)).toThrow(),
   );
+  it("restricts Getrak to its fixed HTTPS service and supported API mode", () => {
+    expect(() => validateResource("integrations", { ...integration, baseUrl: "https://127.0.0.1" })).toThrow();
+    expect(() => validateResource("integrations", { ...integration, mode: "webhook" })).toThrow();
+  });
+  it("persists explicit Getrak scope filters and timezone for the continuous receiver", () => {
+    expect(validateResource("integrations", {
+      ...integration,
+      clientId: "client-17",
+      vehicleId: "vehicle-42",
+      timeZone: "America/Sao_Paulo",
+    })).toMatchObject({
+      clientId: "client-17",
+      vehicleId: "vehicle-42",
+      timeZone: "America/Sao_Paulo",
+      active: false,
+    });
+  });
   it("does not turn template configuration into automatic delivery", () =>
     expect(() => validateResource("rules", { ...event, automaticCommunication: true })).toThrow(
       "indisponível",

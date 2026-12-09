@@ -26,6 +26,7 @@ import { TicketsModule } from "./tickets/tickets.module";
 import { UsersModule } from "./users/users.module";
 import { validateEnvironment } from "./config/environment";
 import { AiModule } from "./ai/ai.module";
+import { TelemetryModule } from "./telemetry/telemetry.module";
 import { SubscriptionsModule } from "./subscriptions/subscriptions.module";
 
 @Module({
@@ -61,6 +62,7 @@ import { SubscriptionsModule } from "./subscriptions/subscriptions.module";
     SchedulesModule,
     TasksModule,
     AiModule,
+    TelemetryModule,
   ],
 })
 export class AppModule {}

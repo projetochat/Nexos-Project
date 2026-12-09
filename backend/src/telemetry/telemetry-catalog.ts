@@ -52,7 +52,7 @@ const integer = (x: unknown, min: number, max: number) => {
 };
 export function validateResource(kind: ResourceKind, input: Record<string, unknown>) {
   const allowed = {
-    integrations: ["name", "provider", "mode", "baseUrl", "intervalMinutes"],
+    integrations: ["name", "provider", "mode", "baseUrl", "intervalMinutes", "active", "clientId", "vehicleId", "timeZone"],
     vehicles: [
       "identification",
       "withoutPlate",
@@ -83,7 +83,17 @@ export function validateResource(kind: ResourceKind, input: Record<string, unkno
       "escalation",
     ],
   }[kind];
-  if (Object.keys(input).some((k) => !allowed.includes(k)))
+  const emptyGetrakFieldsFromSharedSsxForm =
+    kind === "integrations" && input.provider === "ssx"
+      ? ["centralToken", "central"]
+      : [];
+  if (
+    Object.keys(input).some(
+      (k) =>
+        !allowed.includes(k) &&
+        !(emptyGetrakFieldsFromSharedSsxForm.includes(k) && input[k] === ""),
+    )
+  )
     throw new BadRequestException("Campo de configuração não permitido.");
   if (kind === "integrations") {
     if (
@@ -102,15 +112,36 @@ export function validateResource(kind: ResourceKind, input: Record<string, unkno
       if (u.protocol !== "https:" || u.username || u.password || u.search || u.hash)
         throw new BadRequestException("Use HTTPS sem credenciais ou parâmetros na URL.");
     }
+    if (input.provider === "getrak" && input.mode !== "api")
+      throw new BadRequestException("A integração Getrak em tempo real usa a modalidade API.");
+    if (input.provider === "ssx" && input.mode !== "api")
+      throw new BadRequestException("A integração SSX Tracking usa a modalidade API.");
+    if (input.provider === "getrak" && baseUrl && baseUrl.replace(/\/$/, "") !== "https://api.getrak.com")
+      throw new BadRequestException("A conexão Getrak utiliza o endereço oficial fixo.");
+    if (input.active !== undefined && typeof input.active !== "boolean")
+      throw new BadRequestException("Situação da integração inválida.");
+    const active = input.active === true;
+    const clientId = typeof input.clientId === "string" ? input.clientId.trim() : "";
+    const vehicleId = typeof input.vehicleId === "string" ? input.vehicleId.trim() : "";
+    const timeZone = typeof input.timeZone === "string" && input.timeZone.trim() ? input.timeZone.trim() : "America/Sao_Paulo";
+    if ([clientId, vehicleId].some((value) => value.length > 191 || /[\r\n]/.test(value)))
+      throw new BadRequestException("Filtros Getrak inválidos.");
+    if (Boolean(clientId) !== Boolean(vehicleId))
+      throw new BadRequestException("Informe os dois IDs Getrak para filtrar o recebimento ou deixe ambos vazios para receber todos os eventos autorizados.");
+    if (input.provider === "getrak") {
+      try { new Intl.DateTimeFormat("en-US", { timeZone }).format(0); } catch { throw new BadRequestException("Informe um fuso horário IANA válido para a integração."); }
+    }
     return {
       name: text(input.name),
       provider: input.provider,
       mode: input.mode,
-      baseUrl,
-      intervalMinutes: integer(input.intervalMinutes ?? 60, 1, 10080),
-      connectionStatus: "not_implemented",
+      baseUrl: input.provider === "ssx" ? "https://integration.systemsatx.com.br" : baseUrl,
+      intervalMinutes: integer(input.intervalMinutes ?? (input.provider === "ssx" ? 1 : 60), 1, 10080),
+      connectionStatus: "not_tested",
       credentialConfigured: false,
       lastSyncAt: null,
+      active,
+      ...(input.provider === "getrak" ? { clientId, vehicleId, timeZone } : {}),
     };
   }
   if (kind === "vehicles") {
@@ -311,7 +342,9 @@ export class TelemetryCatalog {
     return this.db.$transaction(
       async (tx) => {
         const rows = await tx.$queryRaw<Array<{ data: Record<string, unknown> }>>(
-          Prisma.sql`SELECT t.data || jsonb_build_object('customerName',(SELECT c.name FROM customers c WHERE c."tenantId"=t.tenant_id AND c.id=t.data->>'customerId'),'integrationName',(SELECT i.data->>'name' FROM trixus_telemetry.integrations i WHERE i.tenant_id=t.tenant_id AND i.id=t.data->>'integrationId')) data FROM ${table(kind)} t WHERE tenant_id=${c.tenantId} ${visible} ${status} ${category} ${customer} ${integration} ${severity} AND (strpos(${searchSqlText(label)},${term}) > 0 OR strpos(${searchSqlText(Prisma.sql`data->>'externalCode'`)},${term}) > 0) ORDER BY ${sortValue} ${sortDirection},data->>'id' LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
+          kind === "integrations"
+            ? Prisma.sql`SELECT t.data || jsonb_build_object('credentialConfigured',EXISTS(SELECT 1 FROM trixus_telemetry.integration_credentials x WHERE x.tenant_id=t.tenant_id AND x.integration_id=t.data->>'id')) data FROM ${table(kind)} t WHERE tenant_id=${c.tenantId} ${visible} ${status} ${category} ${customer} ${integration} ${severity} AND (strpos(${searchSqlText(label)},${term}) > 0 OR strpos(${searchSqlText(Prisma.sql`data->>'externalCode'`)},${term}) > 0) ORDER BY ${sortValue} ${sortDirection},data->>'id' LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`
+            : Prisma.sql`SELECT t.data || jsonb_build_object('customerName',(SELECT c.name FROM customers c WHERE c."tenantId"=t.tenant_id AND c.id=t.data->>'customerId'),'integrationName',(SELECT i.data->>'name' FROM trixus_telemetry.integrations i WHERE i.tenant_id=t.tenant_id AND i.id=t.data->>'integrationId')) data FROM ${table(kind)} t WHERE tenant_id=${c.tenantId} ${visible} ${status} ${category} ${customer} ${integration} ${severity} AND (strpos(${searchSqlText(label)},${term}) > 0 OR strpos(${searchSqlText(Prisma.sql`data->>'externalCode'`)},${term}) > 0) ORDER BY ${sortValue} ${sortDirection},data->>'id' LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
         );
         const [count] = await tx.$queryRaw<Array<{ n: bigint }>>(
           Prisma.sql`SELECT count(*) n FROM ${table(kind)} WHERE tenant_id=${c.tenantId} ${visible} ${status} ${category} ${customer} ${integration} ${severity} AND (strpos(${searchSqlText(label)},${term}) > 0 OR strpos(${searchSqlText(Prisma.sql`data->>'externalCode'`)},${term}) > 0)`,
@@ -358,6 +391,13 @@ export class TelemetryCatalog {
           revision: revision + 1,
           updatedAt: new Date().toISOString(),
         };
+        if (kind === "integrations") {
+          if (old && old.provider !== value.provider)
+            throw new BadRequestException("A plataforma de uma integração existente não pode ser alterada. Crie outra integração para usar um provedor diferente.");
+          data.connectionStatus = old?.connectionStatus === "not_implemented" ? value.connectionStatus : old?.connectionStatus ?? value.connectionStatus;
+          data.lastTestAt = old?.lastTestAt ?? null;
+          data.lastSyncAt = old?.lastSyncAt ?? null;
+        }
         if (kind === "vehicles") {
           data.integrationId =
             input.integrationId === undefined ? (old?.integrationId ?? null) : value.integrationId;
