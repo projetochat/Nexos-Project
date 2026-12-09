@@ -75,10 +75,8 @@ export async function withMigrationExecutorLock(database, work) {
   // with it, then claim the private control-schema guard. Commit both atomically so
   // old and new runners cannot observe a half-acquired admission record.
   await database.$transaction(async (tx) => {
-    if (
-      hasLegacyGuard &&
-      !(await acquire(tx, "public.release_execution_guard", holder)).length
-    ) throw guardError("MIGRATION_EXECUTOR_BUSY_OR_RECONCILIATION_REQUIRED");
+    if (hasLegacyGuard && !(await acquire(tx, "public.release_execution_guard", holder)).length)
+      throw guardError("MIGRATION_EXECUTOR_BUSY_OR_RECONCILIATION_REQUIRED");
     if (!(await acquire(tx, controlTable, holder)).length)
       throw guardError("MIGRATION_EXECUTOR_BUSY_OR_RECONCILIATION_REQUIRED");
   });

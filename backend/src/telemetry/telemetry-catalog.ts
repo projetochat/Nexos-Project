@@ -52,7 +52,17 @@ const integer = (x: unknown, min: number, max: number) => {
 };
 export function validateResource(kind: ResourceKind, input: Record<string, unknown>) {
   const allowed = {
-    integrations: ["name", "provider", "mode", "baseUrl", "intervalMinutes", "active", "clientId", "vehicleId", "timeZone"],
+    integrations: [
+      "name",
+      "provider",
+      "mode",
+      "baseUrl",
+      "intervalMinutes",
+      "active",
+      "clientId",
+      "vehicleId",
+      "timeZone",
+    ],
     vehicles: [
       "identification",
       "withoutPlate",
@@ -84,9 +94,7 @@ export function validateResource(kind: ResourceKind, input: Record<string, unkno
     ],
   }[kind];
   const emptyGetrakFieldsFromSharedSsxForm =
-    kind === "integrations" && input.provider === "ssx"
-      ? ["centralToken", "central"]
-      : [];
+    kind === "integrations" && input.provider === "ssx" ? ["centralToken", "central"] : [];
   if (
     Object.keys(input).some(
       (k) =>
@@ -116,27 +124,44 @@ export function validateResource(kind: ResourceKind, input: Record<string, unkno
       throw new BadRequestException("A integração Getrak em tempo real usa a modalidade API.");
     if (input.provider === "ssx" && input.mode !== "api")
       throw new BadRequestException("A integração SSX Tracking usa a modalidade API.");
-    if (input.provider === "getrak" && baseUrl && baseUrl.replace(/\/$/, "") !== "https://api.getrak.com")
+    if (
+      input.provider === "getrak" &&
+      baseUrl &&
+      baseUrl.replace(/\/$/, "") !== "https://api.getrak.com"
+    )
       throw new BadRequestException("A conexão Getrak utiliza o endereço oficial fixo.");
     if (input.active !== undefined && typeof input.active !== "boolean")
       throw new BadRequestException("Situação da integração inválida.");
     const active = input.active === true;
     const clientId = typeof input.clientId === "string" ? input.clientId.trim() : "";
     const vehicleId = typeof input.vehicleId === "string" ? input.vehicleId.trim() : "";
-    const timeZone = typeof input.timeZone === "string" && input.timeZone.trim() ? input.timeZone.trim() : "America/Sao_Paulo";
+    const timeZone =
+      typeof input.timeZone === "string" && input.timeZone.trim()
+        ? input.timeZone.trim()
+        : "America/Sao_Paulo";
     if ([clientId, vehicleId].some((value) => value.length > 191 || /[\r\n]/.test(value)))
       throw new BadRequestException("Filtros Getrak inválidos.");
     if (Boolean(clientId) !== Boolean(vehicleId))
-      throw new BadRequestException("Informe os dois IDs Getrak para filtrar o recebimento ou deixe ambos vazios para receber todos os eventos autorizados.");
+      throw new BadRequestException(
+        "Informe os dois IDs Getrak para filtrar o recebimento ou deixe ambos vazios para receber todos os eventos autorizados.",
+      );
     if (input.provider === "getrak") {
-      try { new Intl.DateTimeFormat("en-US", { timeZone }).format(0); } catch { throw new BadRequestException("Informe um fuso horário IANA válido para a integração."); }
+      try {
+        new Intl.DateTimeFormat("en-US", { timeZone }).format(0);
+      } catch {
+        throw new BadRequestException("Informe um fuso horário IANA válido para a integração.");
+      }
     }
     return {
       name: text(input.name),
       provider: input.provider,
       mode: input.mode,
       baseUrl: input.provider === "ssx" ? "https://integration.systemsatx.com.br" : baseUrl,
-      intervalMinutes: integer(input.intervalMinutes ?? (input.provider === "ssx" ? 1 : 60), 1, 10080),
+      intervalMinutes: integer(
+        input.intervalMinutes ?? (input.provider === "ssx" ? 1 : 60),
+        1,
+        10080,
+      ),
       connectionStatus: "not_tested",
       credentialConfigured: false,
       lastSyncAt: null,
@@ -393,8 +418,13 @@ export class TelemetryCatalog {
         };
         if (kind === "integrations") {
           if (old && old.provider !== value.provider)
-            throw new BadRequestException("A plataforma de uma integração existente não pode ser alterada. Crie outra integração para usar um provedor diferente.");
-          data.connectionStatus = old?.connectionStatus === "not_implemented" ? value.connectionStatus : old?.connectionStatus ?? value.connectionStatus;
+            throw new BadRequestException(
+              "A plataforma de uma integração existente não pode ser alterada. Crie outra integração para usar um provedor diferente.",
+            );
+          data.connectionStatus =
+            old?.connectionStatus === "not_implemented"
+              ? value.connectionStatus
+              : (old?.connectionStatus ?? value.connectionStatus);
           data.lastTestAt = old?.lastTestAt ?? null;
           data.lastSyncAt = old?.lastSyncAt ?? null;
         }

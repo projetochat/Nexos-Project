@@ -104,7 +104,11 @@ export class TelemetryController {
 
   @Put("integrations/:id/credentials")
   @RequirePermissions("telemetry.settings.configure")
-  saveGetrakCredentials(@Param("id") id: string, @Body(strictDto(GetrakCredentialsDto)) body: GetrakCredentialsDto, @CurrentUser() c: AuthenticatedUser) {
+  saveGetrakCredentials(
+    @Param("id") id: string,
+    @Body(strictDto(GetrakCredentialsDto)) body: GetrakCredentialsDto,
+    @CurrentUser() c: AuthenticatedUser,
+  ) {
     return this.getrak.saveCredentials(id, body, c);
   }
 
@@ -116,7 +120,11 @@ export class TelemetryController {
 
   @Post("integrations/:id/test")
   @RequirePermissions("telemetry.settings.configure")
-  testGetrakConnection(@Param("id") id: string, @Body(strictDto(GetrakProbeDto)) body: GetrakProbeDto, @CurrentUser() c: AuthenticatedUser) {
+  testGetrakConnection(
+    @Param("id") id: string,
+    @Body(strictDto(GetrakProbeDto)) body: GetrakProbeDto,
+    @CurrentUser() c: AuthenticatedUser,
+  ) {
     return this.getrak.testConnection(id, body, c);
   }
 
@@ -134,7 +142,11 @@ export class TelemetryController {
 
   @Put("integrations/:id/ssx-credentials")
   @RequirePermissions("telemetry.settings.configure")
-  saveSsxCredentials(@Param("id") id: string, @Body(strictDto(SsxCredentialsDto)) body: SsxCredentialsDto, @CurrentUser() c: AuthenticatedUser) {
+  saveSsxCredentials(
+    @Param("id") id: string,
+    @Body(strictDto(SsxCredentialsDto)) body: SsxCredentialsDto,
+    @CurrentUser() c: AuthenticatedUser,
+  ) {
     return this.ssx.saveCredentials(id, body, c);
   }
 

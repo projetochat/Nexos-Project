@@ -16,17 +16,52 @@ const payload = {
 
 describe("Getrak occurrence adapter", () => {
   it("uses canonical string provider IDs and an explicitly configured timezone", () => {
-    expect(normalizeGetrakOccurrence({ tenantId: "tenant-a", integrationId: "integration-a", payload, receivedAt: "2026-11-26T15:00:02.000Z", timeZone: "America/Sao_Paulo", clientId: "100", vehicleId: "901" })).toMatchObject({
-      provider: "getrak", externalId: "1687213542", vehicleExternalId: "901", code: "884",
-      occurredAt: "2026-11-26T15:00:00.000Z", latitude: -23.5, longitude: -46.6,
+    expect(
+      normalizeGetrakOccurrence({
+        tenantId: "tenant-a",
+        integrationId: "integration-a",
+        payload,
+        receivedAt: "2026-11-26T15:00:02.000Z",
+        timeZone: "America/Sao_Paulo",
+        clientId: "100",
+        vehicleId: "901",
+      }),
+    ).toMatchObject({
+      provider: "getrak",
+      externalId: "1687213542",
+      vehicleExternalId: "901",
+      code: "884",
+      occurredAt: "2026-11-26T15:00:00.000Z",
+      latitude: -23.5,
+      longitude: -46.6,
       measurements: { sourceStatus: 3, sourceGroupId: 239129, sourceEventName: "Ignition" },
     });
   });
   it("does not guess a timezone and rejects invalid or DST-ambiguous local times", () => {
-    expect(() => normalizeGetrakOccurrence({ tenantId: "t", integrationId: "i", payload, receivedAt: "2026-11-26T15:00:00.000Z", timeZone: "", clientId: "100", vehicleId: "901" })).toThrow("GETRAK_TIME_ZONE_REQUIRED");
+    expect(() =>
+      normalizeGetrakOccurrence({
+        tenantId: "t",
+        integrationId: "i",
+        payload,
+        receivedAt: "2026-11-26T15:00:00.000Z",
+        timeZone: "",
+        clientId: "100",
+        vehicleId: "901",
+      }),
+    ).toThrow("GETRAK_TIME_ZONE_REQUIRED");
     const ambiguous = structuredClone(payload);
     ambiguous.data.opened_at = "2026-11-01 01:30:00";
-    expect(() => normalizeGetrakOccurrence({ tenantId: "t", integrationId: "i", payload: ambiguous, receivedAt: "2026-11-26T15:00:00.000Z", timeZone: "America/New_York", clientId: "100", vehicleId: "901" })).toThrow("GETRAK_EVENT_TIMESTAMP_AMBIGUOUS");
+    expect(() =>
+      normalizeGetrakOccurrence({
+        tenantId: "t",
+        integrationId: "i",
+        payload: ambiguous,
+        receivedAt: "2026-11-26T15:00:00.000Z",
+        timeZone: "America/New_York",
+        clientId: "100",
+        vehicleId: "901",
+      }),
+    ).toThrow("GETRAK_EVENT_TIMESTAMP_AMBIGUOUS");
   });
   it("creates a deterministic quarantine identity if the provider omits occurrence_id", () => {
     const malformed = { action: "occurrence:new", data: { status: 3 } };

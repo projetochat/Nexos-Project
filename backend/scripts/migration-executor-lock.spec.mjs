@@ -36,15 +36,30 @@ describe("release admission remains held when outcome is uncertain", () => {
     const statements = [];
     const db = {
       $transaction: vi.fn((work) => work(db)),
-      $executeRawUnsafe: vi.fn(async (sql) => { statements.push(sql); return 1; }),
+      $executeRawUnsafe: vi.fn(async (sql) => {
+        statements.push(sql);
+        return 1;
+      }),
       $queryRawUnsafe: vi.fn(async (sql) =>
         sql.includes("to_regclass") ? [{ relation: null }] : [{ id: "single-release" }],
       ),
     };
     await withMigrationExecutorLock(db, async () => undefined);
-    expect(statements.some((sql) => sql.includes("CREATE TABLE IF NOT EXISTS trixus_release_control.release_execution_guard"))).toBe(true);
-    expect(statements.some((sql) => sql.includes("CREATE TABLE IF NOT EXISTS public.release_execution_guard"))).toBe(false);
-    expect(db.$queryRawUnsafe.mock.calls.map(([sql]) => sql).filter((sql) => sql.startsWith("INSERT INTO "))).toEqual([
+    expect(
+      statements.some((sql) =>
+        sql.includes("CREATE TABLE IF NOT EXISTS trixus_release_control.release_execution_guard"),
+      ),
+    ).toBe(true);
+    expect(
+      statements.some((sql) =>
+        sql.includes("CREATE TABLE IF NOT EXISTS public.release_execution_guard"),
+      ),
+    ).toBe(false);
+    expect(
+      db.$queryRawUnsafe.mock.calls
+        .map(([sql]) => sql)
+        .filter((sql) => sql.startsWith("INSERT INTO ")),
+    ).toEqual([
       expect.stringContaining("INSERT INTO trixus_release_control.release_execution_guard"),
     ]);
   });
@@ -52,9 +67,18 @@ describe("release admission remains held when outcome is uncertain", () => {
     const statements = [];
     const db = {
       $transaction: vi.fn((work) => work(db)),
-      $executeRawUnsafe: vi.fn(async (sql) => { statements.push(sql); return 1; }),
+      $executeRawUnsafe: vi.fn(async (sql) => {
+        statements.push(sql);
+        return 1;
+      }),
       $queryRawUnsafe: vi.fn(async (sql, relation) => {
-        if (sql.includes("to_regclass")) return [{ relation: relation === "public.release_execution_guard" ? "release_execution_guard" : null }];
+        if (sql.includes("to_regclass"))
+          return [
+            {
+              relation:
+                relation === "public.release_execution_guard" ? "release_execution_guard" : null,
+            },
+          ];
         return [{ id: "single-release" }];
       }),
     };
@@ -64,7 +88,9 @@ describe("release admission remains held when outcome is uncertain", () => {
       expect.stringContaining("INSERT INTO public.release_execution_guard"),
       expect.stringContaining("INSERT INTO trixus_release_control.release_execution_guard"),
     ]);
-    expect(statements.filter((sql) => sql.includes("SET state='DONE'")).map((sql) => sql)).toHaveLength(2);
+    expect(
+      statements.filter((sql) => sql.includes("SET state='DONE'")).map((sql) => sql),
+    ).toHaveLength(2);
   });
   it("rejects a changed bootstrap before a database client can be used", async () => {
     const root = await mkdtemp(join(tmpdir(), "trixus-guard-checksum-"));

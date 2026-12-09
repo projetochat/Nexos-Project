@@ -155,19 +155,68 @@ export const telemetryManagementApi = {
       `/telemetry/resources/${kind}${id ? "/" + encodeURIComponent(id) : ""}`,
       { method: id ? "PUT" : "POST", body: JSON.stringify({ revision, data }) },
     ),
-  saveGetrakCredentials: (id: string, credentials: { centralToken: string; username: string; central: string; password: string }) =>
-    scoped<{ id: string; credentialConfigured: true }>(`/telemetry/integrations/${encodeURIComponent(id)}/credentials`, { method: "PUT", body: JSON.stringify(credentials) }),
-  removeGetrakCredentials: (id: string) => scoped<{ id: string; credentialConfigured: false }>(`/telemetry/integrations/${encodeURIComponent(id)}/credentials`, { method: "DELETE" }),
+  saveGetrakCredentials: (
+    id: string,
+    credentials: { centralToken: string; username: string; central: string; password: string },
+  ) =>
+    scoped<{ id: string; credentialConfigured: true }>(
+      `/telemetry/integrations/${encodeURIComponent(id)}/credentials`,
+      { method: "PUT", body: JSON.stringify(credentials) },
+    ),
+  removeGetrakCredentials: (id: string) =>
+    scoped<{ id: string; credentialConfigured: false }>(
+      `/telemetry/integrations/${encodeURIComponent(id)}/credentials`,
+      { method: "DELETE" },
+    ),
   testGetrakConnection: (id: string, filters: { clientId?: string; vehicleId?: string }) =>
-    scoped<{ authenticated: true; subscriptionAccepted: true; protocol: "sse"; checkedAt: string }>(`/telemetry/integrations/${encodeURIComponent(id)}/test`, { method: "POST", body: JSON.stringify(filters) }),
-  startGetrakReceiving: (id: string) => scoped<{ id: string; active: true; connectionStatus: "reconnecting" }>(`/telemetry/integrations/${encodeURIComponent(id)}/receiving/start`, { method: "POST" }),
-  stopGetrakReceiving: (id: string) => scoped<{ id: string; active: false; connectionStatus: "stopped" }>(`/telemetry/integrations/${encodeURIComponent(id)}/receiving/stop`, { method: "POST" }),
-  saveSsxCredentials: (id: string, credentials: { username: string; password: string; hashCentral?: string; hashAuth: string; clientIntegrationCodeBus?: string }) =>
-    scoped<{ id: string; credentialConfigured: true }>(`/telemetry/integrations/${encodeURIComponent(id)}/ssx-credentials`, { method: "PUT", body: JSON.stringify(credentials) }),
-  removeSsxCredentials: (id: string) => scoped<{ id: string; credentialConfigured: false }>(`/telemetry/integrations/${encodeURIComponent(id)}/ssx-credentials`, { method: "DELETE" }),
-  testSsxConnection: (id: string) => scoped<{ authenticated: true; queryAccepted: true; rowsObserved: number; checkedAt: string }>(`/telemetry/integrations/${encodeURIComponent(id)}/ssx-test`, { method: "POST" }),
-  startSsxReceiving: (id: string) => scoped<{ id: string; active: true; connectionStatus: "reconnecting" }>(`/telemetry/integrations/${encodeURIComponent(id)}/ssx-receiving/start`, { method: "POST" }),
-  stopSsxReceiving: (id: string) => scoped<{ id: string; active: false; connectionStatus: "stopped" }>(`/telemetry/integrations/${encodeURIComponent(id)}/ssx-receiving/stop`, { method: "POST" }),
+    scoped<{ authenticated: true; subscriptionAccepted: true; protocol: "sse"; checkedAt: string }>(
+      `/telemetry/integrations/${encodeURIComponent(id)}/test`,
+      { method: "POST", body: JSON.stringify(filters) },
+    ),
+  startGetrakReceiving: (id: string) =>
+    scoped<{ id: string; active: true; connectionStatus: "reconnecting" }>(
+      `/telemetry/integrations/${encodeURIComponent(id)}/receiving/start`,
+      { method: "POST" },
+    ),
+  stopGetrakReceiving: (id: string) =>
+    scoped<{ id: string; active: false; connectionStatus: "stopped" }>(
+      `/telemetry/integrations/${encodeURIComponent(id)}/receiving/stop`,
+      { method: "POST" },
+    ),
+  saveSsxCredentials: (
+    id: string,
+    credentials: {
+      username: string;
+      password: string;
+      hashCentral?: string;
+      hashAuth: string;
+      clientIntegrationCodeBus?: string;
+    },
+  ) =>
+    scoped<{ id: string; credentialConfigured: true }>(
+      `/telemetry/integrations/${encodeURIComponent(id)}/ssx-credentials`,
+      { method: "PUT", body: JSON.stringify(credentials) },
+    ),
+  removeSsxCredentials: (id: string) =>
+    scoped<{ id: string; credentialConfigured: false }>(
+      `/telemetry/integrations/${encodeURIComponent(id)}/ssx-credentials`,
+      { method: "DELETE" },
+    ),
+  testSsxConnection: (id: string) =>
+    scoped<{ authenticated: true; queryAccepted: true; rowsObserved: number; checkedAt: string }>(
+      `/telemetry/integrations/${encodeURIComponent(id)}/ssx-test`,
+      { method: "POST" },
+    ),
+  startSsxReceiving: (id: string) =>
+    scoped<{ id: string; active: true; connectionStatus: "reconnecting" }>(
+      `/telemetry/integrations/${encodeURIComponent(id)}/ssx-receiving/start`,
+      { method: "POST" },
+    ),
+  stopSsxReceiving: (id: string) =>
+    scoped<{ id: string; active: false; connectionStatus: "stopped" }>(
+      `/telemetry/integrations/${encodeURIComponent(id)}/ssx-receiving/stop`,
+      { method: "POST" },
+    ),
   deleteVehicle: (id: string, revision: number) =>
     scoped<{ id: string; revision: number; deleted: true }>(
       `/telemetry/resources/vehicles/${encodeURIComponent(id)}`,

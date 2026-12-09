@@ -33,7 +33,10 @@ function relaySettings() {
   return { host: relay.hostname, port: RELAY_PORT, token };
 }
 
-function connectTunnel(options: Record<string, unknown>, callback: (error: Error | null, socket?: Duplex) => void) {
+function connectTunnel(
+  options: Record<string, unknown>,
+  callback: (error: Error | null, socket?: Duplex) => void,
+) {
   const targetHost = String(options.hostname ?? options.host ?? "").toLowerCase();
   const targetPort = Number(options.port ?? 443);
   if (targetHost !== GETRAK_HOST || targetPort !== 443) {
@@ -143,7 +146,6 @@ export const getrakEgressFetch: typeof fetch = async (input, init) => {
   if (signal?.aborted) throw signal.reason ?? new Error("GETRAK_EGRESS_ABORTED");
   return await new Promise<Response>((resolve, reject) => {
     let settled = false;
-    let request: ClientRequest | undefined;
     const cleanup = () => signal?.removeEventListener("abort", abort);
     const fail = (error: Error) => {
       if (settled) return;
@@ -151,8 +153,7 @@ export const getrakEgressFetch: typeof fetch = async (input, init) => {
       cleanup();
       reject(error);
     };
-    const abort = () => request?.destroy(new Error("GETRAK_EGRESS_ABORTED"));
-    request = httpsRequest(
+    const request = httpsRequest(
       {
         protocol: "https:",
         hostname: GETRAK_HOST,
@@ -174,10 +175,20 @@ export const getrakEgressFetch: typeof fetch = async (input, init) => {
           if (typeof value === "string") safeHeaders.set(key, value);
         }
         const status = response.statusCode ?? 502;
-        const bodyStream = status === 204 || status === 304 ? null : Readable.toWeb(response) as ReadableStream<Uint8Array>;
-        resolve(new Response(bodyStream, { status, statusText: response.statusMessage, headers: safeHeaders }));
+        const bodyStream =
+          status === 204 || status === 304
+            ? null
+            : (Readable.toWeb(response) as ReadableStream<Uint8Array>);
+        resolve(
+          new Response(bodyStream, {
+            status,
+            statusText: response.statusMessage,
+            headers: safeHeaders,
+          }),
+        );
       },
     );
+    const abort = () => request.destroy(new Error("GETRAK_EGRESS_ABORTED"));
     request.once("error", fail);
     signal?.addEventListener("abort", abort, { once: true });
     if (body !== undefined) request.write(body);

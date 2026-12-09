@@ -31,7 +31,10 @@ function relaySettings() {
   return { host: relay.hostname, port: Number(relay.port), token };
 }
 
-function connectTunnel(options: Record<string, unknown>, callback: (error: Error | null, socket?: Duplex) => void) {
+function connectTunnel(
+  options: Record<string, unknown>,
+  callback: (error: Error | null, socket?: Duplex) => void,
+) {
   const targetHost = String(options.hostname ?? options.host ?? "").toLowerCase();
   const targetPort = Number(options.port ?? 443);
   if (targetHost !== SSX_HOST || targetPort !== 443) {
@@ -136,7 +139,6 @@ export const ssxEgressFetch: typeof fetch = async (input, init) => {
   if (signal?.aborted) throw signal.reason ?? new Error("SSX_EGRESS_ABORTED");
   return await new Promise<Response>((resolve, reject) => {
     let settled = false;
-    let request: ClientRequest | undefined;
     const cleanup = () => signal?.removeEventListener("abort", abort);
     const fail = (error: Error) => {
       if (settled) return;
@@ -144,8 +146,7 @@ export const ssxEgressFetch: typeof fetch = async (input, init) => {
       cleanup();
       reject(error);
     };
-    const abort = () => request?.destroy(new Error("SSX_EGRESS_ABORTED"));
-    request = httpsRequest(
+    const request = httpsRequest(
       {
         protocol: "https:",
         hostname: SSX_HOST,
@@ -183,16 +184,20 @@ export const ssxEgressFetch: typeof fetch = async (input, init) => {
           const status = supportedStatus ? upstreamStatus : 502;
           const safeHeaders = new Headers();
           const contentType = response.headers["content-type"];
-          if (supportedStatus && typeof contentType === "string") safeHeaders.set("content-type", contentType);
+          if (supportedStatus && typeof contentType === "string")
+            safeHeaders.set("content-type", contentType);
           const payload = supportedStatus ? Buffer.concat(chunks) : null;
-          resolve(new Response(status === 204 || status === 304 ? null : payload, {
-            status,
-            statusText: supportedStatus ? response.statusMessage : undefined,
-            headers: safeHeaders,
-          }));
+          resolve(
+            new Response(status === 204 || status === 304 ? null : payload, {
+              status,
+              statusText: supportedStatus ? response.statusMessage : undefined,
+              headers: safeHeaders,
+            }),
+          );
         });
       },
     );
+    const abort = () => request.destroy(new Error("SSX_EGRESS_ABORTED"));
     request.once("error", fail);
     signal?.addEventListener("abort", abort, { once: true });
     if (body !== undefined) request.write(body);

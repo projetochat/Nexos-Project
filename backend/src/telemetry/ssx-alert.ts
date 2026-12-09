@@ -59,7 +59,8 @@ export function normalizeSsxAlert(
     }
     for (const field of ["Minimum", "Average", "Maximum"] as const) {
       const value = telemetry[field];
-      if (value !== undefined) measurements[`${telemetry.IdTelemetry}:${field.toLowerCase()}`] = value;
+      if (value !== undefined)
+        measurements[`${telemetry.IdTelemetry}:${field.toLowerCase()}`] = value;
     }
   }
   const occurredAt = row.InitialDate ?? row.Date;

@@ -104,7 +104,9 @@ it("shows the Getrak credential fields and keeps physical connection testing exp
       (x) => !x.disabled,
     ),
   ).toBe(true);
-  expect(document.body.textContent).toContain("As chaves podem ser cadastradas quando você iniciar os testes físicos");
+  expect(document.body.textContent).toContain(
+    "As chaves podem ser cadastradas quando você iniciar os testes físicos",
+  );
   expect(document.body.textContent).not.toContain("ainda não estão implementadas");
   expect(api.save).not.toHaveBeenCalled();
 });
@@ -131,31 +133,70 @@ it("saves only the connection draft, without tokens or invented connected state"
 it("persists explicit Getrak client/vehicle filters and timezone without saving credentials as metadata", async () => {
   await setup();
   await changeName("Getrak teste");
-  for (const [label, value] of [["ID explícito do cliente para o teste", "client-17"], ["ID explícito do veículo para o teste", "vehicle-42"], ["Fuso horário IANA da data Getrak", "America/Sao_Paulo"]]) {
-    const input = [...document.querySelectorAll<HTMLInputElement>("input")].find((item) => item.getAttribute("aria-label") === label || item.closest("label")?.textContent?.includes(label));
+  for (const [label, value] of [
+    ["ID explícito do cliente para o teste", "client-17"],
+    ["ID explícito do veículo para o teste", "vehicle-42"],
+    ["Fuso horário IANA da data Getrak", "America/Sao_Paulo"],
+  ]) {
+    const input = [...document.querySelectorAll<HTMLInputElement>("input")].find(
+      (item) =>
+        item.getAttribute("aria-label") === label ||
+        item.closest("label")?.textContent?.includes(label),
+    );
     expect(input).toBeDefined();
     await React.act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
       input!.dispatchEvent(new Event("input", { bubbles: true }));
     });
   }
-  await React.act(() => document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  await React.act(() =>
+    document
+      .querySelector("form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
+  );
   const payload = api.save.mock.calls[0][3];
-  expect(payload).toMatchObject({ clientId: "client-17", vehicleId: "vehicle-42", timeZone: "America/Sao_Paulo" });
+  expect(payload).toMatchObject({
+    clientId: "client-17",
+    vehicleId: "vehicle-42",
+    timeZone: "America/Sao_Paulo",
+  });
   expect(payload).not.toHaveProperty("centralToken");
   expect(payload).not.toHaveProperty("username");
   expect(payload).not.toHaveProperty("central");
   expect(payload).not.toHaveProperty("password");
 });
 it("tests SSX credentials through the dedicated API while keeping the provider immutable", async () => {
-  api.testSsxConnection.mockResolvedValue({ authenticated: true, queryAccepted: true, rowsObserved: 2, checkedAt: "2026-12-09T12:00:00.000Z" });
-  await setup({ tenantId: "synthetic-tenant", id: "ssx-a", name: "SSX", provider: "ssx", mode: "api", revision: 1, credentialConfigured: false });
-  expect(document.body.textContent).toContain("A SSX autentica no serviço oficial e consulta ocorrências de regras por intervalo.");
+  api.testSsxConnection.mockResolvedValue({
+    authenticated: true,
+    queryAccepted: true,
+    rowsObserved: 2,
+    checkedAt: "2026-12-09T12:00:00.000Z",
+  });
+  await setup({
+    tenantId: "synthetic-tenant",
+    id: "ssx-a",
+    name: "SSX",
+    provider: "ssx",
+    mode: "api",
+    revision: 1,
+    credentialConfigured: false,
+  });
+  expect(document.body.textContent).toContain(
+    "A SSX autentica no serviço oficial e consulta ocorrências de regras por intervalo.",
+  );
   expect(button("Testar conexão").disabled).toBe(false);
   expect(button("Iniciar recebimento").disabled).toBe(true);
-  const provider = [...document.querySelectorAll<HTMLSelectElement>("select")].find((item) => [...item.options].some((option) => option.value === "ssx"));
+  const provider = [...document.querySelectorAll<HTMLSelectElement>("select")].find((item) =>
+    [...item.options].some((option) => option.value === "ssx"),
+  );
   expect(provider?.disabled).toBe(true);
-  const credentials = { username: "cliente@example.test", password: "mock-value", hashCentral: "central-test", hashAuth: "auth-test", clientIntegrationCodeBus: "client-test" };
+  const credentials = {
+    username: "cliente@example.test",
+    password: "mock-value",
+    hashCentral: "central-test",
+    hashAuth: "auth-test",
+    clientIntegrationCodeBus: "client-test",
+  };
   for (const [label, value] of Object.entries({
     "Usuário SSX": credentials.username,
     "Senha SSX": credentials.password,

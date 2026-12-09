@@ -24,23 +24,30 @@ describe("Telemetry configuration boundaries", () => {
     }));
   it.each([
     { ...integration, apiKey: "never-store" },
-    { ...integration, baseUrl: ["https://", "username", ":", "password", "@example.invalid"].join("") },
+    {
+      ...integration,
+      baseUrl: ["https://", "username", ":", "password", "@example.invalid"].join(""),
+    },
     { ...integration, baseUrl: "https://example.invalid/?token=value" },
     { ...integration, baseUrl: "http://127.0.0.1/" },
   ])("rejects credentials or unsafe draft metadata", (input) =>
     expect(() => validateResource("integrations", input)).toThrow(),
   );
   it("restricts Getrak to its fixed HTTPS service and supported API mode", () => {
-    expect(() => validateResource("integrations", { ...integration, baseUrl: "https://127.0.0.1" })).toThrow();
+    expect(() =>
+      validateResource("integrations", { ...integration, baseUrl: "https://127.0.0.1" }),
+    ).toThrow();
     expect(() => validateResource("integrations", { ...integration, mode: "webhook" })).toThrow();
   });
   it("persists explicit Getrak scope filters and timezone for the continuous receiver", () => {
-    expect(validateResource("integrations", {
-      ...integration,
-      clientId: "client-17",
-      vehicleId: "vehicle-42",
-      timeZone: "America/Sao_Paulo",
-    })).toMatchObject({
+    expect(
+      validateResource("integrations", {
+        ...integration,
+        clientId: "client-17",
+        vehicleId: "vehicle-42",
+        timeZone: "America/Sao_Paulo",
+      }),
+    ).toMatchObject({
       clientId: "client-17",
       vehicleId: "vehicle-42",
       timeZone: "America/Sao_Paulo",
