@@ -88,3 +88,15 @@ marcadores manualmente; preservar evidencias e seguir recuperacao explicita.
 
 A mudanca local so vale na VPS apos upgrade administrativo revisado do runner.
 Esta documentacao nao autoriza instalar scripts, habilitar gate ou publicar.
+
+## Trava persistente de migrações
+
+O executor mantém o registro não expirável em
+`trixus_release_control.release_execution_guard`, fora do schema `public` que o
+Prisma inicializa. Quando a tabela histórica
+`public.release_execution_guard` já existe, o executor adquire e conclui as duas
+travas na mesma ordem e mantém ambas em transação durante a admissão, para
+compatibilidade com versões anteriores. A recuperação oficial reconcilia as duas
+travas e exige as mesmas provas de aposentadoria do executor; não liberar nem
+alterar linhas manualmente. Isso permite validar um banco descartável vazio sem
+pré-criar objetos no schema de aplicação e sem enfraquecer a trava persistente.

@@ -14,12 +14,30 @@ export async function reconcileMigrationExecutor(
   )
     throw Error("MIGRATION_RETIREMENT_PROOF_REQUIRED");
   return database.$transaction(async (tx) => {
-    const rows = await tx.$queryRawUnsafe(
-      "SELECT * FROM public.release_execution_guard WHERE id='single-release' FOR UPDATE",
+    const [legacyRelation] = await tx.$queryRawUnsafe(
+      "SELECT to_regclass('public.release_execution_guard')::text AS relation",
     );
-    const old = rows[0];
-    if (!old || old.holderId !== expectedHolder) throw Error("MIGRATION_RECOVERY_HOLDER_MISMATCH");
-    if (!old.executorRole || !retiredRoles.includes(old.executorRole))
+    const [controlRelation] = await tx.$queryRawUnsafe(
+      "SELECT to_regclass('trixus_release_control.release_execution_guard')::text AS relation",
+    );
+    const [legacy] = legacyRelation?.relation
+      ? await tx.$queryRawUnsafe(
+          "SELECT * FROM public.release_execution_guard WHERE id='single-release' FOR UPDATE",
+        )
+      : [];
+    const [control] = controlRelation?.relation
+      ? await tx.$queryRawUnsafe(
+          "SELECT * FROM trixus_release_control.release_execution_guard WHERE id='single-release' FOR UPDATE",
+        )
+      : [];
+    const guards = [legacy, control].filter(Boolean);
+    if (!guards.length || !guards.some((row) => row.holderId === expectedHolder))
+      throw Error("MIGRATION_RECOVERY_HOLDER_MISMATCH");
+    if (guards.some((row) => row.holderId && row.holderId !== expectedHolder))
+      throw Error("MIGRATION_RECOVERY_HOLDER_MISMATCH");
+    const old = { legacy: legacy ?? null, control: control ?? null };
+    const executorRoles = [...new Set(guards.map((row) => row.executorRole).filter(Boolean))];
+    if (!executorRoles.length || executorRoles.some((role) => !retiredRoles.includes(role)))
       throw Error("MIGRATION_EXECUTOR_CREDENTIAL_PROOF_REQUIRED");
     for (const role of retiredRoles) {
       const [credential] = await tx.$queryRawUnsafe(
@@ -47,10 +65,20 @@ export async function reconcileMigrationExecutor(
       JSON.stringify(old),
       JSON.stringify({ state: "RECONCILED", holderId: null }),
     );
-    const changed = await tx.$executeRawUnsafe(
-      `UPDATE public.release_execution_guard SET state='READY',"holderId"=NULL,"finishedAt"=clock_timestamp() WHERE id='single-release' AND "holderId"=$1`,
-      expectedHolder,
-    );
-    if (changed !== 1) throw Error("MIGRATION_RECOVERY_HOLDER_MISMATCH");
+    let changed = 0;
+    if (legacy?.holderId === expectedHolder) {
+      changed += await tx.$executeRawUnsafe(
+        `UPDATE public.release_execution_guard SET state='READY',"holderId"=NULL,"finishedAt"=clock_timestamp() WHERE id='single-release' AND "holderId"=$1`,
+        expectedHolder,
+      );
+    }
+    if (control?.holderId === expectedHolder) {
+      changed += await tx.$executeRawUnsafe(
+        `UPDATE trixus_release_control.release_execution_guard SET state='READY',"holderId"=NULL,"finishedAt"=clock_timestamp() WHERE id='single-release' AND "holderId"=$1`,
+        expectedHolder,
+      );
+    }
+    if (changed !== guards.filter((row) => row.holderId === expectedHolder).length)
+      throw Error("MIGRATION_RECOVERY_HOLDER_MISMATCH");
   });
 }

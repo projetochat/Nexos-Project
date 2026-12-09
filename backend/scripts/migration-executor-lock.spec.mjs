@@ -7,6 +7,7 @@ import { withMigrationExecutorLock } from "./migration-executor-lock.mjs";
 describe("release admission remains held when outcome is uncertain", () => {
   it("does not clear admission after work rejection", async () => {
     const db = {
+      $transaction: vi.fn((work) => work(db)),
       $executeRawUnsafe: vi.fn().mockResolvedValue(1),
       $queryRawUnsafe: vi.fn().mockResolvedValue([{ id: "single-release" }]),
     };
@@ -21,6 +22,7 @@ describe("release admission remains held when outcome is uncertain", () => {
   });
   it("refuses success when final holder comparison no longer matches", async () => {
     const db = {
+      $transaction: vi.fn((work) => work(db)),
       $executeRawUnsafe: vi
         .fn()
         .mockImplementation(async (sql) => (sql.includes("SET state='DONE'") ? 0 : 1)),
@@ -29,6 +31,40 @@ describe("release admission remains held when outcome is uncertain", () => {
     await expect(withMigrationExecutorLock(db, async () => undefined)).rejects.toThrow(
       "GUARD_LOST",
     );
+  });
+  it("keeps the bootstrap guard outside public so Prisma can initialize a clean database", async () => {
+    const statements = [];
+    const db = {
+      $transaction: vi.fn((work) => work(db)),
+      $executeRawUnsafe: vi.fn(async (sql) => { statements.push(sql); return 1; }),
+      $queryRawUnsafe: vi.fn(async (sql) =>
+        sql.includes("to_regclass") ? [{ relation: null }] : [{ id: "single-release" }],
+      ),
+    };
+    await withMigrationExecutorLock(db, async () => undefined);
+    expect(statements.some((sql) => sql.includes("CREATE TABLE IF NOT EXISTS trixus_release_control.release_execution_guard"))).toBe(true);
+    expect(statements.some((sql) => sql.includes("CREATE TABLE IF NOT EXISTS public.release_execution_guard"))).toBe(false);
+    expect(db.$queryRawUnsafe.mock.calls.map(([sql]) => sql).filter((sql) => sql.startsWith("INSERT INTO "))).toEqual([
+      expect.stringContaining("INSERT INTO trixus_release_control.release_execution_guard"),
+    ]);
+  });
+  it("claims the legacy public guard before the control guard for old-release compatibility", async () => {
+    const statements = [];
+    const db = {
+      $transaction: vi.fn((work) => work(db)),
+      $executeRawUnsafe: vi.fn(async (sql) => { statements.push(sql); return 1; }),
+      $queryRawUnsafe: vi.fn(async (sql, relation) => {
+        if (sql.includes("to_regclass")) return [{ relation: relation === "public.release_execution_guard" ? "release_execution_guard" : null }];
+        return [{ id: "single-release" }];
+      }),
+    };
+    await withMigrationExecutorLock(db, async () => undefined);
+    const claims = db.$queryRawUnsafe.mock.calls.filter(([sql]) => sql.startsWith("INSERT INTO "));
+    expect(claims.map(([sql]) => sql)).toEqual([
+      expect.stringContaining("INSERT INTO public.release_execution_guard"),
+      expect.stringContaining("INSERT INTO trixus_release_control.release_execution_guard"),
+    ]);
+    expect(statements.filter((sql) => sql.includes("SET state='DONE'")).map((sql) => sql)).toHaveLength(2);
   });
   it("rejects a changed bootstrap before a database client can be used", async () => {
     const root = await mkdtemp(join(tmpdir(), "trixus-guard-checksum-"));
