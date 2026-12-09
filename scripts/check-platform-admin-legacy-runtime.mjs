@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const files = [
   "src/routes/admin.index.tsx",
-  "src/routes/admin.empresas.tsx",
+  "src/routes/admin.tenants.tsx",
   "src/routes/admin.tenants.$tenantId.tsx",
   "src/routes/admin.planos.tsx",
   "src/routes/admin.assinaturas.tsx",
