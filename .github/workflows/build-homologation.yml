@@ -70,6 +70,14 @@ jobs:
         run: python3 -B -m unittest discover -s scripts/release -p 'test_*.py' -v
       - run: bun install --frozen-lockfile
       - run: bun run --cwd backend prisma:generate
+      - name: Prepare legacy owner role in disposable validation database
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          postgres_container="$(docker ps --filter 'ancestor=postgres:16-alpine' --format '{{.ID}}' | head -n 1)"
+          test -n "$postgres_container"
+          docker exec "$postgres_container" psql -v ON_ERROR_STOP=1 -U trixus -d trixus_ci_homologation \
+            -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'postgres') THEN CREATE ROLE postgres; END IF; END \$\$;"
       - name: Prepare disposable validation data only
         env:
           TRIXUS_ENVIRONMENT: staging
