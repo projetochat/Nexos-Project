@@ -5,15 +5,14 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const files = {
-  campaignPage: "src/routes/campanhas.tsx",
-  automationPage: "src/routes/automacoes.tsx",
+  campaignPage: "src/modules/campaigns/page.tsx",
+  automationPage: "src/routes/chat.automacoes.tsx",
   api: "src/lib/trixus-api.ts",
+  campaignService: "backend/src/campaigns/campaigns.service.ts",
+  campaignConfig: "backend/src/campaigns/campaign-config.ts",
   campaignQueue: "backend/src/campaigns/campaign-dispatch.queue.ts",
   campaignWorker: "backend/src/campaigns/campaign-dispatch.worker.ts",
   health: "backend/src/health/health.controller.ts",
-  docsCampaigns: "docs/CAMPAIGNS.md",
-  docsAutomations: "docs/AUTOMATIONS.md",
-  docsOperations: "docs/OPERATIONS.md",
 };
 
 const contents = Object.fromEntries(
@@ -72,20 +71,18 @@ expectPresent("health contract", contents.health, [
   [/campaignScheduler/, "campaign scheduler health"],
 ]);
 
-expectPresent(
-  "docs contract",
-  `${contents.docsCampaigns}\n${contents.docsAutomations}\n${contents.docsOperations}`,
-  [
-    [/PRC-05/, "PRC-05 documentation"],
-    [/audiencia/, "audience documentation"],
-    [/preview/, "preview documentation"],
-    [/agendamento/, "schedule documentation"],
-    [/cancelamento/, "cancel documentation"],
-    [/retry/, "retry documentation"],
-    [/limites de plano/, "plan limits documentation"],
-    [/logs operacionais/, "operational logs documentation"],
-  ],
-);
+expectPresent("campaign service contract", contents.campaignService, [
+  [/async preview\(/, "server-side audience preview"],
+  [/CampaignStatus\.SCHEDULED/, "scheduled campaign state"],
+  [/finishCancellation|CampaignStatus\.CANCELLING/, "cancellation processing"],
+  [/campaign\.recipient\.failed/, "recipient failure operational log"],
+]);
+
+expectPresent("campaign runtime limits", `${contents.campaignConfig}\n${contents.campaignWorker}`, [
+  [/messagesPerMinute/, "messages-per-minute limit"],
+  [/maxRecipients/, "maximum recipient limit"],
+  [/batchSize/, "dispatch batch limit"],
+]);
 
 if (failures.length > 0) {
   console.error("PRC-05 campaign/automation/queue contract failed:");
