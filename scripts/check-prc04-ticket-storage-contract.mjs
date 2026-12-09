@@ -9,10 +9,10 @@ const files = {
   page: "src/modules/tickets/page.tsx",
   controller: "backend/src/tickets/tickets.controller.ts",
   service: "backend/src/tickets/tickets.service.ts",
-  ticketingDoc: "docs/TICKETING.md",
-  apiDoc: "docs/API.md",
-  storageDoc: "docs/STORAGE.md",
-  deployDoc: "docs/DEPLOY.md",
+  localStorage: "backend/src/tickets/storage/local-private-storage.provider.ts",
+  r2Storage: "backend/src/tickets/storage/r2-storage.provider.ts",
+  storageModule: "backend/src/tickets/storage/storage.module.ts",
+  environment: "backend/src/config/environment.ts",
 };
 
 const contents = Object.fromEntries(
@@ -20,17 +20,6 @@ const contents = Object.fromEntries(
 );
 
 const failures = [];
-
-expectAbsent("docs/TICKETING.md", contents.ticketingDoc, [
-  [/attachments\/init/, "legacy attachment init endpoint"],
-  [/attachments\/:attachmentId\/complete/, "legacy attachment complete endpoint"],
-  [/Base64 pode trafegar/, "legacy local complete/base64 wording"],
-]);
-
-expectAbsent("docs/API.md", contents.apiDoc, [
-  [/init\/complete/, "legacy init/complete wording"],
-  [/contentBase64|arrayBufferToBase64/, "legacy base64 contract"],
-]);
 
 expectAbsent("runtime ticket API/page", `${contents.api}\n${contents.page}`, [
   [/attachments\/init/, "legacy attachment init runtime path"],
@@ -59,22 +48,27 @@ expectPresent("backend service", contents.service, [
   [/ATTACHMENT_TOO_LARGE/, "size limit guard"],
 ]);
 
-expectPresent("docs/TICKETING.md", contents.ticketingDoc, [
-  [/POST \/api\/tickets\/:id\/attachments/, "binary upload contract"],
-  [/GET \/api\/tickets\/:id\/attachments\/:attachmentId\/inline/, "inline preview contract"],
-  [/GET \/api\/tickets\/:id\/attachments\/:attachmentId\/download/, "download contract"],
+expectPresent("local private storage provider", contents.localStorage, [
+  [/readonly provider = "local"/, "local provider identity"],
+  [/STORAGE_SIZE_MISMATCH/, "upload size validation"],
+  [/STORAGE_OBJECT_KEY_INVALID/, "object key traversal protection"],
+  [/flag: "wx"/, "exclusive initial object creation"],
 ]);
 
-expectPresent("docs/STORAGE.md", contents.storageDoc, [
-  [/Decisao PRC-04/, "PRC-04 storage decision"],
-  [/storage privado local/, "local storage decision"],
-  [/R2StorageProvider.*ainda nao e provider funcional/, "R2 boundary warning"],
-  [/base64 nao faz parte do contrato publico de Tickets/, "no base64 public contract"],
+expectPresent("R2 storage provider boundary", contents.r2Storage, [
+  [/return \{ ok: false \}/, "R2 unavailable readiness until network operations exist"],
+  [/Upload direto para R2 deve ser confirmado por metadata/, "R2 upload limitation"],
+  [/Download R2 indisponivel nesta instalacao/, "R2 download limitation"],
 ]);
 
-expectPresent("docs/DEPLOY.md", contents.deployDoc, [
-  [/TRIXUS_STORAGE_PROVIDER=local/, "local provider deploy command"],
-  [/R2\/S3-compatible antes de habilitar atrixus de tickets/, "production storage blocker"],
+expectPresent("storage provider selection", contents.storageModule, [
+  [/TRIXUS_STORAGE_PROVIDER === "r2" \? r2 : local/, "explicit local/R2 provider selection"],
+]);
+
+expectPresent("storage environment validation", contents.environment, [
+  [/\["local", "r2"\]\.includes\(storageProvider\)/, "provider allowlist"],
+  [/TRIXUS_STORAGE_LOCAL_PATH is required for local storage/, "required local storage path"],
+  [/TRIXUS_STORAGE_LOCAL_PATH must be an absolute path/, "absolute local storage path"],
 ]);
 
 if (failures.length > 0) {
