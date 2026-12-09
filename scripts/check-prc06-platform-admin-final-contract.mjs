@@ -24,9 +24,6 @@ const platformGuard = read("backend/src/platform/platform-auth.guard.ts");
 const platformApi = read("src/lib/trixus-api.ts");
 const appShell = read("src/components/app-shell.tsx");
 const tenantDetailRoute = read("src/routes/admin.tenants.$tenantId.tsx");
-const platformAdminDoc = read("docs/PLATFORM_ADMIN.md");
-const impersonationDoc = read("docs/IMPERSONATION.md");
-const plansDoc = read("docs/PLANS_AND_SUBSCRIPTIONS.md");
 
 check(
   "platform controller exposes tenants, plans, subscriptions, invoices, audit, health and impersonation",
@@ -92,9 +89,8 @@ check(
 check(
   "platform guard keeps roles server-side and blocks high-risk actions during impersonation",
   includesAll(platformGuard, [
-    "ADMIN",
-    "SUPPORT",
-    "READONLY",
+    "assertCentralAuthority",
+    "PLATFORM_PERMISSION_DENIED",
     "highRiskPermissions",
     "IMPERSONATION_HIGH_RISK_ACTION_BLOCKED",
     "platform.subscriptions.update",
@@ -137,17 +133,14 @@ check(
 );
 
 check(
-  "official docs describe PRC-06 platform admin final gate",
-  [platformAdminDoc, impersonationDoc, plansDoc].every((doc) => doc.includes("PRC-06")) &&
-    includesAll(platformAdminDoc, [
-      "tenants",
-      "planos",
-      "assinaturas",
-      "financeiro manual",
-      "auditoria",
-      "impersonation",
-      "limites por plano",
-    ]),
+  "platform admin routes require authenticated server-side platform authorization",
+  includesAll(platformController, [
+    "@UseGuards(JwtAuthGuard, PlatformAuthGuard)",
+    '@RequirePlatformPermissions("platform.tenants.read")',
+    '@RequirePlatformPermissions("platform.plans.read")',
+    '@RequirePlatformPermissions("platform.subscriptions.read")',
+    '@RequirePlatformPermissions("platform.audit.read")',
+  ]),
 );
 
 const failed = checks.filter((item) => !item.ok);

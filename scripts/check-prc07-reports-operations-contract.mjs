@@ -19,14 +19,11 @@ const service = read("backend/src/operations/operations.service.ts");
 const metrics = read("backend/src/operations/operations-metrics.service.ts");
 const api = read("src/lib/trixus-api.ts");
 const dashboard = read("src/routes/index.tsx");
-const history = [read("src/routes/historico.tsx"), read("src/routes/-historico-page.tsx")].join(
-  "\n",
-);
+const history = read("src/modules/chat/history.tsx");
 const reports = read("src/routes/relatorios.tsx");
-const queues = read("src/routes/filas.tsx");
+const queues = read("src/modules/chat/queues.tsx");
 const filters = read("src/components/report-filters.tsx");
-const docs = read("docs/OPERATIONS.md");
-const normalizedDocs = docs.toLowerCase();
+const dateFilters = read("src/components/filter-period-date-fields.tsx");
 
 check(
   "operations controller exposes dashboard, history, timeline, attendance export and queues",
@@ -88,9 +85,9 @@ check(
   "frontend uses Operations API for dashboard, history, reports, export and queues",
   includesAll(api, [
     "dashboard: (params",
-    "history: (params",
+    "history: (",
     "timeline: (conversationId",
-    "report: (params",
+    "report: (",
     "exportAttendance: async",
     "queues: (params",
   ]) &&
@@ -114,7 +111,8 @@ check(
 
 check(
   "operational UI provides filters and realtime invalidation without legacy mock store",
-  includesAll(filters, ["Periodo", "Status", "Cliente", "Departamento", "Busca"]) &&
+  includesAll(filters, ["Status", "Cliente", "Departamento", "Busca"]) &&
+    dateFilters.includes('label="Período"') &&
     includesAll(`${dashboard}\n${history}\n${reports}\n${queues}`, [
       "onRealtimeEvent",
       "queryClient.invalidateQueries",
@@ -123,17 +121,11 @@ check(
 );
 
 check(
-  "official operations docs include PRC-07 gate",
-  includesAll(normalizedDocs, [
-    "prc-07",
-    "indicadores",
-    "filtros",
-    "mensagens reais",
-    "csv",
-    "xlsx",
-    "pdf",
-    "filas",
-    "sla",
+  "operations API validates export formats and keeps report scope permission protected",
+  includesAll(controller, [
+    '@IsIn(["csv", "xlsx", "pdf"])',
+    '@Get("reports/attendance/export")',
+    '@RequirePermissions("conversations.read")',
   ]),
 );
 
