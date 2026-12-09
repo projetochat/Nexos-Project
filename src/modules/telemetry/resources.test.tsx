@@ -134,14 +134,11 @@ it("persists explicit Getrak client/vehicle filters and timezone without saving 
   await setup();
   await changeName("Getrak teste");
   for (const [label, value] of [
-    ["ID explícito do cliente para o teste", "client-17"],
-    ["ID explícito do veículo para o teste", "vehicle-42"],
-    ["Fuso horário IANA da data Getrak", "America/Sao_Paulo"],
+    ["ID do cliente Getrak (opcional)", "client-17"],
+    ["ID do veículo Getrak (opcional)", "vehicle-42"],
   ]) {
-    const input = [...document.querySelectorAll<HTMLInputElement>("input")].find(
-      (item) =>
-        item.getAttribute("aria-label") === label ||
-        item.closest("label")?.textContent?.includes(label),
+    const input = [...document.querySelectorAll<HTMLInputElement>("input")].find((item) =>
+      item.closest("label")?.textContent?.includes(label),
     );
     expect(input).toBeDefined();
     await React.act(() => {
@@ -149,6 +146,17 @@ it("persists explicit Getrak client/vehicle filters and timezone without saving 
       input!.dispatchEvent(new Event("input", { bubbles: true }));
     });
   }
+  const timezone = [...document.querySelectorAll<HTMLSelectElement>("select")].find((item) =>
+    item.closest("label")?.textContent?.includes("Fuso horário da Getrak"),
+  );
+  expect(timezone).toBeDefined();
+  await React.act(() => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(
+      timezone,
+      "America/Sao_Paulo",
+    );
+    timezone!.dispatchEvent(new Event("change", { bubbles: true }));
+  });
   await React.act(() =>
     document
       .querySelector("form")!
@@ -204,7 +212,10 @@ it("tests SSX credentials through the dedicated API while keeping the provider i
     "HashAuth da integração": credentials.hashAuth,
     "Código de integração do cliente (opcional)": credentials.clientIntegrationCodeBus,
   })) {
-    const input = document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+    const input = [...document.querySelectorAll<HTMLInputElement>("input")].find((item) =>
+      item.closest("label")?.textContent?.includes(label),
+    )!;
+    expect(input).toBeDefined();
     await React.act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
       input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -461,11 +472,11 @@ it("shows the Getrak setup fields together without tabs or a generic credential 
     "Nome *",
     "Plataforma *",
     "Forma de integração *",
-    "Intervalo previsto (minutos) *",
+    "Intervalo de consulta (minutos) *",
     "Chave única da central",
-    "ID explícito do cliente para o teste",
-    "ID explícito do veículo para o teste",
-    "Fuso horário IANA da data Getrak",
+    "ID do cliente Getrak (opcional)",
+    "ID do veículo Getrak (opcional)",
+    "Fuso horário da Getrak",
   ])
     expect(document.body.textContent).toContain(label);
   expect(document.body.textContent).toContain("A credencial é cifrada e nunca volta na consulta");

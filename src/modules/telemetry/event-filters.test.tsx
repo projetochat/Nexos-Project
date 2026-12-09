@@ -157,15 +157,8 @@ it("does not render search or event filters in Integrations", async () => {
 it("shows integrations beyond the first server page without a pagination footer", async () => {
   api.resources.mockImplementation(async (...args: unknown[]) => ({
     items:
-      Number(args[2]) === 1
-        ? Array.from({ length: 100 }, (_, index) => ({
-            id: `integration-${index}`,
-            name: `Integração ${index}`,
-            active: true,
-            revision: 1,
-            provider: "getrak",
-          }))
-        : [
+      Number(args[2]) === 3
+        ? [
             {
               id: "integration-last",
               name: "Integração final",
@@ -173,10 +166,17 @@ it("shows integrations beyond the first server page without a pagination footer"
               revision: 1,
               provider: "getrak",
             },
-          ],
+          ]
+        : Array.from({ length: 50 }, (_, index) => ({
+            id: `integration-${args[2]}-${index}`,
+            name: `Integração ${args[2]}-${index}`,
+            active: true,
+            revision: 1,
+            provider: "getrak",
+          })),
     total: 101,
     page: Number(args[2]),
-    pageSize: 100,
+    pageSize: 50,
   }));
   const host = document.createElement("div");
   document.body.append(host);
@@ -196,7 +196,7 @@ it("shows integrations beyond the first server page without a pagination footer"
   expect(host.textContent).toContain("Integração final");
   expect(host.textContent).not.toContain("Mostrando");
   expect(host.querySelector('[aria-label^="Próxima página"]')).toBeNull();
-  expect(api.resources.mock.calls.map((call) => call[2])).toEqual([1, 2]);
+  expect(api.resources.mock.calls.map((call) => call[2])).toEqual([1, 2, 3]);
   expect(api.save).not.toHaveBeenCalled();
 });
 
