@@ -14,6 +14,7 @@ import {
 } from "@/components/trixus-library/interactive-message-footer";
 import { matchesSearch as searchTextMatches } from "@/lib/search-text";
 import { selectedInteractiveOption } from "@/lib/interactive-answer";
+import { scheduledMessageCustomFields } from "@/lib/scheduled-message-custom-fields";
 import { MetaTemplatePicker } from "@/components/meta-template-picker";
 import { ConversationWorkspace } from "./conversation-workspace";
 import { CONVERSATION_REFRESHED_EVENT } from "@/lib/refresh-inbox";
@@ -4594,22 +4595,10 @@ function Composer({
           conversationId={conversationId}
           initialContent={pendingVariableTemplate ?? text}
           identifier={`composer-${conversationId}-${Date.now()}`}
-          customFields={[
-            ...(variableContext.customFieldValues ?? []).map((field) => ({
-              ...field,
-              table: "CONTACTS" as const,
-            })),
-            ...(variableContext.customerCustomFieldValues ?? []).map((field) => ({
-              ...field,
-              table: "CUSTOMERS" as const,
-            })),
-          ]
-            .filter((field) => Boolean(field.variableKey?.trim()))
-            .map((field) => ({
-              label: field.label,
-              variableKey: field.variableKey!,
-              table: field.table,
-            }))}
+          customFields={scheduledMessageCustomFields(
+            variableContext.customFieldValues,
+            variableContext.customerCustomFieldValues,
+          )}
           onSaved={(mode) => {
             if (mode === "create") {
               setText("");
