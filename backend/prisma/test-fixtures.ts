@@ -457,6 +457,23 @@ async function seedDemoData() {
       },
     }),
   ]);
+  const fixtureRoot = await prisma.tenant.upsert({
+    where: { slug: "trixus-root-fixture" },
+    update: { name: "Trixus Root (CI fixture)", status: "ACTIVE" },
+    create: {
+      name: "Trixus Root (CI fixture)",
+      slug: "trixus-root-fixture",
+      status: "ACTIVE",
+      legalName: "Trixus Root (CI fixture)",
+      displayName: "Trixus Root (CI fixture)",
+      activatedAt: new Date(),
+    },
+  });
+  await prisma.platformSetting.upsert({
+    where: { key: "root_tenant_registry" },
+    update: { value: { tenantId: fixtureRoot.id } },
+    create: { key: "root_tenant_registry", value: { tenantId: fixtureRoot.id } },
+  });
   const [acmeClient, orbitClient] = await Promise.all([
     seedPlatformClient({
       tenantId: acme.id,
