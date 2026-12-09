@@ -289,7 +289,7 @@ async function seedHomologationMinimum() {
   const subscription = await seedTenantSubscription(
     tenant.id,
     "plan_professional_homologation",
-    client.id,
+    client,
     79900,
   );
   await seedInvoice(tenant.id, subscription.id, "INV-HML-000001", 79900, "HML/2026");
@@ -495,8 +495,8 @@ async function seedDemoData() {
     }),
   ]);
   const [acmeSubscription, orbitSubscription] = await Promise.all([
-    seedTenantSubscription(acme.id, "plan_professional_homologation", acmeClient.id, 79900),
-    seedTenantSubscription(orbit.id, "plan_professional_homologation", orbitClient.id, 79900),
+    seedTenantSubscription(acme.id, "plan_professional_homologation", acmeClient, 79900),
+    seedTenantSubscription(orbit.id, "plan_professional_homologation", orbitClient, 79900),
   ]);
   await Promise.all([
     seedInvoice(acme.id, acmeSubscription.id, "INV-DEMO-000001", 79900, "ACME/2026"),
@@ -1047,7 +1047,7 @@ async function seedPlatformClient(input: {
 async function seedTenantSubscription(
   tenantId: string,
   planId: string,
-  clientId?: string,
+  client?: { id: string; customerTenantId: string; customerId: string },
   monthlyValueCents?: number,
 ) {
   const existing = await prisma.tenantSubscription.findFirst({
@@ -1067,7 +1067,9 @@ async function seedTenantSubscription(
       where: { id: existing.id },
       data: {
         planId: plan.id,
-        clientId,
+        clientId: client?.id,
+        customerTenantId: client?.customerTenantId,
+        customerId: client?.customerId,
         status: "ACTIVE",
         indefinite: true,
         monthlyValueCents: monthlyValueCents ?? plan.priceCents,
@@ -1083,7 +1085,9 @@ async function seedTenantSubscription(
       id: `sub_${tenantId}`,
       tenantId,
       planId: plan.id,
-      clientId,
+      clientId: client?.id,
+      customerTenantId: client?.customerTenantId,
+      customerId: client?.customerId,
       status: "ACTIVE",
       indefinite: true,
       monthlyValueCents: monthlyValueCents ?? plan.priceCents,
