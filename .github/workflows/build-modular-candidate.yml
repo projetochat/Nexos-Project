@@ -93,6 +93,8 @@ jobs:
           retention-days: 7
 
   ui-candidate:
+    # Stage 1 preserves the deployed UI; build only the backend candidate on this branch.
+    if: github.ref != 'refs/heads/codex/hml-natal-stage1-20261210'
     needs: quality
     strategy:
       fail-fast: false

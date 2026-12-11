@@ -84,7 +84,13 @@ export function buildService(name) {
   const entry = resolve(backend, descriptor.entry);
   if (!entry.startsWith(resolve(backend, "src") + sep))
     throw new Error("Service entry outside source root.");
-  const program = ts.createProgram([entry], parsed.options);
+  const scriptDeclaration = resolve(backend, "src/processing/bullmq-script.d.ts");
+  if (
+    sha(readFileSync(scriptDeclaration)) !==
+    "fd8217b032ee73a627fadc27a9460a577d040f25dcab28b373c24854b4116326"
+  )
+    throw new Error("UNREVIEWED_BULL_SCRIPT_DECLARATION");
+  const program = ts.createProgram([entry, scriptDeclaration], parsed.options);
   const sourceFiles = program
     .getSourceFiles()
     .filter((file) => !file.isDeclarationFile && !program.isSourceFileFromExternalLibrary(file));
@@ -241,6 +247,12 @@ export function buildService(name) {
       dependencyProvenance,
       source,
       sourceFingerprint: sha(JSON.stringify(source)),
+      compilerSupport: [
+        {
+          path: "backend/src/processing/bullmq-script.d.ts",
+          sha256: sha(readFileSync(scriptDeclaration)),
+        },
+      ],
       schemaSha256: sha(readFileSync(resolve(backend, "prisma/schema.prisma"))),
       generatedSchemaSha256: sha(generatedSchema),
       schemaTokenSha256,
