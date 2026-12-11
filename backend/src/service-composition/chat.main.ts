@@ -4,7 +4,7 @@ import { startOwnedProcessor } from "../processing/start-owned-processor";
 // The prepared single writer also owns request-scoped QR renewal and enrichment.
 // This preserves the local QR fallback without allowing two API writers to overlap.
 if (require.main === module)
-  void startOwnedProcessor(["chat.request-work"], () =>
+  void startOwnedProcessor(["chat.request-work"], (admission) =>
     startServiceApplication(
       ChatApiModule,
       Number(process.env.TRIXUS_CHAT_PORT ?? 3120),
@@ -13,6 +13,7 @@ if (require.main === module)
         bodyLimit: "100mb",
         urlencoded: true,
         managedShutdown: true,
+        ownershipAdmission: () => admission.canStartWork(),
       },
     ),
   )

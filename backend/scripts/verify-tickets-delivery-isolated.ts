@@ -1,3 +1,4 @@
+import { Module } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { TicketPortalEmailOutbox } from "../src/tickets/ticket-portal-email.outbox";
 import { PlanEntitlementService } from "../src/platform/plan-entitlement.service";
@@ -56,8 +57,15 @@ async function child() {
     resolve(folder, "service-composition/http-application.js"),
   );
   const domain = load(resolve(folder, `service-composition/${name}.module.js`));
+  let proofComposition = domain.TicketsApiModule;
+  if (processor) {
+    // Synthetic admission only inside this already guarded disposable proof; not a lease test.
+    @Module({ imports: [domain.TicketsProcessorModule.register(() => true)] })
+    class ProofTicketsProcessorModule {}
+    proofComposition = ProofTicketsProcessorModule;
+  }
   const app = await startServiceApplication(
-    processor ? domain.TicketsProcessorModule : domain.TicketsApiModule,
+    proofComposition,
     0,
     "verifier",
     { bodyLimit: "100mb", urlencoded: true },

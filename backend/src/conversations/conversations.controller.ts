@@ -1,3 +1,4 @@
+import { chatMessageVisibilityWhere } from "./chat-message-visibility";
 import { retakeAi } from "../ai/ai-control";
 import { foldedSearchWhere } from "../common/search-where";
 import { departmentForConnectionAccess } from "../auth/connection-access";
@@ -1454,9 +1455,10 @@ export class ConversationsController {
   private async buildWhere(
     current: AuthenticatedUser,
     query: ListConversationsQueryDto,
-    options: { omitTab?: boolean } = {},
+    options: { omitTab?: boolean; omitMessageVisibility?: boolean } = {},
   ) {
     const filters: Prisma.ConversationWhereInput[] = [
+      ...(options.omitMessageVisibility ? [] : [chatMessageVisibilityWhere()]),
       {
         tenantId: current.tenantId,
         archivedAt: null,
@@ -1552,10 +1554,16 @@ export class ConversationsController {
     current: AuthenticatedUser,
     db: Pick<Prisma.TransactionClient, "conversation"> = this.prisma,
   ) {
-    const where = await this.buildWhere(current, {
-      page: 1,
-      pageSize: 1,
-    } as ListConversationsQueryDto);
+    // Explicit authorized access may prepare the first message; only automatic lists
+    // exclude catalog-only groups. This is internal, never a query-string bypass.
+    const where = await this.buildWhere(
+      current,
+      {
+        page: 1,
+        pageSize: 1,
+      } as ListConversationsQueryDto,
+      { omitMessageVisibility: true },
+    );
     const conversation = await db.conversation.findFirst({
       where: { AND: [where, { id }] },
       include: conversationIncludeFor(current),

@@ -34,6 +34,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const response = context.getResponse();
     const requestId = request.headers["x-request-id"]?.toString() || randomUUID();
     const mapped = mapApiError(error);
+    const prismaCode = safePrismaCode(error);
 
     this.logger.error(
       JSON.stringify({
@@ -42,6 +43,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
         route: operationalRoute(request),
         status: mapped.status,
         code: mapped.code,
+        ...(prismaCode === undefined ? {} : { prismaCode }),
         errorClass: error instanceof Error ? error.constructor.name : typeof error,
       }),
     );
@@ -53,6 +55,15 @@ export class ApiExceptionFilter implements ExceptionFilter {
       ...(mapped.details === undefined ? {} : { details: mapped.details }),
     });
   }
+}
+
+function safePrismaCode(error: unknown): string | undefined {
+  const code = error instanceof Prisma.PrismaClientKnownRequestError
+    ? error.code
+    : error instanceof Prisma.PrismaClientInitializationError
+      ? error.errorCode
+      : undefined;
+  return typeof code === "string" && /^P[0-9]{4}$/.test(code) ? code : undefined;
 }
 
 export function mapApiError(error: unknown): ApiError {
@@ -85,7 +96,7 @@ export function mapApiError(error: unknown): ApiError {
         message: "O registro não foi encontrado ou não está mais disponível.",
       };
     }
-    if (["P1000", "P1001", "P1002", "P1017"].includes(error.code)) {
+    if (["P1000", "P1001", "P1002", "P1017", "P2024", "P2037"].includes(error.code)) {
       return {
         status: HttpStatus.SERVICE_UNAVAILABLE,
         code: "DATABASE_UNAVAILABLE",
@@ -93,6 +104,15 @@ export function mapApiError(error: unknown): ApiError {
           "O serviço está temporariamente indisponível. Tente novamente em alguns instantes.",
       };
     }
+  }
+
+  // A rejected first connection is an initialization error, not a query error.
+  if (error instanceof Prisma.PrismaClientInitializationError && error.errorCode === "P2037") {
+    return {
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      code: "DATABASE_UNAVAILABLE",
+      message: "O serviço está temporariamente indisponível. Tente novamente em alguns instantes.",
+    };
   }
 
   if (error instanceof Prisma.PrismaClientValidationError) {

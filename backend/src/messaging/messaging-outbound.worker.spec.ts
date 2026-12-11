@@ -1,9 +1,58 @@
 import { describe, expect, it, vi } from "vitest";
 import { DelayedError } from "bullmq";
+import { EventEmitter } from "node:events";
 import { MessagingErrorCode } from "./messaging.contracts";
 import { OutboundDispatchError } from "./messaging-outbound.service";
 import { MessagingOutboundWorker } from "./messaging-outbound.worker";
 import { currentCorrelationId } from "../common/technical-telemetry";
+
+describe("MessagingOutboundWorker failed listener drain", () => {
+  it.each(["before-close", "during-close", "write-rejected", "close-rejected"])("waits for protected failed handlers: %s", async (scenario) => {
+    const events = new EventEmitter();
+    const order: string[] = [];
+    let settle!: () => void;
+    const write = new Promise<void>((resolve, reject) => { settle = () => {
+      order.push("write-settled");
+      if (scenario === "write-rejected") reject(Error("synthetic write rejected")); else resolve();
+    }; });
+    const updateMany = vi.fn(() => write);
+    const worker = new MessagingOutboundWorker({} as never, { outboxEvent: { updateMany } } as never, {} as never, {} as never);
+    const error = Error("synthetic final attempt");
+    const job = { id: "job-final", data: { tenantId: "tenant-a", messageId: "message-a" }, attemptsMade: 5, opts: { attempts: 5 } };
+    worker["registerWorkerListeners"](events as never);
+    const closeFailure = Error("synthetic close rejected");
+    const close = vi.fn(async () => {
+      order.push("close");
+      if (scenario === "during-close") events.emit("failed", job, error);
+      if (scenario === "close-rejected") throw closeFailure;
+    });
+    const disconnect = vi.fn(() => order.push("disconnect"));
+    Object.assign(worker, { worker: { close }, connection: { disconnect } });
+    if (scenario !== "during-close") events.emit("failed", job, error);
+    let closed = false;
+    const closing = worker.onModuleDestroy().then(() => { closed = true; return null; }, (failure: unknown) => { closed = true; return failure; });
+    await Promise.resolve(); await Promise.resolve();
+    expect(updateMany).toHaveBeenCalledOnce();
+    expect(closed).toBe(false);
+    expect(disconnect).not.toHaveBeenCalled();
+    settle();
+    expect(await closing).toBe(scenario === "close-rejected" ? closeFailure : null);
+    expect(order).toEqual(["close", "write-settled", "disconnect"]);
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { tenantId: "tenant-a", type: "MESSAGING_OUTBOUND_REQUESTED", aggregateId: "message-a" },
+      data: { status: "FAILED", lastError: "synthetic final attempt" },
+    });
+  });
+  it("does not create final-failure writes for a retryable failed event", async () => {
+    const events = new EventEmitter(), updateMany = vi.fn();
+    const worker = new MessagingOutboundWorker({} as never, { outboxEvent: { updateMany } } as never, {} as never, {} as never);
+    worker["registerWorkerListeners"](events as never);
+    events.emit("failed", { id: "retry", data: { tenantId: "tenant-a", messageId: "message-a" }, attemptsMade: 1, opts: { attempts: 5 } }, Error("retry"));
+    Object.assign(worker, { worker: { close: vi.fn().mockResolvedValue(undefined) }, connection: { disconnect: vi.fn() } });
+    await worker.onModuleDestroy();
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+});
 
 describe("MessagingOutboundWorker ordering", () => {
   it("restores the persisted trace independently for concurrent jobs, including serialized conversations", async () => {

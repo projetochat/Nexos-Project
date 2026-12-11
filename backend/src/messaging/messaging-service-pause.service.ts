@@ -35,6 +35,7 @@ export class MessagingServicePauseService
   private readonly logger = new Logger(MessagingServicePauseService.name);
   private timer?: ReturnType<typeof setInterval>;
   private running?: Promise<void>;
+  private stopping = false;
   private readonly captureCursors = new Map<string, string>();
 
   constructor(
@@ -43,11 +44,17 @@ export class MessagingServicePauseService
     @Inject(MessagingReactionService) private readonly reactions: MessagingReactionService,
     @Inject(MessagingStatusService) private readonly status: MessagingStatusService,
     @Optional() @Inject(EvolutionClient) evolution?: EvolutionClient,
+    @Optional() private readonly ownershipAdmission: () => boolean = () => true,
   ) {
     super(prisma, evolution);
   }
 
+  private admitted() {
+    try { return this.ownershipAdmission() === true; } catch { return false; }
+  }
+
   onModuleInit() {
+    if (this.stopping || this.timer || !this.admitted()) return;
     if (!this.replayWorkerEnabled()) {
       this.logger.warn({
         event: "messaging.service.replay_disabled",
@@ -61,12 +68,13 @@ export class MessagingServicePauseService
   }
 
   async onModuleDestroy() {
+    this.stopping = true;
     clearInterval(this.timer);
     await this.running;
   }
 
   private scheduleDrain() {
-    if (!this.replayWorkerEnabled() || this.running) return;
+    if (!this.replayWorkerEnabled() || this.running || this.stopping || !this.admitted()) return;
     this.running = this.drain()
       .catch(() => {
         this.logger.warn("Falha ao importar mensagens retidas; nova tentativa no próximo ciclo.");

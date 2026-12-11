@@ -27,6 +27,9 @@ export class AttachmentScanException extends HttpException {
 export class AttachmentSecurityScanner implements OnModuleDestroy {
   private readonly sockets = new Set<Socket>();
   private activeScans = 0;
+  private versionCheck?: Promise<string>;
+  private healthCheck?: Promise<{ ok: boolean; version?: string }>;
+  private verifiedVersion?: { value: string; until: number };
   private stopping = false;
   constructor(@Optional() @Inject(ConfigService) private readonly config?: ConfigService) {}
   private setting(key: string) {
@@ -58,6 +61,41 @@ export class AttachmentSecurityScanner implements OnModuleDestroy {
     if (!Number.isInteger(value) || value < 1 || value > 16)
       throw new AttachmentScanException("NOT_SCANNED");
     return value;
+  }
+  private signatureAgeHours() {
+    const hours = Number(this.setting("TRIXUS_ATTACHMENT_SIGNATURE_MAX_AGE_HOURS") ?? 72);
+    if (!Number.isInteger(hours) || hours < 1 || hours > 168)
+      throw new AttachmentScanException("NOT_SCANNED");
+    return hours;
+  }
+  private async verifyVersion(signal?: AbortSignal): Promise<string> {
+    const now = Date.now();
+    if (this.stopping || signal?.aborted) throw new AttachmentScanException("NOT_SCANNED");
+    if (this.verifiedVersion && now < this.verifiedVersion.until) return this.verifiedVersion.value;
+    // Abortable scans do not share another caller's cancellation signal.
+    const check = async () => {
+      const version = await this.exchange("VERSIONCOMMANDS", undefined, signal);
+      const match = /^ClamAV [^/]+\/\d+\/([^|]+)(?:\|.*)?$/.exec(version);
+      const raw = match?.[1]?.trim();
+      // clamd is configured in UTC. Explicit format avoids permissive Date.parse rollover.
+      if (!raw || !/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) +\d{1,2} \d{2}:\d{2}:\d{2} \d{4}$/.test(raw)
+          || !/(?:^|[ |])INSTREAM(?:[ |]|$)/.test(version)) throw new AttachmentScanException("NOT_SCANNED");
+      const builtAt = Date.parse(raw + " UTC");
+      const parts = raw.split(/\s+/);
+      const canonical = new Date(builtAt).toUTCString();
+      if (canonical !== `${parts[0]}, ${parts[2].padStart(2, "0")} ${parts[1]} ${parts[4]} ${parts[3]} GMT`)
+        throw new AttachmentScanException("NOT_SCANNED");
+      const maxAge = this.signatureAgeHours() * 3600000;
+      const observed = Date.now();
+      if (!Number.isFinite(builtAt) || builtAt > observed + 300000 || observed - builtAt > maxAge)
+        throw new AttachmentScanException("NOT_SCANNED");
+      // A short positive cache never extends the signature freshness deadline.
+      this.verifiedVersion = { value: version, until: Math.min(observed + 30000, builtAt + maxAge) };
+      return version;
+    };
+    if (signal) return check();
+    if (!this.versionCheck) this.versionCheck = check().finally(() => { this.versionCheck = undefined; });
+    return this.versionCheck;
   }
   private exchange(
     command: "INSTREAM" | "VERSIONCOMMANDS",
@@ -140,6 +178,7 @@ export class AttachmentSecurityScanner implements OnModuleDestroy {
       throw new AttachmentScanException("NOT_SCANNED");
     this.activeScans++;
     try {
+      await this.verifyVersion(signal);
       const result = await this.exchange("INSTREAM", body, signal);
       if (result === "stream: OK") return "CLEAN";
       if (/^stream: .+ FOUND$/.test(result)) throw new AttachmentScanException("BLOCKED");
@@ -148,16 +187,18 @@ export class AttachmentSecurityScanner implements OnModuleDestroy {
       this.activeScans--;
     }
   }
-  async readiness() {
+  readiness(): Promise<{ ok: boolean; version?: string }> {
+    if (!this.healthCheck) this.healthCheck = this.checkReadiness().finally(() => { this.healthCheck = undefined; });
+    return this.healthCheck;
+  }
+  private async checkReadiness() {
     try {
-      const version = await this.exchange("VERSIONCOMMANDS");
-      return {
-        ok: /^ClamAV [^/]+\/\d+\//.test(version) && /(?:^|[ |])INSTREAM(?:[ |]|$)/.test(version),
-        version,
-      };
-    } catch {
-      return { ok: false };
-    }
+      const version = await this.verifyVersion();
+      // At most one tiny internal probe; business scan capacity remains independent.
+      // Busy user scans must not turn a healthy daemon into a false health failure.
+      const result = await this.exchange("INSTREAM", Buffer.from("TRIXUS scanner readiness\n"));
+      return { ok: result === "stream: OK", version };
+    } catch { return { ok: false }; }
   }
   onModuleDestroy() {
     this.stopping = true;

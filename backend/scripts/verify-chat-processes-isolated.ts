@@ -16,6 +16,7 @@ import { seedTenantRoles } from "../src/platform/tenant-role-seed";
 import { ControlEntitlementsService } from "../src/control/control-entitlements.service";
 import { CONTROL_FEATURE_KEYS, CONTROL_LIMIT_KEYS } from "../src/control/control-policy";
 import { ConfigService } from "@nestjs/config";
+import { Module } from "@nestjs/common";
 import { DirectoryRemoteBridge } from "../src/directory/directory-remote-bridge";
 import { TicketEventOutbox } from "../src/tickets/ticket-event.outbox";
 import type { InboundMessageEvent } from "../src/messaging/messaging.contracts";
@@ -57,7 +58,35 @@ async function child() {
     resolve(folder, "service-composition/http-application.js"),
   );
   const domain = load(resolve(folder, `service-composition/${name}.module.js`));
-  const app = await startServiceApplication(domain[services[name]], 0, "verifier", {
+  let proofComposition = domain[services[name]];
+  if (name === "realtime-processor") {
+    // Synthetic admission only inside this already guarded disposable proof; not a lease test.
+    @Module({ imports: [domain.RealtimeProcessorModule.register(() => true)] })
+    class ProofRealtimeProcessorModule {}
+    proofComposition = ProofRealtimeProcessorModule;
+  } else if (name === "chat-maintenance") {
+    // Synthetic admission only inside this already guarded disposable proof; not a lease test.
+    @Module({ imports: [domain.ChatMaintenanceModule.register(() => true)] })
+    class ProofChatMaintenanceModule {}
+    proofComposition = ProofChatMaintenanceModule;
+  } else if (name === "chat-outbound") {
+    // Synthetic local gate only after disposable guards; never a database lease proof.
+    const { OwnershipAdmission } = load(resolve(folder, "processing/ownership-admission.js"));
+    const proofAdmission = new OwnershipAdmission(() => 0, 30000, 6000);
+    assert.equal(proofAdmission.confirm(proofAdmission.beginAcquisition()), true);
+    @Module({ imports: [domain.ChatOutboundModule.register(proofAdmission)] })
+    class ProofChatOutboundModule {}
+    proofComposition = ProofChatOutboundModule;
+  } else if (name === "campaigns-processor") {
+    // Synthetic local gate only after disposable guards; never a database lease proof.
+    const { OwnershipAdmission } = load(resolve(folder, "processing/ownership-admission.js"));
+    const proofAdmission = new OwnershipAdmission(() => 0, 30000, 6000);
+    assert.equal(proofAdmission.confirm(proofAdmission.beginAcquisition()), true);
+    @Module({ imports: [domain.CampaignsProcessorModule.register(proofAdmission)] })
+    class ProofCampaignsProcessorModule {}
+    proofComposition = ProofCampaignsProcessorModule;
+  }
+  const app = await startServiceApplication(proofComposition, 0, "verifier", {
     bodyLimit: "100mb",
     urlencoded: true,
   });

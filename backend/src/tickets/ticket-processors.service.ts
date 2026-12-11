@@ -6,6 +6,7 @@ import {
   Logger,
   OnApplicationBootstrap,
   OnModuleDestroy,
+  Optional,
 } from "@nestjs/common";
 import { TicketAttachmentCleanupProcessor } from "./ticket-attachment-cleanup.processor";
 import { TicketPortalEmailOutbox } from "./ticket-portal-email.outbox";
@@ -26,15 +27,18 @@ export class TicketProcessorsService implements OnApplicationBootstrap, OnModule
     private readonly scans: TicketAttachmentRescanProcessor,
     @Inject(TicketFileReconciliationProcessor)
     private readonly files: TicketFileReconciliationProcessor,
+    @Optional() private readonly ownershipAdmission: () => boolean = () => true,
   ) {}
+  private admitted() { try { return this.ownershipAdmission() === true; } catch { return false; } }
   onApplicationBootstrap() {
+    if (this.timer || this.abort.signal.aborted || !this.admitted()) return;
     if (process.env.TRIXUS_TICKETS_PROCESSORS_ENABLED !== "true") return;
     this.timer = setInterval(() => this.tick(), 1000);
     this.timer.unref();
     this.tick();
   }
   private launch(name: string, action: () => Promise<unknown>) {
-    if (this.running.has(name) || this.abort.signal.aborted) return;
+    if (this.running.has(name) || this.abort.signal.aborted || !this.admitted()) return;
     const task = action()
       .then(() => undefined)
       .catch(() => {
@@ -46,6 +50,7 @@ export class TicketProcessorsService implements OnApplicationBootstrap, OnModule
     this.running.set(name, task);
   }
   private tick() {
+    if (this.abort.signal.aborted || !this.admitted()) return;
     this.launch("events", () => this.events.processPending(25, this.abort.signal));
     this.launch("email", () => this.email.processPending(25, this.abort.signal));
     this.launch("cleanup", () => this.cleanup.processPending());

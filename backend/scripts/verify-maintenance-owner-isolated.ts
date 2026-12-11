@@ -145,8 +145,8 @@ async function main() {
     }
     const target = await expired(),
       unblock = await blockDeletion(target.id);
-    const a = new IdentitySessionCleanupWorker(runtime as never),
-      b = new IdentitySessionCleanupWorker(runtime as never);
+    const a = new IdentitySessionCleanupWorker(runtime as never, () => true),
+      b = new IdentitySessionCleanupWorker(runtime as never, () => true);
     const pending = a.prune();
     await waitBlocked();
     assert.equal(await b.prune(), 0);

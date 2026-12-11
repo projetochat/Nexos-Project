@@ -108,7 +108,7 @@ export class DepartmentInactivityClosureService implements OnApplicationBootstra
           conversationId: materialized.conversationId,
           reason: "inactivity.closed",
         });
-        void this.outbox.dispatchMessage(materialized.message.id).catch((error) => {
+        await this.outbox.dispatchMessage(materialized.message.id).catch((error) => {
           this.logger.warn({
             event: "department.inactivity.immediate_dispatch_failed",
             tenantId: materialized.tenantId,

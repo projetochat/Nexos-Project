@@ -46,13 +46,19 @@ export class HistoryRetentionService {
     });
   }
 
-  async cleanConfigured() {
+  private admitted(admission: () => boolean) {
+    try { return admission() === true; } catch { return false; }
+  }
+
+  async cleanConfigured(admission: () => boolean = () => true) {
+    if (!this.admitted(admission)) return;
     const tenants = await this.db.$queryRaw<
       Array<{ tenant_id: string; days: number; media: boolean; texts: boolean }>
     >(
       Prisma.sql`SELECT tenant_id,days,media,texts FROM trixus_chat_workspace.history_retention WHERE enabled=true`,
     );
     for (const row of tenants) {
+      if (!this.admitted(admission)) return;
       try {
         await this.entitlements.assertFeature(row.tenant_id, "chat");
       } catch {
@@ -61,7 +67,9 @@ export class HistoryRetentionService {
       const cutoff = this.cutoff(row.days);
       let cursor: string | undefined;
       for (let batch = 0; batch < 100; batch++) {
+        if (!this.admitted(admission)) return;
         const config = await this.configuration(row.tenant_id);
+        if (!this.admitted(admission)) return;
         if (
           !config.enabled ||
           config.days !== row.days ||
@@ -77,6 +85,7 @@ export class HistoryRetentionService {
           row.days,
           undefined,
           row,
+          admission,
         );
         if (!result.hasMore || !result.cursor) break;
         cursor = result.cursor;
@@ -109,9 +118,12 @@ export class HistoryRetentionService {
     retentionDays?: number,
     actorMembershipId?: string,
     selection: { media?: boolean; texts?: boolean } = {},
+    admission: () => boolean = () => true,
   ) {
     const selected = this.selection(selection);
+    if (!this.admitted(admission)) return { deleted: 0, preserved: 0, hasMore: false, cursor };
     await this.entitlements.assertFeature(tenantId, "chat");
+    if (!this.admitted(admission)) return { deleted: 0, preserved: 0, hasMore: false, cursor };
     const rows = await this.db.$queryRaw<Array<{ id: string }>>(Prisma.sql`
       SELECT c.id FROM public.conversations c WHERE c."tenantId"=${tenantId}
       AND c.status='FECHADA' AND c."closedAt"<${cutoff}
@@ -126,7 +138,9 @@ export class HistoryRetentionService {
       ORDER BY c.id LIMIT ${limit}`);
     let deleted = 0,
       preserved = 0;
+    let processedCursor = cursor;
     for (const row of rows) {
+      if (!this.admitted(admission)) return { deleted, preserved, hasMore: false, cursor: processedCursor };
       try {
         const changed = await this.cleanContent(row.id, tenantId, cutoff, selected, retentionDays);
         if (changed) deleted++;
@@ -140,6 +154,7 @@ export class HistoryRetentionService {
           error: error instanceof Error ? error.name : "Error",
         });
       }
+      processedCursor = row.id;
     }
     return { deleted, preserved, hasMore: rows.length === limit, cursor: rows.at(-1)?.id };
   }

@@ -1,10 +1,13 @@
-import { PrismaClient } from "../generated/prisma";
+import { Prisma, PrismaClient } from "../generated/prisma";
 import { ProcessorOwnership } from "./processor-ownership";
 import { assertRuntimePoolBudget } from "./runtime-pool-budget";
+import { OwnershipAdmission } from "./ownership-admission";
+import { performance } from "node:perf_hooks";
 /** Strict prepared entry. A stale lease blocks replacement until actual drain/retirement. */
 export async function startOwnedProcessor<T extends { close(): Promise<void> }>(
   lanes: readonly string[],
-  boot: () => Promise<T>,
+  boot: (admission: OwnershipAdmission) => Promise<T>,
+  clock: () => number = () => performance.now(),
 ) {
   const ownerId = process.env.TRIXUS_PROCESSOR_OWNER_ID,
     version = process.env.TRIXUS_PROCESSOR_VERSION;
@@ -36,6 +39,7 @@ export async function startOwnedProcessor<T extends { close(): Promise<void> }>(
     epoch: BigInt(rawEpoch),
     ttlSeconds,
   });
+  const admission = new OwnershipAdmission(clock, ttlSeconds * 1000, Math.floor(ttlSeconds * 200));
   let bootTask: Promise<T> | undefined;
   let app: T | undefined,
     timer: ReturnType<typeof setInterval> | undefined,
@@ -43,6 +47,8 @@ export async function startOwnedProcessor<T extends { close(): Promise<void> }>(
     closing: Promise<void> | undefined;
   const close = () =>
     (closing ??= (async () => {
+      // Close admission synchronously, before waiting for database/worker drain.
+      admission.block("CLOSED");
       if (timer) clearInterval(timer);
       await heartbeat?.catch(() => undefined);
       await ownership.drain().catch(() => undefined);
@@ -62,15 +68,51 @@ export async function startOwnedProcessor<T extends { close(): Promise<void> }>(
       process.exitCode = 1;
     });
   try {
+    const acquisition = admission.beginAcquisition();
     await ownership.acquire(lanes);
+    if (!admission.confirm(acquisition)) throw Error("PROCESSOR_ADMISSION_BLOCKED");
     process.once("SIGTERM", shutdown);
     process.once("SIGINT", shutdown);
     timer = setInterval(
       () => {
-        if (heartbeat || closing) return;
+        if (closing) return;
+        // Observe expiry even while renewal is pending. Detection waits until this tick;
+        // shutdown still awaits the heartbeat and actual drain before releasing ownership.
+        if (!admission.canStartWork()) {
+          process.exitCode = 1;
+          shutdown();
+          return;
+        }
+        if (heartbeat) return;
+        let renewal: ReturnType<OwnershipAdmission["beginRenewal"]>;
+        try {
+          renewal = admission.beginRenewal();
+        } catch {
+          process.exitCode = 1;
+          shutdown();
+          return;
+        }
         heartbeat = ownership
           .renew()
-          .catch(() => {
+          .then(() => {
+            if (closing) return;
+            if (!admission.confirm(renewal)) throw Error("PROCESSOR_OWNERSHIP_LOST");
+          })
+          .catch((error: unknown) => {
+            admission.block(error instanceof Error && error.message === "PROCESSOR_OWNERSHIP_LOST"
+              ? "OWNERSHIP_LOST" : "CLOSED");
+            // Diagnose the failure without logging credentials, SQL, payloads or owner identifiers.
+            const code = error instanceof Prisma.PrismaClientKnownRequestError
+              ? error.code
+              : error instanceof Prisma.PrismaClientInitializationError ? error.errorCode : undefined;
+            try {
+              console.error(JSON.stringify({
+                event: "processor.renew.failed",
+                reason: error instanceof Error && error.message === "PROCESSOR_OWNERSHIP_LOST"
+                  ? "OWNERSHIP_LOST" : "RENEWAL_FAILED",
+                ...(typeof code === "string" && /^P[0-9]{4}$/.test(code) ? { prismaCode: code } : {}),
+              }));
+            } catch { /* Diagnostic failure must not prevent conservative shutdown. */ }
             process.exitCode = 1;
             // Queue close after this heartbeat settles, avoiding a self-await deadlock.
             queueMicrotask(
@@ -88,10 +130,19 @@ export async function startOwnedProcessor<T extends { close(): Promise<void> }>(
     );
     // A context-only worker (identity maintenance) has no HTTP server.
     // Ownership heartbeat keeps it alive until explicit drain.
-    bootTask = Promise.resolve().then(boot);
+    bootTask = Promise.resolve().then(() => boot(admission));
     app = await bootTask;
-    return { app, close, ownership };
+    if (closing || !admission.canStartWork()) {
+      await close();
+      throw Error("PROCESSOR_CLOSED_DURING_BOOT");
+    }
+    return { app, close, ownership, admission };
   } catch (error) {
+    admission.block("CLOSED");
+    if (closing) {
+      await closing.catch(() => undefined);
+      throw error;
+    }
     if (timer) clearInterval(timer);
     if (app) await app.close();
     process.removeListener("SIGTERM", shutdown);

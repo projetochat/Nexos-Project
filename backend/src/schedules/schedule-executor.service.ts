@@ -4,6 +4,7 @@ import {
   Logger,
   OnApplicationBootstrap,
   OnModuleDestroy,
+  Optional,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { MessageStatus, Prisma, ScheduleExecutionStatus } from "../generated/prisma";
@@ -37,9 +38,12 @@ export class ScheduleExecutorService implements OnApplicationBootstrap, OnModule
     @Inject(SCHEDULED_MESSAGE_PORT) private readonly outbound: ScheduledMessagePort,
     @Inject(RealtimeService) private readonly realtime: RealtimeService,
     @Inject(ConfigService) private readonly config: ConfigService,
+    @Optional() private readonly ownershipAdmission: () => boolean = () => true,
   ) {}
 
+  private admitted() { try { return this.ownershipAdmission() === true; } catch { return false; } }
   onApplicationBootstrap() {
+    if (this.stopping || this.timer || !this.admitted()) return;
     if (this.config.get<string>("TRIXUS_SCHEDULE_POLLER_ENABLED") === "false") return;
     this.timer = setInterval(() => void this.tick(), this.intervalMs());
     this.timer.unref?.();
@@ -219,7 +223,7 @@ export class ScheduleExecutorService implements OnApplicationBootstrap, OnModule
   }
 
   private tick() {
-    if (this.stopping || this.running) return this.running;
+    if (this.stopping || this.running || !this.admitted()) return this.running;
     this.running = this.runTick().finally(() => {
       this.running = null;
     });

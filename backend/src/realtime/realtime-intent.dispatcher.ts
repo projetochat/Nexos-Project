@@ -42,7 +42,11 @@ export class RealtimeIntentDispatcher {
       return false;
     }
   }
-  async deliver(eventId: string, signal?: AbortSignal) {
+  private admitted(gate: () => boolean) {
+    try { return gate() === true; } catch { return false; }
+  }
+  async deliver(eventId: string, signal?: AbortSignal, admission: () => boolean = () => true) {
+    if (!this.admitted(admission)) return false;
     const processingAt = new Date();
     const claimed = await this.prisma.outboxEvent.updateMany({
       where: {
@@ -178,7 +182,8 @@ export class RealtimeIntentDispatcher {
       return false;
     }
   }
-  async processPending(limit = 25, signal?: AbortSignal) {
+  async processPending(limit = 25, signal?: AbortSignal, admission: () => boolean = () => true) {
+    if (!this.admitted(admission)) return { scanned: 0, processed: 0 };
     if (!this.enabled()) return { scanned: 0, processed: 0 };
     if (this.config.get<string>("TRIXUS_EVENT_LEDGER_ENABLED") === "true")
       await assertSubscriberReady(this.prisma);
@@ -209,8 +214,8 @@ export class RealtimeIntentDispatcher {
     });
     let processed = 0;
     for (const event of events) {
-      if (signal?.aborted) break;
-      if (await this.deliver(event.id, signal)) processed++;
+      if (signal?.aborted || !this.admitted(admission)) break;
+      if (await this.deliver(event.id, signal, admission)) processed++;
     }
     return { scanned: events.length, processed };
   }

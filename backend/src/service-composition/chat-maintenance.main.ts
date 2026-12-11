@@ -1,6 +1,12 @@
+import { Module } from "@nestjs/common";
 import { ChatMaintenanceModule } from "./chat-maintenance.module";
 import { startServiceApplication } from "./http-application";
 import { startOwnedProcessor } from "../processing/start-owned-processor";
+export function admittedChatMaintenanceModule(gate: () => boolean) {
+  @Module({ imports: [ChatMaintenanceModule.register(gate)] })
+  class AdmittedChatMaintenanceModule {}
+  return AdmittedChatMaintenanceModule;
+}
 if (require.main === module)
   void startOwnedProcessor(
     [
@@ -9,12 +15,12 @@ if (require.main === module)
       "messaging.media-cleanup",
       "messaging.pending-status",
     ],
-    () =>
+    (admission) =>
       startServiceApplication(
-        ChatMaintenanceModule,
+        admittedChatMaintenanceModule(() => admission.canStartWork()),
         Number(process.env.TRIXUS_CHAT_MAINTENANCE_PORT ?? 0),
         "verifier",
-        { bodyLimit: "100mb", urlencoded: true, managedShutdown: true },
+        { bodyLimit: "100mb", urlencoded: true, managedShutdown: true, ownershipAdmission: () => admission.canStartWork() },
       ),
   )
     .then(async ({ app }) =>

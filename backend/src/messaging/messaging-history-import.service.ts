@@ -55,11 +55,17 @@ export class MessagingHistoryImportService
     @Inject(EvolutionWebhookTranslator) private readonly translator: EvolutionWebhookTranslator,
     @Inject(MessagingInboundService) private readonly inbound: MessagingInboundService,
     @Optional() @Inject(RealtimePublisher) private readonly realtime?: RealtimePublisher,
+    @Optional() private readonly ownershipAdmission: () => boolean = () => true,
   ) {
     super(prisma);
   }
 
+  private admitted() {
+    try { return this.ownershipAdmission() === true; } catch { return false; }
+  }
+
   async onModuleInit() {
+    if (this.stopping || this.timer || !this.admitted()) return;
     if (!this.workerEnabled()) {
       this.logger.warn({
         event: "messaging.history_import.worker_disabled",
@@ -126,6 +132,7 @@ export class MessagingHistoryImportService
       await this.enqueueForConnection(connection);
     }
     for (const job of interrupted) this.enqueue(job.id);
+    if (this.stopping || this.timer || !this.admitted()) return;
     this.timer = setInterval(() => this.schedulePending(), 5000);
     this.timer.unref();
   }
@@ -141,7 +148,7 @@ export class MessagingHistoryImportService
   }
 
   private schedulePending() {
-    if (!this.workerEnabled() || this.stopping || this.scanning) return;
+    if (!this.workerEnabled() || this.stopping || this.scanning || !this.admitted()) return;
     this.scanning = this.resumePendingImports()
       .catch(() =>
         this.logger.warn("Importações pendentes aguardam uma nova tentativa de consulta."),
@@ -168,10 +175,14 @@ export class MessagingHistoryImportService
   }
 
   protected override enqueue(jobId: string) {
-    if (!this.workerEnabled() || this.stopping || this.queued.has(jobId)) return;
+    if (!this.workerEnabled() || this.stopping || this.queued.has(jobId) || !this.admitted()) return;
     this.queued.add(jobId);
     const timeout = setTimeout(() => {
       this.scheduled.delete(jobId);
+      if (this.stopping || !this.admitted()) {
+        this.queued.delete(jobId);
+        return;
+      }
       const task = this.run(jobId)
         .catch(async () => {
           // Includes failures before run's try block (e.g. schema unavailable).

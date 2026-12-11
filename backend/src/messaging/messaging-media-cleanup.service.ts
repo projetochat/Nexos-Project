@@ -3,7 +3,7 @@ import { MESSAGING_MEDIA_CLEANUP_REQUESTED } from "./media-cleanup.contract";
 const MAX_ATTEMPTS = 25,
   PROCESSING_LEASE_MS = 5 * 60_000;
 import { MessagingMediaCleanupProcessor, cleanupError } from "./messaging-media-cleanup.processor";
-import { Inject, Injectable, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import { Inject, Injectable, OnApplicationBootstrap, OnModuleDestroy, Optional } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { MessagingMediaStorageService } from "./media/messaging-media-storage.service";
 
@@ -22,11 +22,17 @@ export class MessagingMediaCleanupService
     @Inject(PrismaService) prisma: PrismaService,
     @Inject(MessagingMediaStorageService)
     storage: MessagingMediaStorageService,
+    @Optional() private readonly ownershipAdmission: () => boolean = () => true,
   ) {
     super(prisma, storage);
   }
 
+  private admitted() {
+    try { return this.ownershipAdmission() === true; } catch { return false; }
+  }
+
   onApplicationBootstrap() {
+    if (this.stopping || this.timer || !this.admitted()) return;
     this.timer = setInterval(() => void this.tick(), this.intervalMs());
     this.timer.unref?.();
     void this.tick();
@@ -71,7 +77,7 @@ export class MessagingMediaCleanupService
   }
 
   private tick() {
-    if (this.stopping || this.running) return this.running;
+    if (this.stopping || this.running || !this.admitted()) return this.running;
     this.running = this.runTick().finally(() => {
       this.running = null;
     });

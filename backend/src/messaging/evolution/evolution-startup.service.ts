@@ -20,9 +20,12 @@ export class EvolutionStartupService implements OnModuleInit, OnModuleDestroy {
     @Optional()
     @Inject(MessagingConnectionsService)
     private readonly connections?: MessagingConnectionsService,
+    @Optional() private readonly ownershipAdmission: () => boolean = () => true,
   ) {}
 
+  private admitted() { try { return this.ownershipAdmission() === true; } catch { return false; } }
   async onModuleInit() {
+    if (this.stopping || this.reconciliationTimer || !this.admitted()) return;
     const config = evolutionConfigFromEnv();
     const evolutionEnabled = assertEvolutionConfigured(config);
     const webhookConfigured = !!config.webhookPublicUrl && !!config.webhookSecret;
@@ -46,6 +49,7 @@ export class EvolutionStartupService implements OnModuleInit, OnModuleDestroy {
 
     if (evolutionEnabled && webhookConfigured && this.connections) {
       await this.scheduleReconciliation();
+      if (this.stopping || this.reconciliationTimer || !this.admitted()) return;
       this.reconciliationTimer = setInterval(() => void this.scheduleReconciliation(), 10 * 60_000);
       this.reconciliationTimer.unref?.();
     }
@@ -57,7 +61,7 @@ export class EvolutionStartupService implements OnModuleInit, OnModuleDestroy {
     await this.work;
   }
   private scheduleReconciliation() {
-    if (this.stopping || this.work) return this.work;
+    if (this.stopping || this.work || !this.admitted()) return this.work;
     this.work = this.reconcileWebhooks().finally(() => {
       this.work = undefined;
     });

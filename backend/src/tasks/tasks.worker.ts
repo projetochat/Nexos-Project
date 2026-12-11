@@ -6,6 +6,7 @@ import {
   Logger,
   OnApplicationBootstrap,
   OnModuleDestroy,
+  Optional,
   BadRequestException,
   HttpException,
   ConflictException,
@@ -57,9 +58,13 @@ export class TasksWorker implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(TasksService) private readonly tasks: TasksService,
     @Inject(OutboxDispatcherService) private readonly outbox: OutboxDispatcherService,
     @Inject(RealtimeService) private readonly realtime: RealtimeService,
+    @Optional() private readonly ownershipAdmission: () => boolean = () => true,
   ) {}
+  private admitted() {
+    try { return this.ownershipAdmission() === true; } catch { return false; }
+  }
   onApplicationBootstrap() {
-    if (!this.tasks.workerEnabled()) return;
+    if (this.stopping || this.timer || !this.admitted() || !this.tasks.workerEnabled()) return;
     this.timer = setInterval(() => void this.tick(), 30000);
     this.timer.unref?.();
     void this.tick();
@@ -71,7 +76,7 @@ export class TasksWorker implements OnApplicationBootstrap, OnModuleDestroy {
     await this.running;
   }
   private tick() {
-    if (this.stopping || this.running) return this.running;
+    if (this.stopping || this.running || !this.admitted()) return this.running;
     this.running = this.runTick().finally(() => {
       this.running = null;
     });

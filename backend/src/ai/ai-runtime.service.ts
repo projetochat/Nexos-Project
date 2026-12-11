@@ -264,7 +264,9 @@ export class AiRuntimeService {
     return this.control(conversationId, current);
   }
 
-  async runOnce(now = new Date()) {
+  async runOnce(now = new Date(), ownershipAdmission: () => boolean = () => true) {
+    const admitted = () => { try { return ownershipAdmission() === true; } catch { return false; } };
+    if (!admitted()) return;
     const agents = await this.prisma.aiAgent.findMany({
       where: {
         module: "CHAT",
@@ -280,6 +282,7 @@ export class AiRuntimeService {
     this.agentCursor = agents.length === 20 ? agents.at(-1)?.id : undefined;
     let generated = 0;
     for (const agent of agents) {
+      if (!admitted()) return;
       const settings = normalizeAiSettings(agent.settingsJson);
       const manual = await this.prisma.aiConversationControl.findMany({
         where: { tenantId: agent.tenantId, agentId: agent.id, controller: { not: "HUMAN" } },
@@ -304,6 +307,7 @@ export class AiRuntimeService {
         take: 50,
       });
       for (const conversation of conversations) {
+        if (!admitted()) return;
         if (generated >= 8) {
           this.agentCursor = undefined;
           return;
@@ -347,6 +351,7 @@ export class AiRuntimeService {
               conversation.closedAt &&
               conversation.closedAt > agent.updatedAt
             ) {
+              if (!admitted()) return;
               generated += 1;
               await this.ai.runChat(
                 { conversationId: conversation.id, agentId: agent.id, functionality: "SUMMARY" },
@@ -433,6 +438,7 @@ export class AiRuntimeService {
               !(agent.functionality === "COPILOT" && settings.automaticEnabled && idle)
             )
               continue;
+            if (!admitted()) return;
             await this.takeOver(conversation.id, agent.id, current, true);
             control = await this.prisma.aiConversationControl.findUnique({
               where: {
@@ -454,6 +460,8 @@ export class AiRuntimeService {
             })
           )
             continue;
+          if (!admitted()) return;
+          // Once claimed, finish this unit with its original CAS/finalization and dispatch drain.
           generated += 1;
           const token = randomUUID();
           const claim = await this.prisma.aiConversationControl.updateMany({
@@ -636,7 +644,7 @@ export class AiRuntimeService {
                 connectionId: conversation.connectionId,
                 message: created,
               });
-              void this.outbox
+              await this.outbox
                 .dispatchMessage(created.id)
                 .catch(() => this.logger.warn("AI_OUTBOX_DISPATCH_PENDING"));
             }

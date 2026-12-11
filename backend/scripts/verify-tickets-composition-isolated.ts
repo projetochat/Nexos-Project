@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { Module } from "@nestjs/common";
 import assert from "node:assert/strict";
 import { fork, type ChildProcess } from "node:child_process";
 import { createRequire } from "node:module";
@@ -42,7 +43,14 @@ async function child() {
   const { startServiceApplication } = load(
     resolve(folder, "service-composition/http-application.js"),
   );
-  const app = await startServiceApplication(composition[name], 0, "verifier", {
+  let proofComposition = composition[name];
+  if (domain === "realtime-processor") {
+    // Synthetic admission only inside this already guarded disposable proof; not a lease test.
+    @Module({ imports: [composition.RealtimeProcessorModule.register(() => true)] })
+    class ProofRealtimeProcessorModule {}
+    proofComposition = ProofRealtimeProcessorModule;
+  }
+  const app = await startServiceApplication(proofComposition, 0, "verifier", {
     bodyLimit: "100mb",
     urlencoded: true,
   });

@@ -17,11 +17,13 @@ import { ApiExceptionFilter } from "../common/api-exception.filter";
 import { requestObservability } from "../common/request-observability.middleware";
 import { TechnicalTelemetry, technicalTelemetry } from "../common/technical-telemetry";
 import { metricsExporter } from "../common/metrics-exporter";
+import { ownershipHttpAdmission } from "./ownership-http-admission";
 
 export type ServiceHttpOptions = {
   bodyLimit?: string;
   urlencoded?: boolean;
   managedShutdown?: boolean;
+  ownershipAdmission?: () => boolean;
 };
 
 export async function createServiceApplication(
@@ -50,17 +52,6 @@ export async function createServiceApplication(
   registerConfiguredDependencyProbes(app.get(ServiceReadiness), process.env);
   app.use(helmet());
   app.use(requestObservability);
-  if (exporter) {
-    const server: Express = app.getHttpAdapter().getInstance();
-    server.get("/internal/metrics", exporter);
-  }
-  app.useBodyParser("json", { limit: options.bodyLimit ?? "1mb", verify: captureMetaRawBody });
-  if (options.urlencoded)
-    app.useBodyParser("urlencoded", { extended: true, limit: options.bodyLimit ?? "1mb" });
-  app.useGlobalPipes(
-    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
-  );
-  app.useGlobalFilters(new ApiExceptionFilter());
   const origins = (process.env.FRONTEND_ORIGIN ?? "http://localhost:5173")
     .split(",")
     .map((origin) => origin.trim())
@@ -73,6 +64,18 @@ export async function createServiceApplication(
       ),
     credentials: true,
   });
+  app.use(ownershipHttpAdmission(options.ownershipAdmission));
+  if (exporter) {
+    const server: Express = app.getHttpAdapter().getInstance();
+    server.get("/internal/metrics", exporter);
+  }
+  app.useBodyParser("json", { limit: options.bodyLimit ?? "1mb", verify: captureMetaRawBody });
+  if (options.urlencoded)
+    app.useBodyParser("urlencoded", { extended: true, limit: options.bodyLimit ?? "1mb" });
+  app.useGlobalPipes(
+    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+  );
+  app.useGlobalFilters(new ApiExceptionFilter());
   app.setGlobalPrefix("api");
   return app;
 }

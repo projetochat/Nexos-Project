@@ -1,6 +1,7 @@
 import {
   Inject,
   Injectable,
+  Optional,
   Logger,
   type OnModuleDestroy,
   type OnModuleInit,
@@ -18,8 +19,11 @@ export class LoginMetricsDispatcher implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(ConfigService) private readonly config: ConfigService,
+    @Optional() private readonly ownershipAdmission: () => boolean = () => true,
   ) {}
+  private admitted() { try { return this.ownershipAdmission() === true; } catch { return false; } }
   onModuleInit() {
+    if (this.stopping || this.timer || !this.admitted()) return;
     if (!loginMetricSettings(this.config)) return;
     // Configuration is validated before scheduling; network failures do not affect login.
     this.timer = setInterval(() => void this.tick(), 60000);
@@ -27,7 +31,7 @@ export class LoginMetricsDispatcher implements OnModuleInit, OnModuleDestroy {
     void this.tick();
   }
   private tick() {
-    if (this.stopping || this.running) return this.running;
+    if (this.stopping || this.running || !this.admitted()) return this.running;
     this.running = this.runTick().finally(() => {
       this.running = null;
     });

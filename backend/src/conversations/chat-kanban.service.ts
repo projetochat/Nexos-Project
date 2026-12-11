@@ -1,3 +1,4 @@
+import { chatMessageVisibilityWhere } from "./chat-message-visibility";
 import { foldedSearchWhere } from "../common/search-where";
 import {
   BadRequestException,
@@ -73,6 +74,7 @@ export class ChatKanbanService {
         const board = await this.board(tx, c);
         const where: Prisma.ConversationWhereInput = {
           AND: [
+            chatMessageVisibilityWhere(),
             conversationVisibilityWhere(c),
             {
               tenantId: c.tenantId,

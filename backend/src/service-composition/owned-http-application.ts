@@ -31,8 +31,12 @@ export async function startOwnedServiceApplication(
   if (process.env.TRIXUS_SERVICE_NAME && process.env.TRIXUS_SERVICE_NAME !== service)
     throw Error("HTTP_OWNER_SERVICE_NAME_MISMATCH");
   process.env.TRIXUS_SERVICE_NAME = service;
-  const owned = await startOwnedProcessor([`${service}.request-work`], () =>
-    startServiceApplication(domainModule, port, tokenRole, { ...options, managedShutdown: true }),
+  const owned = await startOwnedProcessor([`${service}.request-work`], (admission) =>
+    startServiceApplication(domainModule, port, tokenRole, {
+      ...options,
+      managedShutdown: true,
+      ownershipAdmission: () => admission.canStartWork(),
+    }),
   );
   return owned.app;
 }

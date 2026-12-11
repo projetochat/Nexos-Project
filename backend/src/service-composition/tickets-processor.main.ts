@@ -1,6 +1,12 @@
+import { Module } from "@nestjs/common";
 import { TicketsProcessorModule } from "./tickets-processor.module";
 import { startServiceApplication } from "./http-application";
 import { startOwnedProcessor } from "../processing/start-owned-processor";
+export function admittedTicketsProcessorModule(gate: () => boolean) {
+  @Module({ imports: [TicketsProcessorModule.register(gate)] })
+  class AdmittedTicketsProcessorModule {}
+  return AdmittedTicketsProcessorModule;
+}
 if (require.main === module)
   void startOwnedProcessor(
     [
@@ -10,12 +16,12 @@ if (require.main === module)
       "tickets.rescan",
       "tickets.reconciliation",
     ],
-    () =>
+    (admission) =>
       startServiceApplication(
-        TicketsProcessorModule,
+        admittedTicketsProcessorModule(() => admission.canStartWork()),
         Number(process.env.TRIXUS_TICKETS_PROCESSOR_PORT ?? 0),
         "verifier",
-        { bodyLimit: "100mb", urlencoded: true, managedShutdown: true },
+        { bodyLimit: "100mb", urlencoded: true, managedShutdown: true, ownershipAdmission: () => admission.canStartWork() },
       ),
   )
     .then(async ({ app }) =>

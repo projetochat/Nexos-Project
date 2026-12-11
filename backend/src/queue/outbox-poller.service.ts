@@ -4,6 +4,7 @@ import {
   Logger,
   OnApplicationBootstrap,
   OnModuleDestroy,
+  Optional,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { OutboxDispatcherService } from "./outbox-dispatcher.service";
@@ -23,9 +24,12 @@ export class OutboxPollerService implements OnApplicationBootstrap, OnModuleDest
     private readonly redis: RedisConnectionFactory,
     @Inject(OutboxDispatcherService)
     private readonly dispatcher: OutboxDispatcherService,
+    @Optional() private readonly ownershipAdmission: () => boolean = () => true,
   ) {}
+  private admitted() { try { return this.ownershipAdmission() === true; } catch { return false; } }
 
   onApplicationBootstrap() {
+    if (this.stopping || this.timer || !this.admitted()) return;
     if (!this.redis.enabled()) return;
     if (this.config.get<string>("TRIXUS_OUTBOX_POLLER_ENABLED") === "false") return;
     this.timer = setInterval(() => void this.tick(), this.intervalMs());
@@ -41,7 +45,7 @@ export class OutboxPollerService implements OnApplicationBootstrap, OnModuleDest
   }
 
   private tick() {
-    if (this.stopping || this.running) return this.running;
+    if (this.stopping || this.running || !this.admitted()) return this.running;
     this.running = this.runTick().finally(() => {
       this.running = null;
     });

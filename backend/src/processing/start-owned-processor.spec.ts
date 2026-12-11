@@ -12,6 +12,7 @@ vi.mock("../generated/prisma", async (original) => {
   };
 });
 import { startOwnedProcessor } from "./start-owned-processor";
+import { Prisma } from "../generated/prisma";
 beforeEach(() => {
   vi.stubEnv(
     "DATABASE_URL",
@@ -30,6 +31,129 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 describe("owned processor conservative shutdown", () => {
+  it("does not announce successful startup when ownership fails while boot is pending", async () => {
+    vi.useFakeTimers();
+    const previousExit = process.exitCode;
+    let finishBoot!: (app: { close(): Promise<void> }) => void;
+    const boot = new Promise<{ close(): Promise<void> }>((resolve) => { finishBoot = resolve; });
+    const app = { close: vi.fn().mockResolvedValue(undefined) };
+    try {
+      vi.stubEnv("TRIXUS_PROCESSOR_LEASE_SECONDS", "5");
+      const starting = startOwnedProcessor(["test.lane"], () => boot);
+      await vi.advanceTimersByTimeAsync(0);
+      state.query.mockRejectedValueOnce(Error("synthetic connection failure"));
+      await vi.advanceTimersByTimeAsync(1700);
+      const outcome = expect(starting).rejects.toThrow("PROCESSOR_CLOSED_DURING_BOOT");
+      finishBoot(app);
+      await outcome;
+      expect(app.close).toHaveBeenCalledOnce();
+      expect(state.disconnect).toHaveBeenCalledOnce();
+    } finally {
+      process.exitCode = previousExit;
+      vi.useRealTimers();
+    }
+  });
+  it("blocks admission before waiting for a pending heartbeat and cannot reopen on late success", async () => {
+    vi.useFakeTimers();
+    const previousExit = process.exitCode;
+    let finish!: (value: Array<{ ok: boolean }>) => void;
+    const pending = new Promise<Array<{ ok: boolean }>>((resolve) => { finish = resolve; });
+    const app = { close: vi.fn().mockResolvedValue(undefined) };
+    try {
+      vi.stubEnv("TRIXUS_PROCESSOR_LEASE_SECONDS", "5");
+      const run = await startOwnedProcessor(["test.lane"], async (admission) => {
+        expect(admission.canStartWork()).toBe(true);
+        return app;
+      });
+      state.query.mockReturnValueOnce(pending);
+      await vi.advanceTimersByTimeAsync(1700);
+      const closing = run.close();
+      expect(run.admission.canStartWork()).toBe(false);
+      expect(app.close).not.toHaveBeenCalled();
+      finish([{ ok: true }]);
+      await closing;
+      expect(run.admission.canStartWork()).toBe(false);
+      expect(app.close).toHaveBeenCalledOnce();
+      expect(process.exitCode).toBe(previousExit);
+    } finally {
+      process.exitCode = previousExit;
+      vi.useRealTimers();
+    }
+  });
+
+  it("observes expiry on a tick while heartbeat hangs without releasing ownership early", async () => {
+    vi.useFakeTimers();
+    const previousExit = process.exitCode;
+    let now = 0;
+    let finish!: (value: Array<{ ok: boolean }>) => void;
+    const pending = new Promise<Array<{ ok: boolean }>>(resolve => { finish = resolve; });
+    const app = { close: vi.fn().mockResolvedValue(undefined) };
+    let run: Awaited<ReturnType<typeof startOwnedProcessor<typeof app>>> | undefined;
+    try {
+      vi.stubEnv("TRIXUS_PROCESSOR_LEASE_SECONDS", "5");
+      run = await startOwnedProcessor(["test.lane"], async () => app, () => now);
+      const blocked = vi.fn(); run.admission.onBlocked(blocked);
+      state.query.mockReturnValueOnce(pending);
+      now = 1000;
+      await vi.advanceTimersByTimeAsync(1700);
+      expect(state.query).toHaveBeenCalledTimes(2); // acquire + one pending renew
+      now = 4000;
+      await vi.advanceTimersByTimeAsync(1700);
+      expect(blocked).toHaveBeenCalledExactlyOnceWith("EXPIRED");
+      expect(state.query).toHaveBeenCalledTimes(2); // no drain/release or overlapping renewal
+      expect(app.close).not.toHaveBeenCalled();
+      expect(state.disconnect).not.toHaveBeenCalled();
+      finish([{ ok: true }]);
+      await run.close();
+      expect(blocked).toHaveBeenCalledTimes(1);
+      expect(run.admission.canStartWork()).toBe(false);
+      expect(app.close).toHaveBeenCalledOnce();
+      expect(state.query).toHaveBeenCalledTimes(4); // drain and completed drain only after renew settles
+    } finally {
+      finish?.([{ ok: true }]);
+      await run?.close();
+      process.exitCode = previousExit;
+      vi.useRealTimers();
+    }
+  });
+
+  it("blocks admission at the conservative deadline even before another heartbeat", async () => {
+    let now = 0;
+    vi.stubEnv("TRIXUS_PROCESSOR_LEASE_SECONDS", "5");
+    const run = await startOwnedProcessor(["test.lane"], async () => ({ close: vi.fn() }), () => now);
+    expect(run.admission.canStartWork()).toBe(true);
+    now = 4000;
+    expect(run.admission.canStartWork()).toBe(false);
+    await run.close();
+  });
+  it("reproduces application shutdown on a connection failure during renewal", async () => {
+    vi.useFakeTimers();
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const previousExit = process.exitCode;
+    try {
+      const app = { close: vi.fn().mockResolvedValue(undefined) };
+      vi.stubEnv("TRIXUS_PROCESSOR_LEASE_SECONDS", "5");
+      const run = await startOwnedProcessor(["test.lane"], async () => app);
+      state.query.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError(
+        "synthetic secret postgresql://password@host SELECT sensitive",
+        { code: "P2037", clientVersion: "test", meta: { token: "secret" } },
+      ));
+      await vi.advanceTimersByTimeAsync(1700);
+      expect(app.close).toHaveBeenCalledOnce();
+      expect(state.disconnect).toHaveBeenCalledOnce();
+      expect(process.exitCode).toBe(1);
+      expect(JSON.parse(log.mock.calls[0][0])).toEqual({
+        event: "processor.renew.failed", reason: "RENEWAL_FAILED", prismaCode: "P2037",
+      });
+      expect(JSON.stringify(log.mock.calls)).not.toMatch(/secret|password|SELECT|sensitive/);
+      await run.close();
+      expect(app.close).toHaveBeenCalledOnce();
+    } finally {
+      log.mockRestore();
+      process.exitCode = previousExit;
+      vi.useRealTimers();
+    }
+  });
   it("disconnects control but does not release ownership after worker drain failure", async () => {
     const app = { close: vi.fn().mockRejectedValue(Error("worker still busy")) };
     const run = await startOwnedProcessor(["test.lane"], async () => app);

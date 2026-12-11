@@ -11,9 +11,11 @@ export type CampaignDispatchJob =
   | { kind: "campaign.finalize"; tenantId: string; campaignId: string }
   | { kind: "campaign.cancel"; tenantId: string; campaignId: string };
 
+export const CAMPAIGN_RETRY_DELAY_MS = 2_000;
+
 const CAMPAIGN_JOB_OPTIONS: JobsOptions = {
   attempts: 3,
-  backoff: { type: "exponential", delay: 2_000 },
+  backoff: { type: "exponential", delay: CAMPAIGN_RETRY_DELAY_MS },
   removeOnComplete: { age: 86_400, count: 1_000 },
   removeOnFail: false,
 };

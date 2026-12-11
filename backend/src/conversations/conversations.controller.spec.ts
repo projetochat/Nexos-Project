@@ -16,6 +16,9 @@ describe("ConversationsController unread total", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
+      ),
     );
 
     await expect(
@@ -40,6 +43,7 @@ describe("ConversationsController contact variable context", () => {
       tenantId: "tenant-a",
       contactId: "contact-a",
       connectionId: null,
+      externalChatId: null,
       departmentId: null,
       assignedMembershipId: null,
       status: ConversationStatus.ABERTA,
@@ -100,6 +104,9 @@ describe("ConversationsController contact variable context", () => {
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
       ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
+      ),
     );
 
     expect(
@@ -118,6 +125,9 @@ describe("ConversationsController contact variable context", () => {
       {} as never,
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
+      ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
       ),
     );
     const value = {
@@ -140,6 +150,9 @@ describe("ConversationsController contact variable context", () => {
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
       ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
+      ),
     );
     const value = conversation("tenant-a");
     value.contact.customerDepartmentId = null as never;
@@ -160,6 +173,9 @@ describe("ConversationsController contact variable context", () => {
       {} as never,
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
+      ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
       ),
     );
     const value = {
@@ -184,6 +200,9 @@ describe("ConversationsController contact variable context", () => {
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
       ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
+      ),
     );
 
     expect(
@@ -202,6 +221,9 @@ describe("ConversationsController contact variable context", () => {
       {} as never,
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
+      ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
       ),
     );
     const base = conversation("tenant-a");
@@ -264,6 +286,9 @@ describe("ConversationsController contact variable context", () => {
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
       ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
+      ),
     );
     const base = conversation("tenant-a");
     const value = {
@@ -303,6 +328,9 @@ describe("ConversationsController contact variable context", () => {
       {} as never,
       {} as never,
       {} as never,
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
+      ),
     );
     const base = conversation("tenant-a");
     const customer = {
@@ -418,6 +446,9 @@ describe("ConversationsController contact variable context", () => {
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
       ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
+      ),
     );
 
     const listed = await controller.list({} as never, current(["conversations.read"]));
@@ -483,6 +514,9 @@ describe("ConversationsController contact variable context", () => {
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
       ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
+      ),
     );
 
     const result = await controller["pendingScheduledConversationIds"](
@@ -508,6 +542,9 @@ describe("ConversationsController contact variable context", () => {
       {} as never,
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
+      ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
       ),
     );
 
@@ -546,6 +583,9 @@ describe("ConversationsController transfer options", () => {
       {} as never,
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
+      ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
       ),
     );
     vi.spyOn(
@@ -596,6 +636,9 @@ describe("ConversationsController connection selection", () => {
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
       ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
+      ),
     );
 
     await expect(
@@ -645,6 +688,9 @@ describe("ConversationsController connection selection", () => {
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
       ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
+      ),
     );
 
     await expect(
@@ -688,6 +734,9 @@ describe("ConversationsController connection selection", () => {
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
       ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
+      ),
     );
 
     await expect(
@@ -713,6 +762,9 @@ describe("ConversationsController connection selection", () => {
       {} as never,
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
+      ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
       ),
     );
     const current = {
@@ -754,6 +806,9 @@ describe("ConversationsController connection selection", () => {
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
       ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
+      ),
     );
     const current = {
       tenantId: "tenant-a",
@@ -790,6 +845,9 @@ describe("ConversationsController connection selection", () => {
       {} as never,
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
+      ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
       ),
     );
     const current = {
@@ -831,6 +889,9 @@ describe("ConversationsController connection selection", () => {
       {} as never,
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
+      ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
       ),
     );
     const current = {
@@ -930,6 +991,9 @@ describe("ConversationsController active conversation creation", () => {
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
       ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
+      ),
     );
 
     await expect(
@@ -972,6 +1036,9 @@ describe("ConversationsController active conversation creation", () => {
       {} as never,
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
+      ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
       ),
     );
 
@@ -1076,6 +1143,9 @@ describe("ConversationsController active conversation creation", () => {
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
       ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
+      ),
     );
     const dto = {
       contactId: "contact-a",
@@ -1142,6 +1212,9 @@ describe("ConversationsController active conversation creation", () => {
       { enqueueMissing: vi.fn(), enqueuePlaceholderNames: vi.fn() } as never,
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
+      ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
       ),
     );
     vi.spyOn(
@@ -1240,6 +1313,9 @@ describe("ConversationsController active conversation creation", () => {
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
       ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
+      ),
     );
     vi.spyOn(
       controller as unknown as { serialize: (value: unknown) => unknown },
@@ -1293,7 +1369,14 @@ describe("ConversationsController department transfer scope", () => {
     chatDepartmentIds: ["department-target"],
     permissions: ["conversations.assign"],
   };
-  const conversation = {
+  const conversation: {
+    id: string;
+    tenantId: string;
+    connectionId: string;
+    departmentId: string;
+    assignedMembershipId: string;
+    status: ConversationStatus;
+  } = {
     id: "conversation-a",
     tenantId: "tenant-a",
     connectionId: "connection-a",
@@ -1361,6 +1444,9 @@ describe("ConversationsController department transfer scope", () => {
       {} as never,
       unexpectedDependency<ConstructorParameters<typeof ConversationsController>[4]>(
         "ConversationsController.argument5",
+      ),
+      unexpectedDependency<ConstructorParameters<typeof ConversationsController>[5]>(
+        "ConversationsController.entitlements",
       ),
     );
     vi.spyOn(
@@ -1436,7 +1522,7 @@ describe("ConversationsController department transfer scope", () => {
     const lookup = vi.mocked(
       (
         context.controller as unknown as {
-          findVisibleConversation: ConversationsController["findVisibleConversation"];
+          findVisibleConversation: (id: string, actor: unknown) => Promise<typeof conversation>;
         }
       ).findVisibleConversation,
     );
