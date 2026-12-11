@@ -9,16 +9,23 @@ class PreparedWorker extends RealtimeIntentWorker {
   constructor(
     @Inject(RealtimeIntentDispatcher) dispatcher: RealtimeIntentDispatcher,
     @Inject(REALTIME_PROCESSOR_ADMISSION) admission: Admission,
-  ) { super(dispatcher, admission); }
+  ) {
+    super(dispatcher, admission);
+  }
 }
 @Module({})
 export class RealtimeProcessorModule {
   constructor(@Inject(REALTIME_PROCESSOR_ADMISSION) _admission: Admission) {}
   static register(admission: Admission = () => false): DynamicModule {
-    return { module: RealtimeProcessorModule, imports: [PrismaModule], controllers: [], providers: [
-      { provide: REALTIME_PROCESSOR_ADMISSION, useValue: admission },
-      RealtimeIntentDispatcher,
-      { provide: RealtimeIntentWorker, useClass: PreparedWorker },
-    ] };
+    return {
+      module: RealtimeProcessorModule,
+      imports: [PrismaModule],
+      controllers: [],
+      providers: [
+        { provide: REALTIME_PROCESSOR_ADMISSION, useValue: admission },
+        RealtimeIntentDispatcher,
+        { provide: RealtimeIntentWorker, useClass: PreparedWorker },
+      ],
+    };
   }
 }

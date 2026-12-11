@@ -1,20 +1,34 @@
 /** Local admission only. Callers must connect this gate to every producer/effect boundary. */
 export type OwnershipAdmissionTicket = Readonly<{ token: symbol }>;
-export type OwnershipAdmissionBlockReason = "OWNERSHIP_LOST" | "CLOSED" | "EXPIRED" | "CLOCK_INVALID";
+export type OwnershipAdmissionBlockReason =
+  | "OWNERSHIP_LOST"
+  | "CLOSED"
+  | "EXPIRED"
+  | "CLOCK_INVALID";
 
 export class OwnershipAdmission {
-  private readonly blockedListeners = new Set<{ listener: (reason: OwnershipAdmissionBlockReason) => unknown }>();
+  private readonly blockedListeners = new Set<{
+    listener: (reason: OwnershipAdmissionBlockReason) => unknown;
+  }>();
   private deadline: number | undefined;
   private lastClock: number | undefined;
   private terminal: OwnershipAdmissionBlockReason | undefined;
-  private pending: { ticket: OwnershipAdmissionTicket; startedAt: number; acquisition: boolean } | undefined;
+  private pending:
+    | { ticket: OwnershipAdmissionTicket; startedAt: number; acquisition: boolean }
+    | undefined;
 
   constructor(
     private readonly now: () => number,
     private readonly ttlMs: number,
     private readonly safetyMarginMs: number,
   ) {
-    if (!Number.isSafeInteger(ttlMs) || !Number.isSafeInteger(safetyMarginMs) || ttlMs <= 0 || safetyMarginMs <= 0 || safetyMarginMs >= ttlMs)
+    if (
+      !Number.isSafeInteger(ttlMs) ||
+      !Number.isSafeInteger(safetyMarginMs) ||
+      ttlMs <= 0 ||
+      safetyMarginMs <= 0 ||
+      safetyMarginMs >= ttlMs
+    )
       throw Error("OWNERSHIP_ADMISSION_INVALID_BUDGET");
   }
 
@@ -39,7 +53,11 @@ export class OwnershipAdmission {
     // A late renewal cannot bridge a gap in locally proven ownership.
     if (!operation.acquisition && !this.validAt(current)) return false;
     const candidate = operation.startedAt + this.ttlMs - this.safetyMarginMs;
-    if (!Number.isFinite(candidate) || candidate > Number.MAX_SAFE_INTEGER || current >= candidate) {
+    if (
+      !Number.isFinite(candidate) ||
+      candidate > Number.MAX_SAFE_INTEGER ||
+      current >= candidate
+    ) {
       this.block("EXPIRED");
       return false;
     }
@@ -61,7 +79,9 @@ export class OwnershipAdmission {
     const entry = { listener };
     if (this.terminal) this.notifyBlocked(listener, this.terminal);
     else this.blockedListeners.add(entry);
-    return () => { this.blockedListeners.delete(entry); };
+    return () => {
+      this.blockedListeners.delete(entry);
+    };
   }
 
   block(reason: OwnershipAdmissionBlockReason): void {
@@ -74,11 +94,16 @@ export class OwnershipAdmission {
     }
   }
 
-  private notifyBlocked(listener: (reason: OwnershipAdmissionBlockReason) => unknown, reason: OwnershipAdmissionBlockReason): void {
+  private notifyBlocked(
+    listener: (reason: OwnershipAdmissionBlockReason) => unknown,
+    reason: OwnershipAdmissionBlockReason,
+  ): void {
     try {
       // An accidental async observer must not create an unhandled rejection; never await it.
       void Promise.resolve(listener(reason)).catch(() => undefined);
-    } catch { /* An observer cannot reopen admission or prevent other notifications. */ }
+    } catch {
+      /* An observer cannot reopen admission or prevent other notifications. */
+    }
   }
 
   canStartWork(): boolean {
@@ -107,8 +132,18 @@ export class OwnershipAdmission {
   private readClock(): number | undefined {
     if (this.terminal) return undefined;
     let current: number;
-    try { current = this.now(); } catch { this.block("CLOCK_INVALID"); return undefined; }
-    if (!Number.isFinite(current) || current < 0 || current > Number.MAX_SAFE_INTEGER || (this.lastClock !== undefined && current < this.lastClock)) {
+    try {
+      current = this.now();
+    } catch {
+      this.block("CLOCK_INVALID");
+      return undefined;
+    }
+    if (
+      !Number.isFinite(current) ||
+      current < 0 ||
+      current > Number.MAX_SAFE_INTEGER ||
+      (this.lastClock !== undefined && current < this.lastClock)
+    ) {
       this.block("CLOCK_INVALID");
       return undefined;
     }
@@ -118,7 +153,10 @@ export class OwnershipAdmission {
 
   private validAt(current: number): boolean {
     if (this.terminal || this.deadline === undefined) return false;
-    if (current >= this.deadline) { this.block("EXPIRED"); return false; }
+    if (current >= this.deadline) {
+      this.block("EXPIRED");
+      return false;
+    }
     return true;
   }
 }

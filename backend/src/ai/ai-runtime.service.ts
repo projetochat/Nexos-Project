@@ -265,7 +265,13 @@ export class AiRuntimeService {
   }
 
   async runOnce(now = new Date(), ownershipAdmission: () => boolean = () => true) {
-    const admitted = () => { try { return ownershipAdmission() === true; } catch { return false; } };
+    const admitted = () => {
+      try {
+        return ownershipAdmission() === true;
+      } catch {
+        return false;
+      }
+    };
     if (!admitted()) return;
     const agents = await this.prisma.aiAgent.findMany({
       where: {

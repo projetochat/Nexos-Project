@@ -26,7 +26,13 @@ export class OutboxPollerService implements OnApplicationBootstrap, OnModuleDest
     private readonly dispatcher: OutboxDispatcherService,
     @Optional() private readonly ownershipAdmission: () => boolean = () => true,
   ) {}
-  private admitted() { try { return this.ownershipAdmission() === true; } catch { return false; } }
+  private admitted() {
+    try {
+      return this.ownershipAdmission() === true;
+    } catch {
+      return false;
+    }
+  }
 
   onApplicationBootstrap() {
     if (this.stopping || this.timer || !this.admitted()) return;

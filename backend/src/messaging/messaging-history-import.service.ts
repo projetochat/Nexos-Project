@@ -61,7 +61,11 @@ export class MessagingHistoryImportService
   }
 
   private admitted() {
-    try { return this.ownershipAdmission() === true; } catch { return false; }
+    try {
+      return this.ownershipAdmission() === true;
+    } catch {
+      return false;
+    }
   }
 
   async onModuleInit() {
@@ -175,7 +179,8 @@ export class MessagingHistoryImportService
   }
 
   protected override enqueue(jobId: string) {
-    if (!this.workerEnabled() || this.stopping || this.queued.has(jobId) || !this.admitted()) return;
+    if (!this.workerEnabled() || this.stopping || this.queued.has(jobId) || !this.admitted())
+      return;
     this.queued.add(jobId);
     const timeout = setTimeout(() => {
       this.scheduled.delete(jobId);

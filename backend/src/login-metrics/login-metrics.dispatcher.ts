@@ -21,7 +21,13 @@ export class LoginMetricsDispatcher implements OnModuleInit, OnModuleDestroy {
     @Inject(ConfigService) private readonly config: ConfigService,
     @Optional() private readonly ownershipAdmission: () => boolean = () => true,
   ) {}
-  private admitted() { try { return this.ownershipAdmission() === true; } catch { return false; } }
+  private admitted() {
+    try {
+      return this.ownershipAdmission() === true;
+    } catch {
+      return false;
+    }
+  }
   onModuleInit() {
     if (this.stopping || this.timer || !this.admitted()) return;
     if (!loginMetricSettings(this.config)) return;

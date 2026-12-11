@@ -15,7 +15,8 @@ export class IdentitySessionCleanupWorker extends AuthSessionCleanupService {
   private draining = false;
   constructor(
     @Inject(PrismaService) private readonly maintenanceDb: PrismaService,
-    @Inject(IDENTITY_CLEANUP_ADMISSION) private readonly admission: IdentityCleanupAdmission | undefined,
+    @Inject(IDENTITY_CLEANUP_ADMISSION)
+    private readonly admission: IdentityCleanupAdmission | undefined,
   ) {
     super(maintenanceDb);
   }
@@ -45,8 +46,11 @@ export class IdentitySessionCleanupWorker extends AuthSessionCleanupService {
     return work;
   }
   private admitted() {
-    try { return !this.draining && this.admission?.() === true; }
-    catch { return false; }
+    try {
+      return !this.draining && this.admission?.() === true;
+    } catch {
+      return false;
+    }
   }
   override async onModuleDestroy() {
     this.draining = true;

@@ -78,23 +78,38 @@ export class AttachmentSecurityScanner implements OnModuleDestroy {
       const match = /^ClamAV [^/]+\/\d+\/([^|]+)(?:\|.*)?$/.exec(version);
       const raw = match?.[1]?.trim();
       // clamd is configured in UTC. Explicit format avoids permissive Date.parse rollover.
-      if (!raw || !/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) +\d{1,2} \d{2}:\d{2}:\d{2} \d{4}$/.test(raw)
-          || !/(?:^|[ |])INSTREAM(?:[ |]|$)/.test(version)) throw new AttachmentScanException("NOT_SCANNED");
+      if (
+        !raw ||
+        !/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) +\d{1,2} \d{2}:\d{2}:\d{2} \d{4}$/.test(
+          raw,
+        ) ||
+        !/(?:^|[ |])INSTREAM(?:[ |]|$)/.test(version)
+      )
+        throw new AttachmentScanException("NOT_SCANNED");
       const builtAt = Date.parse(raw + " UTC");
       const parts = raw.split(/\s+/);
       const canonical = new Date(builtAt).toUTCString();
-      if (canonical !== `${parts[0]}, ${parts[2].padStart(2, "0")} ${parts[1]} ${parts[4]} ${parts[3]} GMT`)
+      if (
+        canonical !==
+        `${parts[0]}, ${parts[2].padStart(2, "0")} ${parts[1]} ${parts[4]} ${parts[3]} GMT`
+      )
         throw new AttachmentScanException("NOT_SCANNED");
       const maxAge = this.signatureAgeHours() * 3600000;
       const observed = Date.now();
       if (!Number.isFinite(builtAt) || builtAt > observed + 300000 || observed - builtAt > maxAge)
         throw new AttachmentScanException("NOT_SCANNED");
       // A short positive cache never extends the signature freshness deadline.
-      this.verifiedVersion = { value: version, until: Math.min(observed + 30000, builtAt + maxAge) };
+      this.verifiedVersion = {
+        value: version,
+        until: Math.min(observed + 30000, builtAt + maxAge),
+      };
       return version;
     };
     if (signal) return check();
-    if (!this.versionCheck) this.versionCheck = check().finally(() => { this.versionCheck = undefined; });
+    if (!this.versionCheck)
+      this.versionCheck = check().finally(() => {
+        this.versionCheck = undefined;
+      });
     return this.versionCheck;
   }
   private exchange(
@@ -188,7 +203,10 @@ export class AttachmentSecurityScanner implements OnModuleDestroy {
     }
   }
   readiness(): Promise<{ ok: boolean; version?: string }> {
-    if (!this.healthCheck) this.healthCheck = this.checkReadiness().finally(() => { this.healthCheck = undefined; });
+    if (!this.healthCheck)
+      this.healthCheck = this.checkReadiness().finally(() => {
+        this.healthCheck = undefined;
+      });
     return this.healthCheck;
   }
   private async checkReadiness() {
@@ -198,7 +216,9 @@ export class AttachmentSecurityScanner implements OnModuleDestroy {
       // Busy user scans must not turn a healthy daemon into a false health failure.
       const result = await this.exchange("INSTREAM", Buffer.from("TRIXUS scanner readiness\n"));
       return { ok: result === "stream: OK", version };
-    } catch { return { ok: false }; }
+    } catch {
+      return { ok: false };
+    }
   }
   onModuleDestroy() {
     this.stopping = true;

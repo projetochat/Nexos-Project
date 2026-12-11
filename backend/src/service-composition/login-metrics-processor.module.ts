@@ -7,8 +7,13 @@ export const LOGIN_METRICS_ADMISSION = Symbol("LOGIN_METRICS_ADMISSION");
 type Admission = () => boolean;
 @Injectable()
 class PreparedWorker extends LoginMetricsDispatcher {
-  constructor(@Inject(PrismaService) prisma: PrismaService, @Inject(ConfigService) config: ConfigService,
-    @Inject(LOGIN_METRICS_ADMISSION) admission: Admission) { super(prisma, config, admission); }
+  constructor(
+    @Inject(PrismaService) prisma: PrismaService,
+    @Inject(ConfigService) config: ConfigService,
+    @Inject(LOGIN_METRICS_ADMISSION) admission: Admission,
+  ) {
+    super(prisma, config, admission);
+  }
   override onModuleInit() {
     if (process.env.TRIXUS_LOGIN_METRICS_PROCESSOR_ENABLED === "true") super.onModuleInit();
   }
@@ -17,9 +22,13 @@ class PreparedWorker extends LoginMetricsDispatcher {
 export class LoginMetricsProcessorModule {
   constructor(@Inject(LOGIN_METRICS_ADMISSION) _admission: Admission) {}
   static register(admission: Admission = () => false): DynamicModule {
-    return { module: LoginMetricsProcessorModule, imports: [PrismaModule], providers: [
-      { provide: LOGIN_METRICS_ADMISSION, useValue: admission },
-      { provide: LoginMetricsDispatcher, useClass: PreparedWorker },
-    ] };
+    return {
+      module: LoginMetricsProcessorModule,
+      imports: [PrismaModule],
+      providers: [
+        { provide: LOGIN_METRICS_ADMISSION, useValue: admission },
+        { provide: LoginMetricsDispatcher, useClass: PreparedWorker },
+      ],
+    };
   }
 }

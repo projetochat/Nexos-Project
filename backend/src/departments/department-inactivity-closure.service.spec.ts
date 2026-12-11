@@ -319,11 +319,20 @@ describe("inactivity closes individual conversations only", () => {
   }
 
   it("preserves an active call without closing or materializing messages", async () => {
-    const f = fixture({ isGroup: false, conversationType: ConversationType.DIRECT, externalChatId: "5511999990000" });
+    const f = fixture({
+      isGroup: false,
+      conversationType: ConversationType.DIRECT,
+      externalChatId: "5511999990000",
+    });
     f.tx.nativeCall.findFirst.mockResolvedValue({ id: "active-call" } as never);
     await f.service.runOnce(f.now);
     expect(f.tx.nativeCall.findFirst).toHaveBeenCalledWith({
-      where: { tenantId: "tenant-a", conversationId: "conversation-a", endedAt: null, expiresAt: { gt: f.now } },
+      where: {
+        tenantId: "tenant-a",
+        conversationId: "conversation-a",
+        endedAt: null,
+        expiresAt: { gt: f.now },
+      },
       select: { id: true },
     });
     expect(f.tx.conversation.update).not.toHaveBeenCalled();
@@ -334,47 +343,71 @@ describe("inactivity closes individual conversations only", () => {
     expect(f.realtime.publishConversationUpdated).not.toHaveBeenCalled();
   });
 
-  it.each(["resolve", "reject"])("waits for pending dispatch on destruction (%s), without new closures", async (outcome) => {
-    vi.useFakeTimers();
-    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
-    const f = fixture({ isGroup: false, conversationType: ConversationType.DIRECT, externalChatId: "5511999990000" });
-    vi.setSystemTime(f.now);
-    let resolve!: (value: boolean) => void;
-    let reject!: (error: Error) => void;
-    const pending = new Promise<boolean>((done, fail) => { resolve = done; reject = fail; });
-    let reached!: () => void;
-    const dispatched = new Promise<void>((done) => { reached = done; });
-    f.outbox.dispatchMessage.mockImplementation(() => { reached(); return pending; });
-    try {
-      f.service.onApplicationBootstrap();
-      await dispatched;
-      const done = vi.fn();
-      const closing = f.service.onModuleDestroy().then(done);
-      await vi.advanceTimersByTimeAsync(90000);
-      expect(done).not.toHaveBeenCalled();
-      expect(f.prisma.department.findMany).toHaveBeenCalledOnce();
-      expect(f.tx.message.create).toHaveBeenCalledTimes(2);
-      expect(f.tx.outboxEvent.create).toHaveBeenCalledOnce();
-      expect(f.tx.conversation.update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ data: expect.objectContaining({ status: ConversationStatus.FECHADA }) }));
-      if (outcome === "resolve") resolve(true);
-      else reject(Error("synthetic dispatch unavailable"));
-      await closing;
-      expect(done).toHaveBeenCalledOnce();
-      await vi.advanceTimersByTimeAsync(90000);
-      expect(f.outbox.dispatchMessage).toHaveBeenCalledExactlyOnceWith("outbound-a");
-      expect(f.tx.message.create).toHaveBeenCalledTimes(2);
-      expect(f.tx.outboxEvent.create).toHaveBeenCalledOnce();
-      expect(f.tx.conversation.update).toHaveBeenCalledOnce();
-      if (outcome === "reject")
-        expect(warn).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ event: "department.inactivity.immediate_dispatch_failed", error: "synthetic dispatch unavailable" }));
-      else expect(warn).not.toHaveBeenCalled();
-    } finally {
-      resolve(true);
-      await f.service.onModuleDestroy();
-      warn.mockRestore();
-      vi.useRealTimers();
-    }
-  });
+  it.each(["resolve", "reject"])(
+    "waits for pending dispatch on destruction (%s), without new closures",
+    async (outcome) => {
+      vi.useFakeTimers();
+      const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+      const f = fixture({
+        isGroup: false,
+        conversationType: ConversationType.DIRECT,
+        externalChatId: "5511999990000",
+      });
+      vi.setSystemTime(f.now);
+      let resolve!: (value: boolean) => void;
+      let reject!: (error: Error) => void;
+      const pending = new Promise<boolean>((done, fail) => {
+        resolve = done;
+        reject = fail;
+      });
+      let reached!: () => void;
+      const dispatched = new Promise<void>((done) => {
+        reached = done;
+      });
+      f.outbox.dispatchMessage.mockImplementation(() => {
+        reached();
+        return pending;
+      });
+      try {
+        f.service.onApplicationBootstrap();
+        await dispatched;
+        const done = vi.fn();
+        const closing = f.service.onModuleDestroy().then(done);
+        await vi.advanceTimersByTimeAsync(90000);
+        expect(done).not.toHaveBeenCalled();
+        expect(f.prisma.department.findMany).toHaveBeenCalledOnce();
+        expect(f.tx.message.create).toHaveBeenCalledTimes(2);
+        expect(f.tx.outboxEvent.create).toHaveBeenCalledOnce();
+        expect(f.tx.conversation.update).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ status: ConversationStatus.FECHADA }),
+          }),
+        );
+        if (outcome === "resolve") resolve(true);
+        else reject(Error("synthetic dispatch unavailable"));
+        await closing;
+        expect(done).toHaveBeenCalledOnce();
+        await vi.advanceTimersByTimeAsync(90000);
+        expect(f.outbox.dispatchMessage).toHaveBeenCalledExactlyOnceWith("outbound-a");
+        expect(f.tx.message.create).toHaveBeenCalledTimes(2);
+        expect(f.tx.outboxEvent.create).toHaveBeenCalledOnce();
+        expect(f.tx.conversation.update).toHaveBeenCalledOnce();
+        if (outcome === "reject")
+          expect(warn).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+              event: "department.inactivity.immediate_dispatch_failed",
+              error: "synthetic dispatch unavailable",
+            }),
+          );
+        else expect(warn).not.toHaveBeenCalled();
+      } finally {
+        resolve(true);
+        await f.service.onModuleDestroy();
+        warn.mockRestore();
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it.each([
     {

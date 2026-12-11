@@ -58,11 +58,12 @@ export class ApiExceptionFilter implements ExceptionFilter {
 }
 
 function safePrismaCode(error: unknown): string | undefined {
-  const code = error instanceof Prisma.PrismaClientKnownRequestError
-    ? error.code
-    : error instanceof Prisma.PrismaClientInitializationError
-      ? error.errorCode
-      : undefined;
+  const code =
+    error instanceof Prisma.PrismaClientKnownRequestError
+      ? error.code
+      : error instanceof Prisma.PrismaClientInitializationError
+        ? error.errorCode
+        : undefined;
   return typeof code === "string" && /^P[0-9]{4}$/.test(code) ? code : undefined;
 }
 

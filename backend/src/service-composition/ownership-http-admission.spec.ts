@@ -2,7 +2,13 @@ import type { NextFunction, Request, Response } from "express";
 import { describe, expect, it, vi } from "vitest";
 import { ownershipHttpAdmission } from "./ownership-http-admission";
 
-function invoke(callback: (() => boolean) | undefined, method = "POST", path = "/api/messages", originalUrl = path, headers: Request["headers"] = {}) {
+function invoke(
+  callback: (() => boolean) | undefined,
+  method = "POST",
+  path = "/api/messages",
+  originalUrl = path,
+  headers: Request["headers"] = {},
+) {
   const json = vi.fn();
   const response = { status: vi.fn(() => ({ json })) };
   const next = vi.fn();
@@ -36,7 +42,9 @@ describe("ownership HTTP admission", () => {
   });
 
   it("fails closed on callback errors without exposing their details", () => {
-    const result = invoke(() => { throw Error("private token database URL"); });
+    const result = invoke(() => {
+      throw Error("private token database URL");
+    });
     expect(result.next).not.toHaveBeenCalled();
     expect(result.status).toHaveBeenCalledWith(503);
     expect(JSON.stringify(result.json.mock.calls)).not.toMatch(/private|token|database/);
@@ -44,22 +52,32 @@ describe("ownership HTTP admission", () => {
 
   it("returns only a valid correlation id without copying other headers", () => {
     const result = invoke(() => false, "POST", "/api/messages", "/api/messages", {
-      "x-request-id": "trace.safe-1:2", authorization: "Bearer private-token", cookie: "private-cookie",
+      "x-request-id": "trace.safe-1:2",
+      authorization: "Bearer private-token",
+      cookie: "private-cookie",
     });
     expect(result.json.mock.calls[0][0].requestId).toBe("trace.safe-1:2");
     expect(JSON.stringify(result.json.mock.calls)).not.toMatch(/private|Bearer|cookie/);
   });
 
-  it.each(["unsafe\nvalue", "a".repeat(65), ["trace-a", "trace-b"]])("does not reflect an invalid request id (%s)", (id) => {
-    const result = invoke(() => false, "POST", "/api/messages", "/api/messages", { "x-request-id": id });
-    expect(result.json.mock.calls[0][0]).not.toHaveProperty("requestId");
-  });
+  it.each(["unsafe\nvalue", "a".repeat(65), ["trace-a", "trace-b"]])(
+    "does not reflect an invalid request id (%s)",
+    (id) => {
+      const result = invoke(() => false, "POST", "/api/messages", "/api/messages", {
+        "x-request-id": id,
+      });
+      expect(result.json.mock.calls[0][0]).not.toHaveProperty("requestId");
+    },
+  );
 
-  it.each([undefined, null, 1, "true", {}, Promise.resolve(true)])("rejects invalid callback results (%s)", (value) => {
-    const result = invoke((() => value) as unknown as () => boolean);
-    expect(result.next).not.toHaveBeenCalled();
-    expect(result.status).toHaveBeenCalledWith(503);
-  });
+  it.each([undefined, null, 1, "true", {}, Promise.resolve(true)])(
+    "rejects invalid callback results (%s)",
+    (value) => {
+      const result = invoke((() => value) as unknown as () => boolean);
+      expect(result.next).not.toHaveBeenCalled();
+      expect(result.status).toHaveBeenCalledWith(503);
+    },
+  );
 
   it("permits exact GET liveness independently of callback or query parameters", () => {
     const callback = vi.fn(() => false);

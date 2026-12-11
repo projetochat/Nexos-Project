@@ -13,9 +13,16 @@ export class MessagingPendingStatusWorker implements OnApplicationBootstrap, OnM
   private task?: Promise<unknown>;
   private stopping = false;
   private readonly logger = new Logger(MessagingPendingStatusWorker.name);
-  constructor(@Inject(MessagingStatusService) private readonly statuses: MessagingStatusService, @Optional() private readonly ownershipAdmission: () => boolean = () => true) {}
+  constructor(
+    @Inject(MessagingStatusService) private readonly statuses: MessagingStatusService,
+    @Optional() private readonly ownershipAdmission: () => boolean = () => true,
+  ) {}
   private admitted() {
-    try { return this.ownershipAdmission() === true; } catch { return false; }
+    try {
+      return this.ownershipAdmission() === true;
+    } catch {
+      return false;
+    }
   }
   onApplicationBootstrap() {
     if (this.stopping || this.timer || !this.admitted()) return;

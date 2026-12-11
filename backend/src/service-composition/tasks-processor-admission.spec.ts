@@ -14,21 +14,40 @@ import { PlanEntitlementService } from "../platform/plan-entitlement.service";
 import { admittedTasksProcessorModule } from "./tasks-processor.main";
 import { TASKS_PROCESSOR_ADMISSION, TasksProcessorModule } from "./tasks-processor.module";
 
-@Module({ providers: [{ provide: OutboxDispatcherService, useValue: {} }, { provide: RealtimeService, useValue: {} }], exports: [OutboxDispatcherService, RealtimeService] })
+@Module({
+  providers: [
+    { provide: OutboxDispatcherService, useValue: {} },
+    { provide: RealtimeService, useValue: {} },
+  ],
+  exports: [OutboxDispatcherService, RealtimeService],
+})
 class IsolatedPorts {}
 let context: TestingModule | undefined;
-afterEach(async () => { await context?.close(); context = undefined; vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(async () => {
+  await context?.close();
+  context = undefined;
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 async function compose(gate?: () => boolean) {
   context = await Test.createTestingModule({ imports: [TasksProcessorModule.register(gate)] })
-    .overrideModule(PrismaModule).useModule(IsolatedPorts)
-    .overrideModule(QueueProducerModule).useModule(IsolatedPorts)
-    .overrideModule(RealtimeProducerModule).useModule(IsolatedPorts)
-    .overrideProvider(TasksService).useValue({ workerEnabled: () => true })
-    .overrideProvider(TaskSmtpService).useValue({})
-    .overrideProvider(PlanEntitlementService).useValue({})
+    .overrideModule(PrismaModule)
+    .useModule(IsolatedPorts)
+    .overrideModule(QueueProducerModule)
+    .useModule(IsolatedPorts)
+    .overrideModule(RealtimeProducerModule)
+    .useModule(IsolatedPorts)
+    .overrideProvider(TasksService)
+    .useValue({ workerEnabled: () => true })
+    .overrideProvider(TaskSmtpService)
+    .useValue({})
+    .overrideProvider(PlanEntitlementService)
+    .useValue({})
     .compile();
   const worker = context.get(TasksWorker);
-  const run = vi.spyOn(worker, "runOnce").mockResolvedValue({ disabled: false, prepared: 0, delivered: 0 });
+  const run = vi
+    .spyOn(worker, "runOnce")
+    .mockResolvedValue({ disabled: false, prepared: 0, delivered: 0 });
   await context.init();
   await vi.advanceTimersByTimeAsync(0);
   return { worker, run };
@@ -37,13 +56,26 @@ describe("prepared tasks admission before lifecycle", () => {
   it("passes a live callback through the entry module before lifecycle hooks", () => {
     let allowed = true;
     const wrapper = admittedTasksProcessorModule(() => allowed);
-    const [registered] = Reflect.getMetadata("imports", wrapper) as Array<ReturnType<typeof TasksProcessorModule.register>>;
-    const provider = registered.providers?.find((entry) => typeof entry === "object" && "provide" in entry && entry.provide === TASKS_PROCESSOR_ADMISSION) as { useValue: () => boolean };
+    const [registered] = Reflect.getMetadata("imports", wrapper) as Array<
+      ReturnType<typeof TasksProcessorModule.register>
+    >;
+    const provider = registered.providers?.find(
+      (entry) =>
+        typeof entry === "object" &&
+        "provide" in entry &&
+        entry.provide === TASKS_PROCESSOR_ADMISSION,
+    ) as { useValue: () => boolean };
     expect(provider.useValue()).toBe(true);
     allowed = false;
     expect(provider.useValue()).toBe(false);
   });
-  it.each([undefined, () => false, () => { throw Error("synthetic failure"); }])("blocks bootstrap without positive admission", async (gate) => {
+  it.each([
+    undefined,
+    () => false,
+    () => {
+      throw Error("synthetic failure");
+    },
+  ])("blocks bootstrap without positive admission", async (gate) => {
     vi.useFakeTimers();
     const { run } = await compose(gate);
     await vi.advanceTimersByTimeAsync(60000);
@@ -59,6 +91,8 @@ describe("prepared tasks admission before lifecycle", () => {
     expect(run).toHaveBeenCalledOnce();
   });
   it("rejects raw module composition without its required token", async () => {
-    await expect(Test.createTestingModule({ imports: [TasksProcessorModule] }).compile()).rejects.toThrow();
+    await expect(
+      Test.createTestingModule({ imports: [TasksProcessorModule] }).compile(),
+    ).rejects.toThrow();
   });
 });

@@ -13,7 +13,12 @@ if (require.main === module)
       admittedLoginMetricsProcessorModule(() => admission.canStartWork()),
       Number(process.env.TRIXUS_LOGIN_METRICS_PROCESSOR_PORT ?? 0),
       "verifier",
-      { bodyLimit: "100mb", urlencoded: true, managedShutdown: true, ownershipAdmission: () => admission.canStartWork() },
+      {
+        bodyLimit: "100mb",
+        urlencoded: true,
+        managedShutdown: true,
+        ownershipAdmission: () => admission.canStartWork(),
+      },
     ),
   )
     .then(async ({ app }) =>

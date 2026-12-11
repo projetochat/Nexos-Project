@@ -31,23 +31,56 @@ export class ChatMaintenanceModule {
         { provide: CHAT_MAINTENANCE_ADMISSION, useValue: admission },
         {
           provide: MessagingHistoryImportService,
-          inject: [PrismaService, EvolutionClient, EvolutionWebhookTranslator, MessagingInboundService, RealtimePublisher, CHAT_MAINTENANCE_ADMISSION],
-          useFactory: (prisma: PrismaService, evolution: EvolutionClient, translator: EvolutionWebhookTranslator, inbound: MessagingInboundService, realtime: RealtimePublisher, gate: Admission) => new PreparedHistoryWorker(prisma, evolution, translator, inbound, realtime, gate),
+          inject: [
+            PrismaService,
+            EvolutionClient,
+            EvolutionWebhookTranslator,
+            MessagingInboundService,
+            RealtimePublisher,
+            CHAT_MAINTENANCE_ADMISSION,
+          ],
+          useFactory: (
+            prisma: PrismaService,
+            evolution: EvolutionClient,
+            translator: EvolutionWebhookTranslator,
+            inbound: MessagingInboundService,
+            realtime: RealtimePublisher,
+            gate: Admission,
+          ) => new PreparedHistoryWorker(prisma, evolution, translator, inbound, realtime, gate),
         },
         {
           provide: MessagingServicePauseService,
-          inject: [PrismaService, MessagingInboundService, MessagingReactionService, MessagingStatusService, EvolutionClient, CHAT_MAINTENANCE_ADMISSION],
-          useFactory: (prisma: PrismaService, inbound: MessagingInboundService, reactions: MessagingReactionService, status: MessagingStatusService, evolution: EvolutionClient, gate: Admission) => new PreparedReplayWorker(prisma, inbound, reactions, status, evolution, gate),
+          inject: [
+            PrismaService,
+            MessagingInboundService,
+            MessagingReactionService,
+            MessagingStatusService,
+            EvolutionClient,
+            CHAT_MAINTENANCE_ADMISSION,
+          ],
+          useFactory: (
+            prisma: PrismaService,
+            inbound: MessagingInboundService,
+            reactions: MessagingReactionService,
+            status: MessagingStatusService,
+            evolution: EvolutionClient,
+            gate: Admission,
+          ) => new PreparedReplayWorker(prisma, inbound, reactions, status, evolution, gate),
         },
         {
           provide: MessagingMediaCleanupService,
           inject: [PrismaService, MessagingMediaStorageService, CHAT_MAINTENANCE_ADMISSION],
-          useFactory: (prisma: PrismaService, storage: MessagingMediaStorageService, gate: Admission) => new PreparedMediaCleanupWorker(prisma, storage, gate),
+          useFactory: (
+            prisma: PrismaService,
+            storage: MessagingMediaStorageService,
+            gate: Admission,
+          ) => new PreparedMediaCleanupWorker(prisma, storage, gate),
         },
         {
           provide: MessagingPendingStatusWorker,
           inject: [MessagingStatusService, CHAT_MAINTENANCE_ADMISSION],
-          useFactory: (status: MessagingStatusService, gate: Admission) => new MessagingPendingStatusWorker(status, gate),
+          useFactory: (status: MessagingStatusService, gate: Admission) =>
+            new MessagingPendingStatusWorker(status, gate),
         },
       ],
     };

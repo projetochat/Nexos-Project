@@ -8,15 +8,21 @@ export class DeferralReceiptCoordinator {
   private completion?: Promise<void>;
   private finish?: () => void;
   constructor(private readonly moveOnce: () => Promise<void>) {}
-  get state(): DeferralReceiptState { return this.current; }
+  get state(): DeferralReceiptState {
+    return this.current;
+  }
   start(): Promise<void> {
     if (this.completion) return this.completion;
     this.current = "MOVING";
-    this.completion = new Promise<void>(resolve => { this.finish = resolve; });
+    this.completion = new Promise<void>((resolve) => {
+      this.finish = resolve;
+    });
     try {
       this.moveOnce().then(
         () => this.confirm(),
-        () => { this.current = "PENDING_VERIFICATION"; },
+        () => {
+          this.current = "PENDING_VERIFICATION";
+        },
       );
     } catch {
       this.current = "PENDING_VERIFICATION";

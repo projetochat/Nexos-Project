@@ -2,7 +2,14 @@ import { deferWithReceipt } from "../processing/bull-deferral-receipt";
 import type { ProcessorAdmission } from "../processing/ownership-admission";
 import { DeferralReceiptCoordinator } from "../processing/deferral-receipt";
 import type Redis from "ioredis";
-import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from "@nestjs/common";
+import {
+  Inject,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+  Optional,
+} from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { DelayedError, Job, Worker } from "bullmq";
 import { readCampaignRuntimeConfig } from "./campaign-config";
@@ -40,17 +47,27 @@ export class CampaignDispatchWorker implements OnModuleInit, OnModuleDestroy {
 
   private admitted() {
     if (this.stopping) return false;
-    try { return this.ownershipAdmission ? this.ownershipAdmission.canStartWork() === true : true; }
-    catch { return false; }
+    try {
+      return this.ownershipAdmission ? this.ownershipAdmission.canStartWork() === true : true;
+    } catch {
+      return false;
+    }
   }
   private admissionFailure(event: string) {
-    try { this.logger.error({ event }); } catch { /* Diagnostics must not prevent closure. */ }
+    try {
+      this.logger.error({ event });
+    } catch {
+      /* Diagnostics must not prevent closure. */
+    }
   }
   private blockAdmission() {
     this.stopping = true;
     if (this.pauseTask) return;
-    try { this.pauseTask = this.worker?.pause(true) ?? Promise.resolve(); }
-    catch { this.pauseTask = Promise.reject(new Error("LOCAL_PAUSE_FAILED")); }
+    try {
+      this.pauseTask = this.worker?.pause(true) ?? Promise.resolve();
+    } catch {
+      this.pauseTask = Promise.reject(new Error("LOCAL_PAUSE_FAILED"));
+    }
     this.pauseTask = this.pauseTask.catch(() => {
       this.admissionFailure("campaign.local_pause.failed");
       this.ownershipAdmission?.block("CLOSED");
@@ -77,15 +94,19 @@ export class CampaignDispatchWorker implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     if (!this.admitted()) return;
-    return this.bootstrap ??= this.startWorker();
+    return (this.bootstrap ??= this.startWorker());
   }
   private async startWorker() {
     if (!this.redis.enabled()) {
       this.logger.warn({ event: "campaign.worker.disabled", reason: "queue_disabled" });
       return;
     }
-    if (this.ownershipAdmission) this.unsubscribeAdmission = this.ownershipAdmission.onBlocked(() => this.blockAdmission());
-    if (!this.admitted()) { this.blockAdmission(); return; }
+    if (this.ownershipAdmission)
+      this.unsubscribeAdmission = this.ownershipAdmission.onBlocked(() => this.blockAdmission());
+    if (!this.admitted()) {
+      this.blockAdmission();
+      return;
+    }
     await this.recoverStaleRecipients();
     if (!this.admitted()) return;
     const runtimeConfig = readCampaignRuntimeConfig(this.config);
@@ -126,7 +147,10 @@ export class CampaignDispatchWorker implements OnModuleInit, OnModuleDestroy {
       });
     });
     if (this.ownershipAdmission) {
-      if (!this.admitted()) { this.blockAdmission(); return; }
+      if (!this.admitted()) {
+        this.blockAdmission();
+        return;
+      }
       this.workerRun = this.worker.run().catch(() => {
         this.admissionFailure("campaign.worker_run.failed");
         this.ownershipAdmission?.block("CLOSED");
@@ -159,7 +183,9 @@ export class CampaignDispatchWorker implements OnModuleInit, OnModuleDestroy {
     if (!this.admitted() || this.recovery) return this.recovery ?? Promise.resolve();
     const task = this.performRecovery();
     this.recovery = task;
-    const settled = () => { if (this.recovery === task) this.recovery = undefined; };
+    const settled = () => {
+      if (this.recovery === task) this.recovery = undefined;
+    };
     void task.then(settled, settled);
     return task;
   }
@@ -182,7 +208,9 @@ export class CampaignDispatchWorker implements OnModuleInit, OnModuleDestroy {
   private handle(job: Job<CampaignDispatchJob>) {
     const task = this.handleAdmitted(job);
     this.activeJobs.add(task);
-    const settled = () => { this.activeJobs.delete(task); };
+    const settled = () => {
+      this.activeJobs.delete(task);
+    };
     void task.then(settled, settled);
     return task;
   }

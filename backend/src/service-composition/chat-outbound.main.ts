@@ -14,7 +14,12 @@ if (require.main === module)
       admittedChatOutboundModule(admission),
       Number(process.env.TRIXUS_CHAT_OUTBOUND_PORT ?? 0),
       "verifier",
-      { bodyLimit: "100mb", urlencoded: true, managedShutdown: true, ownershipAdmission: () => admission.canStartWork() },
+      {
+        bodyLimit: "100mb",
+        urlencoded: true,
+        managedShutdown: true,
+        ownershipAdmission: () => admission.canStartWork(),
+      },
     ),
   )
     .then(async ({ app }) =>

@@ -15,26 +15,36 @@ export const TICKETS_PROCESSOR_ADMISSION = Symbol("TICKETS_PROCESSOR_ADMISSION")
 type Admission = () => boolean;
 @Injectable()
 class PreparedWorker extends TicketProcessorsService {
-  constructor(@Inject(TicketPortalEmailOutbox) email: TicketPortalEmailOutbox,
+  constructor(
+    @Inject(TicketPortalEmailOutbox) email: TicketPortalEmailOutbox,
     @Inject(TicketEventOutbox) events: TicketEventOutbox,
     @Inject(TicketAttachmentCleanupProcessor) cleanup: TicketAttachmentCleanupProcessor,
     @Inject(TicketAttachmentRescanProcessor) scans: TicketAttachmentRescanProcessor,
     @Inject(TicketFileReconciliationProcessor) files: TicketFileReconciliationProcessor,
-    @Inject(TICKETS_PROCESSOR_ADMISSION) admission: Admission) { super(email, events, cleanup, scans, files, admission); }
+    @Inject(TICKETS_PROCESSOR_ADMISSION) admission: Admission,
+  ) {
+    super(email, events, cleanup, scans, files, admission);
+  }
 }
 /** No login routes, business HTTP controllers, gateway, migrations or implicit Chat consumers. */
 @Module({})
 export class TicketsProcessorModule {
- constructor(@Inject(TICKETS_PROCESSOR_ADMISSION) _admission: Admission) {}
- static register(admission: Admission = () => false): DynamicModule {
-  return { module: TicketsProcessorModule,
-   imports: [PrismaModule, LivenessModule, EmailModule, StorageModule],
-   providers: [
-    { provide: TICKETS_PROCESSOR_ADMISSION, useValue: admission },
-    TicketFileReconciliationProcessor, AttachmentSecurityScanner, TicketAttachmentRescanProcessor,
-    PlanEntitlementService, TicketPortalEmailOutbox, TicketEventOutbox, TicketAttachmentCleanupProcessor,
-    { provide: TicketProcessorsService, useClass: PreparedWorker },
-   ],
-  };
- }
+  constructor(@Inject(TICKETS_PROCESSOR_ADMISSION) _admission: Admission) {}
+  static register(admission: Admission = () => false): DynamicModule {
+    return {
+      module: TicketsProcessorModule,
+      imports: [PrismaModule, LivenessModule, EmailModule, StorageModule],
+      providers: [
+        { provide: TICKETS_PROCESSOR_ADMISSION, useValue: admission },
+        TicketFileReconciliationProcessor,
+        AttachmentSecurityScanner,
+        TicketAttachmentRescanProcessor,
+        PlanEntitlementService,
+        TicketPortalEmailOutbox,
+        TicketEventOutbox,
+        TicketAttachmentCleanupProcessor,
+        { provide: TicketProcessorsService, useClass: PreparedWorker },
+      ],
+    };
+  }
 }

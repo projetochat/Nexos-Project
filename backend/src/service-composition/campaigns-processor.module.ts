@@ -12,17 +12,43 @@ import { CampaignDispatchWorker } from "../campaigns/campaign-dispatch.worker";
 import { PlanEntitlementService } from "../platform/plan-entitlement.service";
 import { MessagingMediaStorageService } from "../messaging/media/messaging-media-storage.service";
 export const CAMPAIGNS_PROCESSOR_ADMISSION = Symbol("CAMPAIGNS_PROCESSOR_ADMISSION");
-const denied: ProcessorAdmission = { canStartWork: () => false, onBlocked: () => () => undefined, block: () => undefined };
+const denied: ProcessorAdmission = {
+  canStartWork: () => false,
+  onBlocked: () => () => undefined,
+  block: () => undefined,
+};
 @Module({})
 export class CampaignsProcessorModule {
- constructor(@Inject(CAMPAIGNS_PROCESSOR_ADMISSION) _admission: ProcessorAdmission) {}
- static register(admission: ProcessorAdmission = denied): DynamicModule {
-  return { module: CampaignsProcessorModule,
-   imports: [PrismaModule, QueueProducerModule, RealtimeProducerModule], controllers: [], providers: [
-    { provide: CAMPAIGNS_PROCESSOR_ADMISSION, useValue: admission },
-    CampaignsService, CampaignDispatchQueue, PlanEntitlementService, MessagingMediaStorageService,
-    { provide: CampaignDispatchWorker, inject: [ConfigService, RedisConnectionFactory, CampaignDispatchQueue, CampaignsService, CAMPAIGNS_PROCESSOR_ADMISSION],
-      useFactory: (config: ConfigService, redis: RedisConnectionFactory, queue: CampaignDispatchQueue, campaigns: CampaignsService, gate: ProcessorAdmission) => new PreparedCampaignWorker(config, redis, queue, campaigns, gate) },
-   ] };
- }
+  constructor(@Inject(CAMPAIGNS_PROCESSOR_ADMISSION) _admission: ProcessorAdmission) {}
+  static register(admission: ProcessorAdmission = denied): DynamicModule {
+    return {
+      module: CampaignsProcessorModule,
+      imports: [PrismaModule, QueueProducerModule, RealtimeProducerModule],
+      controllers: [],
+      providers: [
+        { provide: CAMPAIGNS_PROCESSOR_ADMISSION, useValue: admission },
+        CampaignsService,
+        CampaignDispatchQueue,
+        PlanEntitlementService,
+        MessagingMediaStorageService,
+        {
+          provide: CampaignDispatchWorker,
+          inject: [
+            ConfigService,
+            RedisConnectionFactory,
+            CampaignDispatchQueue,
+            CampaignsService,
+            CAMPAIGNS_PROCESSOR_ADMISSION,
+          ],
+          useFactory: (
+            config: ConfigService,
+            redis: RedisConnectionFactory,
+            queue: CampaignDispatchQueue,
+            campaigns: CampaignsService,
+            gate: ProcessorAdmission,
+          ) => new PreparedCampaignWorker(config, redis, queue, campaigns, gate),
+        },
+      ],
+    };
+  }
 }

@@ -11,7 +11,9 @@ class PreparedWorker extends DirectoryEventOutboxWorker {
     @Inject(PrismaService) prisma: PrismaService,
     @Inject(DirectoryRemoteBridge) bridge: DirectoryRemoteBridge,
     @Inject(DIRECTORY_EVENTS_ADMISSION) admission: Admission,
-  ) { super(prisma, bridge, admission); }
+  ) {
+    super(prisma, bridge, admission);
+  }
 }
 @Module({})
 export class DirectoryEventsModule {

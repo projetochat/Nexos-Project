@@ -29,7 +29,13 @@ export class TicketProcessorsService implements OnApplicationBootstrap, OnModule
     private readonly files: TicketFileReconciliationProcessor,
     @Optional() private readonly ownershipAdmission: () => boolean = () => true,
   ) {}
-  private admitted() { try { return this.ownershipAdmission() === true; } catch { return false; } }
+  private admitted() {
+    try {
+      return this.ownershipAdmission() === true;
+    } catch {
+      return false;
+    }
+  }
   onApplicationBootstrap() {
     if (this.timer || this.abort.signal.aborted || !this.admitted()) return;
     if (process.env.TRIXUS_TICKETS_PROCESSORS_ENABLED !== "true") return;

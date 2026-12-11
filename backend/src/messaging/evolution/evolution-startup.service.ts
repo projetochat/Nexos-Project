@@ -23,7 +23,13 @@ export class EvolutionStartupService implements OnModuleInit, OnModuleDestroy {
     @Optional() private readonly ownershipAdmission: () => boolean = () => true,
   ) {}
 
-  private admitted() { try { return this.ownershipAdmission() === true; } catch { return false; } }
+  private admitted() {
+    try {
+      return this.ownershipAdmission() === true;
+    } catch {
+      return false;
+    }
+  }
   async onModuleInit() {
     if (this.stopping || this.reconciliationTimer || !this.admitted()) return;
     const config = evolutionConfigFromEnv();

@@ -13,9 +13,16 @@ export class HistoryRetentionWorker implements OnApplicationBootstrap, OnModuleD
   private timer: ReturnType<typeof setInterval> | undefined;
   private running: Promise<void> | undefined;
   private stopping = false;
-  constructor(@Inject(HistoryRetentionService) private readonly service: HistoryRetentionService, @Optional() private readonly ownershipAdmission: () => boolean = () => true) {}
+  constructor(
+    @Inject(HistoryRetentionService) private readonly service: HistoryRetentionService,
+    @Optional() private readonly ownershipAdmission: () => boolean = () => true,
+  ) {}
   private admitted() {
-    try { return this.ownershipAdmission() === true; } catch { return false; }
+    try {
+      return this.ownershipAdmission() === true;
+    } catch {
+      return false;
+    }
   }
   onApplicationBootstrap() {
     if (this.stopping || this.timer || !this.admitted()) return;

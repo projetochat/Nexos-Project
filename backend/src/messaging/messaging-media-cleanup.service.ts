@@ -3,7 +3,13 @@ import { MESSAGING_MEDIA_CLEANUP_REQUESTED } from "./media-cleanup.contract";
 const MAX_ATTEMPTS = 25,
   PROCESSING_LEASE_MS = 5 * 60_000;
 import { MessagingMediaCleanupProcessor, cleanupError } from "./messaging-media-cleanup.processor";
-import { Inject, Injectable, OnApplicationBootstrap, OnModuleDestroy, Optional } from "@nestjs/common";
+import {
+  Inject,
+  Injectable,
+  OnApplicationBootstrap,
+  OnModuleDestroy,
+  Optional,
+} from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { MessagingMediaStorageService } from "./media/messaging-media-storage.service";
 
@@ -28,7 +34,11 @@ export class MessagingMediaCleanupService
   }
 
   private admitted() {
-    try { return this.ownershipAdmission() === true; } catch { return false; }
+    try {
+      return this.ownershipAdmission() === true;
+    } catch {
+      return false;
+    }
   }
 
   onApplicationBootstrap() {

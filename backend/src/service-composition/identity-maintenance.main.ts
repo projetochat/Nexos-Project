@@ -4,13 +4,18 @@ import { NestFactory } from "@nestjs/core";
 import { IdentityMaintenanceModule } from "./identity-maintenance.module";
 import type { IdentityCleanupAdmission } from "../auth/identity-session-cleanup.worker";
 
-export async function startIdentityMaintenance(managed = false, admission?: IdentityCleanupAdmission) {
+export async function startIdentityMaintenance(
+  managed = false,
+  admission?: IdentityCleanupAdmission,
+) {
   if (process.env.TRIXUS_SESSION_CLEANUP_OWNER !== "identity-worker")
     throw new Error("Explicit identity maintenance ownership is required.");
   const url = new URL(process.env.DATABASE_URL ?? "");
   if (!["postgres:", "postgresql:"].includes(url.protocol))
     throw new Error("Explicit PostgreSQL database is required.");
-  const app = await NestFactory.createApplicationContext(IdentityMaintenanceModule.register(admission));
+  const app = await NestFactory.createApplicationContext(
+    IdentityMaintenanceModule.register(admission),
+  );
   if (!managed) app.enableShutdownHooks();
   return app;
 }

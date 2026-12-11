@@ -47,7 +47,11 @@ export class HistoryRetentionService {
   }
 
   private admitted(admission: () => boolean) {
-    try { return admission() === true; } catch { return false; }
+    try {
+      return admission() === true;
+    } catch {
+      return false;
+    }
   }
 
   async cleanConfigured(admission: () => boolean = () => true) {
@@ -140,7 +144,8 @@ export class HistoryRetentionService {
       preserved = 0;
     let processedCursor = cursor;
     for (const row of rows) {
-      if (!this.admitted(admission)) return { deleted, preserved, hasMore: false, cursor: processedCursor };
+      if (!this.admitted(admission))
+        return { deleted, preserved, hasMore: false, cursor: processedCursor };
       try {
         const changed = await this.cleanContent(row.id, tenantId, cutoff, selected, retentionDays);
         if (changed) deleted++;

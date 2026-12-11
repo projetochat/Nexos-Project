@@ -14,9 +14,16 @@ export class AiRuntimeWorker implements OnApplicationBootstrap, OnModuleDestroy 
   private stopping = false;
   private task?: Promise<void>;
   private closing?: Promise<void>;
-  constructor(@Inject(AiRuntimeService) private readonly runtime: AiRuntimeService, @Optional() private readonly ownershipAdmission: () => boolean = () => true) {}
+  constructor(
+    @Inject(AiRuntimeService) private readonly runtime: AiRuntimeService,
+    @Optional() private readonly ownershipAdmission: () => boolean = () => true,
+  ) {}
   private admitted() {
-    try { return this.ownershipAdmission() === true; } catch { return false; }
+    try {
+      return this.ownershipAdmission() === true;
+    } catch {
+      return false;
+    }
   }
   onApplicationBootstrap() {
     if (this.stopping || this.timer || !this.admitted()) return;
@@ -33,10 +40,15 @@ export class AiRuntimeWorker implements OnApplicationBootstrap, OnModuleDestroy 
     if (this.task || this.stopping || !this.admitted()) return;
     this.task = Promise.resolve()
       .then(async () => {
-        if (!this.stopping && this.admitted()) await this.runtime.runOnce(new Date(), () => !this.stopping && this.admitted());
+        if (!this.stopping && this.admitted())
+          await this.runtime.runOnce(new Date(), () => !this.stopping && this.admitted());
       })
-      .catch(() => { this.logger.error("AI_RUNTIME_CYCLE_FAILED"); })
-      .finally(() => { this.task = undefined; });
+      .catch(() => {
+        this.logger.error("AI_RUNTIME_CYCLE_FAILED");
+      })
+      .finally(() => {
+        this.task = undefined;
+      });
     return this.task;
   }
 }

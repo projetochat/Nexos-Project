@@ -61,7 +61,11 @@ export class TasksWorker implements OnApplicationBootstrap, OnModuleDestroy {
     @Optional() private readonly ownershipAdmission: () => boolean = () => true,
   ) {}
   private admitted() {
-    try { return this.ownershipAdmission() === true; } catch { return false; }
+    try {
+      return this.ownershipAdmission() === true;
+    } catch {
+      return false;
+    }
   }
   onApplicationBootstrap() {
     if (this.stopping || this.timer || !this.admitted() || !this.tasks.workerEnabled()) return;

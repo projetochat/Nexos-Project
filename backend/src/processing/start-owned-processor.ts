@@ -99,20 +99,34 @@ export async function startOwnedProcessor<T extends { close(): Promise<void> }>(
             if (!admission.confirm(renewal)) throw Error("PROCESSOR_OWNERSHIP_LOST");
           })
           .catch((error: unknown) => {
-            admission.block(error instanceof Error && error.message === "PROCESSOR_OWNERSHIP_LOST"
-              ? "OWNERSHIP_LOST" : "CLOSED");
+            admission.block(
+              error instanceof Error && error.message === "PROCESSOR_OWNERSHIP_LOST"
+                ? "OWNERSHIP_LOST"
+                : "CLOSED",
+            );
             // Diagnose the failure without logging credentials, SQL, payloads or owner identifiers.
-            const code = error instanceof Prisma.PrismaClientKnownRequestError
-              ? error.code
-              : error instanceof Prisma.PrismaClientInitializationError ? error.errorCode : undefined;
+            const code =
+              error instanceof Prisma.PrismaClientKnownRequestError
+                ? error.code
+                : error instanceof Prisma.PrismaClientInitializationError
+                  ? error.errorCode
+                  : undefined;
             try {
-              console.error(JSON.stringify({
-                event: "processor.renew.failed",
-                reason: error instanceof Error && error.message === "PROCESSOR_OWNERSHIP_LOST"
-                  ? "OWNERSHIP_LOST" : "RENEWAL_FAILED",
-                ...(typeof code === "string" && /^P[0-9]{4}$/.test(code) ? { prismaCode: code } : {}),
-              }));
-            } catch { /* Diagnostic failure must not prevent conservative shutdown. */ }
+              console.error(
+                JSON.stringify({
+                  event: "processor.renew.failed",
+                  reason:
+                    error instanceof Error && error.message === "PROCESSOR_OWNERSHIP_LOST"
+                      ? "OWNERSHIP_LOST"
+                      : "RENEWAL_FAILED",
+                  ...(typeof code === "string" && /^P[0-9]{4}$/.test(code)
+                    ? { prismaCode: code }
+                    : {}),
+                }),
+              );
+            } catch {
+              /* Diagnostic failure must not prevent conservative shutdown. */
+            }
             process.exitCode = 1;
             // Queue close after this heartbeat settles, avoiding a self-await deadlock.
             queueMicrotask(

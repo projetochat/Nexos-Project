@@ -5,7 +5,10 @@ import { AiRuntimeWorker } from "./ai-runtime.worker";
 function deferred() {
   let resolve!: () => void;
   let reject!: (error: Error) => void;
-  const promise = new Promise<void>((done, fail) => { resolve = done; reject = fail; });
+  const promise = new Promise<void>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
   return { promise, resolve, reject };
 }
 
@@ -13,7 +16,11 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubEnv("TRIXUS_INACTIVITY_PROCESSOR_ENABLED", "true");
 });
-afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("AI runtime worker controlled drain", () => {
   it("waits for the running cycle, blocks new ticks and closes idempotently", async () => {
@@ -42,7 +49,9 @@ describe("AI runtime worker controlled drain", () => {
 
   it("keeps the five second cadence and never overlaps cycles", async () => {
     const cycle = deferred();
-    const runtime = { runOnce: vi.fn().mockReturnValueOnce(cycle.promise).mockResolvedValue(undefined) };
+    const runtime = {
+      runOnce: vi.fn().mockReturnValueOnce(cycle.promise).mockResolvedValue(undefined),
+    };
     const worker = new AiRuntimeWorker(runtime as never);
     worker.onApplicationBootstrap();
     worker.onApplicationBootstrap();
@@ -82,7 +91,9 @@ describe("AI runtime worker controlled drain", () => {
 
   it("clears failed state so a later cycle can run", async () => {
     const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
-    const runtime = { runOnce: vi.fn().mockRejectedValueOnce(Error("synthetic")).mockResolvedValue(undefined) };
+    const runtime = {
+      runOnce: vi.fn().mockRejectedValueOnce(Error("synthetic")).mockResolvedValue(undefined),
+    };
     const worker = new AiRuntimeWorker(runtime as never);
     worker.onApplicationBootstrap();
     await vi.advanceTimersByTimeAsync(10000);
@@ -93,7 +104,14 @@ describe("AI runtime worker controlled drain", () => {
 
   it("handles a synchronous service throw without overlapping or exposing it", async () => {
     const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
-    const runtime = { runOnce: vi.fn().mockImplementationOnce(() => { throw Error("private"); }).mockResolvedValue(undefined) };
+    const runtime = {
+      runOnce: vi
+        .fn()
+        .mockImplementationOnce(() => {
+          throw Error("private");
+        })
+        .mockResolvedValue(undefined),
+    };
     const worker = new AiRuntimeWorker(runtime as never);
     worker.onApplicationBootstrap();
     await vi.advanceTimersByTimeAsync(10000);

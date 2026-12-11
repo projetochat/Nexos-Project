@@ -11,7 +11,7 @@ async function endpoint(onConnection: (socket: Socket) => void, extra = {}, vers
   const server: Server = createServer((socket) => {
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
-    socket.once("data", first => {
+    socket.once("data", (first) => {
       if (first.toString() === "zVERSIONCOMMANDS\0") {
         const stamp = new Date().toUTCString().replace(",", "").replace(/ GMT$/, "").split(" ");
         const date = `${stamp[0]} ${stamp[2]} ${Number(stamp[1])} ${stamp[4]} ${stamp[3]}`;
@@ -44,7 +44,10 @@ async function endpoint(onConnection: (socket: Socket) => void, extra = {}, vers
   closers.push(() => scanner.onModuleDestroy());
   return scanner;
 }
-function streamReply(reply: string | ((bytes: Buffer, socket: Socket) => string | undefined), observed?: (bytes: Buffer) => void) {
+function streamReply(
+  reply: string | ((bytes: Buffer, socket: Socket) => string | undefined),
+  observed?: (bytes: Buffer) => void,
+) {
   return (socket: Socket) => {
     let pending = Buffer.alloc(0),
       command = false;
@@ -149,56 +152,100 @@ describe("AttachmentSecurityScanner fail-closed protocol", () => {
     await expect(scanner.readiness()).resolves.toMatchObject({ ok: true });
   });
   it.each([
-    "PONG", "ClamAV 1.5.4/28207/Thu Dec 10 06:00:00 2020| COMMANDS: INSTREAM",
+    "PONG",
+    "ClamAV 1.5.4/28207/Thu Dec 10 06:00:00 2020| COMMANDS: INSTREAM",
     "ClamAV 1.5.4/28207/missing date| COMMANDS: INSTREAM",
     "ClamAV 1.5.4/28207/Thu Dec 10 06:00:00 2099| COMMANDS: INSTREAM",
-  ])("refuses stale, malformed or future version %s for readiness AND file admission", async version => {
-    let streamed = false;
-    const scanner = await endpoint(streamReply("stream: OK", () => { streamed = true; }), {}, version);
-    await expect(scanner.readiness()).resolves.toEqual({ ok: false });
-    await expect(scanner.scan(Buffer.from("fixture"))).rejects.toMatchObject({scanStatus:"NOT_SCANNED"});
-    expect(streamed).toBe(false);
+  ])(
+    "refuses stale, malformed or future version %s for readiness AND file admission",
+    async (version) => {
+      let streamed = false;
+      const scanner = await endpoint(
+        streamReply("stream: OK", () => {
+          streamed = true;
+        }),
+        {},
+        version,
+      );
+      await expect(scanner.readiness()).resolves.toEqual({ ok: false });
+      await expect(scanner.scan(Buffer.from("fixture"))).rejects.toMatchObject({
+        scanStatus: "NOT_SCANNED",
+      });
+      expect(streamed).toBe(false);
+    },
+  );
+  it("refuses readiness when the actual INSTREAM probe fails", async () => {
+    const scanner = await endpoint(streamReply("stream: ERROR"));
+    await expect(scanner.readiness()).resolves.toMatchObject({ ok: false });
   });
-  it("refuses readiness when the actual INSTREAM probe fails",async()=>{
-    const scanner=await endpoint(streamReply("stream: ERROR"));
-    await expect(scanner.readiness()).resolves.toMatchObject({ok:false});
+  it("does not allow invalid freshness configuration to disable protection", async () => {
+    const scanner = await endpoint(streamReply("stream: OK"), {
+      TRIXUS_ATTACHMENT_SIGNATURE_MAX_AGE_HOURS: 0,
+    });
+    await expect(scanner.scan(Buffer.from("fixture"))).rejects.toMatchObject({
+      scanStatus: "NOT_SCANNED",
+    });
   });
-  it("does not allow invalid freshness configuration to disable protection",async()=>{
-    const scanner=await endpoint(streamReply("stream: OK"),{TRIXUS_ATTACHMENT_SIGNATURE_MAX_AGE_HOURS:0});
-    await expect(scanner.scan(Buffer.from("fixture"))).rejects.toMatchObject({scanStatus:"NOT_SCANNED"});
-  });
-  it("keeps health distinct from two busy user scans and preserves the business limit",async()=>{
-    const held: Socket[]=[];
-    const scanner=await endpoint(streamReply((body,socket)=>{
-      if(body.toString()==="business"){held.push(socket);return undefined;}
-      return "stream: OK";
-    }),{TRIXUS_ATTACHMENT_SCAN_CONCURRENCY:2,TRIXUS_ATTACHMENT_SCAN_TIMEOUT_MS:1000});
-    const a=scanner.scan(Buffer.from("business")),b=scanner.scan(Buffer.from("business"));
-    const failureA=expect(a).rejects.toMatchObject({scanStatus:"NOT_SCANNED"}),failureB=expect(b).rejects.toMatchObject({scanStatus:"NOT_SCANNED"});
-    for(let i=0;i<100&&held.length<2;i++)await new Promise(r=>setTimeout(r,2));
+  it("keeps health distinct from two busy user scans and preserves the business limit", async () => {
+    const held: Socket[] = [];
+    const scanner = await endpoint(
+      streamReply((body, socket) => {
+        if (body.toString() === "business") {
+          held.push(socket);
+          return undefined;
+        }
+        return "stream: OK";
+      }),
+      { TRIXUS_ATTACHMENT_SCAN_CONCURRENCY: 2, TRIXUS_ATTACHMENT_SCAN_TIMEOUT_MS: 1000 },
+    );
+    const a = scanner.scan(Buffer.from("business")),
+      b = scanner.scan(Buffer.from("business"));
+    const failureA = expect(a).rejects.toMatchObject({ scanStatus: "NOT_SCANNED" }),
+      failureB = expect(b).rejects.toMatchObject({ scanStatus: "NOT_SCANNED" });
+    for (let i = 0; i < 100 && held.length < 2; i++) await new Promise((r) => setTimeout(r, 2));
     expect(held).toHaveLength(2);
-    await expect(scanner.readiness()).resolves.toMatchObject({ok:true});
-    await expect(scanner.scan(Buffer.from("third"))).rejects.toMatchObject({scanStatus:"NOT_SCANNED"});
-    scanner.onModuleDestroy();await failureA;await failureB;
+    await expect(scanner.readiness()).resolves.toMatchObject({ ok: true });
+    await expect(scanner.scan(Buffer.from("third"))).rejects.toMatchObject({
+      scanStatus: "NOT_SCANNED",
+    });
+    scanner.onModuleDestroy();
+    await failureA;
+    await failureB;
   });
-  it("coalesces concurrent health probes without caching a previous clean stream",async()=>{
-    let count=0;const held:Socket[]=[];
-    const scanner=await endpoint(streamReply((_body,socket)=>{count++;held.push(socket);return undefined;}));
-    const probes=Array.from({length:10},()=>scanner.readiness());
-    for(let i=0;i<100&&held.length<1;i++)await new Promise(r=>setTimeout(r,1));
-    expect(count).toBe(1);held[0].end("stream: OK\0");
-    expect((await Promise.all(probes)).every(x=>x.ok)).toBe(true);
-    const later=scanner.readiness();
-    for(let i=0;i<100&&held.length<2;i++)await new Promise(r=>setTimeout(r,1));
-    expect(count).toBe(2);held[1].end("stream: ERROR\0");
-    await expect(later).resolves.toMatchObject({ok:false});
+  it("coalesces concurrent health probes without caching a previous clean stream", async () => {
+    let count = 0;
+    const held: Socket[] = [];
+    const scanner = await endpoint(
+      streamReply((_body, socket) => {
+        count++;
+        held.push(socket);
+        return undefined;
+      }),
+    );
+    const probes = Array.from({ length: 10 }, () => scanner.readiness());
+    for (let i = 0; i < 100 && held.length < 1; i++) await new Promise((r) => setTimeout(r, 1));
+    expect(count).toBe(1);
+    held[0].end("stream: OK\0");
+    expect((await Promise.all(probes)).every((x) => x.ok)).toBe(true);
+    const later = scanner.readiness();
+    for (let i = 0; i < 100 && held.length < 2; i++) await new Promise((r) => setTimeout(r, 1));
+    expect(count).toBe(2);
+    held[1].end("stream: ERROR\0");
+    await expect(later).resolves.toMatchObject({ ok: false });
   });
-  it("shutdown settles a pending health probe as unavailable",async()=>{
-    let probing=false;const scanner=await endpoint(streamReply(()=>{probing=true;return undefined;}));
-    const pending=scanner.readiness();
-    for(let i=0;i<100&&!probing;i++)await new Promise(r=>setTimeout(r,1));
-    expect(probing).toBe(true);scanner.onModuleDestroy();
-    await expect(pending).resolves.toEqual({ok:false});
-    await expect(scanner.readiness()).resolves.toEqual({ok:false});
+  it("shutdown settles a pending health probe as unavailable", async () => {
+    let probing = false;
+    const scanner = await endpoint(
+      streamReply(() => {
+        probing = true;
+        return undefined;
+      }),
+    );
+    const pending = scanner.readiness();
+    for (let i = 0; i < 100 && !probing; i++) await new Promise((r) => setTimeout(r, 1));
+    expect(probing).toBe(true);
+    scanner.onModuleDestroy();
+    await expect(pending).resolves.toEqual({ ok: false });
+    await expect(scanner.readiness()).resolves.toEqual({ ok: false });
   });
 });

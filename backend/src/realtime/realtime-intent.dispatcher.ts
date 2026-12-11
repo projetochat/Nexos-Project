@@ -43,7 +43,11 @@ export class RealtimeIntentDispatcher {
     }
   }
   private admitted(gate: () => boolean) {
-    try { return gate() === true; } catch { return false; }
+    try {
+      return gate() === true;
+    } catch {
+      return false;
+    }
   }
   async deliver(eventId: string, signal?: AbortSignal, admission: () => boolean = () => true) {
     if (!this.admitted(admission)) return false;

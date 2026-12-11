@@ -1,4 +1,10 @@
-import { Inject, Injectable, Optional, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import {
+  Inject,
+  Injectable,
+  Optional,
+  OnApplicationBootstrap,
+  OnModuleDestroy,
+} from "@nestjs/common";
 import { RealtimeIntentDispatcher } from "./realtime-intent.dispatcher";
 @Injectable()
 export class RealtimeIntentWorker implements OnApplicationBootstrap, OnModuleDestroy {
@@ -10,7 +16,13 @@ export class RealtimeIntentWorker implements OnApplicationBootstrap, OnModuleDes
     @Inject(RealtimeIntentDispatcher) private readonly dispatcher: RealtimeIntentDispatcher,
     @Optional() private readonly ownershipAdmission: () => boolean = () => true,
   ) {}
-  private admitted() { try { return this.ownershipAdmission() === true; } catch { return false; } }
+  private admitted() {
+    try {
+      return this.ownershipAdmission() === true;
+    } catch {
+      return false;
+    }
+  }
   onApplicationBootstrap() {
     if (this.stopping || this.timer || !this.admitted()) return;
     if (process.env.TRIXUS_REALTIME_INTENT_PROCESSOR_ENABLED !== "true") return;

@@ -50,7 +50,11 @@ export class MessagingServicePauseService
   }
 
   private admitted() {
-    try { return this.ownershipAdmission() === true; } catch { return false; }
+    try {
+      return this.ownershipAdmission() === true;
+    } catch {
+      return false;
+    }
   }
 
   onModuleInit() {

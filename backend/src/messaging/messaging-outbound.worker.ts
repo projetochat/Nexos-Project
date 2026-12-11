@@ -56,15 +56,21 @@ export class MessagingOutboundWorker implements OnApplicationBootstrap, OnModule
 
   private admitted() {
     if (this.stopping) return false;
-    try { return this.ownershipAdmission ? this.ownershipAdmission.canStartWork() === true : true; }
-    catch { return false; }
+    try {
+      return this.ownershipAdmission ? this.ownershipAdmission.canStartWork() === true : true;
+    } catch {
+      return false;
+    }
   }
 
   private blockAdmission() {
     this.stopping = true;
     if (this.pauseTask) return;
-    try { this.pauseTask = this.worker?.pause(true) ?? Promise.resolve(); }
-    catch { this.pauseTask = Promise.reject(new Error("LOCAL_PAUSE_FAILED")); }
+    try {
+      this.pauseTask = this.worker?.pause(true) ?? Promise.resolve();
+    } catch {
+      this.pauseTask = Promise.reject(new Error("LOCAL_PAUSE_FAILED"));
+    }
     this.pauseTask = this.pauseTask.catch(() => {
       this.safeLog("error", { event: "messaging.outbound.local_pause.failed" });
       this.ownershipAdmission?.block("CLOSED");
@@ -118,7 +124,10 @@ export class MessagingOutboundWorker implements OnApplicationBootstrap, OnModule
     this.registerWorkerListeners(this.worker);
     if (this.ownershipAdmission) {
       this.unsubscribeAdmission = this.ownershipAdmission.onBlocked(() => this.blockAdmission());
-      if (!this.admitted()) { this.blockAdmission(); return; }
+      if (!this.admitted()) {
+        this.blockAdmission();
+        return;
+      }
       this.workerRun = this.worker.run().catch(() => {
         this.safeLog("error", { event: "messaging.outbound.worker_run.failed" });
         this.ownershipAdmission?.block("CLOSED");
@@ -152,7 +161,9 @@ export class MessagingOutboundWorker implements OnApplicationBootstrap, OnModule
   private process(job: Job<MessagingOutboundJob>) {
     const task = withCorrelation(job.data.correlationId, () => this.processWithCorrelation(job));
     this.activeJobs.add(task);
-    const settled = () => { this.activeJobs.delete(task); };
+    const settled = () => {
+      this.activeJobs.delete(task);
+    };
     void task.then(settled, settled);
     return task;
   }

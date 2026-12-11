@@ -64,12 +64,10 @@ async function child() {
     class ProofTicketsProcessorModule {}
     proofComposition = ProofTicketsProcessorModule;
   }
-  const app = await startServiceApplication(
-    proofComposition,
-    0,
-    "verifier",
-    { bodyLimit: "100mb", urlencoded: true },
-  );
+  const app = await startServiceApplication(proofComposition, 0, "verifier", {
+    bodyLimit: "100mb",
+    urlencoded: true,
+  });
   process.send?.({ url: await app.getUrl() });
   process.on("message", (value) => {
     if (value === "close") void app.close().then(() => process.disconnect());

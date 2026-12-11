@@ -3,11 +3,20 @@ import { HistoryRetentionWorker } from "./history-retention.worker";
 
 function deferred() {
   let resolve!: () => void;
-  const promise = new Promise<void>((done) => { resolve = done; });
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
   return { promise, resolve };
 }
-beforeEach(() => { vi.useFakeTimers(); vi.stubEnv("TRIXUS_INACTIVITY_PROCESSOR_ENABLED", "true"); });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubEnv("TRIXUS_INACTIVITY_PROCESSOR_ENABLED", "true");
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 describe("history retention worker lifecycle", () => {
   it("does not restart after destruction or accept a delayed tick", async () => {

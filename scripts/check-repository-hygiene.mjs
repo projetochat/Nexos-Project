@@ -17,6 +17,21 @@ const allowedEnvironmentExamples = new Set([
 const allowedSqlRoots = ["backend/prisma/migrations/", "supabase/migrations/"];
 // Reviewed fixtures/examples with intentional dummy credentials. Any content change invalidates the exception.
 const credentialFixtureHashes = new Map([
+  // Reviewed 11/12: exact synthetic test fixtures, no real credentials.
+  [
+    "backend/src/service-composition/identity-maintenance-admission.spec.ts",
+    "042491a0059f317e058e9c111211ab074ffdf681f239256970f86df7324a0a31",
+  ],
+  // Reviewed 11/12: exact synthetic test fixtures, no real credentials.
+  [
+    "backend/src/realtime/realtime-item-admission.spec.ts",
+    "bf0105318685df882e56dbb5babab5790594c9a96216a7ecac82be889f1ae87c",
+  ],
+  // Reviewed 11/12: exact synthetic test fixtures, no real credentials.
+  [
+    "backend/src/common/api-exception.filter.spec.ts",
+    "7dd8a37c01ad0d6eaab8b4bbac29aff42b0aff22eb85220bd1126f7367ec8c58",
+  ],
   [
     "backend/src/calls/group/group-call.service.spec.ts",
     "4cb3ba5e05f6c03ced96115d203354be9997b332a28bc791111e892a46b705d3",
@@ -33,7 +48,7 @@ const credentialFixtureHashes = new Map([
   // Reviewed 28/11/2026: exact synthetic fixtures; all patterns and gates preserved.
   [
     "backend/scripts/verify-chat-processes-isolated.ts",
-    "d6bf90d2aa655bc8a0a27714197864de6c99b81525b2afd54d65786e63419244",
+    "3ba6e8b9cebb49fa78db1084a2630c90edc25633f9bb99567c5e136d96ea7a0b",
   ],
   [
     "backend/scripts/verify-control-admin-isolated.ts",
@@ -109,11 +124,11 @@ const credentialFixtureHashes = new Map([
   ],
   [
     "backend/scripts/verify-tickets-composition-isolated.ts",
-    "10a8c4592bcb19c2cf53ed49e35232dd5b83fb9bd805196e1b514244f8216bce",
+    "13f9386180b3b461f5a65da7f3bae61deace635d304bf8715ab9b46e337d19f8",
   ],
   [
     "backend/scripts/verify-tickets-delivery-isolated.ts",
-    "cabde6a816b3235dde44416b7689b84ccbad531954d48cbb56d5fd1719b64045",
+    "57234d51e3e05725dea10410ec4d415d04b81feafbd2341792e6df5726658b15",
   ],
   [
     "backend/scripts/verify-tickets-events-isolated.ts",
@@ -159,7 +174,7 @@ const credentialFixtureHashes = new Map([
   ],
   [
     "backend/src/processing/start-owned-processor.spec.ts",
-    "6cc4fbf6e240a373f8911924f8879d4054d90a33affd0d41d05fb81eada71a82",
+    "2f83b9ba8ad4b5a516e6b22b3b4895674db204be7a17fd8ca428b6aba2e9116d",
   ],
   [
     "backend/src/realtime/realtime-bridge-lifecycle.spec.ts",

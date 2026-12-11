@@ -35,7 +35,9 @@ describe("owned processor conservative shutdown", () => {
     vi.useFakeTimers();
     const previousExit = process.exitCode;
     let finishBoot!: (app: { close(): Promise<void> }) => void;
-    const boot = new Promise<{ close(): Promise<void> }>((resolve) => { finishBoot = resolve; });
+    const boot = new Promise<{ close(): Promise<void> }>((resolve) => {
+      finishBoot = resolve;
+    });
     const app = { close: vi.fn().mockResolvedValue(undefined) };
     try {
       vi.stubEnv("TRIXUS_PROCESSOR_LEASE_SECONDS", "5");
@@ -57,7 +59,9 @@ describe("owned processor conservative shutdown", () => {
     vi.useFakeTimers();
     const previousExit = process.exitCode;
     let finish!: (value: Array<{ ok: boolean }>) => void;
-    const pending = new Promise<Array<{ ok: boolean }>>((resolve) => { finish = resolve; });
+    const pending = new Promise<Array<{ ok: boolean }>>((resolve) => {
+      finish = resolve;
+    });
     const app = { close: vi.fn().mockResolvedValue(undefined) };
     try {
       vi.stubEnv("TRIXUS_PROCESSOR_LEASE_SECONDS", "5");
@@ -86,13 +90,20 @@ describe("owned processor conservative shutdown", () => {
     const previousExit = process.exitCode;
     let now = 0;
     let finish!: (value: Array<{ ok: boolean }>) => void;
-    const pending = new Promise<Array<{ ok: boolean }>>(resolve => { finish = resolve; });
+    const pending = new Promise<Array<{ ok: boolean }>>((resolve) => {
+      finish = resolve;
+    });
     const app = { close: vi.fn().mockResolvedValue(undefined) };
     let run: Awaited<ReturnType<typeof startOwnedProcessor<typeof app>>> | undefined;
     try {
       vi.stubEnv("TRIXUS_PROCESSOR_LEASE_SECONDS", "5");
-      run = await startOwnedProcessor(["test.lane"], async () => app, () => now);
-      const blocked = vi.fn(); run.admission.onBlocked(blocked);
+      run = await startOwnedProcessor(
+        ["test.lane"],
+        async () => app,
+        () => now,
+      );
+      const blocked = vi.fn();
+      run.admission.onBlocked(blocked);
       state.query.mockReturnValueOnce(pending);
       now = 1000;
       await vi.advanceTimersByTimeAsync(1700);
@@ -120,7 +131,11 @@ describe("owned processor conservative shutdown", () => {
   it("blocks admission at the conservative deadline even before another heartbeat", async () => {
     let now = 0;
     vi.stubEnv("TRIXUS_PROCESSOR_LEASE_SECONDS", "5");
-    const run = await startOwnedProcessor(["test.lane"], async () => ({ close: vi.fn() }), () => now);
+    const run = await startOwnedProcessor(
+      ["test.lane"],
+      async () => ({ close: vi.fn() }),
+      () => now,
+    );
     expect(run.admission.canStartWork()).toBe(true);
     now = 4000;
     expect(run.admission.canStartWork()).toBe(false);
@@ -134,16 +149,20 @@ describe("owned processor conservative shutdown", () => {
       const app = { close: vi.fn().mockResolvedValue(undefined) };
       vi.stubEnv("TRIXUS_PROCESSOR_LEASE_SECONDS", "5");
       const run = await startOwnedProcessor(["test.lane"], async () => app);
-      state.query.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError(
-        "synthetic secret postgresql://password@host SELECT sensitive",
-        { code: "P2037", clientVersion: "test", meta: { token: "secret" } },
-      ));
+      state.query.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError(
+          "synthetic secret postgresql://password@host SELECT sensitive",
+          { code: "P2037", clientVersion: "test", meta: { token: "secret" } },
+        ),
+      );
       await vi.advanceTimersByTimeAsync(1700);
       expect(app.close).toHaveBeenCalledOnce();
       expect(state.disconnect).toHaveBeenCalledOnce();
       expect(process.exitCode).toBe(1);
       expect(JSON.parse(log.mock.calls[0][0])).toEqual({
-        event: "processor.renew.failed", reason: "RENEWAL_FAILED", prismaCode: "P2037",
+        event: "processor.renew.failed",
+        reason: "RENEWAL_FAILED",
+        prismaCode: "P2037",
       });
       expect(JSON.stringify(log.mock.calls)).not.toMatch(/secret|password|SELECT|sensitive/);
       await run.close();

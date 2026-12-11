@@ -18,7 +18,9 @@ class PreparedTasksWorker extends TasksWorker {
     @Inject(OutboxDispatcherService) outbox: OutboxDispatcherService,
     @Inject(RealtimeService) realtime: RealtimeService,
     @Inject(TASKS_PROCESSOR_ADMISSION) admission: Admission,
-  ) { super(tasks, outbox, realtime, admission); }
+  ) {
+    super(tasks, outbox, realtime, admission);
+  }
 }
 @Module({})
 export class TasksProcessorModule {

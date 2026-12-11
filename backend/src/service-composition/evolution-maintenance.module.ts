@@ -6,8 +6,12 @@ export const EVOLUTION_MAINTENANCE_ADMISSION = Symbol("EVOLUTION_MAINTENANCE_ADM
 type Admission = () => boolean;
 @Injectable()
 class PreparedWorker extends EvolutionStartupService {
-  constructor(@Inject(MessagingConnectionsService) connections: MessagingConnectionsService,
-    @Inject(EVOLUTION_MAINTENANCE_ADMISSION) admission: Admission) { super(connections, admission); }
+  constructor(
+    @Inject(MessagingConnectionsService) connections: MessagingConnectionsService,
+    @Inject(EVOLUTION_MAINTENANCE_ADMISSION) admission: Admission,
+  ) {
+    super(connections, admission);
+  }
   override async onModuleInit() {
     if (process.env.TRIXUS_EVOLUTION_RECONCILIATION_ENABLED === "true") await super.onModuleInit();
   }
@@ -16,9 +20,13 @@ class PreparedWorker extends EvolutionStartupService {
 export class EvolutionMaintenanceModule {
   constructor(@Inject(EVOLUTION_MAINTENANCE_ADMISSION) _admission: Admission) {}
   static register(admission: Admission = () => false): DynamicModule {
-    return { module: EvolutionMaintenanceModule, imports: [ChatPortsModule], providers: [
-      { provide: EVOLUTION_MAINTENANCE_ADMISSION, useValue: admission },
-      { provide: EvolutionStartupService, useClass: PreparedWorker },
-    ] };
+    return {
+      module: EvolutionMaintenanceModule,
+      imports: [ChatPortsModule],
+      providers: [
+        { provide: EVOLUTION_MAINTENANCE_ADMISSION, useValue: admission },
+        { provide: EvolutionStartupService, useClass: PreparedWorker },
+      ],
+    };
   }
 }

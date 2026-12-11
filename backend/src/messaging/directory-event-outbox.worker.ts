@@ -1,4 +1,10 @@
-import { Inject, Injectable, Optional, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import {
+  Inject,
+  Injectable,
+  Optional,
+  OnApplicationBootstrap,
+  OnModuleDestroy,
+} from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { DirectoryRemoteBridge } from "../directory/directory-remote-bridge";
 /** Chat owns this opt-in event delivery loop; Directory has no timer or queue worker. */
@@ -12,7 +18,13 @@ export class DirectoryEventOutboxWorker implements OnApplicationBootstrap, OnMod
     @Inject(DirectoryRemoteBridge) private readonly bridge: DirectoryRemoteBridge,
     @Optional() private readonly ownershipAdmission: () => boolean = () => true,
   ) {}
-  private admitted() { try { return !this.stopping && this.ownershipAdmission() === true; } catch { return false; } }
+  private admitted() {
+    try {
+      return !this.stopping && this.ownershipAdmission() === true;
+    } catch {
+      return false;
+    }
+  }
   onApplicationBootstrap() {
     if (this.stopping || this.timer || !this.admitted()) return;
     if (process.env.TRIXUS_DIRECTORY_EVENT_WORKER_ENABLED !== "true") return;

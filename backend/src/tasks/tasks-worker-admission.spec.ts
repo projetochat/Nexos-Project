@@ -4,13 +4,23 @@ import { TasksWorker } from "./tasks.worker";
 const compose = (admission?: () => boolean) => {
   const tasks = { workerEnabled: vi.fn(() => true) };
   const worker = new TasksWorker(tasks as never, {} as never, {} as never, admission);
-  const run = vi.spyOn(worker, "runOnce").mockResolvedValue({ disabled: false, prepared: 0, delivered: 0 });
+  const run = vi
+    .spyOn(worker, "runOnce")
+    .mockResolvedValue({ disabled: false, prepared: 0, delivered: 0 });
   return { worker, run };
 };
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("TasksWorker round admission", () => {
-  it.each([() => false, () => { throw Error("synthetic lease read failure"); }])("does not start the bootstrap round when denied", async (gate) => {
+  it.each([
+    () => false,
+    () => {
+      throw Error("synthetic lease read failure");
+    },
+  ])("does not start the bootstrap round when denied", async (gate) => {
     vi.useFakeTimers();
     const { worker, run } = compose(gate);
     worker.onApplicationBootstrap();
@@ -48,13 +58,20 @@ describe("TasksWorker round admission", () => {
     let allowed = true;
     let finish!: () => void;
     const { worker, run } = compose(() => allowed);
-    run.mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve({ disabled: false, prepared: 0, delivered: 0 }); }));
+    run.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ disabled: false, prepared: 0, delivered: 0 });
+        }),
+    );
     worker.onApplicationBootstrap();
     await vi.advanceTimersByTimeAsync(60000);
     expect(run).toHaveBeenCalledOnce();
     allowed = false;
     let closed = false;
-    const closing = worker.onModuleDestroy().then(() => { closed = true; });
+    const closing = worker.onModuleDestroy().then(() => {
+      closed = true;
+    });
     await Promise.resolve();
     expect(closed).toBe(false);
     finish();

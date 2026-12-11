@@ -37,7 +37,17 @@ describe("prepared Chat compositions", () => {
     const module = await Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
-        domain === ChatInactivityModule ? ChatInactivityModule.register() : domain === RealtimeProcessorModule ? RealtimeProcessorModule.register() : domain === ChatMaintenanceModule ? ChatMaintenanceModule.register() : domain === ChatOutboundModule ? ChatOutboundModule.register() : domain === CampaignsProcessorModule ? CampaignsProcessorModule.register() : domain,
+        domain === ChatInactivityModule
+          ? ChatInactivityModule.register()
+          : domain === RealtimeProcessorModule
+            ? RealtimeProcessorModule.register()
+            : domain === ChatMaintenanceModule
+              ? ChatMaintenanceModule.register()
+              : domain === ChatOutboundModule
+                ? ChatOutboundModule.register()
+                : domain === CampaignsProcessorModule
+                  ? CampaignsProcessorModule.register()
+                  : domain,
       ],
     })
       .overrideProvider(PrismaService)
