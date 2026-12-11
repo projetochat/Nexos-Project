@@ -18,10 +18,14 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 async function fixture(run) {
   const folder = mkdtempSync(resolve(tmpdir(), "trixus-artifact-test-"));
   const backend = resolve(folder, "backend");
-  for (const dir of ["scripts", "src/generated/prisma", "prisma/migrations"])
+  for (const dir of ["scripts", "src/generated/prisma", "src/processing", "prisma/migrations"])
     mkdirSync(resolve(backend, dir), { recursive: true });
   for (const name of ["build-service.mjs", "service-schema.mjs", "service-runtime-launcher.mjs"])
     cpSync(resolve(root, "backend/scripts", name), resolve(backend, "scripts", name));
+  cpSync(
+    resolve(root, "backend/src/processing/bullmq-script.d.ts"),
+    resolve(backend, "src/processing/bullmq-script.d.ts"),
+  );
   symlinkSync(resolve(root, "backend/node_modules"), resolve(backend, "node_modules"), "dir");
   const write = (path, value) => writeFileSync(resolve(folder, path), value);
   write("package.json", '{"private":true}');
@@ -99,6 +103,14 @@ test("creates an independent artifact with matching provenance and file checksum
     const manifest = JSON.parse(readFileSync(resolve(output, "artifact-manifest.json"), "utf8"));
     assert.equal(manifest.activationApproved, false);
     assert.equal(manifest.entry, "fixture.main.js");
+    assert.deepEqual(manifest.compilerSupport, [
+      {
+        path: "backend/src/processing/bullmq-script.d.ts",
+        sha256: createHash("sha256")
+          .update(readFileSync(resolve(backend, "src/processing/bullmq-script.d.ts")))
+          .digest("hex"),
+      },
+    ]);
     assert.deepEqual(
       manifest.source.map((item) => item.path),
       ["backend/src/fixture.main.ts"],
@@ -140,5 +152,15 @@ test("schema or TypeScript drift cannot replace a previously prepared artifact",
     write("backend/src/app.module.ts", "export const app = 1;");
     write("backend/src/fixture.main.ts", 'export { app } from "./app.module";');
     assert.throws(() => build("fixture"), /main application composition/);
+    assert.equal(readFileSync(manifestPath, "utf8"), previous);
+  }));
+
+test("an unreviewed compiler declaration cannot replace a prepared artifact", async () =>
+  fixture(({ backend, write, build }) => {
+    build("fixture");
+    const manifestPath = resolve(backend, "dist-services/fixture/artifact-manifest.json");
+    const previous = readFileSync(manifestPath, "utf8");
+    write("backend/src/processing/bullmq-script.d.ts", 'declare module "*";');
+    assert.throws(() => build("fixture"), /UNREVIEWED_BULL_SCRIPT_DECLARATION/);
     assert.equal(readFileSync(manifestPath, "utf8"), previous);
   }));
