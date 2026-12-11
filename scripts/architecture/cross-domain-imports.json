@@ -6,108 +6,6 @@
   "meaning": "Recorded dependency inventory, not approval of every existing dependency or proof of runtime isolation.",
   "edges": [
     {
-      "from": "ai/ai-control.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
-    },
-    {
-      "from": "ai/ai-control.ts",
-      "to": "auth/connection-access",
-      "symbols": [
-        "roleChatDepartmentIds",
-        "roleChatScopes",
-        "roleConnectionIds"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-ai-module-admission-and-runtime-participant",
-      "semanticApproval": true,
-      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
-    },
-    {
-      "from": "ai/ai-control.ts",
-      "to": "auth/effective-permissions",
-      "symbols": [
-        "moduleAwarePermissions"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-ai-module-admission-and-runtime-participant",
-      "semanticApproval": true,
-      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
-    },
-    {
-      "from": "ai/ai-control.ts",
-      "to": "platform/product-connection-license.service",
-      "symbols": [
-        "assertProductConnectionUse"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-ai-module-admission-and-runtime-participant",
-      "semanticApproval": true,
-      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
-    },
-    {
-      "from": "ai/ai-runtime.service.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
-    },
-    {
-      "from": "ai/ai-runtime.service.ts",
-      "to": "auth/connection-access",
-      "symbols": [
-        "departmentForConnectionAccess",
-        "departmentIdAccess"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-ai-module-admission-and-runtime-participant",
-      "semanticApproval": true,
-      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
-    },
-    {
-      "from": "ai/ai-runtime.service.ts",
-      "to": "departments/department-conversation-lock",
-      "symbols": [
-        "lockActiveDepartmentForConversation"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-ai-module-admission-and-runtime-participant",
-      "semanticApproval": true,
-      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
-    },
-    {
-      "from": "ai/ai-runtime.service.ts",
-      "to": "platform/product-connection-license.service",
-      "symbols": [
-        "assertProductConnectionUse"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-ai-module-admission-and-runtime-participant",
-      "semanticApproval": true,
-      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
-    },
-    {
-      "from": "ai/ai-runtime.service.ts",
-      "to": "realtime/realtime.publisher",
-      "symbols": [
-        "RealtimePublisher"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-ai-module-admission-and-runtime-participant",
-      "semanticApproval": true,
-      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
-    },
-    {
       "from": "ai/ai.controller.ts",
       "to": "auth/auth.types",
       "symbols": [
@@ -206,29 +104,6 @@
       "typeOnly": true,
       "classification": "type-contract",
       "semanticApproval": false
-    },
-    {
-      "from": "ai/ai.service.ts",
-      "to": "auth/connection-access",
-      "symbols": [
-        "departmentForConnectionAccess",
-        "departmentIdAccess"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-ai-module-admission-and-runtime-participant",
-      "semanticApproval": true,
-      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
-    },
-    {
-      "from": "ai/ai.service.ts",
-      "to": "auth/effective-permissions",
-      "symbols": [
-        "moduleAwarePermissions"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-ai-module-admission-and-runtime-participant",
-      "semanticApproval": true,
-      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
     },
     {
       "from": "app.module.ts",
@@ -482,17 +357,6 @@
     },
     {
       "from": "auth/auth.service.ts",
-      "to": "control/original-administrator-products.participant",
-      "symbols": [
-        "reserveOriginalAdministratorProducts"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-original-administrator-contracted-seat-participant",
-      "semanticApproval": true,
-      "reason": "2026-11-16 explicit user approval reserves one existing contracted USERS seat for the protected original administrator at direct Identity login or principal invitation acceptance, with tenant lock, quota checks, idempotency and same-transaction audit. Control owns allocation writes; existing Identity marker participant owns protected claim. No runtime DB grants or authorization bypass."
-    },
-    {
-      "from": "auth/auth.service.ts",
       "to": "control/tenant-identity-settings.participant",
       "symbols": [
         "revokeTenantAuthentication"
@@ -653,368 +517,6 @@
       "typeOnly": false,
       "classification": "existing-compatibility-dependency",
       "semanticApproval": false
-    },
-    {
-      "from": "bot-flows/bot-flow-runtime.ts",
-      "to": "platform/plan-entitlement.service",
-      "symbols": [
-        "PlanEntitlementService"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-chat-bot-admission-and-composition",
-      "semanticApproval": true
-    },
-    {
-      "from": "bot-flows/bot-flow-runtime.ts",
-      "to": "platform/product-connection-license.service",
-      "symbols": [
-        "assertProductConnectionUse"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-chat-bot-product-connection-admission",
-      "semanticApproval": true
-    },
-    {
-      "from": "bot-flows/bot-flow.controller.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": false
-    },
-    {
-      "from": "bot-flows/bot-flow.controller.ts",
-      "to": "auth/current-user.decorator",
-      "symbols": [
-        "CurrentUser"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-chat-bot-admission-and-composition",
-      "semanticApproval": true
-    },
-    {
-      "from": "bot-flows/bot-flow.controller.ts",
-      "to": "auth/jwt-auth.guard",
-      "symbols": [
-        "JwtAuthGuard"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-chat-bot-admission-and-composition",
-      "semanticApproval": true
-    },
-    {
-      "from": "bot-flows/bot-flow.controller.ts",
-      "to": "auth/permissions.decorator",
-      "symbols": [
-        "RequirePermissions"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-chat-bot-admission-and-composition",
-      "semanticApproval": true
-    },
-    {
-      "from": "bot-flows/bot-flow.controller.ts",
-      "to": "auth/permissions.guard",
-      "symbols": [
-        "PermissionsGuard"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-chat-bot-admission-and-composition",
-      "semanticApproval": true
-    },
-    {
-      "from": "bot-flows/bot-flow.controller.ts",
-      "to": "platform/tenant-feature.decorator",
-      "symbols": [
-        "RequireTenantFeature"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-chat-bot-admission-and-composition",
-      "semanticApproval": true
-    },
-    {
-      "from": "bot-flows/bot-flow.controller.ts",
-      "to": "platform/tenant-feature.guard",
-      "symbols": [
-        "TenantFeatureGuard"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-chat-bot-admission-and-composition",
-      "semanticApproval": true
-    },
-    {
-      "from": "bot-flows/bot-flow.service.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": false
-    },
-    {
-      "from": "bot-flows/bot-flow.service.ts",
-      "to": "auth/connection-access",
-      "symbols": [
-        "departmentForConnectionAccess"
-      ],
-      "typeOnly": false
-    },
-    {
-      "from": "bot-flows/bot-flow.service.ts",
-      "to": "platform/plan-entitlement.service",
-      "symbols": [
-        "PlanEntitlementService"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-chat-bot-admission-and-composition",
-      "semanticApproval": true
-    },
-    {
-      "from": "calls/call-transcription.controller.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/call-transcription.controller.ts",
-      "to": "auth/current-user.decorator",
-      "symbols": [
-        "CurrentUser"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/call-transcription.controller.ts",
-      "to": "auth/jwt-auth.guard",
-      "symbols": [
-        "JwtAuthGuard"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/call-transcription.controller.ts",
-      "to": "auth/permissions.decorator",
-      "symbols": [
-        "RequirePermissions"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/call-transcription.controller.ts",
-      "to": "auth/permissions.guard",
-      "symbols": [
-        "PermissionsGuard"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/call-transcription.service.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/group/group-call-transcription.service.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/group/group-call.controller.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/group/group-call.controller.ts",
-      "to": "auth/current-user.decorator",
-      "symbols": [
-        "CurrentUser"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/group/group-call.controller.ts",
-      "to": "auth/jwt-auth.guard",
-      "symbols": [
-        "JwtAuthGuard"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/group/group-call.controller.ts",
-      "to": "auth/permissions.decorator",
-      "symbols": [
-        "RequirePermissions"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/group/group-call.controller.ts",
-      "to": "auth/permissions.guard",
-      "symbols": [
-        "PermissionsGuard"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/group/group-call.service.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/native-call.controller.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/native-call.controller.ts",
-      "to": "auth/current-user.decorator",
-      "symbols": [
-        "CurrentUser"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/native-call.controller.ts",
-      "to": "auth/jwt-auth.guard",
-      "symbols": [
-        "JwtAuthGuard"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/native-call.controller.ts",
-      "to": "auth/permissions.decorator",
-      "symbols": [
-        "RequirePermissions"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/native-call.controller.ts",
-      "to": "auth/permissions.guard",
-      "symbols": [
-        "PermissionsGuard"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/native-call.service.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/native-call.service.ts",
-      "to": "auth/connection-access",
-      "symbols": [
-        "roleChatDepartmentIds",
-        "roleChatScopes",
-        "roleConnectionIds"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/native-call.service.ts",
-      "to": "auth/effective-permissions",
-      "symbols": [
-        "moduleAwarePermissions"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "calls/native-call.service.ts",
-      "to": "platform/product-connection-license.service",
-      "symbols": [
-        "assertProductConnectionUse"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
     },
     {
       "from": "campaigns/campaign-attachment.ts",
@@ -1419,16 +921,6 @@
       "semanticApproval": false
     },
     {
-      "from": "control/control-legacy-import.service.ts",
-      "to": "auth/central-authority",
-      "symbols": [
-        "assertCentralAuthority"
-      ],
-      "typeOnly": false,
-      "classification": "passive-identity-authorization-contract",
-      "semanticApproval": "D-020 2026-11-09; exact imports reviewed; Root/profile/session reads only; no credential issuance or commercial dependency"
-    },
-    {
       "from": "control/control-reconciliation.controller.ts",
       "to": "auth/jwt-auth.guard",
       "symbols": [
@@ -1600,73 +1092,6 @@
       "semanticApproval": false
     },
     {
-      "from": "control/financial-ledger.controller.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "reason": "Reviewed Control ledger: existing session/root authorization only; no Identity business writes."
-    },
-    {
-      "from": "control/financial-ledger.controller.ts",
-      "to": "auth/current-user.decorator",
-      "symbols": [
-        "CurrentUser"
-      ],
-      "typeOnly": false,
-      "classification": "root-authorization-reader",
-      "semanticApproval": true,
-      "reason": "Reviewed Control ledger: existing session/root authorization only; no Identity business writes."
-    },
-    {
-      "from": "control/financial-ledger.controller.ts",
-      "to": "auth/jwt-auth.guard",
-      "symbols": [
-        "JwtAuthGuard"
-      ],
-      "typeOnly": false,
-      "classification": "root-authorization-reader",
-      "semanticApproval": true,
-      "reason": "Reviewed Control ledger: existing session/root authorization only; no Identity business writes."
-    },
-    {
-      "from": "control/financial-ledger.service.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "reason": "Reviewed Control ledger: existing session/root authorization only; no Identity business writes."
-    },
-    {
-      "from": "control/financial-ledger.service.ts",
-      "to": "auth/root-tenant-registry",
-      "symbols": [
-        "resolveRootTenantRegistry"
-      ],
-      "typeOnly": false,
-      "classification": "root-authorization-reader",
-      "semanticApproval": true,
-      "reason": "Reviewed Control ledger: existing session/root authorization only; no Identity business writes."
-    },
-    {
-      "from": "control/original-administrator-products.participant.ts",
-      "to": "auth/original-tenant-administrator",
-      "symbols": [
-        "claimOriginalTenantAdministratorForMembership",
-        "readOriginalTenantAdministrator"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-original-administrator-contracted-seat-participant",
-      "semanticApproval": true,
-      "reason": "2026-11-16 explicit user approval reserves one existing contracted USERS seat for the protected original administrator at direct Identity login or principal invitation acceptance, with tenant lock, quota checks, idempotency and same-transaction audit. Control owns allocation writes; existing Identity marker participant owns protected claim. No runtime DB grants or authorization bypass."
-    },
-    {
       "from": "control/tenant-entitlements.controller.ts",
       "to": "auth/auth.types",
       "symbols": [
@@ -1695,180 +1120,6 @@
       "typeOnly": false,
       "classification": "existing-compatibility-dependency",
       "semanticApproval": false
-    },
-    {
-      "from": "conversations/audio-transcription.controller.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
-    },
-    {
-      "from": "conversations/audio-transcription.controller.ts",
-      "to": "auth/current-user.decorator",
-      "symbols": [
-        "CurrentUser"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-authorized-feature-dependency",
-      "semanticApproval": true,
-      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
-    },
-    {
-      "from": "conversations/audio-transcription.controller.ts",
-      "to": "auth/jwt-auth.guard",
-      "symbols": [
-        "JwtAuthGuard"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-authorized-feature-dependency",
-      "semanticApproval": true,
-      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
-    },
-    {
-      "from": "conversations/audio-transcription.controller.ts",
-      "to": "auth/permissions.decorator",
-      "symbols": [
-        "RequirePermissions"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-authorized-feature-dependency",
-      "semanticApproval": true,
-      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
-    },
-    {
-      "from": "conversations/audio-transcription.controller.ts",
-      "to": "auth/permissions.guard",
-      "symbols": [
-        "PermissionsGuard"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-authorized-feature-dependency",
-      "semanticApproval": true,
-      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
-    },
-    {
-      "from": "conversations/audio-transcription.service.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
-    },
-    {
-      "from": "conversations/chat-filter-configuration.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "reviewed-authenticated-actor-type",
-      "semanticApproval": true,
-      "reason": "2026-11-14 visual Chat filter settings receive only the validated actor type; no runtime Identity import or credential/session mutation."
-    },
-    {
-      "from": "conversations/chat-filter-configuration.ts",
-      "to": "control/audit-append.participant",
-      "symbols": [
-        "appendChatFilterConfigurationAudit"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-append-only-chat-settings-audit",
-      "semanticApproval": true,
-      "reason": "2026-11-14 approved Chat filter configuration appends a fixed-action audit inside the caller transaction through the existing Control-owned audit participant; no audit reads or generic Control writes."
-    },
-    {
-      "from": "conversations/chat-filter-configuration.ts",
-      "to": "crm/chat-contact-filter-catalog.participant",
-      "symbols": [
-        "readChatContactFilterCatalog"
-      ],
-      "typeOnly": false,
-      "classification": "bounded-read-participant",
-      "semanticApproval": false,
-      "review": "14/11/2026: participante somente leitura de metadados/opções de filtros de Contatos, escopo tenant e grants existentes; não amplia autoridade SQL nem escrita. Aprovação da demanda não certifica isolamento físico."
-    },
-    {
-      "from": "conversations/chat-kanban.controller.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "reason": "DEV queue: personal tenant+membership Kanban and confirmed reaction reuse existing authentication types/guards and Chat licence checks; no identity or commercial writes."
-    },
-    {
-      "from": "conversations/chat-kanban.controller.ts",
-      "to": "auth/current-user.decorator",
-      "symbols": [
-        "CurrentUser"
-      ],
-      "typeOnly": false,
-      "reason": "DEV queue: personal tenant+membership Kanban and confirmed reaction reuse existing authentication types/guards and Chat licence checks; no identity or commercial writes."
-    },
-    {
-      "from": "conversations/chat-kanban.controller.ts",
-      "to": "auth/jwt-auth.guard",
-      "symbols": [
-        "JwtAuthGuard"
-      ],
-      "typeOnly": false,
-      "reason": "DEV queue: personal tenant+membership Kanban and confirmed reaction reuse existing authentication types/guards and Chat licence checks; no identity or commercial writes."
-    },
-    {
-      "from": "conversations/chat-kanban.controller.ts",
-      "to": "auth/permissions.decorator",
-      "symbols": [
-        "RequireAnyPermission",
-        "RequirePermissions"
-      ],
-      "typeOnly": false,
-      "classification": "tenant-shared-kanban-authorization",
-      "semanticApproval": true,
-      "review": "2026-11-28: explicit Kanban access/configure permissions; no tenant visibility expansion."
-    },
-    {
-      "from": "conversations/chat-kanban.controller.ts",
-      "to": "auth/permissions.decorator",
-      "symbols": [
-        "RequirePermissions"
-      ],
-      "typeOnly": false,
-      "reason": "DEV queue: personal tenant+membership Kanban and confirmed reaction reuse existing authentication types/guards and Chat licence checks; no identity or commercial writes."
-    },
-    {
-      "from": "conversations/chat-kanban.controller.ts",
-      "to": "auth/permissions.guard",
-      "symbols": [
-        "PermissionsGuard"
-      ],
-      "typeOnly": false,
-      "reason": "DEV queue: personal tenant+membership Kanban and confirmed reaction reuse existing authentication types/guards and Chat licence checks; no identity or commercial writes."
-    },
-    {
-      "from": "conversations/chat-kanban.service.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "reason": "DEV queue: personal tenant+membership Kanban and confirmed reaction reuse existing authentication types/guards and Chat licence checks; no identity or commercial writes."
-    },
-    {
-      "from": "conversations/chat-kanban.service.ts",
-      "to": "platform/plan-entitlement.service",
-      "symbols": [
-        "PlanEntitlementService"
-      ],
-      "typeOnly": false,
-      "reason": "DEV queue: personal tenant+membership Kanban and confirmed reaction reuse existing authentication types/guards and Chat licence checks; no identity or commercial writes."
     },
     {
       "from": "conversations/chat-system-message.participant.ts",
@@ -1881,88 +1132,6 @@
       "semanticApproval": false
     },
     {
-      "from": "conversations/chat-waiting.controller.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
-    },
-    {
-      "from": "conversations/chat-waiting.controller.ts",
-      "to": "auth/current-user.decorator",
-      "symbols": [
-        "CurrentUser"
-      ],
-      "typeOnly": false,
-      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
-    },
-    {
-      "from": "conversations/chat-waiting.controller.ts",
-      "to": "auth/jwt-auth.guard",
-      "symbols": [
-        "JwtAuthGuard"
-      ],
-      "typeOnly": false,
-      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
-    },
-    {
-      "from": "conversations/chat-waiting.controller.ts",
-      "to": "auth/permissions.decorator",
-      "symbols": [
-        "RequireAnyPermission",
-        "RequirePermissions"
-      ],
-      "typeOnly": false,
-      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
-    },
-    {
-      "from": "conversations/chat-waiting.controller.ts",
-      "to": "auth/permissions.guard",
-      "symbols": [
-        "PermissionsGuard"
-      ],
-      "typeOnly": false,
-      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
-    },
-    {
-      "from": "conversations/chat-waiting.service.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
-    },
-    {
-      "from": "conversations/chat-waiting.service.ts",
-      "to": "control/audit-append.participant",
-      "symbols": [
-        "appendChatWaitingConfigurationAudit"
-      ],
-      "typeOnly": false,
-      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
-    },
-    {
-      "from": "conversations/chat-waiting.service.ts",
-      "to": "platform/chat-routing-membership-access.participant",
-      "symbols": [
-        "licensedChatRoutingMembers"
-      ],
-      "typeOnly": false,
-      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
-    },
-    {
-      "from": "conversations/chat-waiting.service.ts",
-      "to": "platform/plan-entitlement.service",
-      "symbols": [
-        "PlanEntitlementService"
-      ],
-      "typeOnly": false,
-      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
-    },
-    {
       "from": "conversations/contact-actions.controller.ts",
       "to": "auth/auth.types",
       "symbols": [
@@ -2011,41 +1180,6 @@
       "typeOnly": false,
       "classification": "existing-compatibility-dependency",
       "semanticApproval": false
-    },
-    {
-      "from": "conversations/contact-list-filter-predicate.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": false,
-      "review": "14/11/2026: predicado somente leitura de listas de Contatos para Histórico no serviço Tasks; grants existentes, sem importar persistência/configuração SQL do Chat."
-    },
-    {
-      "from": "conversations/contact-list-filter-predicate.ts",
-      "to": "crm/chat-contact-filter-catalog.participant",
-      "symbols": [
-        "authorizedContactPredicate",
-        "parseContactListFilters",
-        "readChatContactFilterCatalog"
-      ],
-      "typeOnly": false,
-      "classification": "bounded-read-participant",
-      "semanticApproval": false,
-      "review": "14/11/2026 atividade124: revisão independente e conferência direta do predicado CRM somente leitura, tenant/grants/CONTACTS preservados. Três símbolos explícitos; sem SQL novo, escrita ou acesso de Tasks à configuração Chat. semanticApproval continua false; não autoriza imports genéricos."
-    },
-    {
-      "from": "conversations/contact-list-filter-predicate.ts",
-      "to": "crm/chat-contact-filter-catalog.participant",
-      "symbols": [
-        "parseContactListFilters"
-      ],
-      "typeOnly": false,
-      "classification": "bounded-read-participant",
-      "semanticApproval": false,
-      "review": "14/11/2026 atividade124: revisão independente e conferência direta do predicado CRM somente leitura, tenant/grants/CONTACTS preservados. Três símbolos explícitos; sem SQL novo, escrita ou acesso de Tasks à configuração Chat. semanticApproval continua false; não autoriza imports genéricos."
     },
     {
       "from": "conversations/conversation-purge.service.ts",
@@ -2090,73 +1224,6 @@
       "semanticApproval": false
     },
     {
-      "from": "conversations/conversation-purge.service.ts",
-      "to": "tickets/contact-reference.participant",
-      "symbols": [
-        "detachTicketReferencesForHistoryRetention"
-      ],
-      "typeOnly": false,
-      "classification": "transaction-participant",
-      "semanticApproval": true,
-      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
-    },
-    {
-      "from": "conversations/conversation-routing-coordinator.service.ts",
-      "to": "realtime/realtime.publisher",
-      "symbols": [
-        "RealtimePublisher"
-      ],
-      "typeOnly": false,
-      "classification": "approved-routing-participant",
-      "semanticApproval": true,
-      "reason": "2026-11-18 activity24: Post-commit routing update through existing publisher, no direct socket authority."
-    },
-    {
-      "from": "conversations/conversation-routing-runtime.ts",
-      "to": "auth/connection-access",
-      "symbols": [
-        "roleChatScopes",
-        "roleConnectionIds"
-      ],
-      "typeOnly": false,
-      "classification": "approved-routing-participant",
-      "semanticApproval": true,
-      "reason": "2026-11-18 activity24: Reuses existing instance and department scopes."
-    },
-    {
-      "from": "conversations/conversation-routing-runtime.ts",
-      "to": "auth/effective-permissions",
-      "symbols": [
-        "effectivePermissions"
-      ],
-      "typeOnly": false,
-      "classification": "approved-routing-participant",
-      "semanticApproval": true,
-      "reason": "2026-11-18 activity24: Revalidates existing profile grants before automatic assignment."
-    },
-    {
-      "from": "conversations/conversation-routing-runtime.ts",
-      "to": "platform/chat-routing-membership-access.participant",
-      "symbols": [
-        "licensedChatRoutingMembers"
-      ],
-      "typeOnly": false,
-      "classification": "approved-routing-participant",
-      "semanticApproval": true,
-      "reason": "2026-11-18 activity24: Read-only batch seat eligibility, never allocates seats."
-    },
-    {
-      "from": "conversations/conversation-routing-runtime.ts",
-      "to": "platform/product-connection-license.service",
-      "symbols": [
-        "assertProductConnectionUse"
-      ],
-      "typeOnly": false,
-      "classification": "approved-routing-participant",
-      "semanticApproval": true,
-      "reason": "2026-11-18 activity24: Revalidates current product/connection association."
-    },
-    {
       "from": "conversations/conversation-visibility.ts",
       "to": "auth/auth.types",
       "symbols": [
@@ -2185,27 +1252,6 @@
       "typeOnly": true,
       "classification": "type-contract",
       "semanticApproval": false
-    },
-    {
-      "from": "conversations/conversations.controller.ts",
-      "to": "auth/connection-access",
-      "symbols": [
-        "connectionIdAccess",
-        "conversationChatScopeAccess",
-        "departmentIdAccess",
-        "roleChatDepartmentIds",
-        "roleChatScopes",
-        "roleConnectionIds"
-      ],
-      "typeOnly": false
-    },
-    {
-      "from": "conversations/conversations.controller.ts",
-      "to": "auth/connection-access",
-      "symbols": [
-        "departmentForConnectionAccess"
-      ],
-      "typeOnly": false
     },
     {
       "from": "conversations/conversations.controller.ts",
@@ -2261,17 +1307,6 @@
     },
     {
       "from": "conversations/conversations.controller.ts",
-      "to": "crm/chat-contact-filter-catalog.participant",
-      "symbols": [
-        "readChatContactFilterCatalog"
-      ],
-      "typeOnly": false,
-      "classification": "bounded-read-participant",
-      "semanticApproval": false,
-      "review": "14/11/2026: participante somente leitura de metadados/opções de filtros de Contatos, escopo tenant e grants existentes; não amplia autoridade SQL nem escrita. Aprovação da demanda não certifica isolamento físico."
-    },
-    {
-      "from": "conversations/conversations.controller.ts",
       "to": "departments/department-conversation-lock",
       "symbols": [
         "lockActiveDepartmentForConversation"
@@ -2289,17 +1324,6 @@
       "typeOnly": false,
       "classification": "transaction-participant",
       "semanticApproval": false
-    },
-    {
-      "from": "conversations/conversations.controller.ts",
-      "to": "platform/plan-entitlement.service",
-      "symbols": [
-        "PlanEntitlementService"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-chat-feature-gate",
-      "semanticApproval": true,
-      "reason": "2026-11-14 approved visual Chat filter configuration endpoints reuse the existing Chat module entitlement gate; no Control policy writes or new runtime authority."
     },
     {
       "from": "conversations/conversations.controller.ts",
@@ -2478,72 +1502,6 @@
       "semanticApproval": false
     },
     {
-      "from": "conversations/history-retention.controller.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
-    },
-    {
-      "from": "conversations/history-retention.controller.ts",
-      "to": "auth/current-user.decorator",
-      "symbols": [
-        "CurrentUser"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-authorized-feature-dependency",
-      "semanticApproval": true,
-      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
-    },
-    {
-      "from": "conversations/history-retention.controller.ts",
-      "to": "auth/jwt-auth.guard",
-      "symbols": [
-        "JwtAuthGuard"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-authorized-feature-dependency",
-      "semanticApproval": true,
-      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
-    },
-    {
-      "from": "conversations/history-retention.controller.ts",
-      "to": "auth/permissions.decorator",
-      "symbols": [
-        "RequirePermissions"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-authorized-feature-dependency",
-      "semanticApproval": true,
-      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
-    },
-    {
-      "from": "conversations/history-retention.controller.ts",
-      "to": "auth/permissions.guard",
-      "symbols": [
-        "PermissionsGuard"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-authorized-feature-dependency",
-      "semanticApproval": true,
-      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
-    },
-    {
-      "from": "conversations/history-retention.service.ts",
-      "to": "platform/plan-entitlement.service",
-      "symbols": [
-        "PlanEntitlementService"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-authorized-feature-dependency",
-      "semanticApproval": true,
-      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
-    },
-    {
       "from": "conversations/message-media-recovery.service.ts",
       "to": "auth/auth.types",
       "symbols": [
@@ -2624,17 +1582,6 @@
       "semanticApproval": false
     },
     {
-      "from": "crm/chat-contact-filter-catalog.participant.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": false,
-      "review": "14/11/2026: participante somente leitura de metadados/opções de filtros de Contatos, escopo tenant e grants existentes; não amplia autoridade SQL nem escrita. Aprovação da demanda não certifica isolamento físico."
-    },
-    {
       "from": "crm/contact-catalog.controller.ts",
       "to": "auth/auth.types",
       "symbols": [
@@ -2695,28 +1642,6 @@
       "typeOnly": true,
       "classification": "type-contract",
       "semanticApproval": false
-    },
-    {
-      "from": "crm/contact-catalog.service.ts",
-      "to": "auth/root-tenant-registry",
-      "symbols": [
-        "isRegisteredRootTenant"
-      ],
-      "typeOnly": false,
-      "classification": "root-authorization-reader",
-      "semanticApproval": true,
-      "reason": "Reviewed 2026-11-17: canonical root and effective module read only for Customer custom-field creation. Contact creation and existing target-scoped reads/maintenance remain unchanged; no cross-domain writes."
-    },
-    {
-      "from": "crm/contact-catalog.service.ts",
-      "to": "platform/plan-entitlement.service",
-      "symbols": [
-        "PlanEntitlementService"
-      ],
-      "typeOnly": false,
-      "classification": "effective-entitlement-reader",
-      "semanticApproval": true,
-      "reason": "Reviewed 2026-11-17: canonical root and effective module read only for Customer custom-field creation. Contact creation and existing target-scoped reads/maintenance remain unchanged; no cross-domain writes."
     },
     {
       "from": "crm/contact-management.controller.ts",
@@ -2798,17 +1723,6 @@
       "typeOnly": false,
       "classification": "transaction-participant",
       "semanticApproval": false
-    },
-    {
-      "from": "crm/contact-management.service.ts",
-      "to": "conversations/contact-routing-configuration.participant",
-      "symbols": [
-        "saveContactRoutingConfiguration"
-      ],
-      "typeOnly": false,
-      "classification": "approved-routing-participant",
-      "semanticApproval": true,
-      "reason": "2026-11-18 activity24: Named transactional Chat preference participant, caller tenant/contact lock and atomic audit."
     },
     {
       "from": "crm/contact-management.service.ts",
@@ -3111,30 +2025,6 @@
       "typeOnly": true,
       "classification": "type-contract",
       "semanticApproval": false
-    },
-    {
-      "from": "crm/customer-registry.service.ts",
-      "to": "auth/contact-additional-fields-access",
-      "symbols": [
-        "canReadContactAdditionalFields",
-        "projectContactAdditionalFields"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-existing-additional-field-authorization-policy",
-      "semanticApproval": true,
-      "reason": "2026-11-13 user-approved Customer additional fields reuse the established Contact value read/write permission and sanitized projection; passive authorization helpers only, no credentials, sessions or membership writes."
-    },
-    {
-      "from": "crm/customer-registry.service.ts",
-      "to": "platform/root-client-registration.participant",
-      "symbols": [
-        "lockRootClientRegistration",
-        "refreshRootClientRegistration"
-      ],
-      "typeOnly": false,
-      "classification": "shared-transaction-participant",
-      "semanticApproval": true,
-      "decision": "D-022"
     },
     {
       "from": "crm/directory-tags.controller.ts",
@@ -3485,27 +2375,6 @@
     },
     {
       "from": "departments/directory-departments.service.ts",
-      "to": "auth/connection-access",
-      "symbols": [
-        "connectionIdAccess",
-        "departmentForConnectionAccess"
-      ],
-      "typeOnly": false
-    },
-    {
-      "from": "departments/directory-departments.service.ts",
-      "to": "auth/connection-access",
-      "symbols": [
-        "departmentIdAccess",
-        "roleChatDepartmentIds",
-        "roleChatScopes",
-        "roleConnectionIds",
-        "roleControlsDepartmentsByInstance"
-      ],
-      "typeOnly": false
-    },
-    {
-      "from": "departments/directory-departments.service.ts",
       "to": "auth/provisioning/department-reference.participant",
       "symbols": [
         "assignDepartmentMembership",
@@ -3551,17 +2420,6 @@
     },
     {
       "from": "departments/directory-departments.service.ts",
-      "to": "conversations/department-routing-configuration.participant",
-      "symbols": [
-        "saveDepartmentRoutingConfiguration"
-      ],
-      "typeOnly": false,
-      "classification": "approved-routing-participant",
-      "semanticApproval": true,
-      "reason": "2026-11-18 activity24: Named transactional Chat department routing configuration participant, no runtime assignment."
-    },
-    {
-      "from": "departments/directory-departments.service.ts",
       "to": "notifications/department-reference.participant",
       "symbols": [
         "detachDepartmentNotifications"
@@ -3599,29 +2457,6 @@
       "typeOnly": false,
       "classification": "transaction-participant",
       "semanticApproval": false
-    },
-    {
-      "from": "departments/dto/update-department-routing.dto.ts",
-      "to": "conversations/conversation-routing-policy",
-      "symbols": [
-        "RoutingMode"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "reason": "2026-11-18 activity24: Type-only routing mode contract."
-    },
-    {
-      "from": "directory/registration-conversion.participant.ts",
-      "to": "platform/root-client-registration.participant",
-      "symbols": [
-        "lockRootClientRegistration",
-        "refreshRootClientRegistrationNames"
-      ],
-      "typeOnly": false,
-      "classification": "shared-transaction-participant",
-      "semanticApproval": true,
-      "decision": "D-022"
     },
     {
       "from": "health/health.controller.ts",
@@ -3794,15 +2629,6 @@
       "semanticApproval": false
     },
     {
-      "from": "messaging/confirmed-reaction-response.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "reason": "DEV queue: personal tenant+membership Kanban and confirmed reaction reuse existing authentication types/guards and Chat licence checks; no identity or commercial writes."
-    },
-    {
       "from": "messaging/contact-profile-picture-sync.service.ts",
       "to": "directory/contact-enrichment.participant",
       "symbols": [
@@ -3925,18 +2751,6 @@
       "typeOnly": true,
       "classification": "type-contract",
       "semanticApproval": false
-    },
-    {
-      "from": "messaging/messaging-connections.service.ts",
-      "to": "auth/connection-access",
-      "symbols": [
-        "connectionIdAccess",
-        "roleConnectionIds"
-      ],
-      "typeOnly": false,
-      "classification": "authorization-boundary",
-      "semanticApproval": true,
-      "review": "2026-11-28: scoped instance-removal revalidation; manual local transcription and closed-history retention compositions, no new unscoped authority."
     },
     {
       "from": "messaging/messaging-connections.service.ts",
@@ -4242,115 +3056,6 @@
       "semanticApproval": false
     },
     {
-      "from": "messaging/meta/meta-app-store.service.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
-    },
-    {
-      "from": "messaging/meta/meta-app-store.service.ts",
-      "to": "auth/connection-access",
-      "symbols": [
-        "connectionIdAccess",
-        "roleConnectionIds"
-      ],
-      "typeOnly": false,
-      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
-    },
-    {
-      "from": "messaging/meta/meta-app-store.service.ts",
-      "to": "platform/plan-entitlement.service",
-      "symbols": [
-        "PlanEntitlementService"
-      ],
-      "typeOnly": false,
-      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
-    },
-    {
-      "from": "messaging/meta/meta-configuration.controller.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
-    },
-    {
-      "from": "messaging/meta/meta-configuration.controller.ts",
-      "to": "auth/current-user.decorator",
-      "symbols": [
-        "CurrentUser"
-      ],
-      "typeOnly": false,
-      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
-    },
-    {
-      "from": "messaging/meta/meta-configuration.controller.ts",
-      "to": "auth/jwt-auth.guard",
-      "symbols": [
-        "JwtAuthGuard"
-      ],
-      "typeOnly": false,
-      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
-    },
-    {
-      "from": "messaging/meta/meta-configuration.controller.ts",
-      "to": "auth/permissions.decorator",
-      "symbols": [
-        "RequirePermissions"
-      ],
-      "typeOnly": false,
-      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
-    },
-    {
-      "from": "messaging/meta/meta-configuration.controller.ts",
-      "to": "auth/permissions.guard",
-      "symbols": [
-        "PermissionsGuard"
-      ],
-      "typeOnly": false,
-      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
-    },
-    {
-      "from": "messaging/meta/meta-connection.service.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
-    },
-    {
-      "from": "messaging/meta/meta-connection.service.ts",
-      "to": "auth/connection-access",
-      "symbols": [
-        "connectionIdAccess"
-      ],
-      "typeOnly": false,
-      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
-    },
-    {
-      "from": "messaging/meta/meta-runtime.service.ts",
-      "to": "platform/plan-entitlement.service",
-      "symbols": [
-        "PlanEntitlementService"
-      ],
-      "typeOnly": false,
-      "reason": "Meta dispatch/ingress revalidates current Chat licence and operational status; no commercial writes."
-    },
-    {
-      "from": "messaging/meta/meta-runtime.service.ts",
-      "to": "platform/product-connection-license.service",
-      "symbols": [
-        "assertProductConnectionUse"
-      ],
-      "typeOnly": false,
-      "reason": "Meta transport uses existing frozen product allocation checks, without granting new slots or assignments."
-    },
-    {
       "from": "messaging/portal-message.participant.ts",
       "to": "auth/auth.types",
       "symbols": [
@@ -4359,50 +3064,6 @@
       "typeOnly": true,
       "classification": "type-contract",
       "semanticApproval": false
-    },
-    {
-      "from": "messaging/queued-message-routing-author.ts",
-      "to": "auth/connection-access",
-      "symbols": [
-        "roleChatScopes"
-      ],
-      "typeOnly": false,
-      "classification": "approved-routing-participant",
-      "semanticApproval": true,
-      "reason": "2026-11-18 activity24: Recheck current connection/department scope before claiming a queued human message."
-    },
-    {
-      "from": "messaging/queued-message-routing-author.ts",
-      "to": "auth/effective-permissions",
-      "symbols": [
-        "effectivePermissions"
-      ],
-      "typeOnly": false,
-      "classification": "approved-routing-participant",
-      "semanticApproval": true,
-      "reason": "2026-11-18 activity24: Recheck active profile grant messages.send at delivery."
-    },
-    {
-      "from": "messaging/queued-message-routing-author.ts",
-      "to": "auth/root-tenant-registry",
-      "symbols": [
-        "ROOT_TENANT_REGISTRY_KEY"
-      ],
-      "typeOnly": false,
-      "classification": "approved-routing-participant",
-      "semanticApproval": true,
-      "reason": "Activity 24: shared registry advisory lock before tenant admission, matching Control lifecycle order without modifying registry."
-    },
-    {
-      "from": "messaging/queued-message-routing-author.ts",
-      "to": "platform/chat-routing-membership-access.participant",
-      "symbols": [
-        "licensedChatRoutingMembers"
-      ],
-      "typeOnly": false,
-      "classification": "approved-routing-participant",
-      "semanticApproval": true,
-      "reason": "2026-11-18 activity24: Read-only revalidation of the queued human author Chat seat; never allocates access."
     },
     {
       "from": "messaging/sender-display-name.service.ts",
@@ -4661,29 +3322,6 @@
     },
     {
       "from": "operations/operations.service.ts",
-      "to": "conversations/contact-list-filter-predicate",
-      "symbols": [
-        "historyContactFiltersWhere"
-      ],
-      "typeOnly": false,
-      "classification": "bounded-read-participant",
-      "semanticApproval": false,
-      "review": "14/11/2026: predicado somente leitura de listas de Contatos para Histórico no serviço Tasks; grants existentes, sem importar persistência/configuração SQL do Chat."
-    },
-    {
-      "from": "operations/operations.service.ts",
-      "to": "conversations/conversation-queue-scope",
-      "symbols": [
-        "ConversationQueueTab",
-        "conversationQueueScope"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-selective-history-and-dashboard-detail",
-      "semanticApproval": true,
-      "decision": "User 2026-11-29: reuse Inbox queue predicate for BI drilldown; selective history cleanup preserves conversation and audit, reuse durable media deletion contract."
-    },
-    {
-      "from": "operations/operations.service.ts",
       "to": "conversations/conversation-visibility",
       "symbols": [
         "conversationVisibilityWhere"
@@ -4763,28 +3401,6 @@
       "semanticApproval": false
     },
     {
-      "from": "platform/platform-administration.controller.ts",
-      "to": "auth/permissions.decorator",
-      "symbols": [
-        "RequirePermissions"
-      ],
-      "typeOnly": false,
-      "classification": "configuration-section-authorization",
-      "semanticApproval": true,
-      "review": "Demand 17: General settings permission plus existing Central root authorization for structural dictionary only."
-    },
-    {
-      "from": "platform/platform-administration.controller.ts",
-      "to": "auth/permissions.guard",
-      "symbols": [
-        "PermissionsGuard"
-      ],
-      "typeOnly": false,
-      "classification": "configuration-section-authorization",
-      "semanticApproval": true,
-      "review": "Demand 17: General settings permission plus existing Central root authorization for structural dictionary only."
-    },
-    {
       "from": "platform/platform-audit.service.ts",
       "to": "auth/auth.types",
       "symbols": [
@@ -4793,16 +3409,6 @@
       "typeOnly": true,
       "classification": "type-contract",
       "semanticApproval": false
-    },
-    {
-      "from": "platform/platform-auth.guard.ts",
-      "to": "auth/central-authority",
-      "symbols": [
-        "assertCentralAuthority"
-      ],
-      "typeOnly": false,
-      "classification": "passive-identity-authorization-contract",
-      "semanticApproval": "D-020 2026-11-09; exact imports reviewed; Root/profile/session reads only; no credential issuance or commercial dependency"
     },
     {
       "from": "platform/platform-auth.guard.ts",
@@ -4956,17 +3562,6 @@
     },
     {
       "from": "platform/platform.service.ts",
-      "to": "auth/original-tenant-administrator",
-      "symbols": [
-        "readOriginalAdministratorMembershipId"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-original-administrator-identity-read",
-      "semanticApproval": true,
-      "reason": "2026-11-14 original-only administrator assignment: Control reads the immutable Identity membership marker to select the canonical original for existing credential management; no credentials or marker writes through this helper."
-    },
-    {
-      "from": "platform/platform.service.ts",
       "to": "auth/provisioning/impersonation.participant",
       "symbols": [
         "consumeImpersonationHandoff",
@@ -5001,29 +3596,6 @@
       "typeOnly": false,
       "classification": "transaction-participant",
       "semanticApproval": false
-    },
-    {
-      "from": "platform/platform.service.ts",
-      "to": "auth/provisioning/tenant-exclusive-login-cleanup.participant",
-      "symbols": [
-        "deleteTenantWithExclusiveLogins"
-      ],
-      "typeOnly": false,
-      "classification": "transaction-participant",
-      "semanticApproval": true,
-      "reason": "18/11/2026 explicit tenant-exclusive login deletion; shared memberships/Portal, platform identities and root protected by exact reviewed SQL routine."
-    },
-    {
-      "from": "platform/platform.service.ts",
-      "to": "auth/root-tenant-registry",
-      "symbols": [
-        "ROOT_TENANT_REGISTRY_KEY",
-        "resolveRootTenantRegistry"
-      ],
-      "typeOnly": false,
-      "classification": "shared-authorization-reader",
-      "semanticApproval": true,
-      "decision": "D-022"
     },
     {
       "from": "platform/platform.service.ts",
@@ -5117,17 +3689,6 @@
       "typeOnly": false,
       "classification": "transaction-participant",
       "semanticApproval": false
-    },
-    {
-      "from": "platform/platform.service.ts",
-      "to": "telemetry/telemetry-lifecycle.participant",
-      "symbols": [
-        "cleanupTenantTelemetry"
-      ],
-      "typeOnly": false,
-      "classification": "owned-transactional-lifecycle-participant",
-      "semanticApproval": true,
-      "reason": "Preserve existing explicit tenant deletion without cross-domain ad-hoc SQL. Module deactivation never purges."
     },
     {
       "from": "platform/platform.service.ts",
@@ -5228,18 +3789,6 @@
       "typeOnly": false,
       "classification": "existing-compatibility-dependency",
       "semanticApproval": false
-    },
-    {
-      "from": "platform/root-client-registration.participant.ts",
-      "to": "auth/root-tenant-registry",
-      "symbols": [
-        "ROOT_TENANT_REGISTRY_KEY",
-        "resolveRootTenantRegistry"
-      ],
-      "typeOnly": false,
-      "classification": "shared-authorization-reader",
-      "semanticApproval": true,
-      "decision": "D-022"
     },
     {
       "from": "platform/root-customer-link.controller.ts",
@@ -5382,40 +3931,6 @@
       "typeOnly": false,
       "classification": "transaction-participant",
       "semanticApproval": false
-    },
-    {
-      "from": "platform/unified-root-clients.service.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "shared-authorization-reader",
-      "semanticApproval": true,
-      "decision": "D-022"
-    },
-    {
-      "from": "platform/unified-root-clients.service.ts",
-      "to": "auth/effective-permissions",
-      "symbols": [
-        "effectivePermissions"
-      ],
-      "typeOnly": false,
-      "classification": "shared-authorization-reader",
-      "semanticApproval": true,
-      "decision": "D-022"
-    },
-    {
-      "from": "platform/unified-root-clients.service.ts",
-      "to": "auth/root-tenant-registry",
-      "symbols": [
-        "ROOT_TENANT_REGISTRY_KEY",
-        "resolveRootTenantRegistry"
-      ],
-      "typeOnly": false,
-      "classification": "shared-authorization-reader",
-      "semanticApproval": true,
-      "decision": "D-022"
     },
     {
       "from": "processing/tenant-reconciliation.ts",
@@ -5902,61 +4417,6 @@
     },
     {
       "from": "service-composition/chat-inactivity.module.ts",
-      "to": "ai/ai-runtime.module",
-      "symbols": [
-        "AiRuntimeModule"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-ai-module-admission-and-runtime-participant",
-      "semanticApproval": true,
-      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
-    },
-    {
-      "from": "service-composition/chat-inactivity.module.ts",
-      "to": "ai/ai-runtime.service",
-      "symbols": [
-        "AiRuntimeService"
-      ],
-      "typeOnly": false,
-      "classification": "existing-compatibility-dependency",
-      "semanticApproval": false,
-      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
-    },
-    {
-      "from": "service-composition/chat-inactivity.module.ts",
-      "to": "ai/ai-runtime.worker",
-      "symbols": [
-        "AiRuntimeWorker"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-ai-module-admission-and-runtime-participant",
-      "semanticApproval": true,
-      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
-    },
-    {
-      "from": "service-composition/chat-inactivity.module.ts",
-      "to": "conversations/history-retention.service",
-      "symbols": [
-        "HistoryRetentionService"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-service-composition",
-      "semanticApproval": true,
-      "review": "2026-11-28: scoped instance-removal revalidation; manual local transcription and closed-history retention compositions, no new unscoped authority."
-    },
-    {
-      "from": "service-composition/chat-inactivity.module.ts",
-      "to": "conversations/history-retention.worker",
-      "symbols": [
-        "HistoryRetentionWorker"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-service-composition",
-      "semanticApproval": true,
-      "review": "2026-11-28: scoped instance-removal revalidation; manual local transcription and closed-history retention compositions, no new unscoped authority."
-    },
-    {
-      "from": "service-composition/chat-inactivity.module.ts",
       "to": "departments/department-inactivity-closure.service",
       "symbols": [
         "DepartmentInactivityClosureService"
@@ -5964,50 +4424,6 @@
       "typeOnly": false,
       "classification": "composition-wiring",
       "semanticApproval": false
-    },
-    {
-      "from": "service-composition/chat-inactivity.module.ts",
-      "to": "realtime/realtime.publisher",
-      "symbols": [
-        "RealtimePublisher"
-      ],
-      "typeOnly": false,
-      "classification": "existing-compatibility-dependency",
-      "semanticApproval": false,
-      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
-    },
-    {
-      "from": "service-composition/chat-maintenance.module.ts",
-      "to": "messaging/evolution/evolution-webhook.translator",
-      "symbols": [
-        "EvolutionWebhookTranslator"
-      ],
-      "typeOnly": false,
-      "classification": "existing-compatibility-dependency",
-      "semanticApproval": false,
-      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
-    },
-    {
-      "from": "service-composition/chat-maintenance.module.ts",
-      "to": "messaging/evolution/evolution.client",
-      "symbols": [
-        "EvolutionClient"
-      ],
-      "typeOnly": false,
-      "classification": "existing-compatibility-dependency",
-      "semanticApproval": false,
-      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
-    },
-    {
-      "from": "service-composition/chat-maintenance.module.ts",
-      "to": "messaging/media/messaging-media-storage.service",
-      "symbols": [
-        "MessagingMediaStorageService"
-      ],
-      "typeOnly": false,
-      "classification": "existing-compatibility-dependency",
-      "semanticApproval": false,
-      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
     },
     {
       "from": "service-composition/chat-maintenance.module.ts",
@@ -6018,17 +4434,6 @@
       "typeOnly": false,
       "classification": "composition-wiring",
       "semanticApproval": false
-    },
-    {
-      "from": "service-composition/chat-maintenance.module.ts",
-      "to": "messaging/messaging-inbound.service",
-      "symbols": [
-        "MessagingInboundService"
-      ],
-      "typeOnly": false,
-      "classification": "existing-compatibility-dependency",
-      "semanticApproval": false,
-      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
     },
     {
       "from": "service-composition/chat-maintenance.module.ts",
@@ -6052,17 +4457,6 @@
     },
     {
       "from": "service-composition/chat-maintenance.module.ts",
-      "to": "messaging/messaging-reaction.service",
-      "symbols": [
-        "MessagingReactionService"
-      ],
-      "typeOnly": false,
-      "classification": "existing-compatibility-dependency",
-      "semanticApproval": false,
-      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
-    },
-    {
-      "from": "service-composition/chat-maintenance.module.ts",
       "to": "messaging/messaging-service-pause.service",
       "symbols": [
         "MessagingServicePauseService"
@@ -6070,50 +4464,6 @@
       "typeOnly": false,
       "classification": "composition-wiring",
       "semanticApproval": false
-    },
-    {
-      "from": "service-composition/chat-maintenance.module.ts",
-      "to": "messaging/messaging-status.service",
-      "symbols": [
-        "MessagingStatusService"
-      ],
-      "typeOnly": false,
-      "classification": "existing-compatibility-dependency",
-      "semanticApproval": false,
-      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
-    },
-    {
-      "from": "service-composition/chat-maintenance.module.ts",
-      "to": "realtime/realtime.publisher",
-      "symbols": [
-        "RealtimePublisher"
-      ],
-      "typeOnly": false,
-      "classification": "existing-compatibility-dependency",
-      "semanticApproval": false,
-      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
-    },
-    {
-      "from": "service-composition/chat-outbound.main.ts",
-      "to": "messaging/messaging-outbound.worker",
-      "symbols": [
-        "OutboundAdmission"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": false,
-      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
-    },
-    {
-      "from": "service-composition/chat-outbound.module.ts",
-      "to": "messaging/messaging-outbound.service",
-      "symbols": [
-        "MessagingOutboundService"
-      ],
-      "typeOnly": false,
-      "classification": "existing-compatibility-dependency",
-      "semanticApproval": false,
-      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
     },
     {
       "from": "service-composition/chat-outbound.module.ts",
@@ -6209,16 +4559,6 @@
     },
     {
       "from": "service-composition/chat-ports.module.ts",
-      "to": "bot-flows/bot-flow-runtime.service",
-      "symbols": [
-        "BotFlowRuntime"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-chat-bot-composition",
-      "semanticApproval": true
-    },
-    {
-      "from": "service-composition/chat-ports.module.ts",
       "to": "conversations/conversation-purge.service",
       "symbols": [
         "ConversationPurgeService"
@@ -6226,28 +4566,6 @@
       "typeOnly": false,
       "classification": "composition-wiring",
       "semanticApproval": false
-    },
-    {
-      "from": "service-composition/chat-ports.module.ts",
-      "to": "conversations/conversation-routing-coordinator.service",
-      "symbols": [
-        "ConversationRoutingCoordinator"
-      ],
-      "typeOnly": false,
-      "classification": "approved-routing-participant",
-      "semanticApproval": true,
-      "reason": "2026-11-18 activity24: Composition of durable contact event coordinator."
-    },
-    {
-      "from": "service-composition/chat-ports.module.ts",
-      "to": "conversations/conversation-routing-presence.service",
-      "symbols": [
-        "ConversationRoutingPresence"
-      ],
-      "typeOnly": false,
-      "classification": "approved-routing-participant",
-      "semanticApproval": true,
-      "reason": "2026-11-18 activity24: Composition of bounded read-only presence service."
     },
     {
       "from": "service-composition/chat-ports.module.ts",
@@ -6451,51 +4769,6 @@
     },
     {
       "from": "service-composition/chat-ports.module.ts",
-      "to": "messaging/meta/meta-app-store.service",
-      "symbols": [
-        "MetaAppStore"
-      ],
-      "typeOnly": false,
-      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
-    },
-    {
-      "from": "service-composition/chat-ports.module.ts",
-      "to": "messaging/meta/meta-connection.service",
-      "symbols": [
-        "MetaConnectionService"
-      ],
-      "typeOnly": false,
-      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
-    },
-    {
-      "from": "service-composition/chat-ports.module.ts",
-      "to": "messaging/meta/meta-credentials.service",
-      "symbols": [
-        "MetaCredentialsService"
-      ],
-      "typeOnly": false,
-      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
-    },
-    {
-      "from": "service-composition/chat-ports.module.ts",
-      "to": "messaging/meta/meta-messaging.provider",
-      "symbols": [
-        "MetaMessagingProvider"
-      ],
-      "typeOnly": false,
-      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
-    },
-    {
-      "from": "service-composition/chat-ports.module.ts",
-      "to": "messaging/meta/meta-runtime.service",
-      "symbols": [
-        "MetaRuntime"
-      ],
-      "typeOnly": false,
-      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
-    },
-    {
-      "from": "service-composition/chat-ports.module.ts",
       "to": "messaging/sender-display-name.service",
       "symbols": [
         "SenderDisplayNameService"
@@ -6546,17 +4819,6 @@
     },
     {
       "from": "service-composition/chat-schedules.module.ts",
-      "to": "realtime/realtime.service",
-      "symbols": [
-        "RealtimeService"
-      ],
-      "typeOnly": false,
-      "classification": "existing-compatibility-dependency",
-      "semanticApproval": false,
-      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
-    },
-    {
-      "from": "service-composition/chat-schedules.module.ts",
       "to": "schedules/schedule-executor.service",
       "symbols": [
         "ScheduleExecutorService"
@@ -6584,17 +4846,6 @@
       "typeOnly": false,
       "classification": "composition-wiring",
       "semanticApproval": false
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "ai/ai-runtime.module",
-      "symbols": [
-        "AiRuntimeModule"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-ai-module-admission-and-runtime-participant",
-      "semanticApproval": true,
-      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
     },
     {
       "from": "service-composition/chat.module.ts",
@@ -6628,177 +4879,6 @@
     },
     {
       "from": "service-composition/chat.module.ts",
-      "to": "bot-flows/bot-flow.controller",
-      "symbols": [
-        "BotFlowController"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-chat-bot-admission-and-composition",
-      "semanticApproval": true
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "bot-flows/bot-flow.service",
-      "symbols": [
-        "BotFlowService"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-chat-bot-admission-and-composition",
-      "semanticApproval": true
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "calls/call-transcription.controller",
-      "symbols": [
-        "CallHistoryController",
-        "CallTranscriptionController",
-        "CallTranscriptionPublicController",
-        "CallTranscriptionSettingsController"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "calls/call-transcription.service",
-      "symbols": [
-        "CallTranscriptionService"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "calls/group/group-call-transcription.service",
-      "symbols": [
-        "GroupCallTranscriptionService"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "calls/group/group-call.controller",
-      "symbols": [
-        "GroupCallController",
-        "GroupCallPublicController"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "calls/group/group-call.service",
-      "symbols": [
-        "GroupCallService"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "calls/group/media-authority.controller",
-      "symbols": [
-        "CallMediaAuthorityController"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "calls/native-call.controller",
-      "symbols": [
-        "NativeCallController",
-        "NativeCallPublicController"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "calls/native-call.service",
-      "symbols": [
-        "NativeCallService"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-native-call-admission",
-      "semanticApproval": true,
-      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "conversations/audio-transcription.controller",
-      "symbols": [
-        "AudioTranscriptionController"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-service-composition",
-      "semanticApproval": true,
-      "review": "2026-11-28: scoped instance-removal revalidation; manual local transcription and closed-history retention compositions, no new unscoped authority."
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "conversations/audio-transcription.service",
-      "symbols": [
-        "AudioTranscriptionService"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-service-composition",
-      "semanticApproval": true,
-      "review": "2026-11-28: scoped instance-removal revalidation; manual local transcription and closed-history retention compositions, no new unscoped authority."
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "conversations/chat-kanban.controller",
-      "symbols": [
-        "ChatKanbanController"
-      ],
-      "typeOnly": false,
-      "reason": "Chat API composition owns personal Kanban controller/service; no additional service authority."
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "conversations/chat-kanban.service",
-      "symbols": [
-        "ChatKanbanService"
-      ],
-      "typeOnly": false,
-      "reason": "Chat API composition owns personal Kanban controller/service; no additional service authority."
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "conversations/chat-waiting.controller",
-      "symbols": [
-        "ChatWaitingController"
-      ],
-      "typeOnly": false,
-      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "conversations/chat-waiting.service",
-      "symbols": [
-        "ChatWaitingService"
-      ],
-      "typeOnly": false,
-      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
-    },
-    {
-      "from": "service-composition/chat.module.ts",
       "to": "conversations/contact-actions.controller",
       "symbols": [
         "ContactActionsController"
@@ -6826,28 +4906,6 @@
       "typeOnly": false,
       "classification": "composition-wiring",
       "semanticApproval": false
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "conversations/history-retention.controller",
-      "symbols": [
-        "HistoryRetentionController"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-service-composition",
-      "semanticApproval": true,
-      "review": "2026-11-28: scoped instance-removal revalidation; manual local transcription and closed-history retention compositions, no new unscoped authority."
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "conversations/history-retention.service",
-      "symbols": [
-        "HistoryRetentionService"
-      ],
-      "typeOnly": false,
-      "classification": "explicit-service-composition",
-      "semanticApproval": true,
-      "review": "2026-11-28: scoped instance-removal revalidation; manual local transcription and closed-history retention compositions, no new unscoped authority."
     },
     {
       "from": "service-composition/chat.module.ts",
@@ -6888,16 +4946,6 @@
       "typeOnly": false,
       "classification": "composition-wiring",
       "semanticApproval": false
-    },
-    {
-      "from": "service-composition/chat.module.ts",
-      "to": "messaging/meta/meta-configuration.controller",
-      "symbols": [
-        "MetaConfigurationController",
-        "MetaOAuthCallbackController"
-      ],
-      "typeOnly": false,
-      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
     },
     {
       "from": "service-composition/chat.module.ts",
@@ -7191,15 +5239,6 @@
       "semanticApproval": false
     },
     {
-      "from": "service-composition/evolution-ingress.module.ts",
-      "to": "messaging/meta/meta-webhook.controller",
-      "symbols": [
-        "MetaWebhookController"
-      ],
-      "typeOnly": false,
-      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
-    },
-    {
       "from": "service-composition/evolution-maintenance.module.ts",
       "to": "messaging/evolution/evolution-startup.service",
       "symbols": [
@@ -7210,17 +5249,6 @@
       "semanticApproval": false
     },
     {
-      "from": "service-composition/evolution-maintenance.module.ts",
-      "to": "messaging/messaging-connections.service",
-      "symbols": [
-        "MessagingConnectionsService"
-      ],
-      "typeOnly": false,
-      "classification": "existing-compatibility-dependency",
-      "semanticApproval": false,
-      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
-    },
-    {
       "from": "service-composition/http-application.ts",
       "to": "auth/token-codec",
       "symbols": [
@@ -7229,26 +5257,6 @@
       "typeOnly": false,
       "classification": "composition-wiring",
       "semanticApproval": false
-    },
-    {
-      "from": "service-composition/http-application.ts",
-      "to": "messaging/meta/meta-raw-body",
-      "symbols": [
-        "captureMetaRawBody"
-      ],
-      "typeOnly": false,
-      "reason": "Pure bounded raw-byte capture for signed Meta webhook only; no DB, credential read or outbound I/O in HTTP composition."
-    },
-    {
-      "from": "service-composition/identity-maintenance.main.ts",
-      "to": "auth/identity-session-cleanup.worker",
-      "symbols": [
-        "IdentityCleanupAdmission"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": false,
-      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
     },
     {
       "from": "service-composition/identity-maintenance.module.ts",
@@ -7565,17 +5573,6 @@
     },
     {
       "from": "service-composition/tasks-processor.module.ts",
-      "to": "realtime/realtime.service",
-      "symbols": [
-        "RealtimeService"
-      ],
-      "typeOnly": false,
-      "classification": "existing-compatibility-dependency",
-      "semanticApproval": false,
-      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
-    },
-    {
-      "from": "service-composition/tasks-processor.module.ts",
       "to": "tasks/task-smtp",
       "symbols": [
         "TaskSmtpService"
@@ -7723,17 +5720,6 @@
       "typeOnly": false,
       "classification": "composition-wiring",
       "semanticApproval": false
-    },
-    {
-      "from": "service-composition/telemetry.main.ts",
-      "to": "telemetry/telemetry.module",
-      "symbols": [
-        "TelemetryModule"
-      ],
-      "typeOnly": false,
-      "classification": "service-composition",
-      "semanticApproval": true,
-      "reason": "Dedicated Telemetry HTTP composition; no shared credential issuer or external connector."
     },
     {
       "from": "service-composition/tickets-processor.module.ts",
@@ -7954,17 +5940,6 @@
       "typeOnly": false,
       "classification": "composition-wiring",
       "semanticApproval": false
-    },
-    {
-      "from": "subscriptions/subscription-dashboard.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "reviewReason": "Tenant-scoped operational dashboard uses the authenticated subject contract; no identity runtime dependency."
     },
     {
       "from": "subscriptions/subscriptions.controller.ts",
@@ -8311,161 +6286,6 @@
       "semanticApproval": false
     },
     {
-      "from": "telemetry/telemetry-catalog.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
-    },
-    {
-      "from": "telemetry/telemetry-catalog.ts",
-      "to": "tickets/attachment-security-scanner",
-      "symbols": [
-        "AttachmentSecurityScanner"
-      ],
-      "typeOnly": false,
-      "classification": "reused-technical-scanner-no-ticket-data",
-      "semanticApproval": true,
-      "evidence": "vehicle-photo-20261113; scanner transport only; no Ticket service/model/grants"
-    },
-    {
-      "from": "telemetry/telemetry.controller.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
-    },
-    {
-      "from": "telemetry/telemetry.controller.ts",
-      "to": "auth/current-user.decorator",
-      "symbols": [
-        "CurrentUser"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-passive-access-and-module-license",
-      "semanticApproval": true,
-      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
-    },
-    {
-      "from": "telemetry/telemetry.controller.ts",
-      "to": "auth/jwt-auth.guard",
-      "symbols": [
-        "JwtAuthGuard"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-passive-access-and-module-license",
-      "semanticApproval": true,
-      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
-    },
-    {
-      "from": "telemetry/telemetry.controller.ts",
-      "to": "auth/permissions.decorator",
-      "symbols": [
-        "RequireAnyPermission",
-        "RequirePermissions"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-passive-access-and-module-license",
-      "semanticApproval": true,
-      "reason": "Reviewed 2026-11-17: allow a distinct configuration grant at the route and enforce resource-kind-specific authorization before reading/writing; configuration cannot grant vehicle CRUD."
-    },
-    {
-      "from": "telemetry/telemetry.controller.ts",
-      "to": "auth/permissions.guard",
-      "symbols": [
-        "PermissionsGuard"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-passive-access-and-module-license",
-      "semanticApproval": true,
-      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
-    },
-    {
-      "from": "telemetry/telemetry.controller.ts",
-      "to": "platform/tenant-feature.decorator",
-      "symbols": [
-        "RequireTenantFeature"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-passive-access-and-module-license",
-      "semanticApproval": true,
-      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
-    },
-    {
-      "from": "telemetry/telemetry.controller.ts",
-      "to": "platform/tenant-feature.guard",
-      "symbols": [
-        "TenantFeatureGuard"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-passive-access-and-module-license",
-      "semanticApproval": true,
-      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
-    },
-    {
-      "from": "telemetry/telemetry.module.ts",
-      "to": "auth/access-validation.module",
-      "symbols": [
-        "AccessValidationModule"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-passive-access-and-module-license",
-      "semanticApproval": true,
-      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
-    },
-    {
-      "from": "telemetry/telemetry.module.ts",
-      "to": "platform/plan-entitlement.service",
-      "symbols": [
-        "PlanEntitlementService"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-passive-access-and-module-license",
-      "semanticApproval": true,
-      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
-    },
-    {
-      "from": "telemetry/telemetry.module.ts",
-      "to": "platform/tenant-feature.guard",
-      "symbols": [
-        "TenantFeatureGuard"
-      ],
-      "typeOnly": false,
-      "classification": "reviewed-passive-access-and-module-license",
-      "semanticApproval": true,
-      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
-    },
-    {
-      "from": "telemetry/telemetry.module.ts",
-      "to": "tickets/attachment-security-scanner",
-      "symbols": [
-        "AttachmentSecurityScanner"
-      ],
-      "typeOnly": false,
-      "classification": "reused-technical-scanner-no-ticket-data",
-      "semanticApproval": true,
-      "evidence": "vehicle-photo-20261113; scanner transport only; no Ticket service/model/grants"
-    },
-    {
-      "from": "telemetry/telemetry.service.ts",
-      "to": "auth/auth.types",
-      "symbols": [
-        "AuthenticatedUser"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": true,
-      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
-    },
-    {
       "from": "tickets/ticket-create-command.ts",
       "to": "auth/auth.types",
       "symbols": [
@@ -8691,39 +6511,6 @@
       "semanticApproval": false
     },
     {
-      "from": "users/company-plan.ts",
-      "to": "control/control-policy",
-      "symbols": [
-        "readControlPolicy"
-      ],
-      "typeOnly": false,
-      "classification": "existing-compatibility-dependency",
-      "semanticApproval": false,
-      "review": "Master-only tenant-scoped read-only plan projection; no credentials, cross-tenant reads, finance writes or licence changes. 2026-11-27."
-    },
-    {
-      "from": "users/company-plan.ts",
-      "to": "platform/plan-entitlement.service",
-      "symbols": [
-        "PlanEntitlementService"
-      ],
-      "typeOnly": true,
-      "classification": "type-contract",
-      "semanticApproval": false,
-      "review": "Master-only tenant-scoped read-only plan projection; no credentials, cross-tenant reads, finance writes or licence changes. 2026-11-27."
-    },
-    {
-      "from": "users/company-plan.ts",
-      "to": "platform/product-license",
-      "symbols": [
-        "readProductLicenses"
-      ],
-      "typeOnly": false,
-      "classification": "pure-snapshot-projection",
-      "semanticApproval": false,
-      "review": "Master-only tenant-scoped read-only plan projection; no credentials, cross-tenant reads, finance writes or licence changes. 2026-11-27."
-    },
-    {
       "from": "users/product-membership.controller.ts",
       "to": "platform/product-membership-license.service",
       "symbols": [
@@ -8784,28 +6571,6 @@
       "typeOnly": false,
       "classification": "transaction-participant",
       "semanticApproval": false
-    },
-    {
-      "from": "users/users.controller.ts",
-      "to": "conversations/membership-routing-references.participant",
-      "symbols": [
-        "membershipRoutingReferenceCount"
-      ],
-      "typeOnly": false,
-      "classification": "approved-routing-participant",
-      "semanticApproval": true,
-      "reason": "2026-11-18 activity24: Read-only dependency check prevents deleting referenced membership."
-    },
-    {
-      "from": "users/users.controller.ts",
-      "to": "conversations/membership-vacation-configuration.participant",
-      "symbols": [
-        "saveMembershipVacationConfiguration"
-      ],
-      "typeOnly": false,
-      "classification": "approved-routing-participant",
-      "semanticApproval": true,
-      "reason": "2026-11-18 activity24: Named transactional Chat vacation configuration participant, preserves Identity locking and authorization."
     },
     {
       "from": "users/users.controller.ts",
@@ -8877,6 +6642,2241 @@
       "typeOnly": false,
       "classification": "existing-compatibility-dependency",
       "semanticApproval": false
+    },
+    {
+      "from": "control/control-legacy-import.service.ts",
+      "to": "auth/central-authority",
+      "symbols": [
+        "assertCentralAuthority"
+      ],
+      "typeOnly": false,
+      "classification": "passive-identity-authorization-contract",
+      "semanticApproval": "D-020 2026-11-09; exact imports reviewed; Root/profile/session reads only; no credential issuance or commercial dependency"
+    },
+    {
+      "from": "platform/platform-auth.guard.ts",
+      "to": "auth/central-authority",
+      "symbols": [
+        "assertCentralAuthority"
+      ],
+      "typeOnly": false,
+      "classification": "passive-identity-authorization-contract",
+      "semanticApproval": "D-020 2026-11-09; exact imports reviewed; Root/profile/session reads only; no credential issuance or commercial dependency"
+    },
+    {
+      "from": "crm/customer-registry.service.ts",
+      "to": "platform/root-client-registration.participant",
+      "symbols": [
+        "lockRootClientRegistration",
+        "refreshRootClientRegistration"
+      ],
+      "typeOnly": false,
+      "classification": "shared-transaction-participant",
+      "semanticApproval": true,
+      "decision": "D-022"
+    },
+    {
+      "from": "directory/registration-conversion.participant.ts",
+      "to": "platform/root-client-registration.participant",
+      "symbols": [
+        "lockRootClientRegistration",
+        "refreshRootClientRegistrationNames"
+      ],
+      "typeOnly": false,
+      "classification": "shared-transaction-participant",
+      "semanticApproval": true,
+      "decision": "D-022"
+    },
+    {
+      "from": "platform/root-client-registration.participant.ts",
+      "to": "auth/root-tenant-registry",
+      "symbols": [
+        "ROOT_TENANT_REGISTRY_KEY",
+        "resolveRootTenantRegistry"
+      ],
+      "typeOnly": false,
+      "classification": "shared-authorization-reader",
+      "semanticApproval": true,
+      "decision": "D-022"
+    },
+    {
+      "from": "platform/unified-root-clients.service.ts",
+      "to": "auth/root-tenant-registry",
+      "symbols": [
+        "ROOT_TENANT_REGISTRY_KEY",
+        "resolveRootTenantRegistry"
+      ],
+      "typeOnly": false,
+      "classification": "shared-authorization-reader",
+      "semanticApproval": true,
+      "decision": "D-022"
+    },
+    {
+      "from": "platform/unified-root-clients.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "shared-authorization-reader",
+      "semanticApproval": true,
+      "decision": "D-022"
+    },
+    {
+      "from": "platform/platform.service.ts",
+      "to": "auth/root-tenant-registry",
+      "symbols": [
+        "ROOT_TENANT_REGISTRY_KEY",
+        "resolveRootTenantRegistry"
+      ],
+      "typeOnly": false,
+      "classification": "shared-authorization-reader",
+      "semanticApproval": true,
+      "decision": "D-022"
+    },
+    {
+      "from": "platform/unified-root-clients.service.ts",
+      "to": "auth/effective-permissions",
+      "symbols": [
+        "effectivePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "shared-authorization-reader",
+      "semanticApproval": true,
+      "decision": "D-022"
+    },
+    {
+      "from": "subscriptions/subscription-dashboard.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "reviewReason": "Tenant-scoped operational dashboard uses the authenticated subject contract; no identity runtime dependency."
+    },
+    {
+      "from": "telemetry/telemetry-catalog.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
+    },
+    {
+      "from": "telemetry/telemetry.controller.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
+    },
+    {
+      "from": "telemetry/telemetry.controller.ts",
+      "to": "auth/current-user.decorator",
+      "symbols": [
+        "CurrentUser"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-passive-access-and-module-license",
+      "semanticApproval": true,
+      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
+    },
+    {
+      "from": "telemetry/telemetry.controller.ts",
+      "to": "auth/jwt-auth.guard",
+      "symbols": [
+        "JwtAuthGuard"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-passive-access-and-module-license",
+      "semanticApproval": true,
+      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
+    },
+    {
+      "from": "telemetry/telemetry.controller.ts",
+      "to": "auth/permissions.decorator",
+      "symbols": [
+        "RequireAnyPermission",
+        "RequirePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-passive-access-and-module-license",
+      "semanticApproval": true,
+      "reason": "Reviewed 2026-11-17: allow a distinct configuration grant at the route and enforce resource-kind-specific authorization before reading/writing; configuration cannot grant vehicle CRUD."
+    },
+    {
+      "from": "telemetry/telemetry.controller.ts",
+      "to": "auth/permissions.guard",
+      "symbols": [
+        "PermissionsGuard"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-passive-access-and-module-license",
+      "semanticApproval": true,
+      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
+    },
+    {
+      "from": "telemetry/telemetry.controller.ts",
+      "to": "platform/tenant-feature.decorator",
+      "symbols": [
+        "RequireTenantFeature"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-passive-access-and-module-license",
+      "semanticApproval": true,
+      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
+    },
+    {
+      "from": "telemetry/telemetry.controller.ts",
+      "to": "platform/tenant-feature.guard",
+      "symbols": [
+        "TenantFeatureGuard"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-passive-access-and-module-license",
+      "semanticApproval": true,
+      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
+    },
+    {
+      "from": "telemetry/telemetry.module.ts",
+      "to": "auth/access-validation.module",
+      "symbols": [
+        "AccessValidationModule"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-passive-access-and-module-license",
+      "semanticApproval": true,
+      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
+    },
+    {
+      "from": "telemetry/telemetry.module.ts",
+      "to": "platform/plan-entitlement.service",
+      "symbols": [
+        "PlanEntitlementService"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-passive-access-and-module-license",
+      "semanticApproval": true,
+      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
+    },
+    {
+      "from": "telemetry/telemetry.module.ts",
+      "to": "platform/tenant-feature.guard",
+      "symbols": [
+        "TenantFeatureGuard"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-passive-access-and-module-license",
+      "semanticApproval": true,
+      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
+    },
+    {
+      "from": "telemetry/telemetry.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "reason": "Telemetry dedicated module: active session, tenant/license/profile guards, canonical Customer reference reads; no external API calls or credential issuance."
+    },
+    {
+      "from": "service-composition/telemetry.main.ts",
+      "to": "telemetry/telemetry.module",
+      "symbols": [
+        "TelemetryModule"
+      ],
+      "typeOnly": false,
+      "classification": "service-composition",
+      "semanticApproval": true,
+      "reason": "Dedicated Telemetry HTTP composition; no shared credential issuer or external connector."
+    },
+    {
+      "from": "platform/platform.service.ts",
+      "to": "telemetry/telemetry-lifecycle.participant",
+      "symbols": [
+        "cleanupTenantTelemetry"
+      ],
+      "typeOnly": false,
+      "classification": "owned-transactional-lifecycle-participant",
+      "semanticApproval": true,
+      "reason": "Preserve existing explicit tenant deletion without cross-domain ad-hoc SQL. Module deactivation never purges."
+    },
+    {
+      "from": "telemetry/telemetry-catalog.ts",
+      "to": "tickets/attachment-security-scanner",
+      "symbols": [
+        "AttachmentSecurityScanner"
+      ],
+      "typeOnly": false,
+      "classification": "reused-technical-scanner-no-ticket-data",
+      "semanticApproval": true,
+      "evidence": "vehicle-photo-20261113; scanner transport only; no Ticket service/model/grants"
+    },
+    {
+      "from": "telemetry/telemetry.module.ts",
+      "to": "tickets/attachment-security-scanner",
+      "symbols": [
+        "AttachmentSecurityScanner"
+      ],
+      "typeOnly": false,
+      "classification": "reused-technical-scanner-no-ticket-data",
+      "semanticApproval": true,
+      "evidence": "vehicle-photo-20261113; scanner transport only; no Ticket service/model/grants"
+    },
+    {
+      "from": "crm/customer-registry.service.ts",
+      "to": "auth/contact-additional-fields-access",
+      "symbols": [
+        "canReadContactAdditionalFields",
+        "projectContactAdditionalFields"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-existing-additional-field-authorization-policy",
+      "semanticApproval": true,
+      "reason": "2026-11-13 user-approved Customer additional fields reuse the established Contact value read/write permission and sanitized projection; passive authorization helpers only, no credentials, sessions or membership writes."
+    },
+    {
+      "from": "platform/platform.service.ts",
+      "to": "auth/original-tenant-administrator",
+      "symbols": [
+        "readOriginalAdministratorMembershipId"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-original-administrator-identity-read",
+      "semanticApproval": true,
+      "reason": "2026-11-14 original-only administrator assignment: Control reads the immutable Identity membership marker to select the canonical original for existing credential management; no credentials or marker writes through this helper."
+    },
+    {
+      "from": "conversations/conversations.controller.ts",
+      "to": "platform/plan-entitlement.service",
+      "symbols": [
+        "PlanEntitlementService"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-chat-feature-gate",
+      "semanticApproval": true,
+      "reason": "2026-11-14 approved visual Chat filter configuration endpoints reuse the existing Chat module entitlement gate; no Control policy writes or new runtime authority."
+    },
+    {
+      "from": "conversations/chat-filter-configuration.ts",
+      "to": "control/audit-append.participant",
+      "symbols": [
+        "appendChatFilterConfigurationAudit"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-append-only-chat-settings-audit",
+      "semanticApproval": true,
+      "reason": "2026-11-14 approved Chat filter configuration appends a fixed-action audit inside the caller transaction through the existing Control-owned audit participant; no audit reads or generic Control writes."
+    },
+    {
+      "from": "conversations/chat-filter-configuration.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "reviewed-authenticated-actor-type",
+      "semanticApproval": true,
+      "reason": "2026-11-14 visual Chat filter settings receive only the validated actor type; no runtime Identity import or credential/session mutation."
+    },
+    {
+      "from": "crm/chat-contact-filter-catalog.participant.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": false,
+      "review": "14/11/2026: participante somente leitura de metadados/op\u00e7\u00f5es de filtros de Contatos, escopo tenant e grants existentes; n\u00e3o amplia autoridade SQL nem escrita. Aprova\u00e7\u00e3o da demanda n\u00e3o certifica isolamento f\u00edsico."
+    },
+    {
+      "from": "conversations/chat-filter-configuration.ts",
+      "to": "crm/chat-contact-filter-catalog.participant",
+      "symbols": [
+        "readChatContactFilterCatalog"
+      ],
+      "typeOnly": false,
+      "classification": "bounded-read-participant",
+      "semanticApproval": false,
+      "review": "14/11/2026: participante somente leitura de metadados/op\u00e7\u00f5es de filtros de Contatos, escopo tenant e grants existentes; n\u00e3o amplia autoridade SQL nem escrita. Aprova\u00e7\u00e3o da demanda n\u00e3o certifica isolamento f\u00edsico."
+    },
+    {
+      "from": "conversations/conversations.controller.ts",
+      "to": "crm/chat-contact-filter-catalog.participant",
+      "symbols": [
+        "readChatContactFilterCatalog"
+      ],
+      "typeOnly": false,
+      "classification": "bounded-read-participant",
+      "semanticApproval": false,
+      "review": "14/11/2026: participante somente leitura de metadados/op\u00e7\u00f5es de filtros de Contatos, escopo tenant e grants existentes; n\u00e3o amplia autoridade SQL nem escrita. Aprova\u00e7\u00e3o da demanda n\u00e3o certifica isolamento f\u00edsico."
+    },
+    {
+      "from": "operations/operations.service.ts",
+      "to": "conversations/contact-list-filter-predicate",
+      "symbols": [
+        "historyContactFiltersWhere"
+      ],
+      "typeOnly": false,
+      "classification": "bounded-read-participant",
+      "semanticApproval": false,
+      "review": "14/11/2026: predicado somente leitura de listas de Contatos para Hist\u00f3rico no servi\u00e7o Tasks; grants existentes, sem importar persist\u00eancia/configura\u00e7\u00e3o SQL do Chat."
+    },
+    {
+      "from": "conversations/contact-list-filter-predicate.ts",
+      "to": "crm/chat-contact-filter-catalog.participant",
+      "symbols": [
+        "authorizedContactPredicate",
+        "parseContactListFilters",
+        "readChatContactFilterCatalog"
+      ],
+      "typeOnly": false,
+      "classification": "bounded-read-participant",
+      "semanticApproval": false,
+      "review": "14/11/2026 atividade124: revis\u00e3o independente e confer\u00eancia direta do predicado CRM somente leitura, tenant/grants/CONTACTS preservados. Tr\u00eas s\u00edmbolos expl\u00edcitos; sem SQL novo, escrita ou acesso de Tasks \u00e0 configura\u00e7\u00e3o Chat. semanticApproval continua false; n\u00e3o autoriza imports gen\u00e9ricos."
+    },
+    {
+      "from": "conversations/contact-list-filter-predicate.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": false,
+      "review": "14/11/2026: predicado somente leitura de listas de Contatos para Hist\u00f3rico no servi\u00e7o Tasks; grants existentes, sem importar persist\u00eancia/configura\u00e7\u00e3o SQL do Chat."
+    },
+    {
+      "from": "conversations/contact-list-filter-predicate.ts",
+      "to": "crm/chat-contact-filter-catalog.participant",
+      "symbols": [
+        "parseContactListFilters"
+      ],
+      "typeOnly": false,
+      "classification": "bounded-read-participant",
+      "semanticApproval": false,
+      "review": "14/11/2026 atividade124: revis\u00e3o independente e confer\u00eancia direta do predicado CRM somente leitura, tenant/grants/CONTACTS preservados. Tr\u00eas s\u00edmbolos expl\u00edcitos; sem SQL novo, escrita ou acesso de Tasks \u00e0 configura\u00e7\u00e3o Chat. semanticApproval continua false; n\u00e3o autoriza imports gen\u00e9ricos."
+    },
+    {
+      "from": "auth/auth.service.ts",
+      "to": "control/original-administrator-products.participant",
+      "symbols": [
+        "reserveOriginalAdministratorProducts"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-original-administrator-contracted-seat-participant",
+      "semanticApproval": true,
+      "reason": "2026-11-16 explicit user approval reserves one existing contracted USERS seat for the protected original administrator at direct Identity login or principal invitation acceptance, with tenant lock, quota checks, idempotency and same-transaction audit. Control owns allocation writes; existing Identity marker participant owns protected claim. No runtime DB grants or authorization bypass."
+    },
+    {
+      "from": "control/original-administrator-products.participant.ts",
+      "to": "auth/original-tenant-administrator",
+      "symbols": [
+        "claimOriginalTenantAdministratorForMembership",
+        "readOriginalTenantAdministrator"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-original-administrator-contracted-seat-participant",
+      "semanticApproval": true,
+      "reason": "2026-11-16 explicit user approval reserves one existing contracted USERS seat for the protected original administrator at direct Identity login or principal invitation acceptance, with tenant lock, quota checks, idempotency and same-transaction audit. Control owns allocation writes; existing Identity marker participant owns protected claim. No runtime DB grants or authorization bypass."
+    },
+    {
+      "from": "control/financial-ledger.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "reason": "Reviewed Control ledger: existing session/root authorization only; no Identity business writes."
+    },
+    {
+      "from": "control/financial-ledger.service.ts",
+      "to": "auth/root-tenant-registry",
+      "symbols": [
+        "resolveRootTenantRegistry"
+      ],
+      "typeOnly": false,
+      "classification": "root-authorization-reader",
+      "semanticApproval": true,
+      "reason": "Reviewed Control ledger: existing session/root authorization only; no Identity business writes."
+    },
+    {
+      "from": "control/financial-ledger.controller.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "reason": "Reviewed Control ledger: existing session/root authorization only; no Identity business writes."
+    },
+    {
+      "from": "control/financial-ledger.controller.ts",
+      "to": "auth/current-user.decorator",
+      "symbols": [
+        "CurrentUser"
+      ],
+      "typeOnly": false,
+      "classification": "root-authorization-reader",
+      "semanticApproval": true,
+      "reason": "Reviewed Control ledger: existing session/root authorization only; no Identity business writes."
+    },
+    {
+      "from": "control/financial-ledger.controller.ts",
+      "to": "auth/jwt-auth.guard",
+      "symbols": [
+        "JwtAuthGuard"
+      ],
+      "typeOnly": false,
+      "classification": "root-authorization-reader",
+      "semanticApproval": true,
+      "reason": "Reviewed Control ledger: existing session/root authorization only; no Identity business writes."
+    },
+    {
+      "from": "crm/contact-catalog.service.ts",
+      "to": "auth/root-tenant-registry",
+      "symbols": [
+        "isRegisteredRootTenant"
+      ],
+      "typeOnly": false,
+      "classification": "root-authorization-reader",
+      "semanticApproval": true,
+      "reason": "Reviewed 2026-11-17: canonical root and effective module read only for Customer custom-field creation. Contact creation and existing target-scoped reads/maintenance remain unchanged; no cross-domain writes."
+    },
+    {
+      "from": "crm/contact-catalog.service.ts",
+      "to": "platform/plan-entitlement.service",
+      "symbols": [
+        "PlanEntitlementService"
+      ],
+      "typeOnly": false,
+      "classification": "effective-entitlement-reader",
+      "semanticApproval": true,
+      "reason": "Reviewed 2026-11-17: canonical root and effective module read only for Customer custom-field creation. Contact creation and existing target-scoped reads/maintenance remain unchanged; no cross-domain writes."
+    },
+    {
+      "from": "conversations/conversation-routing-coordinator.service.ts",
+      "to": "realtime/realtime.publisher",
+      "symbols": [
+        "RealtimePublisher"
+      ],
+      "typeOnly": false,
+      "classification": "approved-routing-participant",
+      "semanticApproval": true,
+      "reason": "2026-11-18 activity24: Post-commit routing update through existing publisher, no direct socket authority."
+    },
+    {
+      "from": "conversations/conversation-routing-runtime.ts",
+      "to": "auth/connection-access",
+      "symbols": [
+        "roleChatScopes",
+        "roleConnectionIds"
+      ],
+      "typeOnly": false,
+      "classification": "approved-routing-participant",
+      "semanticApproval": true,
+      "reason": "2026-11-18 activity24: Reuses existing instance and department scopes."
+    },
+    {
+      "from": "conversations/conversation-routing-runtime.ts",
+      "to": "auth/effective-permissions",
+      "symbols": [
+        "effectivePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "approved-routing-participant",
+      "semanticApproval": true,
+      "reason": "2026-11-18 activity24: Revalidates existing profile grants before automatic assignment."
+    },
+    {
+      "from": "conversations/conversation-routing-runtime.ts",
+      "to": "platform/chat-routing-membership-access.participant",
+      "symbols": [
+        "licensedChatRoutingMembers"
+      ],
+      "typeOnly": false,
+      "classification": "approved-routing-participant",
+      "semanticApproval": true,
+      "reason": "2026-11-18 activity24: Read-only batch seat eligibility, never allocates seats."
+    },
+    {
+      "from": "conversations/conversation-routing-runtime.ts",
+      "to": "platform/product-connection-license.service",
+      "symbols": [
+        "assertProductConnectionUse"
+      ],
+      "typeOnly": false,
+      "classification": "approved-routing-participant",
+      "semanticApproval": true,
+      "reason": "2026-11-18 activity24: Revalidates current product/connection association."
+    },
+    {
+      "from": "crm/contact-management.service.ts",
+      "to": "conversations/contact-routing-configuration.participant",
+      "symbols": [
+        "saveContactRoutingConfiguration"
+      ],
+      "typeOnly": false,
+      "classification": "approved-routing-participant",
+      "semanticApproval": true,
+      "reason": "2026-11-18 activity24: Named transactional Chat preference participant, caller tenant/contact lock and atomic audit."
+    },
+    {
+      "from": "departments/directory-departments.service.ts",
+      "to": "conversations/department-routing-configuration.participant",
+      "symbols": [
+        "saveDepartmentRoutingConfiguration"
+      ],
+      "typeOnly": false,
+      "classification": "approved-routing-participant",
+      "semanticApproval": true,
+      "reason": "2026-11-18 activity24: Named transactional Chat department routing configuration participant, no runtime assignment."
+    },
+    {
+      "from": "departments/dto/update-department-routing.dto.ts",
+      "to": "conversations/conversation-routing-policy",
+      "symbols": [
+        "RoutingMode"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "reason": "2026-11-18 activity24: Type-only routing mode contract."
+    },
+    {
+      "from": "service-composition/chat-ports.module.ts",
+      "to": "conversations/conversation-routing-coordinator.service",
+      "symbols": [
+        "ConversationRoutingCoordinator"
+      ],
+      "typeOnly": false,
+      "classification": "approved-routing-participant",
+      "semanticApproval": true,
+      "reason": "2026-11-18 activity24: Composition of durable contact event coordinator."
+    },
+    {
+      "from": "service-composition/chat-ports.module.ts",
+      "to": "conversations/conversation-routing-presence.service",
+      "symbols": [
+        "ConversationRoutingPresence"
+      ],
+      "typeOnly": false,
+      "classification": "approved-routing-participant",
+      "semanticApproval": true,
+      "reason": "2026-11-18 activity24: Composition of bounded read-only presence service."
+    },
+    {
+      "from": "users/users.controller.ts",
+      "to": "conversations/membership-routing-references.participant",
+      "symbols": [
+        "membershipRoutingReferenceCount"
+      ],
+      "typeOnly": false,
+      "classification": "approved-routing-participant",
+      "semanticApproval": true,
+      "reason": "2026-11-18 activity24: Read-only dependency check prevents deleting referenced membership."
+    },
+    {
+      "from": "users/users.controller.ts",
+      "to": "conversations/membership-vacation-configuration.participant",
+      "symbols": [
+        "saveMembershipVacationConfiguration"
+      ],
+      "typeOnly": false,
+      "classification": "approved-routing-participant",
+      "semanticApproval": true,
+      "reason": "2026-11-18 activity24: Named transactional Chat vacation configuration participant, preserves Identity locking and authorization."
+    },
+    {
+      "from": "messaging/queued-message-routing-author.ts",
+      "to": "auth/connection-access",
+      "symbols": [
+        "roleChatScopes"
+      ],
+      "typeOnly": false,
+      "classification": "approved-routing-participant",
+      "semanticApproval": true,
+      "reason": "2026-11-18 activity24: Recheck current connection/department scope before claiming a queued human message."
+    },
+    {
+      "from": "messaging/queued-message-routing-author.ts",
+      "to": "auth/effective-permissions",
+      "symbols": [
+        "effectivePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "approved-routing-participant",
+      "semanticApproval": true,
+      "reason": "2026-11-18 activity24: Recheck active profile grant messages.send at delivery."
+    },
+    {
+      "from": "messaging/queued-message-routing-author.ts",
+      "to": "platform/chat-routing-membership-access.participant",
+      "symbols": [
+        "licensedChatRoutingMembers"
+      ],
+      "typeOnly": false,
+      "classification": "approved-routing-participant",
+      "semanticApproval": true,
+      "reason": "2026-11-18 activity24: Read-only revalidation of the queued human author Chat seat; never allocates access."
+    },
+    {
+      "from": "messaging/queued-message-routing-author.ts",
+      "to": "auth/root-tenant-registry",
+      "symbols": [
+        "ROOT_TENANT_REGISTRY_KEY"
+      ],
+      "typeOnly": false,
+      "classification": "approved-routing-participant",
+      "semanticApproval": true,
+      "reason": "Activity 24: shared registry advisory lock before tenant admission, matching Control lifecycle order without modifying registry."
+    },
+    {
+      "from": "conversations/chat-waiting.controller.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
+    },
+    {
+      "from": "conversations/chat-waiting.controller.ts",
+      "to": "auth/current-user.decorator",
+      "symbols": [
+        "CurrentUser"
+      ],
+      "typeOnly": false,
+      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
+    },
+    {
+      "from": "conversations/chat-waiting.controller.ts",
+      "to": "auth/jwt-auth.guard",
+      "symbols": [
+        "JwtAuthGuard"
+      ],
+      "typeOnly": false,
+      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
+    },
+    {
+      "from": "conversations/chat-waiting.controller.ts",
+      "to": "auth/permissions.decorator",
+      "symbols": [
+        "RequireAnyPermission",
+        "RequirePermissions"
+      ],
+      "typeOnly": false,
+      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
+    },
+    {
+      "from": "conversations/chat-waiting.controller.ts",
+      "to": "auth/permissions.guard",
+      "symbols": [
+        "PermissionsGuard"
+      ],
+      "typeOnly": false,
+      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
+    },
+    {
+      "from": "conversations/chat-waiting.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
+    },
+    {
+      "from": "conversations/chat-waiting.service.ts",
+      "to": "control/audit-append.participant",
+      "symbols": [
+        "appendChatWaitingConfigurationAudit"
+      ],
+      "typeOnly": false,
+      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
+    },
+    {
+      "from": "conversations/chat-waiting.service.ts",
+      "to": "platform/chat-routing-membership-access.participant",
+      "symbols": [
+        "licensedChatRoutingMembers"
+      ],
+      "typeOnly": false,
+      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
+    },
+    {
+      "from": "conversations/chat-waiting.service.ts",
+      "to": "platform/plan-entitlement.service",
+      "symbols": [
+        "PlanEntitlementService"
+      ],
+      "typeOnly": false,
+      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "conversations/chat-waiting.controller",
+      "symbols": [
+        "ChatWaitingController"
+      ],
+      "typeOnly": false,
+      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "conversations/chat-waiting.service",
+      "symbols": [
+        "ChatWaitingService"
+      ],
+      "typeOnly": false,
+      "reason": "Clientes em Espera: reuse tenant authentication, Chat entitlement, routing eligibility and append-only configuration audit; no cross-tenant write."
+    },
+    {
+      "from": "bot-flows/bot-flow-runtime.ts",
+      "to": "platform/product-connection-license.service",
+      "symbols": [
+        "assertProductConnectionUse"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-chat-bot-product-connection-admission",
+      "semanticApproval": true
+    },
+    {
+      "from": "service-composition/chat-ports.module.ts",
+      "to": "bot-flows/bot-flow-runtime.service",
+      "symbols": [
+        "BotFlowRuntime"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-chat-bot-composition",
+      "semanticApproval": true
+    },
+    {
+      "from": "bot-flows/bot-flow.controller.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": false
+    },
+    {
+      "from": "bot-flows/bot-flow.controller.ts",
+      "to": "auth/current-user.decorator",
+      "symbols": [
+        "CurrentUser"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-chat-bot-admission-and-composition",
+      "semanticApproval": true
+    },
+    {
+      "from": "bot-flows/bot-flow.controller.ts",
+      "to": "auth/jwt-auth.guard",
+      "symbols": [
+        "JwtAuthGuard"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-chat-bot-admission-and-composition",
+      "semanticApproval": true
+    },
+    {
+      "from": "bot-flows/bot-flow.controller.ts",
+      "to": "auth/permissions.decorator",
+      "symbols": [
+        "RequirePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-chat-bot-admission-and-composition",
+      "semanticApproval": true
+    },
+    {
+      "from": "bot-flows/bot-flow.controller.ts",
+      "to": "auth/permissions.guard",
+      "symbols": [
+        "PermissionsGuard"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-chat-bot-admission-and-composition",
+      "semanticApproval": true
+    },
+    {
+      "from": "bot-flows/bot-flow.controller.ts",
+      "to": "platform/tenant-feature.decorator",
+      "symbols": [
+        "RequireTenantFeature"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-chat-bot-admission-and-composition",
+      "semanticApproval": true
+    },
+    {
+      "from": "bot-flows/bot-flow.controller.ts",
+      "to": "platform/tenant-feature.guard",
+      "symbols": [
+        "TenantFeatureGuard"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-chat-bot-admission-and-composition",
+      "semanticApproval": true
+    },
+    {
+      "from": "bot-flows/bot-flow.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": false
+    },
+    {
+      "from": "bot-flows/bot-flow.service.ts",
+      "to": "platform/plan-entitlement.service",
+      "symbols": [
+        "PlanEntitlementService"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-chat-bot-admission-and-composition",
+      "semanticApproval": true
+    },
+    {
+      "from": "bot-flows/bot-flow-runtime.ts",
+      "to": "platform/plan-entitlement.service",
+      "symbols": [
+        "PlanEntitlementService"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-chat-bot-admission-and-composition",
+      "semanticApproval": true
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "bot-flows/bot-flow.controller",
+      "symbols": [
+        "BotFlowController"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-chat-bot-admission-and-composition",
+      "semanticApproval": true
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "bot-flows/bot-flow.service",
+      "symbols": [
+        "BotFlowService"
+      ],
+      "typeOnly": false,
+      "classification": "reviewed-chat-bot-admission-and-composition",
+      "semanticApproval": true
+    },
+    {
+      "from": "platform/platform.service.ts",
+      "to": "auth/provisioning/tenant-exclusive-login-cleanup.participant",
+      "symbols": [
+        "deleteTenantWithExclusiveLogins"
+      ],
+      "typeOnly": false,
+      "classification": "transaction-participant",
+      "semanticApproval": true,
+      "reason": "18/11/2026 explicit tenant-exclusive login deletion; shared memberships/Portal, platform identities and root protected by exact reviewed SQL routine."
+    },
+    {
+      "from": "platform/platform-administration.controller.ts",
+      "to": "auth/permissions.guard",
+      "symbols": [
+        "PermissionsGuard"
+      ],
+      "typeOnly": false,
+      "classification": "configuration-section-authorization",
+      "semanticApproval": true,
+      "review": "Demand 17: General settings permission plus existing Central root authorization for structural dictionary only."
+    },
+    {
+      "from": "platform/platform-administration.controller.ts",
+      "to": "auth/permissions.decorator",
+      "symbols": [
+        "RequirePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "configuration-section-authorization",
+      "semanticApproval": true,
+      "review": "Demand 17: General settings permission plus existing Central root authorization for structural dictionary only."
+    },
+    {
+      "from": "conversations/chat-kanban.controller.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "reason": "DEV queue: personal tenant+membership Kanban and confirmed reaction reuse existing authentication types/guards and Chat licence checks; no identity or commercial writes."
+    },
+    {
+      "from": "conversations/chat-kanban.controller.ts",
+      "to": "auth/current-user.decorator",
+      "symbols": [
+        "CurrentUser"
+      ],
+      "typeOnly": false,
+      "reason": "DEV queue: personal tenant+membership Kanban and confirmed reaction reuse existing authentication types/guards and Chat licence checks; no identity or commercial writes."
+    },
+    {
+      "from": "conversations/chat-kanban.controller.ts",
+      "to": "auth/jwt-auth.guard",
+      "symbols": [
+        "JwtAuthGuard"
+      ],
+      "typeOnly": false,
+      "reason": "DEV queue: personal tenant+membership Kanban and confirmed reaction reuse existing authentication types/guards and Chat licence checks; no identity or commercial writes."
+    },
+    {
+      "from": "conversations/chat-kanban.controller.ts",
+      "to": "auth/permissions.decorator",
+      "symbols": [
+        "RequirePermissions"
+      ],
+      "typeOnly": false,
+      "reason": "DEV queue: personal tenant+membership Kanban and confirmed reaction reuse existing authentication types/guards and Chat licence checks; no identity or commercial writes."
+    },
+    {
+      "from": "conversations/chat-kanban.controller.ts",
+      "to": "auth/permissions.guard",
+      "symbols": [
+        "PermissionsGuard"
+      ],
+      "typeOnly": false,
+      "reason": "DEV queue: personal tenant+membership Kanban and confirmed reaction reuse existing authentication types/guards and Chat licence checks; no identity or commercial writes."
+    },
+    {
+      "from": "conversations/chat-kanban.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "reason": "DEV queue: personal tenant+membership Kanban and confirmed reaction reuse existing authentication types/guards and Chat licence checks; no identity or commercial writes."
+    },
+    {
+      "from": "conversations/chat-kanban.service.ts",
+      "to": "platform/plan-entitlement.service",
+      "symbols": [
+        "PlanEntitlementService"
+      ],
+      "typeOnly": false,
+      "reason": "DEV queue: personal tenant+membership Kanban and confirmed reaction reuse existing authentication types/guards and Chat licence checks; no identity or commercial writes."
+    },
+    {
+      "from": "messaging/confirmed-reaction-response.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "reason": "DEV queue: personal tenant+membership Kanban and confirmed reaction reuse existing authentication types/guards and Chat licence checks; no identity or commercial writes."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "conversations/chat-kanban.controller",
+      "symbols": [
+        "ChatKanbanController"
+      ],
+      "typeOnly": false,
+      "reason": "Chat API composition owns personal Kanban controller/service; no additional service authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "conversations/chat-kanban.service",
+      "symbols": [
+        "ChatKanbanService"
+      ],
+      "typeOnly": false,
+      "reason": "Chat API composition owns personal Kanban controller/service; no additional service authority."
+    },
+    {
+      "from": "messaging/meta/meta-app-store.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
+    },
+    {
+      "from": "messaging/meta/meta-app-store.service.ts",
+      "to": "auth/connection-access",
+      "symbols": [
+        "connectionIdAccess",
+        "roleConnectionIds"
+      ],
+      "typeOnly": false,
+      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
+    },
+    {
+      "from": "messaging/meta/meta-app-store.service.ts",
+      "to": "platform/plan-entitlement.service",
+      "symbols": [
+        "PlanEntitlementService"
+      ],
+      "typeOnly": false,
+      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
+    },
+    {
+      "from": "messaging/meta/meta-configuration.controller.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
+    },
+    {
+      "from": "messaging/meta/meta-configuration.controller.ts",
+      "to": "auth/current-user.decorator",
+      "symbols": [
+        "CurrentUser"
+      ],
+      "typeOnly": false,
+      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
+    },
+    {
+      "from": "messaging/meta/meta-configuration.controller.ts",
+      "to": "auth/jwt-auth.guard",
+      "symbols": [
+        "JwtAuthGuard"
+      ],
+      "typeOnly": false,
+      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
+    },
+    {
+      "from": "messaging/meta/meta-configuration.controller.ts",
+      "to": "auth/permissions.decorator",
+      "symbols": [
+        "RequirePermissions"
+      ],
+      "typeOnly": false,
+      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
+    },
+    {
+      "from": "messaging/meta/meta-configuration.controller.ts",
+      "to": "auth/permissions.guard",
+      "symbols": [
+        "PermissionsGuard"
+      ],
+      "typeOnly": false,
+      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
+    },
+    {
+      "from": "messaging/meta/meta-connection.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
+    },
+    {
+      "from": "messaging/meta/meta-connection.service.ts",
+      "to": "auth/connection-access",
+      "symbols": [
+        "connectionIdAccess"
+      ],
+      "typeOnly": false,
+      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
+    },
+    {
+      "from": "service-composition/chat-ports.module.ts",
+      "to": "messaging/meta/meta-app-store.service",
+      "symbols": [
+        "MetaAppStore"
+      ],
+      "typeOnly": false,
+      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
+    },
+    {
+      "from": "service-composition/chat-ports.module.ts",
+      "to": "messaging/meta/meta-connection.service",
+      "symbols": [
+        "MetaConnectionService"
+      ],
+      "typeOnly": false,
+      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
+    },
+    {
+      "from": "service-composition/chat-ports.module.ts",
+      "to": "messaging/meta/meta-credentials.service",
+      "symbols": [
+        "MetaCredentialsService"
+      ],
+      "typeOnly": false,
+      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
+    },
+    {
+      "from": "service-composition/chat-ports.module.ts",
+      "to": "messaging/meta/meta-messaging.provider",
+      "symbols": [
+        "MetaMessagingProvider"
+      ],
+      "typeOnly": false,
+      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
+    },
+    {
+      "from": "service-composition/chat-ports.module.ts",
+      "to": "messaging/meta/meta-runtime.service",
+      "symbols": [
+        "MetaRuntime"
+      ],
+      "typeOnly": false,
+      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "messaging/meta/meta-configuration.controller",
+      "symbols": [
+        "MetaConfigurationController",
+        "MetaOAuthCallbackController"
+      ],
+      "typeOnly": false,
+      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
+    },
+    {
+      "from": "service-composition/evolution-ingress.module.ts",
+      "to": "messaging/meta/meta-webhook.controller",
+      "symbols": [
+        "MetaWebhookController"
+      ],
+      "typeOnly": false,
+      "reason": "Reviewed DEV Meta: reuse live session, tenant/connection scopes and existing Chat entitlement; composition wires only Meta configuration/transport. No identity or commercial writes."
+    },
+    {
+      "from": "messaging/meta/meta-runtime.service.ts",
+      "to": "platform/plan-entitlement.service",
+      "symbols": [
+        "PlanEntitlementService"
+      ],
+      "typeOnly": false,
+      "reason": "Meta dispatch/ingress revalidates current Chat licence and operational status; no commercial writes."
+    },
+    {
+      "from": "messaging/meta/meta-runtime.service.ts",
+      "to": "platform/product-connection-license.service",
+      "symbols": [
+        "assertProductConnectionUse"
+      ],
+      "typeOnly": false,
+      "reason": "Meta transport uses existing frozen product allocation checks, without granting new slots or assignments."
+    },
+    {
+      "from": "service-composition/http-application.ts",
+      "to": "messaging/meta/meta-raw-body",
+      "symbols": [
+        "captureMetaRawBody"
+      ],
+      "typeOnly": false,
+      "reason": "Pure bounded raw-byte capture for signed Meta webhook only; no DB, credential read or outbound I/O in HTTP composition."
+    },
+    {
+      "from": "bot-flows/bot-flow.service.ts",
+      "to": "auth/connection-access",
+      "symbols": [
+        "departmentForConnectionAccess"
+      ],
+      "typeOnly": false
+    },
+    {
+      "from": "conversations/conversations.controller.ts",
+      "to": "auth/connection-access",
+      "symbols": [
+        "connectionIdAccess",
+        "conversationChatScopeAccess",
+        "departmentIdAccess",
+        "roleChatDepartmentIds",
+        "roleChatScopes",
+        "roleConnectionIds"
+      ],
+      "typeOnly": false
+    },
+    {
+      "from": "conversations/conversations.controller.ts",
+      "to": "auth/connection-access",
+      "symbols": [
+        "departmentForConnectionAccess"
+      ],
+      "typeOnly": false
+    },
+    {
+      "from": "departments/directory-departments.service.ts",
+      "to": "auth/connection-access",
+      "symbols": [
+        "connectionIdAccess",
+        "departmentForConnectionAccess"
+      ],
+      "typeOnly": false
+    },
+    {
+      "from": "departments/directory-departments.service.ts",
+      "to": "auth/connection-access",
+      "symbols": [
+        "departmentIdAccess",
+        "roleChatDepartmentIds",
+        "roleChatScopes",
+        "roleConnectionIds",
+        "roleControlsDepartmentsByInstance"
+      ],
+      "typeOnly": false
+    },
+    {
+      "from": "users/company-plan.ts",
+      "to": "control/control-policy",
+      "symbols": [
+        "readControlPolicy"
+      ],
+      "typeOnly": false,
+      "classification": "existing-compatibility-dependency",
+      "semanticApproval": false,
+      "review": "Master-only tenant-scoped read-only plan projection; no credentials, cross-tenant reads, finance writes or licence changes. 2026-11-27."
+    },
+    {
+      "from": "users/company-plan.ts",
+      "to": "platform/product-license",
+      "symbols": [
+        "readProductLicenses"
+      ],
+      "typeOnly": false,
+      "classification": "pure-snapshot-projection",
+      "semanticApproval": false,
+      "review": "Master-only tenant-scoped read-only plan projection; no credentials, cross-tenant reads, finance writes or licence changes. 2026-11-27."
+    },
+    {
+      "from": "users/company-plan.ts",
+      "to": "platform/plan-entitlement.service",
+      "symbols": [
+        "PlanEntitlementService"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": false,
+      "review": "Master-only tenant-scoped read-only plan projection; no credentials, cross-tenant reads, finance writes or licence changes. 2026-11-27."
+    },
+    {
+      "from": "conversations/audio-transcription.controller.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
+    },
+    {
+      "from": "conversations/audio-transcription.controller.ts",
+      "to": "auth/current-user.decorator",
+      "symbols": [
+        "CurrentUser"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-authorized-feature-dependency",
+      "semanticApproval": true,
+      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
+    },
+    {
+      "from": "conversations/audio-transcription.controller.ts",
+      "to": "auth/jwt-auth.guard",
+      "symbols": [
+        "JwtAuthGuard"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-authorized-feature-dependency",
+      "semanticApproval": true,
+      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
+    },
+    {
+      "from": "conversations/audio-transcription.controller.ts",
+      "to": "auth/permissions.decorator",
+      "symbols": [
+        "RequirePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-authorized-feature-dependency",
+      "semanticApproval": true,
+      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
+    },
+    {
+      "from": "conversations/audio-transcription.controller.ts",
+      "to": "auth/permissions.guard",
+      "symbols": [
+        "PermissionsGuard"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-authorized-feature-dependency",
+      "semanticApproval": true,
+      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
+    },
+    {
+      "from": "conversations/audio-transcription.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
+    },
+    {
+      "from": "conversations/conversation-purge.service.ts",
+      "to": "tickets/contact-reference.participant",
+      "symbols": [
+        "detachTicketReferencesForHistoryRetention"
+      ],
+      "typeOnly": false,
+      "classification": "transaction-participant",
+      "semanticApproval": true,
+      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
+    },
+    {
+      "from": "conversations/history-retention.controller.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
+    },
+    {
+      "from": "conversations/history-retention.controller.ts",
+      "to": "auth/current-user.decorator",
+      "symbols": [
+        "CurrentUser"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-authorized-feature-dependency",
+      "semanticApproval": true,
+      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
+    },
+    {
+      "from": "conversations/history-retention.controller.ts",
+      "to": "auth/jwt-auth.guard",
+      "symbols": [
+        "JwtAuthGuard"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-authorized-feature-dependency",
+      "semanticApproval": true,
+      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
+    },
+    {
+      "from": "conversations/history-retention.controller.ts",
+      "to": "auth/permissions.decorator",
+      "symbols": [
+        "RequirePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-authorized-feature-dependency",
+      "semanticApproval": true,
+      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
+    },
+    {
+      "from": "conversations/history-retention.controller.ts",
+      "to": "auth/permissions.guard",
+      "symbols": [
+        "PermissionsGuard"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-authorized-feature-dependency",
+      "semanticApproval": true,
+      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
+    },
+    {
+      "from": "conversations/history-retention.service.ts",
+      "to": "platform/plan-entitlement.service",
+      "symbols": [
+        "PlanEntitlementService"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-authorized-feature-dependency",
+      "semanticApproval": true,
+      "review": "2026-11-28: manual local transcription and closed-history retention; tenant permissions enforced, ticket links selectively detached in same transaction."
+    },
+    {
+      "from": "conversations/chat-kanban.controller.ts",
+      "to": "auth/permissions.decorator",
+      "symbols": [
+        "RequireAnyPermission",
+        "RequirePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "tenant-shared-kanban-authorization",
+      "semanticApproval": true,
+      "review": "2026-11-28: explicit Kanban access/configure permissions; no tenant visibility expansion."
+    },
+    {
+      "from": "messaging/messaging-connections.service.ts",
+      "to": "auth/connection-access",
+      "symbols": [
+        "connectionIdAccess",
+        "roleConnectionIds"
+      ],
+      "typeOnly": false,
+      "classification": "authorization-boundary",
+      "semanticApproval": true,
+      "review": "2026-11-28: scoped instance-removal revalidation; manual local transcription and closed-history retention compositions, no new unscoped authority."
+    },
+    {
+      "from": "service-composition/chat-inactivity.module.ts",
+      "to": "conversations/history-retention.service",
+      "symbols": [
+        "HistoryRetentionService"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-service-composition",
+      "semanticApproval": true,
+      "review": "2026-11-28: scoped instance-removal revalidation; manual local transcription and closed-history retention compositions, no new unscoped authority."
+    },
+    {
+      "from": "service-composition/chat-inactivity.module.ts",
+      "to": "conversations/history-retention.worker",
+      "symbols": [
+        "HistoryRetentionWorker"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-service-composition",
+      "semanticApproval": true,
+      "review": "2026-11-28: scoped instance-removal revalidation; manual local transcription and closed-history retention compositions, no new unscoped authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "conversations/audio-transcription.controller",
+      "symbols": [
+        "AudioTranscriptionController"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-service-composition",
+      "semanticApproval": true,
+      "review": "2026-11-28: scoped instance-removal revalidation; manual local transcription and closed-history retention compositions, no new unscoped authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "conversations/audio-transcription.service",
+      "symbols": [
+        "AudioTranscriptionService"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-service-composition",
+      "semanticApproval": true,
+      "review": "2026-11-28: scoped instance-removal revalidation; manual local transcription and closed-history retention compositions, no new unscoped authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "conversations/history-retention.controller",
+      "symbols": [
+        "HistoryRetentionController"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-service-composition",
+      "semanticApproval": true,
+      "review": "2026-11-28: scoped instance-removal revalidation; manual local transcription and closed-history retention compositions, no new unscoped authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "conversations/history-retention.service",
+      "symbols": [
+        "HistoryRetentionService"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-service-composition",
+      "semanticApproval": true,
+      "review": "2026-11-28: scoped instance-removal revalidation; manual local transcription and closed-history retention compositions, no new unscoped authority."
+    },
+    {
+      "from": "ai/ai-control.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai-control.ts",
+      "to": "auth/connection-access",
+      "symbols": [
+        "roleChatDepartmentIds",
+        "roleChatScopes",
+        "roleConnectionIds"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai-control.ts",
+      "to": "auth/effective-permissions",
+      "symbols": [
+        "moduleAwarePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai-runtime.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai-runtime.service.ts",
+      "to": "auth/connection-access",
+      "symbols": [
+        "departmentForConnectionAccess",
+        "departmentIdAccess"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai-runtime.service.ts",
+      "to": "departments/department-conversation-lock",
+      "symbols": [
+        "lockActiveDepartmentForConversation"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai-runtime.service.ts",
+      "to": "platform/product-connection-license.service",
+      "symbols": [
+        "assertProductConnectionUse"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai-runtime.service.ts",
+      "to": "realtime/realtime.publisher",
+      "symbols": [
+        "RealtimePublisher"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai.service.ts",
+      "to": "auth/connection-access",
+      "symbols": [
+        "departmentForConnectionAccess",
+        "departmentIdAccess"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai.service.ts",
+      "to": "auth/effective-permissions",
+      "symbols": [
+        "moduleAwarePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "service-composition/chat-inactivity.module.ts",
+      "to": "ai/ai-runtime.module",
+      "symbols": [
+        "AiRuntimeModule"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "service-composition/chat-inactivity.module.ts",
+      "to": "ai/ai-runtime.worker",
+      "symbols": [
+        "AiRuntimeWorker"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "ai/ai-runtime.module",
+      "symbols": [
+        "AiRuntimeModule"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "ai/ai-control.ts",
+      "to": "platform/product-connection-license.service",
+      "symbols": [
+        "assertProductConnectionUse"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-ai-module-admission-and-runtime-participant",
+      "semanticApproval": true,
+      "decision": "AI demand authorized 2026-11-29; shared module licensing, scope, department locks and realtime. No cross-tenant authority."
+    },
+    {
+      "from": "calls/native-call.controller.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/native-call.controller.ts",
+      "to": "auth/current-user.decorator",
+      "symbols": [
+        "CurrentUser"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/native-call.controller.ts",
+      "to": "auth/jwt-auth.guard",
+      "symbols": [
+        "JwtAuthGuard"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/native-call.controller.ts",
+      "to": "auth/permissions.decorator",
+      "symbols": [
+        "RequirePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/native-call.controller.ts",
+      "to": "auth/permissions.guard",
+      "symbols": [
+        "PermissionsGuard"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/native-call.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/native-call.service.ts",
+      "to": "auth/connection-access",
+      "symbols": [
+        "roleChatDepartmentIds",
+        "roleChatScopes",
+        "roleConnectionIds"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/native-call.service.ts",
+      "to": "auth/effective-permissions",
+      "symbols": [
+        "moduleAwarePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/native-call.service.ts",
+      "to": "platform/product-connection-license.service",
+      "symbols": [
+        "assertProductConnectionUse"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "calls/native-call.controller",
+      "symbols": [
+        "NativeCallController",
+        "NativeCallPublicController"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "calls/native-call.service",
+      "symbols": [
+        "NativeCallService"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/call-transcription.controller.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/call-transcription.controller.ts",
+      "to": "auth/current-user.decorator",
+      "symbols": [
+        "CurrentUser"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/call-transcription.controller.ts",
+      "to": "auth/jwt-auth.guard",
+      "symbols": [
+        "JwtAuthGuard"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/call-transcription.controller.ts",
+      "to": "auth/permissions.decorator",
+      "symbols": [
+        "RequirePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/call-transcription.controller.ts",
+      "to": "auth/permissions.guard",
+      "symbols": [
+        "PermissionsGuard"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/call-transcription.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "calls/call-transcription.controller",
+      "symbols": [
+        "CallHistoryController",
+        "CallTranscriptionController",
+        "CallTranscriptionPublicController",
+        "CallTranscriptionSettingsController"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "calls/call-transcription.service",
+      "symbols": [
+        "CallTranscriptionService"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "calls/group/group-call-transcription.service",
+      "symbols": [
+        "GroupCallTranscriptionService"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "calls/group/group-call.controller",
+      "symbols": [
+        "GroupCallController",
+        "GroupCallPublicController"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "calls/group/group-call.service",
+      "symbols": [
+        "GroupCallService"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/group/group-call-transcription.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/group/group-call.controller.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/group/group-call.controller.ts",
+      "to": "auth/current-user.decorator",
+      "symbols": [
+        "CurrentUser"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/group/group-call.controller.ts",
+      "to": "auth/jwt-auth.guard",
+      "symbols": [
+        "JwtAuthGuard"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/group/group-call.controller.ts",
+      "to": "auth/permissions.decorator",
+      "symbols": [
+        "RequirePermissions"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/group/group-call.controller.ts",
+      "to": "auth/permissions.guard",
+      "symbols": [
+        "PermissionsGuard"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "calls/group/group-call.service.ts",
+      "to": "auth/auth.types",
+      "symbols": [
+        "AuthenticatedUser"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "service-composition/chat.module.ts",
+      "to": "calls/group/media-authority.controller",
+      "symbols": [
+        "CallMediaAuthorityController"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-native-call-admission",
+      "semanticApproval": true,
+      "decision": "Native calls authorized 2026-11-29; reuse existing session, Chat scope, routing and connection license validation. No guest JWT or tenant data authority."
+    },
+    {
+      "from": "operations/operations.service.ts",
+      "to": "conversations/conversation-queue-scope",
+      "symbols": [
+        "ConversationQueueTab",
+        "conversationQueueScope"
+      ],
+      "typeOnly": false,
+      "classification": "explicit-selective-history-and-dashboard-detail",
+      "semanticApproval": true,
+      "decision": "User 2026-11-29: reuse Inbox queue predicate for BI drilldown; selective history cleanup preserves conversation and audit, reuse durable media deletion contract."
+    },
+    {
+      "from": "service-composition/chat-inactivity.module.ts",
+      "to": "ai/ai-runtime.service",
+      "symbols": [
+        "AiRuntimeService"
+      ],
+      "typeOnly": false,
+      "classification": "existing-compatibility-dependency",
+      "semanticApproval": false,
+      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
+    },
+    {
+      "from": "service-composition/chat-inactivity.module.ts",
+      "to": "realtime/realtime.publisher",
+      "symbols": [
+        "RealtimePublisher"
+      ],
+      "typeOnly": false,
+      "classification": "existing-compatibility-dependency",
+      "semanticApproval": false,
+      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
+    },
+    {
+      "from": "service-composition/chat-maintenance.module.ts",
+      "to": "messaging/evolution/evolution-webhook.translator",
+      "symbols": [
+        "EvolutionWebhookTranslator"
+      ],
+      "typeOnly": false,
+      "classification": "existing-compatibility-dependency",
+      "semanticApproval": false,
+      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
+    },
+    {
+      "from": "service-composition/chat-maintenance.module.ts",
+      "to": "messaging/evolution/evolution.client",
+      "symbols": [
+        "EvolutionClient"
+      ],
+      "typeOnly": false,
+      "classification": "existing-compatibility-dependency",
+      "semanticApproval": false,
+      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
+    },
+    {
+      "from": "service-composition/chat-maintenance.module.ts",
+      "to": "messaging/media/messaging-media-storage.service",
+      "symbols": [
+        "MessagingMediaStorageService"
+      ],
+      "typeOnly": false,
+      "classification": "existing-compatibility-dependency",
+      "semanticApproval": false,
+      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
+    },
+    {
+      "from": "service-composition/chat-maintenance.module.ts",
+      "to": "messaging/messaging-inbound.service",
+      "symbols": [
+        "MessagingInboundService"
+      ],
+      "typeOnly": false,
+      "classification": "existing-compatibility-dependency",
+      "semanticApproval": false,
+      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
+    },
+    {
+      "from": "service-composition/chat-maintenance.module.ts",
+      "to": "messaging/messaging-reaction.service",
+      "symbols": [
+        "MessagingReactionService"
+      ],
+      "typeOnly": false,
+      "classification": "existing-compatibility-dependency",
+      "semanticApproval": false,
+      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
+    },
+    {
+      "from": "service-composition/chat-maintenance.module.ts",
+      "to": "messaging/messaging-status.service",
+      "symbols": [
+        "MessagingStatusService"
+      ],
+      "typeOnly": false,
+      "classification": "existing-compatibility-dependency",
+      "semanticApproval": false,
+      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
+    },
+    {
+      "from": "service-composition/chat-maintenance.module.ts",
+      "to": "realtime/realtime.publisher",
+      "symbols": [
+        "RealtimePublisher"
+      ],
+      "typeOnly": false,
+      "classification": "existing-compatibility-dependency",
+      "semanticApproval": false,
+      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
+    },
+    {
+      "from": "service-composition/chat-outbound.main.ts",
+      "to": "messaging/messaging-outbound.worker",
+      "symbols": [
+        "OutboundAdmission"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": false,
+      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
+    },
+    {
+      "from": "service-composition/chat-outbound.module.ts",
+      "to": "messaging/messaging-outbound.service",
+      "symbols": [
+        "MessagingOutboundService"
+      ],
+      "typeOnly": false,
+      "classification": "existing-compatibility-dependency",
+      "semanticApproval": false,
+      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
+    },
+    {
+      "from": "service-composition/chat-schedules.module.ts",
+      "to": "realtime/realtime.service",
+      "symbols": [
+        "RealtimeService"
+      ],
+      "typeOnly": false,
+      "classification": "existing-compatibility-dependency",
+      "semanticApproval": false,
+      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
+    },
+    {
+      "from": "service-composition/evolution-maintenance.module.ts",
+      "to": "messaging/messaging-connections.service",
+      "symbols": [
+        "MessagingConnectionsService"
+      ],
+      "typeOnly": false,
+      "classification": "existing-compatibility-dependency",
+      "semanticApproval": false,
+      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
+    },
+    {
+      "from": "service-composition/identity-maintenance.main.ts",
+      "to": "auth/identity-session-cleanup.worker",
+      "symbols": [
+        "IdentityCleanupAdmission"
+      ],
+      "typeOnly": true,
+      "classification": "type-contract",
+      "semanticApproval": false,
+      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
+    },
+    {
+      "from": "service-composition/tasks-processor.module.ts",
+      "to": "realtime/realtime.service",
+      "symbols": [
+        "RealtimeService"
+      ],
+      "typeOnly": false,
+      "classification": "existing-compatibility-dependency",
+      "semanticApproval": false,
+      "review": "11/12/2026: explicit prepared admission wiring; existing domain dependency, not isolation certification"
     }
   ]
 }
